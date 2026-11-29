@@ -32,13 +32,11 @@ public static class GameSettings
         public float effectsVolume = 1f;
         public bool previewBeat;
         public int grooveStyle = (int)NotePlacementDefaults.Default;
-        public int kbmScheme = (int)global::KbmScheme.Keyboard;
         public bool publishEnabled;
         public bool publishDecided;
     }
 
     // Legacy files imported once, then deleted (§5 migration).
-    [Serializable] private class LegacyControlPrefs { public int KbmScheme; }
     [Serializable] private class LegacyConsent { public bool PublishFlightPlansEnabled; public bool HasDecided; }
 
     private static string Dir => Application.persistentDataPath;
@@ -95,12 +93,6 @@ public static class GameSettings
         set { if (F.grooveStyle == (int)value) return; F.grooveStyle = (int)value; _dirty = true; }
     }
 
-    /// <summary>Raw store for <see cref="ControlPrefs.Scheme"/> (which owns the Changed event).</summary>
-    internal static KbmScheme KbmScheme
-    {
-        get => F.kbmScheme == (int)global::KbmScheme.Mouse ? global::KbmScheme.Mouse : global::KbmScheme.Keyboard;
-        set { if (F.kbmScheme == (int)value) return; F.kbmScheme = (int)value; _dirty = true; }
-    }
 
     // ---------------------------------------------------------------- publish consent
 
@@ -135,7 +127,6 @@ public static class GameSettings
         Flush();
         ApplyAudio();
         if (old.previewBeat != _file.previewBeat) PreviewBeatChanged?.Invoke(_file.previewBeat);
-        if (old.kbmScheme != _file.kbmScheme) ControlPrefs.RaiseChanged(KbmScheme);
     }
 
     /// <summary>0..1 → dB for an exposed mixer volume; anything under 0.1% is the mixer's floor.</summary>
@@ -201,9 +192,7 @@ public static class GameSettings
         {
             if (File.Exists(LegacyControlPath))
             {
-                var c = JsonUtility.FromJson<LegacyControlPrefs>(File.ReadAllText(LegacyControlPath));
-                if (c != null) f.kbmScheme = Mathf.Clamp(c.KbmScheme, 0, 1);
-                any = true;
+                any = true; // the old KBM scheme choice no longer exists; the file is just cleaned up
             }
             if (File.Exists(LegacyConsentPath))
             {

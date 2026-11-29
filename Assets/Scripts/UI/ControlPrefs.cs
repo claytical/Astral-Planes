@@ -1,48 +1,21 @@
-using System;
-
-/// <summary>Which of the two keyboard/mouse control schemes the keyboard player uses.</summary>
+/// <summary>What the keyboard &amp; mouse player is steering with at the moment. Keyboard and mouse
+/// are one hybrid style (last device used wins, see LocalPlayer.Input); this only says which half
+/// is live, e.g. for the control diagram.</summary>
 public enum KbmScheme
 {
-    /// <summary>A/D rotate the heading, W/S drift forward / turn around, Shift boost, Space place.</summary>
+    /// <summary>WASD / arrows steer by screen direction, Shift boost, Space place.</summary>
     Keyboard = 0,
-    /// <summary>Ship flies toward the cursor, left click boost, right click place.</summary>
+    /// <summary>Ship flies toward the cursor (snaps onto a Star under it), left click boost, right click place.</summary>
     Mouse = 1,
 }
 
 /// <summary>
-/// Player-facing keyboard/mouse control preference (Options → Controls → Keyboard Scheme).
-/// Stored in <see cref="GameSettings"/> (settings.json). The names returned by
-/// <see cref="SchemeName"/> must match the control schemes in AstralPlanes.inputactions; each scheme
-/// pairs both Keyboard and Mouse and acts purely as a binding mask.
+/// The keyboard &amp; mouse control scheme name in AstralPlanes.inputactions. Every keyboard and
+/// mouse binding is in both the "Keyboard" and "Mouse" binding groups, and the keyboard player
+/// always joins with the Keyboard scheme (mouse optional). There is no player-facing choice any
+/// more (removed 2026-11-28: a stale Mouse choice left WASD dead).
 /// </summary>
 public static class ControlPrefs
 {
     public const string KeyboardSchemeName = "Keyboard";
-    public const string MouseSchemeName = "Mouse";
-
-    /// <summary>Fired after the scheme changes, so joined keyboard players can switch live.</summary>
-    public static event Action<KbmScheme> Changed;
-
-    public static KbmScheme Scheme
-    {
-        get => GameSettings.KbmScheme;
-        set
-        {
-            if (Scheme == value) return;
-            GameSettings.KbmScheme = value;
-            GameSettings.Flush();
-            Changed?.Invoke(value);
-        }
-    }
-
-    public static string SchemeName => NameOf(Scheme);
-
-    public static string NameOf(KbmScheme scheme) =>
-        scheme == KbmScheme.Mouse ? MouseSchemeName : KeyboardSchemeName;
-
-    public static bool IsKbmSchemeName(string name) =>
-        name == KeyboardSchemeName || name == MouseSchemeName;
-
-    /// <summary>GameSettings.RestoreDefaults changed the stored scheme underneath us.</summary>
-    internal static void RaiseChanged(KbmScheme scheme) => Changed?.Invoke(scheme);
 }

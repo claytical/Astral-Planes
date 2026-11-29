@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 // both react to it: the existing per-player Leave/abort hold-to-confirm flows
 // (LocalPlayer.LeaveFlow.cs, bound via AstralPlanes.inputactions' Selection/Play "Leave"
 // action — ungrouped, so it fires regardless of control scheme) and the Options menu
-// (OptionsMenu, opened with Quit pre-selected so quitting stays two presses away).
+// (OptionsMenu). Escape is the keyboard's only pause key (P was removed 2026-11-28).
 //
 // Added at runtime to GameFlowManager's DontDestroyOnLoad object (GameFlowManager.QuitFlow), so
 // it works in every scene. Deliberately bypasses AstralPlanes.inputactions/PlayerInput entirely
@@ -63,7 +63,7 @@ public class GlobalEscapeQuitListener : MonoBehaviour
             if (ModalMenu.IsOpen) return;
             if (LivingScorePanel.ShouldSuppressConfirm) return;
 
-            OptionsMenu.OpenFromEscape(); // Paused with Quit pre-selected in a run; the Quit prompt elsewhere
+            OptionsMenu.OpenFromEscape(); // Paused (Resume focused) in a run; the Quit prompt elsewhere
         }
     }
 }

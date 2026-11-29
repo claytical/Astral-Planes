@@ -96,12 +96,22 @@ public class TutorialPromptView : MonoBehaviour
         return null;
     }
 
-    /// <summary>"{s}" is a plural suffix: "Wanderer{s}" -> "Wanderers" with 2+ players.</summary>
+    /// <summary>
+    /// "{s}" is a plural suffix: "Wanderer{s}" -> "Wanderers" with 2+ players.
+    /// "{button}" is the Place control for the current players' devices (see ControlLabels),
+    /// resolved at show time so a keyboard player who switches to the mouse gets the right one.
+    /// </summary>
     public static string ExpandTokens(string text)
     {
-        if (string.IsNullOrEmpty(text) || !text.Contains("{s}")) return text;
-        int players = GameFlowManager.Instance?.SessionState?.Players?.Count ?? 1;
-        return text.Replace("{s}", players >= 2 ? "s" : "");
+        if (string.IsNullOrEmpty(text)) return text;
+        if (text.Contains("{s}"))
+        {
+            int players = GameFlowManager.Instance?.SessionState?.Players?.Count ?? 1;
+            text = text.Replace("{s}", players >= 2 ? "s" : "");
+        }
+        if (text.Contains("{button}"))
+            text = text.Replace("{button}", ControlLabels.PlaceLabelForAll(GameFlowManager.Instance?.localPlayers));
+        return text;
     }
 
     public static TutorialPromptView Create(Transform parent)

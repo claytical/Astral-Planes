@@ -11278,7 +11278,6 @@ MonoBehaviour:
   drumAudioSource: {fileID: 1354683685}
   config: {fileID: 11400000, guid: 77e8883fee1ac43e8bd75dfebdb12a8d, type: 2}
   startDspTime: 0
-  SessionPhases: []
   activeMineNodes: []
   currentStep: 0
   _playAreaBottomAnchor: {fileID: 45202785}
@@ -11533,6 +11532,7 @@ MonoBehaviour:
     type: 3}
   notePlaybackFireworkPrefab: {fileID: 1113209529470810508, guid: e563eb7a83fde45d6bb2664a054d9041,
     type: 3}
+  ringCompleteBurstPrefab: {fileID: 0}
   effectsMixerGroup: {fileID: 0}
 --- !u!120 &1355805402
 LineRenderer:
@@ -12900,7 +12900,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 5, y: 0}
-  m_SizeDelta: {x: -10, y: 130}
+  m_SizeDelta: {x: -10, y: 60}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &1758545869
 MonoBehaviour:
@@ -12972,7 +12972,7 @@ MonoBehaviour:
   m_ChildAlignment: 0
   m_StartCorner: 0
   m_StartAxis: 0
-  m_CellSize: {x: 400, y: 100}
+  m_CellSize: {x: 400, y: 60}
   m_Spacing: {x: 0, y: 0}
   m_Constraint: 0
   m_ConstraintCount: 2

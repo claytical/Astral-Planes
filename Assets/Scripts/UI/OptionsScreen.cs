@@ -19,14 +19,16 @@ public sealed class OptionsRow
     /// <summary>Action rows: Confirm runs this. OptionsScreen hides itself first, so the callback
     /// can show a ModalMenu prompt and reopen the screen afterwards.</summary>
     public Action activate;
+    /// <summary>Optional footer text shown while this row is focused (overrides the category footer).</summary>
+    public string footer;
 
     public bool IsValue => adjust != null;
 
-    public static OptionsRow Value(string title, Func<string> value, Action<int> adjust, bool repeats = true, Func<float> fill = null) =>
-        new OptionsRow { title = title, value = value, adjust = adjust, repeats = repeats, fill = fill };
+    public static OptionsRow Value(string title, Func<string> value, Action<int> adjust, bool repeats = true, Func<float> fill = null, string footer = null) =>
+        new OptionsRow { title = title, value = value, adjust = adjust, repeats = repeats, fill = fill, footer = footer };
 
-    public static OptionsRow Action(string title, Action activate) =>
-        new OptionsRow { title = title, activate = activate };
+    public static OptionsRow Action(string title, Action activate, string footer = null) =>
+        new OptionsRow { title = title, activate = activate, footer = footer };
 }
 
 public sealed class OptionsCategory
@@ -34,8 +36,12 @@ public sealed class OptionsCategory
     public string name;
     /// <summary>Rebuilt whenever the category is shown, so rows can depend on connected devices.</summary>
     public Func<List<OptionsRow>> rows;
-    /// <summary>Optional text under the panel rows (help, the control reference).</summary>
+    /// <summary>Optional text under the panel rows.</summary>
     public Func<string> footer;
+    /// <summary>Optional picture under the panel rows (the control schematic). Built into the
+    /// visual slot when the category is shown, and rebuilt whenever <see cref="visualKey"/> changes.</summary>
+    public Action<RectTransform> buildVisual;
+    public Func<string> visualKey;
 }
 
 public sealed class OptionsScreenSpec
@@ -86,8 +92,9 @@ public sealed class OptionsScreen : MonoBehaviour
     int _openedFrame = -1;
 
     CanvasGroup _group;
-    TMP_Text _title, _footer, _hint;
-    RectTransform _catColumn, _panelColumn;
+    TMP_Text _title, _footer;
+    RectTransform _catColumn, _panelColumn, _visualSlot;
+    string _visualKey;
     readonly List<ModalMenuButton> _catRows = new List<ModalMenuButton>();
     readonly List<PanelRow> _panelRows = new List<PanelRow>();
     CanvasGroup _catGroup;
@@ -152,9 +159,7 @@ public sealed class OptionsScreen : MonoBehaviour
 
         _footer = MenuKit.Text(root, "Footer", MenuKit.BodyFont, 36f, TextAlignmentOptions.TopLeft,
             center, new Vector2(_panelColumn.anchoredPosition.x, -280f), new Vector2(PanelWidth - 40f, 300f));
-        _hint = MenuKit.Text(root, "Hint", MenuKit.BodyFont, 30f, TextAlignmentOptions.Center,
-            new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(1600f, 60f));
-        _hint.color = new Color(1f, 1f, 1f, 0.55f);
+        _visualSlot = MenuKit.Rect(root, "Visual", center, new Vector2(_panelColumn.anchoredPosition.x, -200f), _footer.rectTransform.sizeDelta);
 
         gameObject.SetActive(false);
     }
@@ -222,6 +227,7 @@ public sealed class OptionsScreen : MonoBehaviour
 
     void CloseInternal()
     {
+        ClearVisual();
         EndSpec();
         _spec = null;
         _alphaTarget = 0f;
@@ -297,11 +303,27 @@ public sealed class OptionsScreen : MonoBehaviour
         }
         RefreshValues();
 
-        string footer = _spec.categories[_cat].footer?.Invoke();
+        string footer = panelFocus && _row < _rows.Count ? _rows[_row].footer : null;
+        footer ??= _spec.categories[_cat].footer?.Invoke();
         _footer.text = footer ?? string.Empty;
-        _hint.text = panelFocus
-            ? "Up / Down  choose     Left / Right  change     Back  categories"
-            : "Up / Down  choose     Right  open     Back  close";
+        RefreshVisual();
+    }
+
+    void RefreshVisual()
+    {
+        var cat = _spec.categories[_cat];
+        string key = cat.buildVisual == null ? null : cat.name + "|" + (cat.visualKey?.Invoke() ?? "");
+        if (key == _visualKey) return;
+        ClearVisual();
+        _visualKey = key;
+        if (key != null) cat.buildVisual(_visualSlot);
+    }
+
+    void ClearVisual()
+    {
+        _visualKey = null;
+        if (_visualSlot == null) return;
+        for (int i = _visualSlot.childCount - 1; i >= 0; i--) Destroy(_visualSlot.GetChild(i).gameObject);
     }
 
     void RefreshValues()

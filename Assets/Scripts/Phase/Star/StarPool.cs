@@ -32,6 +32,24 @@ public sealed partial class StarPool : MonoBehaviour
     // At most one live Star per role.
     private readonly Dictionary<MusicalRole, PhaseStar> _activeStars = new();
 
+    /// <summary>Nearest live, on-screen, non-dimmed Star within <paramref name="radius"/> of
+    /// <paramref name="worldPos"/> (mouse star snap). Paused/sibling-locked stars are skipped.</summary>
+    public bool TryGetNearestStar(Vector2 worldPos, float radius, out Vector2 starPos)
+    {
+        starPos = default;
+        float best = radius * radius;
+        bool found = false;
+        foreach (var star in _activeStars.Values)
+        {
+            if (star == null || !star.isActiveAndEnabled) continue;
+            if (star.IsParkedOffScreen || star.IsDimmedVisual) continue;
+            Vector2 p = star.transform.position;
+            float sq = (p - worldPos).sqrMagnitude;
+            if (sq <= best) { best = sq; starPos = p; found = true; }
+        }
+        return found;
+    }
+
     // Stars that are paused while a sibling's DiscoveryTrackNode is active.
     private readonly List<PhaseStar> _pausedStars = new();
 

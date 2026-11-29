@@ -27,13 +27,21 @@ public class IntroTitleFader : MonoBehaviour
         _instance.FadeTo(visible ? 1f : 0f, visible ? 0f : _instance.fadeDelay, visible ? 0.3f : _instance.fadeDuration * 0.4f);
     }
 
-    private void FadeTo(float target, float delay, float duration)
+    /// <summary>Fades the title out, then calls <paramref name="onDone"/> (right away outside Main).
+    /// The title menu uses this so the carousel / join screen only appears once the title is gone.</summary>
+    public static void FadeOut(System.Action onDone)
     {
-        if (_fade != null) StopCoroutine(_fade);
-        _fade = StartCoroutine(Fade(target, delay, duration));
+        if (_instance == null || !_instance.isActiveAndEnabled) { onDone?.Invoke(); return; }
+        _instance.FadeTo(0f, _instance.fadeDelay, _instance.fadeDuration * 0.4f, onDone);
     }
 
-    private IEnumerator Fade(float target, float delay, float duration)
+    private void FadeTo(float target, float delay, float duration, System.Action onDone = null)
+    {
+        if (_fade != null) StopCoroutine(_fade);
+        _fade = StartCoroutine(Fade(target, delay, duration, onDone));
+    }
+
+    private IEnumerator Fade(float target, float delay, float duration, System.Action onDone)
     {
         var group = GetComponent<CanvasGroup>();
         if (group == null) group = gameObject.AddComponent<CanvasGroup>();
@@ -50,5 +58,6 @@ public class IntroTitleFader : MonoBehaviour
         }
         group.alpha = target;
         _fade = null;
+        onDone?.Invoke();
     }
 }

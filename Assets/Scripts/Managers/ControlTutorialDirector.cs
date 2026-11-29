@@ -20,6 +20,20 @@ public partial class ControlTutorialDirector : MonoBehaviour
     [Tooltip("Prefab that contains a ControlTutorialHighlight (or has one in children). Re-instantiated per scene.")]
     [SerializeField] private GameObject primaryPrefab;
 
+    [Tooltip("Keyboard & mouse version of the primary prompt, used by the control sandbox when every player is on keyboard/mouse. Empty = Resources/UI/Control Scheme KBM (Tools/Astral Planes/Build KBM Control Scheme Prefab).")]
+    [SerializeField] private GameObject primaryPrefabKbm;
+
+    public const string KbmPrefabResourcePath = "UI/Control Scheme KBM";
+
+    /// <summary>The gamepad control diagram (Control Scheme.prefab). Options → Controls shows it.</summary>
+    public GameObject PrimaryPrefab => primaryPrefab;
+
+    /// <summary>The keyboard & mouse control diagram.</summary>
+    public GameObject PrimaryPrefabKbm =>
+        primaryPrefabKbm ? primaryPrefabKbm : (primaryPrefabKbm = Resources.Load<GameObject>(KbmPrefabResourcePath));
+
+    private bool _primaryIsKbm;
+
     [Tooltip("Name of a scene object used as the parent for the primary tutorial UI (place one in each scene).")]
     [SerializeField] private string primaryAnchorName = "PrimaryTutorialAnchor";
 
@@ -58,6 +72,7 @@ public partial class ControlTutorialDirector : MonoBehaviour
 
     private void Update()
     {
+        TickJoinText();
         if (!_primaryTutorialRunning || !primaryInstance || _tutorialPlayers.Count == 0) return;
 
         Vector2 bestStick  = Vector2.zero;
@@ -119,8 +134,11 @@ public partial class ControlTutorialDirector : MonoBehaviour
     // ======================================================================
     // Primary lifecycle
     // ======================================================================
-    private void RebuildPrimaryInstanceForScene()
+    private void RebuildPrimaryInstanceForScene(bool kbm = false)
     {
+        var prefab = kbm && PrimaryPrefabKbm ? PrimaryPrefabKbm : primaryPrefab;
+        _primaryIsKbm = prefab != primaryPrefab;
+
         // Destroy any prior instance (should already be destroyed by scene unload, but be safe)
         if (primaryInstance != null)
         {
@@ -128,8 +146,9 @@ public partial class ControlTutorialDirector : MonoBehaviour
             primaryInstance = null;
         }
         _abortHoldPrompt = null;
+        _joinText = null; // lived under the previous scene's anchor
 
-        if (!primaryPrefab)
+        if (!prefab)
         {
             Debug.LogWarning("[CTD] No primaryPrefab assigned.");
             return;
@@ -142,7 +161,7 @@ public partial class ControlTutorialDirector : MonoBehaviour
             return;
         }
 
-        var go = Instantiate(primaryPrefab, anchor);
+        var go = Instantiate(prefab, anchor);
         go.transform.localPosition = Vector3.zero;
         go.transform.localRotation = Quaternion.identity;
 //        go.transform.localScale = Vector3.one;
@@ -195,6 +214,9 @@ public partial class ControlTutorialDirector : MonoBehaviour
 
     private void ApplyDesiredPrimaryMode()
     {
+        // The join screen shows a plain text prompt, never a controller diagram: anyone can join
+        // with any key or button, and the diagram would only suggest one device.
+        SetJoinTextVisible(_desiredMode == PrimaryMode.JoinSouth);
         if (!primaryInstance) return;
 
         // Never assume active; enforce it here.
@@ -223,12 +245,7 @@ public partial class ControlTutorialDirector : MonoBehaviour
                 break;
 
             case PrimaryMode.JoinSouth:
-                primaryInstance.SetVisible(true);
-                primaryInstance.ShowWaitingFor(
-                    ControlTutorialHighlight.ButtonId.South,
-                    immediate: true,
-                    overrideText: "join"
-                );
+                primaryInstance.HideAndClear(immediate: true); // text-only prompt (SetJoinTextVisible)
                 break;
 
             case PrimaryMode.Sandbox:
@@ -346,6 +363,17 @@ public partial class ControlTutorialDirector : MonoBehaviour
             foreach (var lp in players)
                 if (lp) _tutorialPlayers.Add(lp);
 
+        // Keyboard/mouse-only sandbox: swap in the keyboard & mouse diagram (the next scene load
+        // rebuilds the gamepad one). Mixed groups keep the gamepad art.
+        bool kbm = _tutorialPlayers.Count > 0 && _tutorialPlayers.All(p => p.IsKbmPlayer);
+        if (kbm != _primaryIsKbm || !primaryInstance) RebuildPrimaryInstanceForScene(kbm);
+        if (primaryInstance && kbm)
+        {
+            // The diagram follows whichever half (keys / mouse) the player is steering with.
+            var kbmPlayer = _tutorialPlayers[0];
+            primaryInstance.SetKbmSchemeProvider(() => kbmPlayer ? kbmPlayer.ActiveKbmScheme : KbmScheme.Keyboard);
+        }
+
         _desiredMode = PrimaryMode.Sandbox;
         _primaryTutorialRunning = true;
         ApplyDesiredPrimaryMode();
@@ -380,6 +408,41 @@ public partial class ControlTutorialDirector : MonoBehaviour
     {
         _desiredMode = PrimaryMode.JoinSouth;
         ApplyDesiredPrimaryMode();
+    }
+
+    /// <summary>Someone joined: the "Press any button to join" text goes away.</summary>
+    public void HideJoinPrompt()
+    {
+        if (_desiredMode == PrimaryMode.JoinSouth) _desiredMode = PrimaryMode.Hidden;
+        SetJoinTextVisible(false);
+    }
+
+    // ---- Text-only join prompt (TrackSelection) ----
+    private const string JoinPromptText = "Press any button to join";
+    private TMPro.TextMeshProUGUI _joinText;
+    private bool _joinTextVisible;
+
+    private void SetJoinTextVisible(bool visible)
+    {
+        _joinTextVisible = visible;
+        if (visible && !_joinText)
+        {
+            var anchor = FindAnchorInScene(primaryAnchorName);
+            if (!anchor) return;
+            _joinText = MenuKit.Text(anchor, "Join Prompt", MenuKit.BodyFont, 56f,
+                TMPro.TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400f, 120f));
+            _joinText.text = JoinPromptText;
+        }
+        if (_joinText) _joinText.gameObject.SetActive(visible);
+    }
+
+    // Gentle breathing so the prompt reads as alive without any extra UI.
+    private void TickJoinText()
+    {
+        if (!_joinTextVisible || !_joinText) return;
+        var c = _joinText.color;
+        c.a = 0.65f + 0.35f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2.2f));
+        _joinText.color = c;
     }
 
     /// Aborts an in-progress tutorial (player held East to back out). Unlike

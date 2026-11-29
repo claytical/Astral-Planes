@@ -5,6 +5,8 @@ public partial class ControlTutorialHighlight
     [Header("3D Pivot Feedback")]
     [SerializeField] private float stickRotationMaxZ = 30f;
     [SerializeField] private float boostRotationMaxX = 50f;
+    [Tooltip("Tilt the diagram with the live stick/trigger (a gamepad held in the hands). Off for the keyboard & mouse diagram.")]
+    [SerializeField] private bool tiltWithInput = true;
     [SerializeField] private float buttonPressScale  = 0.85f;
     [SerializeField] private float pivotLerpSpeed    = 8f;
 
@@ -25,14 +27,14 @@ public partial class ControlTutorialHighlight
         float targetRotX  = 0f;
         float targetScale = 1f;
 
-        if (instr == Instruction.Drift || instr == Instruction.Boost || instr == Instruction.Release)
+        if (tiltWithInput && (instr == Instruction.Drift || instr == Instruction.Boost || instr == Instruction.Release))
         {
             targetRotZ = -_liveStick.x * stickRotationMaxZ;
  //           if (instr == Instruction.Drift)
  //               targetRotX = -_liveStick.y * stickRotationMaxZ * 0.5f;
         }
 
-        if (instr == Instruction.Boost || instr == Instruction.Release)
+        if (tiltWithInput && (instr == Instruction.Boost || instr == Instruction.Release))
             targetRotX = _liveThrust * boostRotationMaxX;
 
         if (instr == Instruction.Release && _liveButtonHeld)

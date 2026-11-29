@@ -89,7 +89,7 @@ Things to notice:
 | `minGenericFillRatio01` | 0.1 | The filler floor (§3). |
 
 **Room lattice.**
-- The play grid is **40 × 18** cells: DrumTrackConfig sets 40 reference columns, and the usable height is 1080 − 160 − 52 = 868 px at 48 px per cell.
+- The play grid is **40 × 18** cells at 16:9: DrumTrackConfig sets 40 reference columns, and the usable height is 1080 − 160 − 52 = 868 px at 48 px per cell. Columns scale with the screen aspect (`scaleColumnsWithAspect`): about 53 at 21:9, 71 at 32:9 and 36 at 16:10, so room counts and the solution numbers below are for 16:9.
 - Tunnels lays rooms on a ⌊40/6⌋ × ⌊18/6⌋ = **6 × 3 = 18-room** lattice.
 - The carver builds a spanning tree (17 passages), then braids it.
 

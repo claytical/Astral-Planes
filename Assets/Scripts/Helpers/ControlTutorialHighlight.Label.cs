@@ -12,6 +12,7 @@ public partial class ControlTutorialHighlight
     private float _labelAlpha = 0f;
     private float _labelTargetAlpha = 0f;
     private Vector3 _labelBaseScale = Vector3.one;
+    private CanvasGroup _descriptionGroup;
 
     private void CacheLabelBaseScale()
     {
@@ -74,6 +75,12 @@ public partial class ControlTutorialHighlight
         if (instructionGroup)
         {
             instructionGroup.alpha = _labelAlpha;
+        }
+        // The description line fades with the label.
+        if (descriptionText)
+        {
+            if (!_descriptionGroup) _descriptionGroup = descriptionText.GetComponent<CanvasGroup>();
+            if (_descriptionGroup) _descriptionGroup.alpha = _labelAlpha;
         }
         else
         {

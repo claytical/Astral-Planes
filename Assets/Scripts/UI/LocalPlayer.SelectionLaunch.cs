@@ -64,6 +64,7 @@ public partial class LocalPlayer
         // No per-player control hint during vehicle selection. Joining still hides the shared
         // primary highlight (previously a side effect of ControlTutorialDirector.RegisterMini).
         ControlTutorialDirector.Instance?.GetPrimary()?.HideAndClear(immediate: true);
+        ControlTutorialDirector.Instance?.HideJoinPrompt();
     }
 
     public void SetStats()

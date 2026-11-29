@@ -9,8 +9,7 @@
       "spotlightLine": 0,
       "spotlightEndLine": 1,
       "lines": [
-        "There's a piece of music trapped here.",
-        "It wants to be made.",
+        "There's a piece of music trapped here that wants to be made.",
         "Charge through the dust to stir up some musical potential."
       ]
     },
@@ -19,8 +18,7 @@
       "gateName": "TentacleAppeared",
       "cueLineIndex": -1,
       "lines": [
-        "Stir up enough of potential and you might discover something.",
-        "Look! Something's reaching for it."
+        "Something is stirring."
       ]
     },
     {
@@ -36,9 +34,7 @@
       "gateName": "StarPoked",
       "cueLineIndex": -1,
       "lines": [
-        "Look! An idea formed.",
-        "They can be fleeting...",
-        "Don't let it get away!"
+        "An idea! Catch it!"
       ]
     },
     {
@@ -54,8 +50,7 @@
       "gateName": "NoteCaught",
       "cueLineIndex": -1,
       "lines": [
-        "Can you hear the idea?",
-        "Go catch one of the notes."
+        "Hear that idea? Get one of its notes."
       ]
     },
     {
@@ -63,14 +58,12 @@
       "gateName": "NotePlaced",
       "cueLineIndex": 1,
       "lines": [
-        "Listen. The note you caught has gone quiet where it used to play.",
-        "It's waiting for you to give it a place in the loop.",
-        "Place it with {button} when an open spot comes around."
+        "Listen. Hear the note that went quiet?",
+        "Use {button} to place it on any open white spot in the loop."
       ],
       "cueLineIndexAuto": -1,
       "linesAuto": [
-        "Listen. Your co-pilot is finding a place for that role in the loop.",
-        "It's becoming part of the music."
+        "Your co-pilot will find a place for that note in the loop."
       ]
     },
     {
@@ -78,27 +71,35 @@
       "gateName": "RingCompleted",
       "cueLineIndex": 3,
       "lines": [
-        "Now it's part of the loop!",
-        "Hear it come around again?",
-        "Catch some more notes and place them in open spots.",
-        "Be careful. Miss the timing window and you'll lose a note."
+        "Now it's part of the groove!",
+        "Fill the ring with notes to complete it.",
+        "Miss the timing? That's how bombs are made!"
       ],
       "cueLineIndexAuto": -1,
       "linesAuto": [
-        "Now it's part of the loop!",
-        "Keep collecting notes and let your co-pilot find their places."
+        "Now it's part of the music!",
+        "Keep collecting notes to complete the ring."
       ]
     },
     {
       "id": "09_record",
-      "gateName": "RecordAccessible",
+      "gateName": "RecordFilled",
       "cueLineIndex": -1,
       "spotlightLine": 0,
       "spotlightEndLine": 1,
       "lines": [
-        "You've completed your first ring!",
-        "This record is almost complete.",
-        "Complete the remaining ring and set it free."      
+        "Look! The first ring has been recorded.",
+        "Each ring changes the field.",
+        "Finish the remaining ring to free the record."
+      ]
+    },
+    {
+      "id": "09b_recording",
+      "gateName": "RecordAccessible",
+      "cueLineIndex": -1,
+      "lines": [
+        "That's every note. You completed the record!",
+        "The final ring will be recorded as the playhead passes through."
       ]
     },
     {
@@ -112,19 +113,17 @@
   ],
   "discoveryEscaped": {
     "lines": [
-      "That idea got away.",
-      "Keep stirring things up, there are more ideas out there."
+      "That idea got away. There are more out there."
     ]
   },
   "noteDiscarded": {
     "lines": [
-      "That note slipped away.",
-      "Was that intentional?"
+      "That note slipped away."
     ]
   },
   "outOfEnergy": {
     "lines": [
-      "Easy off the trigger. Drift whenever you can to conserve energy."
+      "Drift when you can to conserve energy."
     ]
   },
   "cueWindowTexts": [

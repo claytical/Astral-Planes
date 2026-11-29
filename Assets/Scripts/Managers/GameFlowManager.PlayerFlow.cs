@@ -90,7 +90,8 @@ public partial class GameFlowManager
         // (before setup reaches the sandbox) and would otherwise see phase 0 and begin narrating.
         SandboxActive = RunControlSandbox;
         SessionGenome.BootNewSessionSeed((int)Random.Range(0, 1000f));
-        StartCoroutine(SceneFlow.TransitionToScene("GeneratedTrack"));
+        // Through black: the scene load blocks, and the frozen selection screen must not show.
+        StartCoroutine(SceneFlow.TransitionToGeneratedTrackThroughBlack());
     }
 
     public void StartShipSelectionPhase() => SessionState.StartShipSelectionPhase();

@@ -1088,8 +1088,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 017e526baa2524645b89f2baed32c501, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IntroTitleFader
-  fadeDelay: 6
-  fadeDuration: 10
+  fadeDelay: 1
+  fadeDuration: 5
 --- !u!1 &1057326950
 GameObject:
   m_ObjectHideFlags: 0
@@ -1276,8 +1276,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   recordDockRadiusCells: 2
   recordDockMinShipDistanceCells: 5
-  recordVaultNeutralTint: {r: 0.6981132, g: 0.6981132, b: 0.6981132, a: 0.36862746}
-  recordVaultExplodeTint: {r: 0.6320754, g: 0.6320754, b: 0.6320754, a: 1}
   recordSizeInChamber: 0.5
   recordExitMaxHoldSeconds: 8
   recordZoomFraming: 2.6
@@ -1320,8 +1318,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   profile: {fileID: 0}
   cursor: 0
-  burnIfOutsideWindow: 0
-  seedFromProfileOnPhaseStart: 0
   useMotifChordProfiles: 1
   applyInitialMotifProfileImmediately: 1
 --- !u!114 &1151719981
@@ -1338,6 +1334,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   primaryPrefab: {fileID: 5229850974763342113, guid: 8fbe942bf3e9e427388555fa3d793b4a,
     type: 3}
+  primaryPrefabKbm: {fileID: 0}
   primaryAnchorName: PrimaryTutorialAnchor
   pressAnyStepSeconds: 0.5
   pressAnyLoop: 1
@@ -1711,7 +1708,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   quoteText: {fileID: 1057326950}
-  gameModeSelect: {fileID: 0}
 --- !u!114 &1725700399
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2369,7 +2365,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!222 &4830419018024949049
 CanvasRenderer:
   m_ObjectHideFlags: 0

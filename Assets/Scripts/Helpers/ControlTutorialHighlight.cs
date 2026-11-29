@@ -18,7 +18,8 @@ public partial class ControlTutorialHighlight : MonoBehaviour
         West,
         South,
         Arrows, // single image
-        Start
+        Start,
+        Select  // Pause / Options (gamepad Select; keyboard P). Appended: enum values are serialized.
     }
 
     public event Action OnTutorialFinished;
@@ -118,6 +119,7 @@ public partial class ControlTutorialHighlight : MonoBehaviour
 
         CacheBaseScale(arrowsImage, ref _arrowsBaseScale);
         CacheBaseScale(startImage,  ref _startBaseScale);
+        CacheBindings();
         CacheLabelBaseScale();
 
         var pivot = controlSchemePivot ? controlSchemePivot : transform;

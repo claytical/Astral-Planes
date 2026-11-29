@@ -186,8 +186,8 @@ public sealed class MainMenu : MonoBehaviour
         switch (item)
         {
             case Item.StartOrContinue:
-                if (_tutorialComplete) { StartIntent.Set(StartKind.Continue); OpenCarousel(); }
-                else { StartIntent.Set(StartKind.Start); GoToJoinScreen(); }
+                if (_tutorialComplete) { StartIntent.Set(StartKind.Continue); FadeTitleThen(OpenCarousel); }
+                else { StartIntent.Set(StartKind.Start); FadeTitleThen(GoToJoinScreen); }
                 break;
             case Item.Versus:
                 ShowVersusChoice();
@@ -218,13 +218,23 @@ public sealed class MainMenu : MonoBehaviour
     void StartVersus(GameMode mode)
     {
         StartIntent.Set(StartKind.Versus, mode);
-        if (_tutorialComplete) { OpenCarousel(); return; }
+        if (_tutorialComplete) { FadeTitleThen(OpenCarousel); return; }
 
         // Tutorial not done: the carousel only offers the tutorial, which isn't a versus arena.
         // Start on the first motif after it.
         if (!RequestFirstMotifAfterTutorial())
             Debug.LogWarning("[MainMenu] No phase 1 motif in the PhaseLibrary; VERSUS falls back to the default start.");
-        GoToJoinScreen();
+        FadeTitleThen(GoToJoinScreen);
+    }
+
+    // Leaving the title: hide the rows and block input, fade the title out, and only then bring
+    // up what comes next (carousel or join screen).
+    void FadeTitleThen(System.Action next)
+    {
+        _launching = true;
+        _showing = false;
+        if (_group != null) _group.alpha = 0f;
+        IntroTitleFader.FadeOut(() => { if (this != null) next(); });
     }
 
     bool RequestFirstMotifAfterTutorial()
@@ -238,6 +248,7 @@ public sealed class MainMenu : MonoBehaviour
         return true;
     }
 
+    // Runs after the title has faded out (FadeTitleThen), so the menu is already hidden.
     void OpenCarousel()
     {
         if (_carousel == null || !_carousel.Engage(() => { StartIntent.Clear(); Show(true); }))
@@ -246,7 +257,7 @@ public sealed class MainMenu : MonoBehaviour
             GoToJoinScreen();
             return;
         }
-        Show(false);
+        _launching = false; // the carousel has the screen; backing out re-shows the menu
     }
 
     void GoToJoinScreen()

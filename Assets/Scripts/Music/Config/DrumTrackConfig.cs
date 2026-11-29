@@ -18,6 +18,12 @@ public class DrumTrackConfig : ScriptableObject
     public bool autoSizeSpawnGridToScreen = true;
     [Tooltip("Freeze the play area once computed so a resolution/camera change mid-session doesn't shift the grid.")]
     public bool lockPlayAreaAfterInit = true;
+    [Tooltip("Scale the column count with the screen aspect ratio (Reference Columns at the reference aspect) so cells stay square and ultrawide screens get extra playfield instead of stretched cells.")]
+    public bool scaleColumnsWithAspect = true;
+    [Tooltip("Minimum grid width. A window narrower than this many columns keeps them and is letterboxed, so dust, vehicles and UI all scale down together (36 ≈ 16:10 / Steam Deck).")]
+    [Min(2)] public int minColumns = 36;
+    [Tooltip("Maximum grid width (32:9 ≈ 71). Wider screens are pillarboxed.")]
+    [Min(2)] public int maxColumns = 80;
 
     [Header("Beat Timing")]
     [Tooltip("Width (in steps) of the on-beat timing window used when judging collectable pickup timing.")]

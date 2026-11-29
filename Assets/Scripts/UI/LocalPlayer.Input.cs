@@ -10,30 +10,34 @@ public partial class LocalPlayer
     [Header("Gameplay Input")]
     private Vector2 _virtualStick;      // desired travel direction fed to Vehicle.Move, radius ≤ 1
 
-    [Header("Keyboard (rotational steering)")]
-    [Tooltip("Degrees per second A/D (or Left/Right) rotate the keyboard player's nose. Steering only: W/S drift, Shift boosts.")]
-    [SerializeField] private float keyboardTurnRateDeg = 240f;
-
     [Header("Mouse (fly toward cursor)")]
     [Tooltip("World-unit radius around the cursor inside which the ship stops steering and coasts.")]
-    [SerializeField] private float mouseArriveRadius = 0.6f;
+    [SerializeField] private float mouseArriveRadius = 0.25f;
     [Tooltip("Seconds of travel added to the arrive radius: radius = max(mouseArriveRadius, speed × this). " +
              "Lets a fast (boosting) ship let go before it overshoots the cursor.")]
-    [SerializeField] private float mouseArriveSpeedScale = 0.12f;
+    [SerializeField] private float mouseArriveSpeedScale = 0.05f;
     [Tooltip("After arriving, steering resumes only once the cursor is this many arrive-radii away (hysteresis).")]
-    [SerializeField] private float mouseRearmMultiplier = 2f;
+    [SerializeField] private float mouseRearmMultiplier = 1.4f;
+    [Tooltip("Star snap: a cursor within this many grid cells of a Star steers straight at the Star " +
+             "(no arrive stop), so pointing at a Star actually reaches it. 0 = off.")]
+    [SerializeField] private float mouseStarSnapCells = 1.5f;
+    [Tooltip("Once snapped, the cursor must move this many × the snap radius away to let go (hysteresis).")]
+    [SerializeField] private float mouseStarReleaseMultiplier = 1.5f;
+    [Tooltip("Screen pixels of mouse travel (with no steering keys held) that hand steering to the cursor. " +
+             "Pressing WASD / arrows hands it back to the keys.")]
+    [SerializeField] private float mouseEngagePixels = 12f;
     private bool _mouseArrived;
+    private bool _mouseStarSnapped;
+    // Keyboard & mouse is one hybrid style: the last device steered with wins. Keys pressed →
+    // steer by keys (cursor ignored until it moves again). Mouse moved → fly to the cursor.
+    // Starts on keys for every new vehicle, so a cursor parked somewhere can't drag the ship.
+    private bool _kbmMouseSteering;
+    private float _mouseEngageAccum;
+    private Vehicle _kbmSteerPlane;
+    private StarPool _starPool;
 
-    // Keyboard scheme heading (degrees, 0 = +X). Seeded from the vehicle's nose whenever the
-    // vehicle changes or the scheme switches to Keyboard.
-    private float _kbHeadingDeg;
-    private Vehicle _kbHeadingPlane;
-    private float _kbTurnAxis;              // last Turn reading (for tutorial "steering" intent)
-
-    private bool _kbReverseHeld;            // S/Down held last tick (flip the nose on a new press)
-
-    private InputAction _turnAction;
-    private InputAction _driveAction;       // Keyboard: W/Up = +1 (forward), S/Down = -1 (turn around)
+    private InputAction _turnAction;        // Keyboard: A/Left = -1, D/Right = +1 (screen X)
+    private InputAction _driveAction;       // Keyboard: S/Down = -1, W/Up = +1 (screen Y)
     private InputAction _thrustAction;      // Keyboard: Shift; Mouse: left click — boost
     private bool _kbmThrustHeld;            // KBM boost currently on (TurnOnBoost sent)
 
@@ -42,11 +46,9 @@ public partial class LocalPlayer
     /// <summary>True when this player is the keyboard &amp; mouse player (paired to a Keyboard).</summary>
     public bool IsKbmPlayer => _playerInput != null && _playerInput.devices.Any(d => d is Keyboard);
 
-    /// <summary>The keyboard player's active scheme. Only meaningful when <see cref="IsKbmPlayer"/>.</summary>
-    public KbmScheme ActiveKbmScheme =>
-        _playerInput != null && _playerInput.currentControlScheme == ControlPrefs.MouseSchemeName
-            ? KbmScheme.Mouse
-            : KbmScheme.Keyboard;
+    /// <summary>What the keyboard &amp; mouse player is steering with right now (last device used).
+    /// Only meaningful when <see cref="IsKbmPlayer"/>.</summary>
+    public KbmScheme ActiveKbmScheme => _kbmMouseSteering ? KbmScheme.Mouse : KbmScheme.Keyboard;
 
     private Keyboard PairedKeyboard =>
         _playerInput != null ? _playerInput.devices.OfType<Keyboard>().FirstOrDefault() : null;
@@ -60,27 +62,55 @@ public partial class LocalPlayer
         _turnAction   = _playerInput.actions.FindAction("Play/Turn", throwIfNotFound: false);
         _driveAction  = _playerInput.actions.FindAction("Play/Drive", throwIfNotFound: false);
         _thrustAction = _playerInput.actions.FindAction("Play/Thrust", throwIfNotFound: false);
-        ControlPrefs.Changed += OnKbmSchemeChanged;
     }
 
-    private void UnbindKbmInput() => ControlPrefs.Changed -= OnKbmSchemeChanged;
+    private void UnbindKbmInput() { }
 
-    // Settings → Keyboard Controls changed: switch the joined keyboard player live.
-    private void OnKbmSchemeChanged(KbmScheme scheme)
+    // Raw key steering vector (screen direction), read from this player's own keyboard so it
+    // also works before the Play map is active (tutorial gates).
+    private Vector2 ReadKbmKeys()
+    {
+        var kb = PairedKeyboard;
+        if (kb == null) return Vector2.zero;
+        float x = 0f, y = 0f;
+        if (kb.aKey.isPressed || kb.leftArrowKey.isPressed)  x -= 1f;
+        if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) x += 1f;
+        if (kb.wKey.isPressed || kb.upArrowKey.isPressed)    y += 1f;
+        if (kb.sKey.isPressed || kb.downArrowKey.isPressed)  y -= 1f;
+        return new Vector2(x, y);
+    }
+
+    // Last-device-wins: keys take steering back at once; the mouse takes it after a small amount
+    // of travel so a nudged desk doesn't steal it. Per frame (Update), since mouse delta is per frame.
+    private void TickKbmSteeringSource()
     {
         if (!IsKbmPlayer) return;
-        var kb = PairedKeyboard;
+        if (_kbmSteerPlane != plane)
+        {
+            _kbmSteerPlane = plane;
+            _kbmMouseSteering = false;
+            _mouseEngageAccum = 0f;
+            _mouseArrived = false;
+            _mouseStarSnapped = false;
+        }
+
+        if (ReadKbmKeys().sqrMagnitude > 0f)
+        {
+            _kbmMouseSteering = false;
+            _mouseEngageAccum = 0f;
+            return;
+        }
+        if (_kbmMouseSteering) return;
+
         var mouse = PairedMouse;
-        if (scheme == KbmScheme.Mouse && mouse == null) return; // Mouse scheme needs a mouse
-
-        string name = ControlPrefs.NameOf(scheme);
-        if (_playerInput.currentControlScheme == name) return;
-
-        if (_kbmThrustHeld) { _kbmThrustHeld = false; plane?.TurnOffBoost(); }
-        if (mouse != null) _playerInput.SwitchCurrentControlScheme(name, kb, mouse);
-        else _playerInput.SwitchCurrentControlScheme(name, kb);
-        _kbHeadingPlane = null; // re-seed the keyboard heading from the current nose
-        if (scheme != KbmScheme.Keyboard) plane?.ClearHeadingOverride();
+        if (mouse == null) return;
+        _mouseEngageAccum += mouse.delta.ReadValue().magnitude;
+        if (_mouseEngageAccum >= mouseEngagePixels)
+        {
+            _kbmMouseSteering = true;
+            _mouseArrived = false;
+            _mouseStarSnapped = false;
+        }
     }
 
     // ---- Tutorial getters ------------------------------------------------------------------
@@ -106,24 +136,14 @@ public partial class LocalPlayer
     }
 
     // Steering *intent* for the keyboard player (tutorial gates / live highlight), not the
-    // raw travel direction: keyboard = turn or thrust keys held, mouse = cursor away from the ship.
+    // raw travel direction: WASD/arrow screen direction if held, else the cursor's steering.
     private Vector2 GetKbmMoveIntent()
     {
-        if (ActiveKbmScheme == KbmScheme.Mouse)
-        {
-            if (plane != null) return _virtualStick;
-            var mouse = PairedMouse;
-            return mouse != null ? Vector2.ClampMagnitude(mouse.delta.ReadValue() * 0.1f, 1f) : Vector2.zero;
-        }
-
-        var kb = PairedKeyboard;
-        if (kb == null) return Vector2.zero;
-        float x = 0f, y = 0f;
-        if (kb.aKey.isPressed || kb.leftArrowKey.isPressed)  x -= 1f;
-        if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) x += 1f;
-        if (kb.wKey.isPressed || kb.upArrowKey.isPressed)     y += 1f; // W/S are the only (non-boost) thrust
-        if (kb.sKey.isPressed || kb.downArrowKey.isPressed)   y -= 1f;
-        return Vector2.ClampMagnitude(new Vector2(x, y), 1f);
+        Vector2 keys = ReadKbmKeys();
+        if (keys.sqrMagnitude > 0f) return Vector2.ClampMagnitude(keys, 1f);
+        if (plane != null) return _kbmMouseSteering ? _virtualStick : Vector2.zero;
+        var mouse = PairedMouse;
+        return mouse != null ? Vector2.ClampMagnitude(mouse.delta.ReadValue() * 0.1f, 1f) : Vector2.zero;
     }
 
     public float GetThrustInput()
@@ -140,13 +160,11 @@ public partial class LocalPlayer
 
         if (IsKbmPlayer)
         {
-            if (ActiveKbmScheme == KbmScheme.Mouse)
-            {
-                var mouse = PairedMouse;
-                return mouse != null && mouse.leftButton.isPressed ? 1f : 0f;
-            }
+            var mouse = PairedMouse;
             var kb = PairedKeyboard;
-            return kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) ? 1f : 0f;
+            bool held = (mouse != null && mouse.leftButton.isPressed)
+                        || (kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed));
+            return held ? 1f : 0f;
         }
         return 0f;
     }
@@ -162,12 +180,10 @@ public partial class LocalPlayer
     {
         if (plane == null) return;
 
-        float dt = Time.fixedDeltaTime;
-
         if (IsKbmPlayer)
         {
-            if (ActiveKbmScheme == KbmScheme.Mouse) SteerTowardCursor();
-            else SteerKeyboardRotational(dt);
+            if (_kbmMouseSteering) SteerTowardCursor();
+            else SteerKeyboardDirect();
         }
         else
         {
@@ -180,59 +196,29 @@ public partial class LocalPlayer
         if (!_inputLocked && !ModalMenu.IsOpen) plane.Move(_virtualStick * friction);
     }
 
-    // Keyboard scheme: rotational steering, asteroids-style.
-    //   A/D (Left/Right) only rotate the nose. No thrust: the ship keeps drifting the way it was
-    //     going (coast brake as usual) and the nose stays where it was left.
-    //   W/Up drifts forward along the nose at normal (non-boost) speed.
-    //   S/Down turns the ship around (nose flips 180° on the press, at the vehicle's capped turn
-    //     rate) and drifts that way while held.
-    //   Shift boosts along the nose (see Update), with or without W/S.
-    // The nose is driven by Vehicle.SetHeadingOverride for as long as the keyboard scheme owns the
-    // plane, so it doesn't swing back to face velocity after a turn or a bounce.
-    //
-    // While driving or boosting the input is the heading, never zero: with zero input,
-    // Vehicle.UpdateMovementAndFuel boosts along _lastNonZeroInput, which goes stale after drifts
-    // and bounces.
-    private void SteerKeyboardRotational(float dt)
+    // Key steering: direct, like the gamepad stick. WASD / arrows pick a screen
+    // direction (8-way; diagonals normalised so they aren't faster). Shift boosts (see Update);
+    // with no keys held, Vehicle boosts along the last direction steered. The nose faces velocity
+    // exactly as it does for a gamepad.
+    private void SteerKeyboardDirect()
     {
-        bool usable = !_inputLocked && !ModalMenu.IsOpen;
-        _kbTurnAxis = (_turnAction != null && _turnAction.enabled) ? Mathf.Clamp(_turnAction.ReadValue<float>(), -1f, 1f) : 0f;
-        float drive = (_driveAction != null && _driveAction.enabled) ? _driveAction.ReadValue<float>() : 0f;
-        bool forward = usable && drive > 0.01f;
-        bool reverse = usable && drive < -0.01f;
-        bool boostHeld = usable && _thrustAction != null && _thrustAction.enabled && _thrustAction.IsPressed();
-
-        // New plane (spawn/respawn) or scheme switch: start from where the nose points now.
-        if (_kbHeadingPlane != plane)
-        {
-            _kbHeadingPlane = plane;
-            Vector2 up = plane.transform.up;
-            _kbHeadingDeg = Mathf.Atan2(up.y, up.x) * Mathf.Rad2Deg;
-        }
-
-        // S: turn around once per press, then drift along the new heading while held.
-        if (reverse && !_kbReverseHeld)
-            _kbHeadingDeg = Mathf.Repeat(_kbHeadingDeg + 180f, 360f);
-        _kbReverseHeld = reverse;
-
-        if (usable && Mathf.Abs(_kbTurnAxis) > 0.01f)
-            _kbHeadingDeg = Mathf.Repeat(_kbHeadingDeg - _kbTurnAxis * keyboardTurnRateDeg * dt, 360f); // D = clockwise
-
-        float rad = _kbHeadingDeg * Mathf.Deg2Rad;
-        Vector2 heading = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
-        plane.SetHeadingOverride(heading);
-
-        _virtualStick = (forward || reverse || boostHeld) ? heading : Vector2.zero;
+        float x = (_turnAction != null && _turnAction.enabled) ? Mathf.Clamp(_turnAction.ReadValue<float>(), -1f, 1f) : 0f;
+        float y = (_driveAction != null && _driveAction.enabled) ? Mathf.Clamp(_driveAction.ReadValue<float>(), -1f, 1f) : 0f;
+        Vector2 v = new Vector2(x, y);
+        _virtualStick = v.sqrMagnitude > 0.0001f ? v.normalized : Vector2.zero;
     }
 
     // Mouse scheme: fly toward the cursor as drawn on screen (Camera.main, orthographic in
     // GeneratedTrack — also correct during CameraZoomDirector spotlights).
     //
-    // Arriving: the input goes to zero inside an arrive radius that grows with speed, so a fast
-    // (boosting) ship lets go before it reaches the cursor instead of overshooting it. It then
-    // stays "arrived" until the cursor is more than mouseRearmMultiplier × that radius away. That
-    // hysteresis stops the 180° flip-flop a fast ship used to do around a parked cursor (overshoot,
-    // cursor now behind, reverse, overshoot again...).
+    // Star snap: with the cursor on (or near) a live Star, steer at the Star itself and never
+    // "arrive", so pointing at a swimming Star chases it into contact instead of parking short
+    // while its shy drift opens the gap. Hysteresis keeps the snap from flickering at the edge.
+    //
+    // Arriving (no Star): the input goes to zero inside an arrive radius that grows with speed, so
+    // a fast (boosting) ship lets go before it reaches the cursor instead of overshooting it. It
+    // then stays "arrived" until the cursor is more than mouseRearmMultiplier × that radius away,
+    // which stops the 180° flip-flop around a parked cursor.
     private void SteerTowardCursor()
     {
         var mouse = PairedMouse;
@@ -242,8 +228,18 @@ public partial class LocalPlayer
         Vector3 screen = mouse.position.ReadValue();
         screen.z = Mathf.Abs(cam.transform.position.z - plane.transform.position.z);
         Vector2 world = cam.ScreenToWorldPoint(screen);
-        Vector2 to = world - (Vector2)plane.transform.position;
+        Vector2 shipPos = plane.transform.position;
 
+        if (TryGetSnapStar(world, out Vector2 starPos))
+        {
+            _mouseArrived = false;
+            Vector2 toStar = starPos - shipPos;
+            float d = toStar.magnitude;
+            _virtualStick = d > 0.0001f ? toStar / d : Vector2.zero;
+            return;
+        }
+
+        Vector2 to = world - shipPos;
         float speed = plane.rb != null ? plane.rb.linearVelocity.magnitude : 0f;
         float arrive = Mathf.Max(mouseArriveRadius, speed * mouseArriveSpeedScale);
         float dist = to.magnitude;
@@ -254,9 +250,27 @@ public partial class LocalPlayer
         _virtualStick = _mouseArrived ? Vector2.zero : to / Mathf.Max(dist, 0.0001f);
     }
 
+    private bool TryGetSnapStar(Vector2 cursorWorld, out Vector2 starPos)
+    {
+        starPos = default;
+        if (mouseStarSnapCells <= 0f) { _mouseStarSnapped = false; return false; }
+
+        if (_starPool == null) _starPool = FindAnyObjectByType<StarPool>();
+        if (_starPool == null) { _mouseStarSnapped = false; return false; }
+
+        var drum = GameFlowManager.Instance != null ? GameFlowManager.Instance.activeDrumTrack : null;
+        float cell = drum != null ? Mathf.Max(0.01f, drum.GetCellWorldSize()) : 1f;
+        float radius = mouseStarSnapCells * cell * (_mouseStarSnapped ? Mathf.Max(1f, mouseStarReleaseMultiplier) : 1f);
+
+        _mouseStarSnapped = _starPool.TryGetNearestStar(cursorWorld, radius, out starPos);
+        return _mouseStarSnapped;
+    }
+
     private void Update()
     {
         if (plane == null) return;
+
+        TickKbmSteeringSource();
 
         // Keyboard/mouse boost (Shift or left click). Polled with IsPressed so the Thrust action's
         // gamepad-oriented Hold interaction doesn't delay or swallow key presses. The action only
@@ -265,7 +279,7 @@ public partial class LocalPlayer
         {
             bool held = _thrustAction.enabled && _thrustAction.IsPressed()
                         && !_inputLocked && !ModalMenu.ShouldSuppressInput;
-            // Mouse: left click. Keyboard: Shift. Both boost immediately.
+            // Left click or Shift; both boost immediately.
             bool boost = held;
 
             if (boost && !_kbmThrustHeld) plane.TurnOnBoost(1f);

@@ -29,14 +29,14 @@ using UnityEngine.SceneManagement;
 ///      virtual devices and have the wrong button layout for the game's action maps.
 ///   2. Global 500ms join cooldown: after any device joins, all other devices are blocked for
 ///      GraceSeconds, catching delayed mirrors from the Steam Deck built-in.
-///   3. buttonSouth, buttonEast, and startButton are accepted as join triggers.
-///      - With Steam: physical-A maps to buttonSouth (Xbox remapping) → joins on south.
-///      - Without Steam (editor / raw HID): physical-A maps to buttonEast → joins on east.
-///      Both paths land the player in the same flow; confirm (Choose) is south-only everywhere.
+///   3. Any button joins ("Press any button to join"; JoinButtonPressedThisFrame): face,
+///      shoulder, trigger, d-pad, Start and stick clicks. Not Select (Options), not stick
+///      directions (drift), and not Back while nobody has joined (see 4). Keyboard: any key
+///      except Esc / F1 / O, or any mouse button.
 ///   4. buttonEast is overloaded once the player is joined (see LocalPlayer.LeaveFlow.cs — it's
 ///      also "back"). To avoid a tap-join instantly consuming the same press a hold-back needs,
 ///      East's join is deferred to release (tap = join, sustained hold = back out to the
-///      carousel/Main scene). See UpdateHoldBackToCarousel(). South/Start joins stay instant.
+///      carousel/Main scene). See UpdateHoldBackToCarousel(). Every other button joins instantly.
 ///
 ///   5. A gamepad whose player backed out while others stayed in must HOLD confirm
 ///      (RejoinHoldSeconds) to rejoin; see UpdateRejoinHold(). A tap used to rejoin it
@@ -175,17 +175,17 @@ public class TrackSelectionJoinController : MonoBehaviour
         UpdateRejoinHold(pim, assignedIds);
         TryJoinKeyboardMouse(pim, assignedIds);
 
-        // Confirm and start are instant join triggers. Back is handled by
-        // UpdateHoldBackToCarousel above: a quick tap joins (same as before), a sustained hold
-        // backs out to the carousel instead — see that method for why Back can't also be
-        // instant here. Gamepads that just backed out are handled by UpdateRejoinHold.
+        // Any button joins ("Press any button to join"), except Select (opens Options) and, while
+        // nobody has joined yet, Back: UpdateHoldBackToCarousel above turns a Back tap into a join
+        // and a sustained hold into "back to the main menu" — see that method for why Back can't
+        // also be instant here. Gamepads that just backed out are handled by UpdateRejoinHold.
+        bool backJoins = assignedIds.Count > 0;
         var candidates = InputSystem.devices
             .OfType<Gamepad>()
             .Where(gp => !assignedIds.Contains(gp.deviceId) &&
                          !_excludedIds.Contains(gp.deviceId) &&
                          !_leftDeviceIds.Contains(gp.deviceId) &&
-                         (PadSemantics.ConfirmButton(gp).wasPressedThisFrame ||
-                          gp.startButton.wasPressedThisFrame))
+                         JoinButtonPressedThisFrame(gp, backJoins) != null)
             .OrderBy(g => g.deviceId)
             .ToList();
 
@@ -200,11 +200,8 @@ public class TrackSelectionJoinController : MonoBehaviour
         var usedButtons = new HashSet<string>();
         foreach (var gp in candidates)
         {
-            string btn = null;
-            if      (PadSemantics.ConfirmButton(gp).wasPressedThisFrame && usedButtons.Add("south")) btn = "south";
-            else if (gp.startButton.wasPressedThisFrame && usedButtons.Add("start")) btn = "start";
-
-            if (btn == null) continue;
+            string btn = JoinButtonPressedThisFrame(gp, backJoins)?.name;
+            if (btn == null || !usedButtons.Add(btn)) continue;
 
             if (now - _lastJoinTime < GraceSeconds)
             {
@@ -357,8 +354,8 @@ public class TrackSelectionJoinController : MonoBehaviour
     }
 
     // ---- Keyboard & mouse player ----
-    // One player pairs BOTH Keyboard.current and Mouse.current; the control scheme ("Keyboard" or
-    // "Mouse", Settings → Keyboard Controls) is only a binding mask. Joins on Enter / Space / left
+    // One player pairs BOTH Keyboard.current and Mouse.current under the "Keyboard" scheme (keys and
+    // mouse are one hybrid style, last device used steers). Joins on Enter / Space / left
     // click, under the same grace cooldown as gamepads. A keyboard player who backed out while
     // others stayed in must hold the join input to rejoin (UpdateRejoinHold), like a gamepad.
     private void TryJoinKeyboardMouse(PlayerInputManager pim, HashSet<int> assignedIds)
@@ -367,7 +364,7 @@ public class TrackSelectionJoinController : MonoBehaviour
         if (kb == null || assignedIds.Contains(kb.deviceId) || _leftDeviceIds.Contains(kb.deviceId)) return;
         if (Mouse.current != null && assignedIds.Contains(Mouse.current.deviceId)) return;
         if (ModalMenu.IsOpen || ModalMenu.ShouldSuppressInput) return;
-        if (!KeyboardMouseJoinPressedThisFrame()) return;
+        if (!KeyboardMouseAnyJoinPressedThisFrame()) return;
         if (Time.unscaledTime - _lastJoinTime < GraceSeconds) return;
 
         JoinKeyboardMouse(pim, assignedIds);
@@ -381,13 +378,49 @@ public class TrackSelectionJoinController : MonoBehaviour
             ? new InputDevice[] { kb, Mouse.current }
             : new InputDevice[] { kb };
 
-        // The Mouse scheme requires a mouse; without one, fall back to the Keyboard scheme.
-        string scheme = Mouse.current != null ? ControlPrefs.SchemeName : ControlPrefs.KeyboardSchemeName;
+        // One hybrid keyboard & mouse scheme (mouse optional); see LocalPlayer.Input.
+        string scheme = ControlPrefs.KeyboardSchemeName;
         if (GameFlowManager.VerboseLogging)
             Debug.Log($"[JoinController] Joining keyboard/mouse player | scheme={scheme}");
         pim.JoinPlayer(controlScheme: scheme, pairWithDevices: devices);
         _lastJoinTime = Time.unscaledTime;
         foreach (var d in devices) assignedIds.Add(d.deviceId);
+    }
+
+    // The first button pressed this frame that may join: any face/shoulder/trigger/d-pad/stick-click
+    // button, but not Select (Options), not stick directions (drift would join), and not Back
+    // unless backJoins (see UpdateHoldBackToCarousel).
+    private static UnityEngine.InputSystem.Controls.ButtonControl JoinButtonPressedThisFrame(Gamepad gp, bool backJoins)
+    {
+        var back = PadSemantics.BackButton(gp);
+        foreach (var c in gp.allControls)
+        {
+            if (!(c is UnityEngine.InputSystem.Controls.ButtonControl b) || !b.wasPressedThisFrame) continue;
+            if (b == gp.selectButton) continue;
+            if (!backJoins && b == back) continue;
+            if (b.parent is UnityEngine.InputSystem.Controls.StickControl) continue;
+            return b;
+        }
+        return null;
+    }
+
+    // Fresh keyboard/mouse join: any key except the ones that already mean something on this
+    // screen (Esc = back / quit prompt, F1 and O = Options), or any mouse button.
+    private static bool KeyboardMouseAnyJoinPressedThisFrame()
+    {
+        var kb = Keyboard.current;
+        if (kb != null)
+        {
+            foreach (var k in kb.allKeys)
+            {
+                if (k == null || !k.wasPressedThisFrame) continue;
+                if (k.keyCode == Key.Escape || k.keyCode == Key.F1 || k.keyCode == Key.O) continue;
+                return true;
+            }
+        }
+        var mouse = Mouse.current;
+        return mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame
+                                 || mouse.middleButton.wasPressedThisFrame);
     }
 
     private static bool KeyboardMouseJoinPressedThisFrame()

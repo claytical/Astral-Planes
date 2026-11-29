@@ -432,36 +432,51 @@ public sealed class DrumTrackGridMapper
         var spawnGrid = _spawnGrid();
         if (spawnGrid == null) return;
 
-        // Grid dimensions are fixed to the reference resolution so that dust tile world-size
-        // stays uniform across all devices.  What changes per-device is only the camera's
-        // orthographic size / world-space extents — not the number of grid cells.
-        //
-        // Previously cols/rows were derived from actual screen pixels, which caused dust to
-        // appear spaced out on high-res laptops (more cells → larger tile world size) and
-        // packed on the Steam Deck (fewer cells → smaller tile world size).
+        // Rows are fixed to the reference resolution so dust tile world-size stays uniform
+        // across devices (deriving rows/cols from raw pixels spaced dust out on hi-res laptops
+        // and packed it on the Steam Deck). Columns scale with the aspect ratio so cells stay
+        // square: at the reference aspect this is exactly referenceColumns; ultrawide adds
+        // real playfield columns instead of stretching 40 cells (which left horizontal gaps
+        // between dust, since dust is drawn at min(tileX, tileY)), and 16:10 drops a few.
+        // Grid↔world spacing is area.width / (cols - 1), so scale (cols - 1) to keep tileX
+        // identical to the reference.
         if (config.referenceWidthPx <= 0 || config.referenceColumns <= 0)
         {
             Debug.LogWarning("[GridAutoSize] config.referenceWidthPx or config.referenceColumns not set; skipping auto-size.");
             return;
         }
 
-        float cellPx  = config.referenceWidthPx / (float)config.referenceColumns; // e.g. 1920/36 ≈ 53.33
+        const float refHeightPx = 1080f;
+        float cellPx  = config.referenceWidthPx / (float)config.referenceColumns; // e.g. 1920/40 = 48
         int   refCols = config.referenceColumns;
-        // Derive reference row count from the reference height (1080) minus the reference UI padding
+        // Derive reference row count from the reference height minus the reference UI padding
         // reserved at both the bottom (NoteVisualizer) and top (GameStats) of the screen.
-        int   refUsableH = 1080 - Mathf.Max(0, config.uiBottomPaddingPx) - Mathf.Max(0, config.uiTopPaddingPx);
+        int   refUsableH = Mathf.RoundToInt(refHeightPx) - Mathf.Max(0, config.uiBottomPaddingPx) - Mathf.Max(0, config.uiTopPaddingPx);
         int   refRows    = Mathf.Max(1, Mathf.RoundToInt(refUsableH / cellPx));
 
-        int sh = Mathf.Max(1, Screen.height);
+        // Lock the session's aspect first so the column count and every later cam.aspect read
+        // agree for the whole session. min/maxColumns bound the aspect rather than the column
+        // count: a window narrower than minColumns is letterboxed (the whole view scales down,
+        // cells stay square) instead of getting fewer columns or stretched cells.
+        float refAspect = config.referenceWidthPx / refHeightPx;
+        bool scale = config.scaleColumnsWithAspect && refAspect > 0f && refCols > 1;
+        float AspectForCols(int c) => refAspect * (c - 1) / (float)(refCols - 1);
+        int minCols = Mathf.Max(2, config.minColumns);
+        int maxCols = Mathf.Max(minCols, config.maxColumns);
+        float aspect = scale
+            ? SessionAspectLock.LockToCurrentScreen(Camera.main, AspectForCols(minCols), AspectForCols(maxCols))
+            : SessionAspectLock.LockToCurrentScreen(Camera.main);
+        int cols = refCols;
+        if (scale)
+            cols = Mathf.Clamp(1 + Mathf.RoundToInt((refCols - 1) * (aspect / refAspect)), minCols, maxCols);
 
-        // Apply fixed reference grid — same on every device.
-        spawnGrid.ResizeGrid(refCols, refRows);
+        spawnGrid.ResizeGrid(cols, refRows);
         _hasLockedPlayArea = false;
 
         // Any cached world mapping based on old grid dims must be invalidated.
         InvalidateGridWorldCache();
 
-        if (GameFlowManager.VerboseLogging) Debug.Log($"[GridAutoSize] screen={Screen.width}x{sh} cellPx={cellPx:F2} -> grid={refCols}x{refRows} (reference-locked)");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[GridAutoSize] screen={Screen.width}x{Screen.height} aspect={aspect:F3} cellPx={cellPx:F2} -> grid={cols}x{refRows} (aspect-scaled, ref {refCols} cols)");
     }
 
     // Non-allocating overlap query for ValidateSpawnGrid (runs every ~10s over every note cell).

@@ -5,22 +5,21 @@
       "id": "01_welcome",
       "gateName": "None",
       "lines": [
-        "Hello, Sonic Wanderer{s}!",
-        "Take your vessel for a spin..."
+        "Hello, Sonic Wanderer{s}!"
       ]
     },
     {
       "id": "02_drift",
       "gateName": "None",
       "lines": [
-        "Steer with the stick."
+        "Let's get moving."
       ]
     },
     {
       "id": "03_charge",
       "gateName": "None",
       "lines": [
-        "Squeeze the trigger to go faster."
+        "Now pick up some speed."
       ]
     },
     {
@@ -48,7 +47,7 @@
   "outOfEnergy": {
     "lines": [
       "You ran out of energy! Your tank refills here, but it won't in the field.",
-      "Let go of the trigger and drift to conserve energy."
+      "Ease off the charge and drift to conserve energy."
     ]
   },
   "stuckOnHardDust": {

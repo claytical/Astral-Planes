@@ -2,8 +2,9 @@ using System.Linq;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Gamepad Select / keyboard P (Play/Pause) opens the Options menu in its in-run, soft-pause form
-/// (<see cref="OptionsMenu"/>).
+/// Gamepad Select (Play/Pause) opens the Options menu in its in-run, soft-pause form
+/// (<see cref="OptionsMenu"/>). Keyboard players pause with an Escape tap instead
+/// (GlobalEscapeQuitListener), so Play/Pause has no keyboard binding.
 /// Each player subscribes through their own PlayerInput, so the press always comes from a device
 /// that player owns (the Steam Deck's duplicate raw-HID gamepad never joins a player).
 /// </summary>

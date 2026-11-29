@@ -109,8 +109,30 @@ public partial class NoteVisualizer
         float fullVisualLoopDuration = Mathf.Max(0.0001f, _drum.GetLoopLengthInSeconds());
         float globalElapsed = (float)(AudioSettings.dspTime - leaderStartDsp);
         float globalNormalized = (globalElapsed % fullVisualLoopDuration) / fullVisualLoopDuration;
-        float xPos = Mathf.Lerp(0f, GetScreenWidth(), Mathf.Clamp01(globalNormalized));
+        GetTimelineSpanForPlayhead(out float xLeft, out float xRight);
+        float xPos = Mathf.Lerp(xLeft, xRight, Mathf.Clamp01(globalNormalized));
         playheadLine.anchoredPosition = new Vector2(xPos, playheadLine.anchoredPosition.y);
+    }
+
+    private static readonly Vector3[] s_timelineCorners = new Vector3[4];
+
+    // The timeline's (NoteRows) left/right edges in the playhead's anchoredPosition space, so the
+    // playhead sweeps exactly the span the markers are laid out across (side padding included).
+    // The playhead is anchored to its parent's bottom-left, so anchored x = local x − parent xMin.
+    private void GetTimelineSpanForPlayhead(out float xLeft, out float xRight)
+    {
+        var parent = playheadLine.parent as RectTransform;
+        if (parent == null)
+        {
+            xLeft = 0f;
+            xRight = GetScreenWidth();
+            return;
+        }
+        if (_selfRect == null) _selfRect = (RectTransform)transform;
+        _selfRect.GetWorldCorners(s_timelineCorners); // [0]=BL [3]=BR
+        float xMin = parent.rect.xMin;
+        xLeft  = parent.InverseTransformPoint(s_timelineCorners[0]).x - xMin;
+        xRight = parent.InverseTransformPoint(s_timelineCorners[3]).x - xMin;
     }
 
     private void ComputeCurrentStepState(double leaderStartDsp,

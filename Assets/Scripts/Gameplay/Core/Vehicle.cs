@@ -328,7 +328,7 @@ public partial class Vehicle : MonoBehaviour
             float authority = GetEffectiveAuthority();
             Vector2 effectiveDir = (authority >= 1f || rb.linearVelocity.sqrMagnitude < 0.01f)
                 ? steerDir
-                : Vector2.Lerp(rb.linearVelocity.normalized, steerDir, authority).normalized;
+                : BlendSteerDirection(rb.linearVelocity.normalized, steerDir, authority);
 
             Vector2 desiredVel = effectiveDir * arcadeMaxSpeed;
             float   accelUsed  = boosting ? profile.arcadeBoostAccel : profile.arcadeAccel;
@@ -380,38 +380,12 @@ public partial class Vehicle : MonoBehaviour
     // always at a capped turn rate via MoveRotation, so it interpolates.
     private bool _headingFrozenForContact;
 
-    // Rotational (keyboard) steering owns the nose outright: while set, the nose turns toward this
-    // direction (turn-rate capped) instead of facing velocity/input, so A/D can rotate the ship
-    // without thrust and the nose stays put through drifts and bounces.
-    private bool _headingOverrideActive;
-    private Vector2 _headingOverrideDir;
-
-    /// <summary>Drive the nose toward <paramref name="dir"/> every tick until cleared (keyboard rotational steering).</summary>
-    public void SetHeadingOverride(Vector2 dir)
-    {
-        if (dir.sqrMagnitude < 0.0001f) return;
-        _headingOverrideActive = true;
-        _headingOverrideDir = dir.normalized;
-    }
-
-    public void ClearHeadingOverride() => _headingOverrideActive = false;
-
     private void UpdateHeading(float dt)
     {
         if (rb == null) return;
         if (_movementLocked || rb.bodyType != RigidbodyType2D.Dynamic)
         {
             ReleaseContactHeadingFreeze();
-            return;
-        }
-
-        if (_headingOverrideActive)
-        {
-            ReleaseContactHeadingFreeze();
-            float tgt  = Mathf.Atan2(_headingOverrideDir.y, _headingOverrideDir.x) * Mathf.Rad2Deg - 90f;
-            float rate = vehicleConfig != null ? vehicleConfig.headingTurnRateDegPerSec : 720f;
-            rb.angularVelocity = 0f;
-            rb.MoveRotation(rate > 0f ? Mathf.MoveTowardsAngle(rb.rotation, tgt, rate * dt) : tgt);
             return;
         }
 
@@ -476,6 +450,19 @@ public partial class Vehicle : MonoBehaviour
         {
             drumTrack = drums;
         }
+
+    // Turns the velocity heading toward the steer direction by authority × the angle between them.
+    // (A straight Lerp of unit vectors collapses when they're opposed: below 0.5 authority it kept
+    // pointing along the OLD velocity, so a hard reversal boosted the wrong way and the ship never
+    // turned around.) Small angles behave the same as the Lerp did.
+    private static Vector2 BlendSteerDirection(Vector2 velDir, Vector2 steerDir, float authority)
+    {
+        float ang = Vector2.SignedAngle(velDir, steerDir);
+        if (Mathf.Abs(ang) > 179.9f) ang = 180f; // exactly opposite: pick a side and keep turning
+        float rad = ang * Mathf.Clamp01(authority) * Mathf.Deg2Rad;
+        float c = Mathf.Cos(rad), s = Mathf.Sin(rad);
+        return new Vector2(velDir.x * c - velDir.y * s, velDir.x * s + velDir.y * c);
+    }
 
     private float GetEffectiveAuthority()
     {

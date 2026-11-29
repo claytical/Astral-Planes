@@ -4,8 +4,9 @@ using UnityEngine;
 
 /// <summary>
 /// Pre-motif control sandbox (GeneratedTrack, every new session). Players are in their vehicles
-/// on an empty field; the Control Scheme panel fades each command in centred, holds until the
-/// input is detected, fades it out, and after a short gap fades in the next:
+/// on an empty field. For each command a device-neutral narration line plays and fades out, then
+/// the Control Scheme panel fades the command in centred (never alongside narration), holds until
+/// the input is detected, fades it out, and after a short gap the next one follows:
 ///   Drift  -> fly around.
 ///   Charge -> boost; role-coloured dust patches grow in (soft -> hard) and players carve each.
 /// Narration runs in the same lower-third panel as the narrated tutorial
@@ -165,13 +166,22 @@ public class ControlSandboxDirector : MonoBehaviour
         _lessonDone = true;
     }
 
-    // Fades a command in centred and holds it while the player practises (practice counts from
-    // the moment it appears). Once the input is detected: confirm ding, fade out, short gap.
+    // Narration and the control diagram take turns, never on screen together: the stage's
+    // (device-neutral) lines play and fade out, then the diagram fades in alone, centred, and
+    // holds while the player practises (practice counts from the moment it appears). Once the
+    // input is detected: confirm ding, fade out, short gap. Interruptions raised meanwhile
+    // (e.g. out of energy during Charge) stay queued and play in the next narration.
     IEnumerator PresentCommand(TutorialStage st, int panelStep, System.Func<bool> practiced)
     {
+        if (st?.lines != null && st.lines.Length > 0)
+        {
+            yield return PlayLines(st.lines);
+            if (_view != null) yield return _view.Hide();
+        }
+
         if (_panel) _panel.PresentSandboxStep(panelStep);
-        yield return ShowStageLine(st, 0);
-        yield return NarrateUntil(st, 1, practiced);
+        while (practiced != null && !practiced())
+            yield return null;
 
         if (_panel)
         {
@@ -205,12 +215,6 @@ public class ControlSandboxDirector : MonoBehaviour
     {
         _currentLine = text;
         if (_view != null) yield return _view.Show(TutorialPromptView.ExpandTokens(text), eventDriven);
-    }
-
-    IEnumerator ShowStageLine(TutorialStage st, int index)
-    {
-        if (st?.lines == null || index < 0 || index >= st.lines.Length) yield break;
-        yield return ShowLine(st.lines[index]);
     }
 
     IEnumerator PlayLines(string[] lines)

@@ -10,6 +10,8 @@ public partial class NoteVisualizer : MonoBehaviour
 
     [Header("Playhead")]
     public RectTransform playheadLine;
+    [Tooltip("Canvas units of empty space left and right of the note timeline, so edge step markers aren't clipped by the screen edge. The playhead sweeps the same inset span.")]
+    [SerializeField] private float timelineSidePadding = 60f;
     public ParticleSystem playheadParticles;
     private float _playheadEnergy01 = 0f;                        // what we actually render
     private float _playheadEnergyTarget01 = 0f;                  // what game logic asks for
@@ -101,6 +103,20 @@ public partial class NoteVisualizer : MonoBehaviour
             isInitialized = true;
             _uiParent = transform.parent;
             _worldSpaceCanvas = _uiParent.GetComponentInParent<Canvas>();
+
+            // Stretch the timeline itself to the canvas width. The scene authors it at a fixed
+            // 1920 wide, but the canvas is only 1920 at 16:9: at 16:10 it overhung the screen
+            // (step 0 / the last step drawn off-edge) and at 21:9 fell short, while the playhead
+            // spanned the canvas — so markers and playhead drifted apart.
+            // Inset by timelineSidePadding so the outermost step markers (centred only half a
+            // step from the edge — 30 units at 2 bins, less as the loop grows) aren't clipped.
+            // The playhead sweeps this same inset span (MovePlayheadLine).
+            var self = (RectTransform)transform;
+            float pad = Mathf.Max(0f, timelineSidePadding);
+            self.anchorMin = new Vector2(0f, self.anchorMin.y);
+            self.anchorMax = new Vector2(1f, self.anchorMax.y);
+            self.offsetMin = new Vector2(pad, self.offsetMin.y);
+            self.offsetMax = new Vector2(-pad, self.offsetMax.y);
 
             // Ensure rows stretch horizontally so our mapping stays sane across resolutions
             foreach (var row in trackRows)

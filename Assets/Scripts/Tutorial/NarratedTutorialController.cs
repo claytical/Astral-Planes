@@ -240,6 +240,7 @@ public class NarratedTutorialController : MonoBehaviour
         TutorialEvents.NoteDiscarded       += OnDiscarded;
         TutorialEvents.CommitPressedWithoutNote += OnCommitWithoutNote;
         TutorialEvents.OutOfEnergyRescued  += OnOutOfEnergyRescued;
+        TutorialEvents.RecordFilled        += OnRecordFilled;
         TutorialEvents.RecordAccessible    += OnRecordAccessible;
         TutorialEvents.RecordCollected     += OnRecordCollected;
     }
@@ -260,6 +261,7 @@ public class NarratedTutorialController : MonoBehaviour
         TutorialEvents.NoteDiscarded       -= OnDiscarded;
         TutorialEvents.CommitPressedWithoutNote -= OnCommitWithoutNote;
         TutorialEvents.OutOfEnergyRescued  -= OnOutOfEnergyRescued;
+        TutorialEvents.RecordFilled        -= OnRecordFilled;
         TutorialEvents.RecordAccessible    -= OnRecordAccessible;
         TutorialEvents.RecordCollected     -= OnRecordCollected;
     }
@@ -291,7 +293,9 @@ public class NarratedTutorialController : MonoBehaviour
         _latched.Add(TutorialGate.NotePlaced);
     }
     void OnRing()      => _latched.Add(TutorialGate.RingCompleted);
-    void OnRecordAccessible() => _latched.Add(TutorialGate.RecordAccessible);
+    void OnRecordFilled()     => _latched.Add(TutorialGate.RecordFilled);
+    // The vault opening also means every note was in (covers a missed RecordFilled).
+    void OnRecordAccessible() { _latched.Add(TutorialGate.RecordFilled); _latched.Add(TutorialGate.RecordAccessible); }
     void OnRecordCollected()  => _latched.Add(TutorialGate.RecordCollected);
 
     void OnStarArmed(Transform star)

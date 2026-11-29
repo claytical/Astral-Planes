@@ -70,6 +70,7 @@ public sealed class SceneFlowCoordinator
         _feedbackRoutine = null;
         _gameFlow.RunControlSandbox = false;
         GameFlowManager.SandboxActive = false;
+        _enteringTrackThroughBlack = false;
         if (_screenFadeOverlay != null)
         {
             _screenFadeOverlay.alpha = 0f;
@@ -113,6 +114,39 @@ public sealed class SceneFlowCoordinator
         yield return _gameFlow.StartCoroutine(TransitionToScene("TrackSelection"));
     }
 
+    private bool _enteringTrackThroughBlack;
+
+    /// <summary>
+    /// Ship select → GeneratedTrack (tutorial/sandbox and normal starts alike): cuts to black, loads under the cover (the load blocks for a
+    /// second or two and would otherwise leave the dimmed selection screen frozen on screen), and
+    /// fades back in once the track scene's setup has its core references.
+    /// </summary>
+    public IEnumerator TransitionToGeneratedTrackThroughBlack()
+    {
+        if (_enteringTrackThroughBlack) yield break; // a second all-ready check during the fade
+        _enteringTrackThroughBlack = true;
+
+        // Cut straight to black (no fade-out from the dimmed menu), and let that black frame be
+        // presented before the blocking load freezes whatever is on screen.
+        SnapScreenBlack();
+        yield return new WaitForEndOfFrame();
+        yield return null;
+        yield return TransitionToScene("GeneratedTrack");
+
+        // Stay black through setup's wait for the scene's tracks bundle (same 8 s cap it uses).
+        float start = Time.unscaledTime;
+        while (Time.unscaledTime - start < 8f &&
+               !(SceneManager.GetActiveScene().name == "GeneratedTrack" && HaveAllCoreRefs()))
+            yield return null;
+        // A couple of frames for the first scene frame's spikes (dust/grid init) to settle.
+        yield return null;
+        yield return null;
+
+        _enteringTrackThroughBlack = false;
+        if (_screenFadeOverlay != null && _screenFadeOverlay.gameObject.activeSelf)
+            yield return FadeScreen(toBlack: false, duration: 0.6f);
+    }
+
     public IEnumerator TransitionToScene(string sceneName)
     {
         // Wisp bridge samples live on DontDestroyOnLoad objects so they can span a motif bridge,
@@ -154,6 +188,14 @@ public sealed class SceneFlowCoordinator
         go.SetActive(false);
     }
 
+    /// <summary>Full black immediately (the overlay stays up until a FadeScreen(toBlack: false)).</summary>
+    public void SnapScreenBlack()
+    {
+        EnsureScreenFadeOverlay();
+        _screenFadeOverlay.gameObject.SetActive(true);
+        _screenFadeOverlay.alpha = 1f;
+    }
+
     public IEnumerator FadeScreen(bool toBlack, float duration = 0.6f)
     {
         EnsureScreenFadeOverlay();
@@ -164,7 +206,8 @@ public sealed class SceneFlowCoordinator
         float elapsed = 0f;
         while (elapsed < duration)
         {
-            elapsed += Time.deltaTime;
+            // Unscaled: a paused/slowed timeScale must never strand the screen half-black.
+            elapsed += Time.unscaledDeltaTime;
             _screenFadeOverlay.alpha = Mathf.Lerp(from, to, Mathf.Clamp01(elapsed / duration));
             yield return null;
         }
@@ -468,6 +511,9 @@ public sealed class SceneFlowCoordinator
     /// </summary>
     private Coroutine ShowMotifNameBanner()
     {
+        // Tutorial motif: no name/phase banner. It only shows at the start and fights the
+        // record-zoom animation that plays then.
+        if (IsTutorialMotif()) return null;
         var introGo = FindIntroScreen();
         if (introGo == null) return null;
         if (ApplyCurrentMotifName(introGo) == null) return null;
@@ -651,7 +697,8 @@ public sealed class SceneFlowCoordinator
 
         var ptm = _gameFlow.phaseTransitionManager;
         var motif = ptm != null ? ptm.currentMotif : null;
-        if (motif != null)
+        if (IsTutorialMotif()) text.text = string.Empty; // full intro screen still plays, minus the name
+        else if (motif != null)
         {
             string motifName = !string.IsNullOrEmpty(motif.displayName) ? motif.displayName : motif.motifId;
             string phaseName = ptm.CurrentPhaseName;
@@ -659,6 +706,13 @@ public sealed class SceneFlowCoordinator
             text.text = string.IsNullOrEmpty(phaseName) ? motifName : $"{motifName}\n{phaseName}";
         }
         return text;
+    }
+
+    // Phase 0 is the tutorial motif (same test Vehicle.Energy / NarratedTutorialController use).
+    private bool IsTutorialMotif()
+    {
+        var ptm = _gameFlow != null ? _gameFlow.phaseTransitionManager : null;
+        return ptm != null && ptm.currentMotif != null && ptm.CurrentPhaseIndex == 0;
     }
 
     private void BindSceneVoicesToTimingAuthority()

@@ -93,6 +93,8 @@ public partial class ControlTutorialHighlight
 
         ApplyVisuals(arrowsImage, _arrowsBaseScale, _arrowsW);
         ApplyVisuals(startImage,  _startBaseScale,  _startW);
+
+        TickBindings(lerp);
     }
 
     // ============================================================
@@ -104,6 +106,7 @@ public partial class ControlTutorialHighlight
         _northTarget = _eastTarget = _westTarget = _southTarget = 0f;
         _arrowsTarget = 0f;
         _startTarget  = 0f;
+        ClearBindings(immediate);
 
         if (immediate)
         {
@@ -135,6 +138,7 @@ public partial class ControlTutorialHighlight
             if (hideText)
             {
                 instructionText.text = "";
+                if (descriptionText) descriptionText.text = "";
                 FadeLabelTo(0f, immediate ? 0.0001f : labelFadeOutSeconds);
             }
             // else: leave as-is (caller will set text and fade-in explicitly)
@@ -159,6 +163,8 @@ public partial class ControlTutorialHighlight
             case ButtonId.Arrows:  _arrowsTarget = 1f; if (immediate) _arrowsW = 1f; break;
             case ButtonId.Start:   _startTarget  = 1f; if (immediate) _startW  = 1f; break;
         }
+
+        SetBindingTarget(button, immediate); // generic bindings (KBM diagram, Select)
     }
 
     private void ApplyVisuals(Image img, Vector3 baseScale, float w)

@@ -33,6 +33,40 @@ public class Boundaries : MonoBehaviour
         if (mainCamera == null)
             mainCamera = Camera.main;
 
+        LayoutWalls();
+
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[BOUNDARIES] Boundaries constructed");
+
+        WrapEnabled = wrapEnabled;
+
+        AddWrap(leftBoundary,   BoundaryWrap.WrapAxis.Horizontal, BoundaryWrap.BoundarySide.Left,   rightBoundary);
+        AddWrap(rightBoundary,  BoundaryWrap.WrapAxis.Horizontal, BoundaryWrap.BoundarySide.Right,  leftBoundary); 
+        // AddWrap(topBoundary,    BoundaryWrap.WrapAxis.Vertical,   BoundaryWrap.BoundarySide.Top,    bottomBoundary);
+        // AddWrap(bottomBoundary, BoundaryWrap.WrapAxis.Vertical,   BoundaryWrap.BoundarySide.Bottom, topBoundary);
+        StartCoroutine(AlignBottomToNoteVisualizerWhenReady());
+        StartCoroutine(AlignTopToPlayerStatsGridWhenReady());
+        SessionAspectLock.ViewportChanged += OnViewportChanged;
+    }
+
+    void OnDestroy()
+    {
+        SessionAspectLock.ViewportChanged -= OnViewportChanged;
+        if (Instance == this) Instance = null;
+    }
+
+    // The session aspect lock boxed the camera (window narrower/wider than the grid's
+    // min/max width), so Camera.aspect changed: re-fit the side walls to the new frame and
+    // re-align top/bottom once the camera-space canvas has re-laid-out.
+    private void OnViewportChanged()
+    {
+        if (this == null || !isActiveAndEnabled || mainCamera == null) return;
+        LayoutWalls();
+        StartCoroutine(AlignBottomToNoteVisualizerWhenReady());
+        StartCoroutine(AlignTopToPlayerStatsGridWhenReady());
+    }
+
+    private void LayoutWalls()
+    {
         float screenHalfHeight = mainCamera.orthographicSize;
         float screenHalfWidth  = screenHalfHeight * mainCamera.aspect;
 
@@ -67,17 +101,6 @@ public class Boundaries : MonoBehaviour
             bottomBoundary.size =
                 new Vector2(screenHalfWidth * 2f, bottomBoundary.size.y);
         }
-
-        if (GameFlowManager.VerboseLogging) Debug.Log($"[BOUNDARIES] Boundaries constructed");
-
-        WrapEnabled = wrapEnabled;
-
-        AddWrap(leftBoundary,   BoundaryWrap.WrapAxis.Horizontal, BoundaryWrap.BoundarySide.Left,   rightBoundary);
-        AddWrap(rightBoundary,  BoundaryWrap.WrapAxis.Horizontal, BoundaryWrap.BoundarySide.Right,  leftBoundary); 
-        // AddWrap(topBoundary,    BoundaryWrap.WrapAxis.Vertical,   BoundaryWrap.BoundarySide.Top,    bottomBoundary);
-        // AddWrap(bottomBoundary, BoundaryWrap.WrapAxis.Vertical,   BoundaryWrap.BoundarySide.Bottom, topBoundary);
-        StartCoroutine(AlignBottomToNoteVisualizerWhenReady());
-        StartCoroutine(AlignTopToPlayerStatsGridWhenReady());
     }
 
     private void AddWrap(

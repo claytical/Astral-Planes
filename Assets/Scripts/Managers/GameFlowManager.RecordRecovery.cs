@@ -477,6 +477,7 @@ public partial class GameFlowManager
         }
 
         OnRecordReady?.Invoke();
+        TutorialEvents.RaiseRecordFilled();
         _recordReadyRoutine = StartCoroutine(RecordReadyRoutine(rings, who));
     }
 

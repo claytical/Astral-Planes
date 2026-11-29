@@ -14,6 +14,7 @@ public enum TutorialGate
     RingCompleted,
     RecordAccessible,
     RecordCollected,
+    RecordFilled,       // every note is in: the final ring is about to land and the vault to open
 }
 
 [Serializable]

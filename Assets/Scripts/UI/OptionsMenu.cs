@@ -15,10 +15,10 @@ using UnityEngine.SceneManagement;
 ///    SettingsPanelController bootstrap in Main.unity and outlives scene loads.
 ///  • The Paused menu's Options row during a run.
 ///
-/// During a run, Select / P (the player's own Play/Pause, or Global for a keyboard player) opens
-/// a ModalMenu titled "Paused": Resume, Options, Quit to Main Menu. It is a soft pause: time and
-/// music keep going, and only gameplay input is locked. A keyboard Escape tap opens Paused with
-/// Quit highlighted in a run, and the Quit prompt anywhere else.
+/// During a run, gamepad Select (the player's own Play/Pause) or a keyboard Escape tap (or F1 / O)
+/// opens a ModalMenu titled "Paused": Resume, Options, Quit to Main Menu. It is a soft pause: time
+/// and music keep going, and only gameplay input is locked. Outside a run, an Escape tap opens the
+/// Quit prompt.
 /// </summary>
 public static class OptionsMenu
 {
@@ -81,11 +81,11 @@ public static class OptionsMenu
         Toggle(null);
     }
 
-    /// <summary>Keyboard Escape tap: Paused with Quit highlighted in a run; the Quit prompt elsewhere.</summary>
+    /// <summary>Keyboard Escape tap: Paused (Resume focused) in a run; the Quit prompt elsewhere.</summary>
     public static void OpenFromEscape()
     {
         if (ModalMenu.IsOpen) return;
-        if (IsRunActive()) Toggle(FindKeyboardPlayer(), focusQuit: true);
+        if (IsRunActive()) Toggle(FindKeyboardPlayer());
         else if (!LivingScorePanel.ShouldSuppressConfirm) QuitPrompt.Show();
     }
 
@@ -100,12 +100,18 @@ public static class OptionsMenu
 
     /// <summary>In a run: opens Paused for <paramref name="opener"/>. Outside a run: opens the Options
     /// screen. Closes either one if it is showing.</summary>
-    public static void Toggle(LocalPlayer opener, bool focusQuit = false)
+    public static void Toggle(LocalPlayer opener)
     {
         if (OptionsScreen.IsOpen)
         {
             if (Time.frameCount == _openedFrame) return; // same press seen twice (Steam Deck dual device)
+            // Outside a run, take the same way out as Back: from the title menu's OPTIONS row that
+            // re-shows the menu (Close alone skips onBack and left a black screen). In a run, Select
+            // closes everything and resumes, so the Paused return is skipped.
+            var back = _inRun ? null : _screenBack;
+            _screenBack = null;
             OptionsScreen.Close();
+            back?.Invoke();
             return;
         }
         if (ModalMenu.IsOpen)
@@ -121,7 +127,7 @@ public static class OptionsMenu
 
         SetContext(opener);
         _screenBack = null;
-        bool shown = _inRun ? ShowPaused(focusQuit ? QuitLabel : null) : OpenScreen();
+        bool shown = _inRun ? ShowPaused() : OpenScreen();
         if (!shown) return;
         _openedFrame = Time.frameCount;
 
@@ -210,16 +216,14 @@ public static class OptionsMenu
     {
         var categories = new List<OptionsCategory>
         {
-            new OptionsCategory { name = AudioLabel, rows = AudioRows,
-                footer = () => "Preview Beat adds a drum loop to ring previews on the motif carousel." },
+            new OptionsCategory { name = AudioLabel, rows = AudioRows },
             new OptionsCategory { name = ControlsLabel, rows = ControlRows,
-                footer = () => ReferenceText(_refDevice) + "\n\nGroove Style is where ship select starts; each player can still switch it there." },
+                visualKey = () => _refDevice.ToString(), buildVisual = BuildReferenceDiagram },
         };
         if (!Application.isMobilePlatform)
             categories.Add(new OptionsCategory { name = DisplayLabel, rows = DisplayRows });
         if (DataAvailable)
-            categories.Add(new OptionsCategory { name = DataLabel, rows = DataRows,
-                footer = () => "Publishing shares your flight records with the Living Score.\nResetting progress erases every ring; your settings are kept." });
+            categories.Add(new OptionsCategory { name = DataLabel, rows = DataRows });
 
         _refDevice = DefaultReferenceDevice();
 
@@ -244,17 +248,33 @@ public static class OptionsMenu
     static string Percent(float v) => Mathf.RoundToInt(v * 100f) + "%";
     static string OnOff(bool on) => on ? "On" : "Off";
 
-    static List<OptionsRow> AudioRows() => new List<OptionsRow>
+    static List<OptionsRow> AudioRows()
     {
-        OptionsRow.Value("Master", () => Percent(GameSettings.MasterVolume),
-            d => GameSettings.MasterVolume += d * VolumeStep, fill: () => GameSettings.MasterVolume),
-        OptionsRow.Value("Music", () => Percent(GameSettings.MusicVolume),
-            d => GameSettings.MusicVolume += d * VolumeStep, fill: () => GameSettings.MusicVolume),
-        OptionsRow.Value("Effects", () => Percent(GameSettings.EffectsVolume),
-            d => GameSettings.EffectsVolume += d * VolumeStep, fill: () => GameSettings.EffectsVolume),
-        OptionsRow.Value("Preview Beat", () => OnOff(GameSettings.PreviewBeat),
-            d => GameSettings.PreviewBeat = !GameSettings.PreviewBeat, repeats: false),
-    };
+        var rows = new List<OptionsRow>
+        {
+            OptionsRow.Value("Master", () => Percent(GameSettings.MasterVolume),
+                d => GameSettings.MasterVolume += d * VolumeStep, fill: () => GameSettings.MasterVolume),
+            OptionsRow.Value("Music", () => Percent(GameSettings.MusicVolume),
+                d => GameSettings.MusicVolume += d * VolumeStep, fill: () => GameSettings.MusicVolume),
+            OptionsRow.Value("Effects", () => Percent(GameSettings.EffectsVolume),
+                d => GameSettings.EffectsVolume += d * VolumeStep, fill: () => GameSettings.EffectsVolume),
+        };
+        // Only while browsing the motif carousel: the ring preview is playing, so turning it on or
+        // off is heard straight away and needs no explanation.
+        if (CarouselEngaged)
+            rows.Add(OptionsRow.Value("Preview Beat", () => OnOff(GameSettings.PreviewBeat),
+                d => GameSettings.PreviewBeat = !GameSettings.PreviewBeat, repeats: false));
+        return rows;
+    }
+
+    static bool CarouselEngaged
+    {
+        get
+        {
+            var carousel = Object.FindAnyObjectByType<PhaseLibraryCarousel>();
+            return carousel != null && carousel.Engaged;
+        }
+    }
 
     static List<OptionsRow> DisplayRows() => new List<OptionsRow>
     {
@@ -290,22 +310,13 @@ public static class OptionsMenu
     {
         var rows = new List<OptionsRow>
         {
-            OptionsRow.Value("Groove Style", () => GrooveName(GameSettings.GrooveStyle),
+            // Where ship select starts; each player can still switch it there.
+            OptionsRow.Value("Default Groove Style", () => GrooveName(GameSettings.GrooveStyle),
                 d => GameSettings.GrooveStyle = GameSettings.GrooveStyle == NotePlacementMethod.Manual
                     ? NotePlacementMethod.Auto : NotePlacementMethod.Manual, repeats: false),
         };
 
-        // Only offer the keyboard scheme when a keyboard exists, and never let it pick Mouse
-        // without a mouse (that choice used to save but silently never apply).
-        if (Keyboard.current != null)
-            rows.Add(OptionsRow.Value("Keyboard Scheme", () => ControlPrefs.Scheme == KbmScheme.Mouse ? "Mouse" : "Keyboard",
-                d =>
-                {
-                    if (ControlPrefs.Scheme == KbmScheme.Mouse) ControlPrefs.Scheme = KbmScheme.Keyboard;
-                    else if (Mouse.current != null) ControlPrefs.Scheme = KbmScheme.Mouse;
-                }, repeats: false));
-
-        // Cycles which device the reference text under the rows describes.
+        // Cycles which device the schematic under the rows shows.
         rows.Add(OptionsRow.Value("Control Reference", () => _refDevice.ToString(),
             d => _refDevice = (RefDevice)(((int)_refDevice + d + 3) % 3), repeats: false));
         return rows;
@@ -316,22 +327,37 @@ public static class OptionsMenu
     static RefDevice DefaultReferenceDevice()
     {
         if (_opener != null && _opener.IsKbmPlayer)
-            return ControlPrefs.Scheme == KbmScheme.Mouse ? RefDevice.Mouse : RefDevice.Keyboard;
+            return _opener.ActiveKbmScheme == KbmScheme.Mouse ? RefDevice.Mouse : RefDevice.Keyboard;
         if (Gamepad.all.Count > 0) return RefDevice.Gamepad;
-        return ControlPrefs.Scheme == KbmScheme.Mouse ? RefDevice.Mouse : RefDevice.Keyboard;
+        return RefDevice.Keyboard;
     }
 
-    static string ReferenceText(RefDevice d)
+    // The control schematic under the Controls rows: the gamepad Control Scheme prefab, or the
+    // keyboard & mouse diagram, cycling through each control with its action name.
+    static void BuildReferenceDiagram(RectTransform slot)
     {
-        switch (d)
+        var ctd = ControlTutorialDirector.Instance;
+        GameObject prefab = _refDevice == RefDevice.Gamepad
+            ? (ctd != null ? ctd.PrimaryPrefab : null)
+            : (ctd != null ? ctd.PrimaryPrefabKbm : Resources.Load<GameObject>(ControlTutorialDirector.KbmPrefabResourcePath));
+        if (prefab == null) return;
+
+        var go = Object.Instantiate(prefab, slot, false);
+        if (go.transform is RectTransform rt)
         {
-            case RefDevice.Keyboard:
-                return "A / D  Turn     W / S  Drift / turn around\nShift  Boost     Space  Place note\nP, O, F1 or Esc  Pause / Options";
-            case RefDevice.Mouse:
-                return "Ship flies toward the cursor\nLeft click  Boost     Right click  Place note\nP, O, F1 or Esc  Pause / Options";
-            default:
-                return "Left stick  Steer     Right trigger  Boost\nConfirm  Place note     Back  Undo (hold to leave)\nSelect  Pause / Options";
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            Vector2 size = rt.sizeDelta;
+            float fit = (size.x > 0f && size.y > 0f)
+                ? Mathf.Min(slot.sizeDelta.x / size.x, slot.sizeDelta.y / size.y)
+                : 1f;
+            rt.localScale = Vector3.one * fit;
         }
+
+        var diagram = go.GetComponentInChildren<ControlTutorialHighlight>(true);
+        if (diagram == null) return;
+        diagram.SetKbmScheme(_refDevice == RefDevice.Mouse ? KbmScheme.Mouse : KbmScheme.Keyboard);
+        diagram.BeginReferenceCycle();
     }
 
     // ---------------------------------------------------------------- data (publishing + reset)
@@ -344,9 +370,11 @@ public static class OptionsMenu
 
     static List<OptionsRow> DataRows() => new List<OptionsRow>
     {
-        OptionsRow.Value(PublishLabel, () => OnOff(PublishOn), d => SetPublish(!PublishOn), repeats: false),
+        OptionsRow.Value(PublishLabel, () => OnOff(PublishOn), d => SetPublish(!PublishOn), repeats: false,
+            footer: "Publishing shares your flight records with the Living Score."),
         OptionsRow.Action(RestoreLabel, ShowRestoreConfirm),
-        OptionsRow.Action(ResetLabel, ShowResetConfirm),
+        OptionsRow.Action(ResetLabel, ShowResetConfirm,
+            footer: "Resetting progress erases every record in your library. Your settings will not be changed."),
     };
 
     /// <summary>Back to the DATA panel after a confirm prompt, with <paramref name="row"/> focused.</summary>
@@ -366,7 +394,7 @@ public static class OptionsMenu
         Show(new ModalMenuSpec
         {
             title = RestoreLabel,
-            description = "Reset volume, controls and Groove Style to their defaults? Your rings and your publish choice are kept.",
+            description = "Restore volume, controls and the default Groove Style? Your rings and your publish choice are kept.",
             options = new List<ModalMenuOption>
             {
                 new ModalMenuOption("Cancel", () => ShowData(RestoreLabel)),
