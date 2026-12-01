@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Audio;
@@ -22,8 +21,6 @@ public partial class ControlTutorialHighlight : MonoBehaviour
         Select  // Pause / Options (gamepad Select; keyboard P). Appended: enum values are serialized.
     }
 
-    public event Action OnTutorialFinished;
-
     [Header("Core UI Refs")]
     [SerializeField] private TMP_Text instructionText;
 
@@ -39,20 +36,15 @@ public partial class ControlTutorialHighlight : MonoBehaviour
     [Header("Root Fade + Alpha Pulse")]
     [SerializeField] private float rootFadeOutSeconds   = 0.25f;
 
-    [Header("Tutorial Sequence (Instruction -> Stick/Boost/Both + Label)")]
-    [SerializeField] private Instruction[] tutorialSequence = new[]
-    {
-        Instruction.Drift,
-        Instruction.Boost,
-        Instruction.Release
-    };
+    [Header("Audio")]
+    [SerializeField] private AudioClip stepConfirmClip;
+    [SerializeField, Range(0f, 1f)] private float stepConfirmVolume = 1f;
 
     // ------------------------------------------------------------
     // live input (pushed each frame by ControlTutorialDirector)
     // ------------------------------------------------------------
     private Vector2 _liveStick;
     private float   _liveThrust;
-    private bool    _liveButtonHeld;
 
     // smoothed pivot state
     private float   _smoothRotZ;
@@ -73,10 +65,6 @@ public partial class ControlTutorialHighlight : MonoBehaviour
     private int  _pressAnyIndex = -1;
 
     private Coroutine _pressAnyAutoCo;
-    private Coroutine _timedTutorialCo;
-
-    private bool _inputGatedActive;
-    private Coroutine _inputGatedCo;
     private AudioSource _audioSource;
     [SerializeField] private AudioMixerGroup effectsMixerGroup;
 
@@ -87,17 +75,9 @@ public partial class ControlTutorialHighlight : MonoBehaviour
     private RectTransform _rootRectTransform;
     private Vector2       _originPosition;
 
+    // Set by BeginSandbox (Dock.cs): Drift then Boost.
     private Instruction[] _activeSequence;
-    private Instruction[] ActiveSequence => _activeSequence ?? tutorialSequence;
-
-    /// <summary>Builds the runtime sequence from the authored one, optionally dropping the Release ("Place") step.</summary>
-    public void ConfigureSequence(bool includeRelease)
-    {
-        if (tutorialSequence == null) { _activeSequence = null; return; }
-        _activeSequence = includeRelease
-            ? (Instruction[])tutorialSequence.Clone()
-            : System.Array.FindAll(tutorialSequence, i => i != Instruction.Release);
-    }
+    private Instruction[] ActiveSequence => _activeSequence;
 
     private Instruction CurrentInstruction =>
         (_tutorialActive && _tutorialIndex >= 0 && _tutorialIndex < (ActiveSequence?.Length ?? 0))
@@ -169,10 +149,9 @@ public partial class ControlTutorialHighlight : MonoBehaviour
         UpdatePositionAnimation();
     }
 
-    public void SetLiveInput(Vector2 stick, float thrust, bool buttonHeld)
+    public void SetLiveInput(Vector2 stick, float thrust)
     {
-        _liveStick      = stick;
-        _liveThrust     = thrust;
-        _liveButtonHeld = buttonHeld;
+        _liveStick  = stick;
+        _liveThrust = thrust;
     }
 }

@@ -62,9 +62,9 @@ MonoBehaviour:
   starBehavior: {fileID: 11400000, guid: 40e4098fb94c1460aaf328cc0cbf8f8d, type: 2}
   mazePattern: {fileID: 11400000, guid: f25d976f74184ee0829d295ecd60d4d2, type: 2}
   roleGeoConfigs: []
-  genericFillNeverRegrowRatio: 1
-  genericFillRatio01: 0
-  genericFillRegrowSoftenMultiplier01: 1
+  territoryStrategy: 2
+  fillerPlacement: 2
+  genericFillRatio01: 0.57
   chordProgression: {fileID: 11400000, guid: b694e005e0c824d9293ee969bd1d9851, type: 2}
   alternateChordProgressionProfile: {fileID: 11400000, guid: e7e83b9a382cd456a99566c339aaadc1,
     type: 2}
@@ -74,11 +74,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: bd93d1e00f28144d29f7858ce75ba73a, type: 2}
   - {fileID: 11400000, guid: e5c6d92508fe04aa3af50a206feb02e3, type: 2}
   - {fileID: 11400000, guid: b524038be443440a5b0e0cd638d1b588, type: 2}
-  selectionWeight: 1
   beatIntroCount: 0
   driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3
-  trapGrowSeconds: 0.4
   trapRole: 4

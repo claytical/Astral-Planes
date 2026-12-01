@@ -9,13 +9,3 @@ public enum KbmScheme
     Mouse = 1,
 }
 
-/// <summary>
-/// The keyboard &amp; mouse control scheme name in AstralPlanes.inputactions. Every keyboard and
-/// mouse binding is in both the "Keyboard" and "Mouse" binding groups, and the keyboard player
-/// always joins with the Keyboard scheme (mouse optional). There is no player-facing choice any
-/// more (removed 2026-11-28: a stale Mouse choice left WASD dead).
-/// </summary>
-public static class ControlPrefs
-{
-    public const string KeyboardSchemeName = "Keyboard";
-}

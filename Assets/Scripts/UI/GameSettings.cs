@@ -7,8 +7,8 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// The single store for every player preference (OPTIONS_MENU_DESIGN.md §5):
 /// persistentDataPath/settings.json, versioned, written atomically (.tmp + File.Replace, same as
-/// RingSessionStore). <see cref="ControlPrefs"/> and <see cref="TelemetryConsent"/> are thin
-/// facades over this so their callers didn't change.
+/// RingSessionStore). <see cref="TelemetryConsent"/> is a thin facade over this. There is no
+/// control-scheme setting any more (keyboard &amp; mouse is one hybrid style).
 ///
 /// Value-row edits (volume, groove style…) only mark the file dirty; the Options menu calls
 /// <see cref="Flush"/> when a menu closes, and the runtime host flushes on quit. Consent changes
@@ -190,6 +190,7 @@ public static class GameSettings
         bool any = false;
         try
         {
+            // Legacy files from before 2026-11-26; drop this branch once a release has shipped it.
             if (File.Exists(LegacyControlPath))
             {
                 any = true; // the old KBM scheme choice no longer exists; the file is just cleaned up

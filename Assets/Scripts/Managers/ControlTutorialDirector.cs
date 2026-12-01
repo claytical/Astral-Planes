@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -77,7 +76,6 @@ public partial class ControlTutorialDirector : MonoBehaviour
 
         Vector2 bestStick  = Vector2.zero;
         float   bestThrust = 0f;
-        bool    anyButton  = false;
 
         foreach (var p in _tutorialPlayers)
         {
@@ -85,10 +83,9 @@ public partial class ControlTutorialDirector : MonoBehaviour
             Vector2 s = p.GetMoveInput();
             if (s.magnitude > bestStick.magnitude) bestStick = s;
             bestThrust = Mathf.Max(bestThrust, p.GetThrustInput());
-            anyButton |= p.GetChooseInput();
         }
 
-        primaryInstance.SetLiveInput(bestStick, bestThrust, anyButton);
+        primaryInstance.SetLiveInput(bestStick, bestThrust);
     }
 
     private void OnSceneLoaded(Scene s, LoadSceneMode mode)
@@ -104,7 +101,6 @@ public partial class ControlTutorialDirector : MonoBehaviour
                 // replaces the Select-for-settings hint.
                 _primaryTutorialRunning = false;
                 _desiredMode = PrimaryMode.Hidden;
-                HideFreshGameMainClutter();
                 break;
 
             case "TrackSelection":
@@ -164,7 +160,6 @@ public partial class ControlTutorialDirector : MonoBehaviour
         var go = Instantiate(prefab, anchor);
         go.transform.localPosition = Vector3.zero;
         go.transform.localRotation = Quaternion.identity;
-//        go.transform.localScale = Vector3.one;
 
         primaryInstance = go.GetComponentInChildren<ControlTutorialHighlight>(true);
         if (!primaryInstance)
@@ -173,27 +168,8 @@ public partial class ControlTutorialDirector : MonoBehaviour
             return;
         }
 
-        // Ensure callback wired once per instance
-        primaryInstance.OnTutorialFinished -= HandlePrimaryTutorialFinished;
-        primaryInstance.OnTutorialFinished += HandlePrimaryTutorialFinished;
-
         // Optional: authored in the Editor as a child of this same (Primary) sub-hierarchy.
         _abortHoldPrompt = go.GetComponentInChildren<AbortHoldPrompt>(true);
-    }
-
-    // Hides the old settings affordances on Main (the title menu has an OPTIONS row).
-    private static void HideFreshGameMainClutter()
-    {
-        foreach (var name in new[] { "Settings Glyph Hint", "Settings Panel Root" })
-        {
-            var trs = Resources.FindObjectsOfTypeAll<Transform>();
-            for (int i = 0; i < trs.Length; i++)
-            {
-                var t = trs[i];
-                if (t && t.gameObject.scene.IsValid() && t.name == name)
-                    t.gameObject.SetActive(false);
-            }
-        }
     }
 
     private Transform FindAnchorInScene(string anchorName)
@@ -260,31 +236,11 @@ public partial class ControlTutorialDirector : MonoBehaviour
     // ======================================================================
     public ControlTutorialHighlight GetPrimary() => primaryInstance;
 
-    public ControlTutorialHighlight GetMini(LocalPlayer lp)
+    private ControlTutorialHighlight GetMini(LocalPlayer lp)
     {
         if (!lp) return null;
         _mini.TryGetValue(lp, out var m);
         return m;
-    }
-
-    public void SendToPrimary(Action<ControlTutorialHighlight> fn)
-    {
-        if (primaryInstance && fn != null) fn(primaryInstance);
-    }
-
-    public void SendToMini(LocalPlayer lp, Action<ControlTutorialHighlight> fn)
-    {
-        var m = GetMini(lp);
-        if (m && fn != null) fn(m);
-    }
-
-    public void SendToAllMinis(Action<ControlTutorialHighlight> fn)
-    {
-        if (fn == null) return;
-        foreach (var kv in _mini)
-        {
-            if (kv.Value) fn(kv.Value);
-        }
     }
 
     // ======================================================================
@@ -383,15 +339,13 @@ public partial class ControlTutorialDirector : MonoBehaviour
         return primaryInstance;
     }
 
-    /// <summary>Ends the control sandbox. <paramref name="completed"/> = played through (not skipped/aborted).</summary>
-    public void EndSandboxPanel(bool completed)
+    /// <summary>Ends the control sandbox panel (played through, skipped, or torn down).</summary>
+    public void EndSandboxPanel()
     {
-        bool wasRunning = _desiredMode == PrimaryMode.Sandbox;
         _primaryTutorialRunning = false;
         _desiredMode = PrimaryMode.Hidden;
         _tutorialPlayers.Clear();
         if (primaryInstance) primaryInstance.EndSandbox(immediate: false);
-        if (wasRunning && completed) OnTutorialCompleted?.Invoke();
     }
 
     public void HidePrimary()
@@ -445,10 +399,9 @@ public partial class ControlTutorialDirector : MonoBehaviour
         _joinText.color = c;
     }
 
-    /// Aborts an in-progress tutorial (player held East to back out). Unlike
-    /// HandlePrimaryTutorialFinished, this does NOT proceed into gameplay — the caller
-    /// (GameFlowManager.AbortTutorialSession) is responsible for tearing down players and
-    /// returning to the join screen.
+    /// Aborts the control sandbox panel (the last player held East to back out). This does NOT
+    /// proceed into gameplay — the caller (GameFlowManager.AbortTutorialSession) tears down
+    /// players and returns to the join screen.
     public void AbortPrimaryTutorial()
     {
         _primaryTutorialRunning = false;
@@ -457,18 +410,6 @@ public partial class ControlTutorialDirector : MonoBehaviour
             UnregisterMini(lp);
         _tutorialPlayers.Clear();
 
-        if (Hangar.Instance != null) Hangar.Instance.SetSelectionVisible(true);
-        if (primaryInstance) primaryInstance.HideAndClear(immediate: true);
-    }
-
-    /// <summary>Fired once the primary tutorial reaches its actual completed state (not on abort/skip).</summary>
-    public event Action OnTutorialCompleted;
-
-    private void HandlePrimaryTutorialFinished()
-    {
-        // The control lesson now runs as the GeneratedTrack sandbox (EndSandboxPanel), which
-        // never raises OnTutorialFinished; this only tidies up if some other mode ends a sequence.
-        _primaryTutorialRunning = false;
         if (primaryInstance) primaryInstance.HideAndClear(immediate: true);
     }
 }

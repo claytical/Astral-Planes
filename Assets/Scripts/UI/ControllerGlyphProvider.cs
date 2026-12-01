@@ -1,29 +1,14 @@
-using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Resolves the "Select"/View/Share/Minus glyph for a controller (a given pad, the first joined
-// player's, or the first enabled gamepad). Detection order: Steam Input's glyph PNG for the
-// button actually bound to the "Menu" action on that controller, falling back to a
-// hand-authored sprite per brand (brand from the device type, see SteamInputManager.BrandOf). Singleton, co-located on the SteamManager prefab alongside SteamManager /
-// SteamStatsManager / SteamInputManager so any scene can reach it via Instance.
+// Resolves which controller brand is in use (a given pad, the first joined player's, or the first
+// usable gamepad), for the control diagram's brand-specific face-button art. Singleton, co-located
+// on the SteamManager prefab alongside SteamManager / SteamStatsManager / SteamInputManager so any
+// scene can reach it via Instance. (Its old Select-button glyph lookup for the retired
+// SelectGlyphHint was removed 2026-11-29.)
 public class ControllerGlyphProvider : MonoBehaviour
 {
     public static ControllerGlyphProvider Instance { get; private set; }
-
-    [System.Serializable]
-    private struct BrandGlyph
-    {
-        public ControllerBrand brand;
-        public Sprite sprite;
-    }
-
-    [Tooltip("Used when Steam Input is unavailable. One entry per controller brand; Unknown falls back to defaultFallback.")]
-    [SerializeField] private BrandGlyph[] fallbackGlyphsByBrand;
-    [SerializeField] private Sprite defaultFallback;
-
-    // Keyed by absolute PNG path, so a controller-type change invalidates naturally via cache miss.
-    private readonly System.Collections.Generic.Dictionary<string, Sprite> _cache = new();
 
     private void Awake()
     {
@@ -33,27 +18,6 @@ public class ControllerGlyphProvider : MonoBehaviour
             return;
         }
         Instance = this;
-    }
-
-    /// <summary>
-    /// Glyph for the Select/View/Share/Minus ("Menu") button on <paramref name="pad"/>, or on the
-    /// first joined player's / first enabled gamepad when null.
-    /// </summary>
-    public Sprite GetOpenSettingsGlyph(Gamepad pad = null)
-    {
-        pad ??= ResolvePad();
-
-        if (SteamInputManager.Initialized && SteamInputManager.Instance != null)
-        {
-            string path = SteamInputManager.Instance.GetGlyphPngPath(pad, SteamInputManager.ActionMenu);
-            if (!string.IsNullOrEmpty(path))
-            {
-                var sprite = LoadSpriteFromDisk(path);
-                if (sprite != null) return sprite;
-            }
-        }
-
-        return FallbackFor(GetActiveControllerBrand(pad));
     }
 
     public ControllerBrand GetActiveControllerBrand(Gamepad pad = null)
@@ -85,39 +49,7 @@ public class ControllerGlyphProvider : MonoBehaviour
         }
 
         foreach (var gp in Gamepad.all)
-            if (gp.enabled) return gp;
+            if (PadFilter.IsUsable(gp)) return gp;
         return null;
-    }
-
-    private Sprite LoadSpriteFromDisk(string path)
-    {
-        if (_cache.TryGetValue(path, out var cached)) return cached;
-        if (!File.Exists(path)) return null;
-
-        try
-        {
-            byte[] bytes = File.ReadAllBytes(path);
-            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            if (!tex.LoadImage(bytes)) return null;
-
-            var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
-            _cache[path] = sprite;
-            return sprite;
-        }
-        catch (System.Exception e)
-        {
-            if (GameFlowManager.VerboseLogging) Debug.LogWarning($"[ControllerGlyphProvider] Failed to load glyph at '{path}': {e.Message}");
-            return null;
-        }
-    }
-
-    private Sprite FallbackFor(ControllerBrand brand)
-    {
-        if (fallbackGlyphsByBrand != null)
-        {
-            foreach (var entry in fallbackGlyphsByBrand)
-                if (entry.brand == brand) return entry.sprite;
-        }
-        return defaultFallback;
     }
 }

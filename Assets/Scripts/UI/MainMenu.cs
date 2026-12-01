@@ -18,8 +18,8 @@ using UnityEngine.SceneManagement;
 ///  • OPTIONS: the two-pane OptionsScreen, with DATA.
 ///
 /// Created automatically whenever Main loads, so the scene needs no new wiring. Rows reuse
-/// ModalMenu's row template and fonts (MenuKit). Input is raw-polled from any pad and the keyboard,
-/// like ModalMenu. An Escape tap still opens the Quit prompt (GlobalEscapeQuitListener).
+/// ModalMenu's row template and fonts (MenuKit). Input is raw-polled from any pad and the keyboard
+/// through MenuNav. An Escape tap still opens the Quit prompt (GlobalEscapeQuitListener).
 /// </summary>
 public sealed class MainMenu : MonoBehaviour
 {
@@ -71,7 +71,6 @@ public sealed class MainMenu : MonoBehaviour
         _carousel = FindAnyObjectByType<PhaseLibraryCarousel>();
         // Read from disk, not the carousel: its Start may not have run yet this frame.
         _tutorialComplete = StartIntent.TutorialComplete;
-        HideLegacyTitlePrompt();
         Build();
         Show(true);
     }
@@ -104,14 +103,6 @@ public sealed class MainMenu : MonoBehaviour
         _ => "Options",
     };
 
-    // The old "Press a button to start" text, and its handler on the EventSystem, are retired.
-    static void HideLegacyTitlePrompt()
-    {
-        foreach (var t in Resources.FindObjectsOfTypeAll<Transform>())
-            if (t && t.gameObject.scene.name == SceneName && t.name == "Start Text")
-                t.gameObject.SetActive(false);
-    }
-
     void Show(bool show)
     {
         _showing = show;
@@ -130,15 +121,13 @@ public sealed class MainMenu : MonoBehaviour
 
     bool Enabled(Item item) => item != Item.Versus || VersusAvailable;
 
-    /// <summary>2+ devices that could each join: gamepads (raw HID duplicates of a Steam virtual pad
-    /// don't count, same rule as the join screen) plus the keyboard.</summary>
+    /// <summary>2+ devices that could each join: usable gamepads (PadFilter — the join screen's rule;
+    /// natives disabled under Steam Input don't count) plus the keyboard.</summary>
     static bool VersusAvailable
     {
         get
         {
-            var pads = Gamepad.all;
-            bool hasVirtual = pads.Any(g => g.description.interfaceName != "HID");
-            int count = pads.Count(g => !(hasVirtual && g.description.interfaceName == "HID"));
+            int count = PadFilter.UsableCount();
             if (Keyboard.current != null) count++;
             return count >= StartIntent.VersusMinPlayers;
         }

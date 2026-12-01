@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 /// loop from the selected motif under its ring preview (RingPreviewPlayer.SetBeat). The loop starts
 /// on the preview's next bar and is re-picked for each motif while the beat stays on.
 /// Intended to become an unlockable item. The on/off state is GameSettings.PreviewBeat (Options →
-/// Audio & Display → Preview Beat, persisted); the B key is a keyboard shortcut for the same value.
+/// Audio → Preview Beat, shown only while the carousel is engaged; persisted); the B key is a keyboard shortcut for the same value.
 /// </summary>
 public class PreviewBeatToggle : MonoBehaviour
 {
@@ -33,7 +33,7 @@ public class PreviewBeatToggle : MonoBehaviour
 
     private void Update()
     {
-        // Same modal guard as PhaseLibraryCarousel.Update: the settings panel owns input while open.
+        // Same modal guard as PhaseLibraryCarousel.Update: an open menu (ModalMenu/OptionsScreen) owns input.
         if (ModalMenu.ShouldSuppressInput) return;
         if (previewPlayer == null || !IsUnlocked()) return;
 

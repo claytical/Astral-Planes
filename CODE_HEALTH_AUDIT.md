@@ -109,7 +109,7 @@ Subscribe/unsubscribe balance is otherwise clean across partials.
 
 Already gone: `CosmicBlock.cs` and its prefab, `_regrowExcludeRoleByCell`, `OnAscensionCohortCompleted`, the old trap spawner.
 
-Not dead despite having no code references (used from scenes or prefabs): `IntroTitleFader`, `ModeSelectPanel`, `SelectGlyphHint`, `GlowPulseText`, `HideParentTextForChild`, `DiscoveryTrackNodeCharacterVis`, `CosmicPlasmaFeature`, `MazeTelemetryRecorder`.
+Not dead despite having no code references (used from scenes or prefabs): `IntroTitleFader`, `ModeSelectPanel`, `SettingsPanelController` (OptionsMenu bootstrap), `GlowPulseText`, `HideParentTextForChild`, `DiscoveryTrackNodeCharacterVis`, `CosmicPlasmaFeature`, `MazeTelemetryRecorder`.
 
 ---
 
@@ -142,7 +142,7 @@ Not dead despite having no code references (used from scenes or prefabs): `Intro
 
 - `ECOSYSTEM.md`:
   - Fixed about 30 stale statements (method names, StarPool partials, Flow B/C, bomb blast, release cue, placement modes, telemetry upload, passage form).
-  - Added sections: Star Maze Navigation & Vines, Drum Transport, Audio Mix, Modal Menus, Path Choice & Interstitial Maze, Multiplayer & Competitive Modes, Tutorials, and an Other Systems index.
+  - Added sections: Star Maze Navigation & Vines, Drum Transport, Audio Mix, Modal Menus, Path Choice & Interstitial Maze, Multiplayer & Competitive Modes, Tutorials, and an Other Systems index. (The Tutorials section was rewritten 2026-11-29, see below; Input Layer and Menus & Settings were added then.)
 - `LEGIBILITY_AUDIT.md`: B1 Wait-pointer text, C3 disc, E1 superseded refs, flower gating, passage form.
 - `COSMIC_PLASMA_STATUS.md`: everything is committed now, the feature is disabled, and the removal steps would break Cosmic Blocks.
 - `Phase/Star/PhaseStar_ArchitectureNote.md`: rewritten for the current partials, maze navigation and vines.
@@ -161,3 +161,35 @@ Not dead despite having no code references (used from scenes or prefabs): `Intro
    - quitting mid-bridge, mid-path-choice and from TrackFinished (no exceptions, no stuck black overlay);
    - tentacle and tether look unchanged with the shared material;
    - the scouting preview still reads.
+
+---
+
+## Controls + tutorial cleanup (2026-11-29)
+
+After the KBM / Steam Input / Options / sandbox rework (commits 25309ed9 → 2126baf7). Not compiled or playtested in this pass.
+
+**Bugs fixed**
+- `NarratedTutorial.json` stage `08_loop`: `cueLineIndex` 3 was outside its 3 lines (the cue was disabled with a warning on every load). Now 2, the timing-window line.
+- `ControlTutorialHighlight.Label.cs`: the label-colour fallback `else` had attached to the description block, so the label faded twice when there was no description. Re-attached to `instructionGroup`.
+- `MainMenu.VersusAvailable` counted native pads that Steam Input had disabled, so one controller could enable VERSUS. Fixed by the shared `Input/PadFilter.cs` (also used by the join screen and `ControllerGlyphProvider`).
+
+**Behaviour change (by decision)**
+- Steam `tutorial_completed` now fires when the narrated tutorial finishes (first record collected, `NarratedTutorialController.Completed`), not when the control sandbox finishes.
+
+**Removed dead code**
+- Old TrackSelection control tutorial: `ControlTutorialHighlight` timed / input-gated sequences (`InputGatedTutorial.cs` deleted), `OnTutorialFinished`, `tutorialSequence`, `ConfigureSequence`, the Release-step feedback and the panel-follows-stick motion. `ControlTutorialDirector.HandlePrimaryTutorialFinished`, `OnTutorialCompleted`, `SendToPrimary/Mini/AllMinis`; `Hangar.SetSelectionVisible`.
+- `NarratedTutorialController.RunNow` / manual start (no caller since the pause menu's Run Tutorial went), `WillDriveIntroZoom`, the unreachable timed intro zoom + `recordIntroHoldSeconds`, the gate-None final-stage branch, and the unused `spotlightDuringLine` / `SpotlightVisit` path.
+- `SessionStateCoordinator.CheckAllPlayersReady` collapsed to one callback; `BeginGameAfterTutorial(Action)` removed.
+- `ModalMenu` value rows (unused since Options moved to `OptionsScreen`); ModalMenu now polls through `MenuNav` (`UI/MenuInput.cs` renamed `UI/MenuNav.cs`).
+- `UI/ControlPrefs.cs` → `Input/KbmScheme.cs` (enum only); the scheme-name const moved into `TrackSelectionJoinController`.
+- `LocalPlayer` `OnNavigateNext/Previous`, `OnChooseConfirm`, `IsInputLocked`, `UnbindKbmInput`; `GameFlowManager.QuitApplication`; `QuitPrompt._spec`; `ControlSandbox.json` `gateName: "None"` keys.
+- `Editor/ControlSchemeKbmBuilder.cs` (one-shot; the KBM prefab is final).
+- About 25 stale comments (old tutorial copy, "rainbow road", "settings panel" / "pause menu", ungrouped Leave, join keys).
+
+**Deliberately kept**
+- `IsPrimaryTutorialRunning` guards in `TrackSelectionJoinController` / `GameFlowManager.PlayerFlow` (they may still matter while the sandbox runs under `GameState.Selection`).
+- `LocalPlayer.OnQuit` / Play/Quit (the GameOver confirm path returns early when `_isReady`, so Quit may be the live path).
+- `ButtonId.Start` / `startImage`, `SchemeFilter` (serialized in prefabs).
+
+**Editor cleanup (done the same day):** scene/asset edits made in the editor. After them, `IntroInputHandler.cs`, `SelectGlyphHint.cs`, `MainMenu.HideLegacyTitlePrompt`, `ControlTutorialDirector.HideFreshGameMainClutter`, the `ControllerGlyphProvider` Select-glyph lookup (plus its sprite fallbacks / PNG cache) and the `OnMouseMove` stub were deleted, and the orphaned `;Mouse` group tags were stripped from the inputactions. msbuild compiles clean. The `Local Player.prefab` `m_ActionEvents` list is left as is (inert under Send Messages; see ECOSYSTEM.md → Tutorials).
+

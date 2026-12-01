@@ -97,6 +97,8 @@ so external callers are unaffected.
 
 **Owns:** BPM, step count, active `MotifProfile` clip pool, loop-boundary DSP anchors, spawn grid (world ↔ grid coordinate mapping, via `DrumTrackGridMapper`), `DiscoveryTrackNode` registry, `_starPool` reference, current bin count.
 
+**Aspect / ultrawide:** grid columns scale with the screen aspect, clamped to `DrumTrackConfig.minColumns`/`maxColumns` (36 / 80). A screen narrower than the minimum aspect letterboxes (and wider than the maximum pillarboxes) through `Utilities/SessionAspectLock.cs`, which `DrumTrackGridMapper` calls when it sizes the grid; `UI/Boundaries.cs` subscribes so the play-area edges follow the locked box.
+
 **Emits:**
 | Event | Consumers |
 |-------|-----------|
@@ -120,7 +122,7 @@ Coordinates the four `InstrumentTrack` instances; owns gravity void lifecycle; r
 
 **Owns:** multi-track playhead sync, gravity void (`GravityVoidController`), bin frontier allocation (`BinFrontierAllocator`).
 
-Note placement is per player, not per controller: `NotePlacementMethod` (`Gameplay/Core/NotePlacementMethod.cs`) — `Auto` (default; notes auto-deposit at the quantized step) or `Manual` (carry + release button). Chosen in `PlayerSelect`, held on `LocalPlayer`.
+Note placement is per player, not per controller: `NotePlacementMethod` (`Gameplay/Core/NotePlacementMethod.cs`) — `Auto` (default; notes auto-deposit at the quantized step) or `Manual` (carry + release button). Ship select starts on the saved `GameSettings.GrooveStyle` (Options → Controls → Default Groove Style) and writes the choice back on confirm (`LocalPlayer.SelectionLaunch`); held on `LocalPlayer` for the run.
 
 **Calls out:**
 - Bin growth is per track: each `InstrumentTrack` owns a `TrackExpansionController` (see Flow B)
@@ -647,7 +649,7 @@ Because `phaseTransitionManager` is a fresh instance every run (nulled by `QuitT
 
 **Solution capture is deliberately narrow** — only gameplay state that materially determines the resulting composition. Per track: `MusicalRole`, `VoiceIndex`, committed notes (`StepIndex`, `MidiNote`, `DurationTicks`, `Velocity` — sourced from `InstrumentTrack.GetPersistentLoopNotes()`, the same quantized-step data `BridgeCoordinator.BuildPhaseSnapshotForBridge()` reads for `MotifSnapshot`) and per-bin fill state. Voices the player never touched are skipped entirely. Explicitly excluded: vehicle movement, carving history, failed placements, elapsed time, remaining energy, collisions — none of it is read. Voices are sorted by `(Role, VoiceIndex)` and notes by `(StepIndex, MidiNote)` before serializing, so two runs that commit the same notes always serialize identically regardless of real-time collection order — this determinism is what lets a future aggregation layer treat two solutions as equal by exact comparison, without any similarity heuristics baked into capture itself.
 
-**Storage:** one JSON file per run — `MazeTelemetryStore.SaveRun()` → `Application.persistentDataPath/GreaterMazeTelemetry/run_{runId}_{timestamp}.json` — never overwritten (unlike `RingSessionStore`'s per-`(phase,motif)`-slot overwrite pattern; this is an append-only history, not a "latest state" cache). Upload is opt-in: `TelemetryConsent` (set from `SettingsPanelController` / `LivingScorePanel`) gates `MazeTelemetryUploader` (Flight Plan API), with `TelemetryUploadQueue` retrying offline runs, `FlightPlanPayloadBuilder` + `MotifSolutionCanonicalizer` shaping the payload, and `PublisherIdentity` holding an anonymous, withdrawable publisher id (no Steam or machine identity).
+**Storage:** one JSON file per run — `MazeTelemetryStore.SaveRun()` → `Application.persistentDataPath/GreaterMazeTelemetry/run_{runId}_{timestamp}.json` — never overwritten (unlike `RingSessionStore`'s per-`(phase,motif)`-slot overwrite pattern; this is an append-only history, not a "latest state" cache). Upload is opt-in: `TelemetryConsent` (stored in `settings.json`; set via `TelemetryConsent.Decide()` from Options → DATA or the Living Score first-run prompt) gates `MazeTelemetryUploader` (Flight Plan API), with `TelemetryUploadQueue` retrying offline runs, `FlightPlanPayloadBuilder` + `MotifSolutionCanonicalizer` shaping the payload, and `PublisherIdentity` holding an anonymous, withdrawable publisher id (no Steam or machine identity).
 
 ---
 
@@ -693,12 +695,32 @@ Related: `SetTint` and `RefreshLegibleRestTint` do one particle rewrite (they us
 
 ---
 
+## Input Layer
+
+- **PlayerInput (SendMessages)** on `Prefabs/Local Player.prefab`, one per joined device, using `Assets/AstralPlanes.inputactions`. Maps: **Selection** (ship select: Next/Previous/Choose/Leave), **Play** (Move, Turn/Drive (keys), Thrust, Choose, ReleaseNote, Leave, Pause, Quit), **Global** (OpenSettings: gamepad Select, F1 / O). Control schemes: Generic Gamepad / Switch / Xbox / Playstation / Keyboard (one KBM group; mouse bindings are in it too). Look actions up qualified (`"Play/Choose"`) — bare names bind to whichever map is enabled at lookup time (`LocalPlayer.cs` Start).
+- **Joining:** `Managers/TrackSelectionJoinController.cs` replaces auto-join with per-frame scanning: any button joins (not Select / stick directions); the keyboard joins on any key except Esc / F1 / O, or any mouse button, always with the `"Keyboard"` control scheme (mouse paired too).
+- **Keyboard & mouse = one hybrid style** (`UI/LocalPlayer.Input.cs`): the last device used steers. WASD / arrows steer by screen direction; moving the mouse past `mouseEngagePixels` hands steering to fly-to-cursor (with star snap: a Star under the cursor is chased, never "arrived" at). Shift / left click boost, Space / right click place. `IsKbmPlayer` / `ActiveKbmScheme` (`Input/KbmScheme.cs`) tell UI which half is live (control diagram, `ControlLabels`). There is **no** control-scheme setting (removed 2026-11-28).
+- **Native Steam Input:** `Managers/SteamInputManager.cs` (on the SteamManager prefab) feeds one semantic `Input/SteamInputGamepad.cs` per controller from ISteamInput action data and disables the native Unity pads while active; otherwise the game falls back to native devices. `Input/PadSemantics.cs` gives raw polls the right confirm/back (Switch A confirms, natively swapped). `Input/PadFilter.cs` is the single "which pads count" rule (enabled, and not a raw-HID duplicate of a Steam Virtual pad) for the join screen, MainMenu's VERSUS check and `ControllerGlyphProvider`.
+- **Menu navigation:** `UI/MenuNav.cs` (`MenuNav`) is the raw-polled D-pad / arrows / stick + confirm/back used by `MainMenu`, `OptionsScreen` and `ModalMenu`. `PhaseLibraryCarousel` keeps its own horizontal poll. No mouse navigation in menus.
+- **Escape:** `UI/GlobalEscapeQuitListener.cs` (runtime-added to GameFlowManager) arbitrates one keyboard Escape: a 3 s hold is the Leave / give-up flow; a tap opens Paused (in a run) or the Quit prompt (`OptionsMenu.OpenFromEscape`), unless a menu claimed it as Back (`MenuNav.ClaimEscape`). P is no longer a pause key.
+
+---
+
+## Menus & Settings
+
+- **Title menu** `UI/MainMenu.cs` (Main scene): START (until any ring is saved) / CONTINUE (carousel pick) / VERSUS (needs 2+ usable devices; then a Survival / Score modal) / OPTIONS. The choice is stored in `Managers/StartIntent.cs`, which decides the session `GameMode` (co-op unless VERSUS — ship select no longer picks a mode). `StartIntent.TutorialComplete` = any ring saved.
+- **Options** `UI/OptionsMenu.cs` + `UI/OptionsScreen.cs`: a two-pane screen (categories AUDIO / CONTROLS / DISPLAY / DATA; DATA only in Main outside a run; DISPLAY hidden on mobile). CONTROLS has Default Groove Style and a CONTROL REFERENCE that cycles the gamepad or KBM diagram prefab; AUDIO's PREVIEW BEAT row shows only while the carousel is engaged. Installed once by `UI/SettingsPanelController.cs` (a bootstrap left on its Main.unity object), subscribed to Global/OpenSettings. While open it counts as a modal (`ModalMenu.NotifyExternalOpen`).
+- **Paused** (in a run: gamepad Select via the player's Play/Pause, or Escape / F1 / O): a ModalMenu with Resume (focused) / Options / Quit to Main Menu (`QuitPrompt.ShowQuitToMainMenu`). Soft pause — time and music keep running, only gameplay input is locked.
+- **Storage** `UI/GameSettings.cs`: every preference in `persistentDataPath/settings.json` (versioned, atomic .tmp + replace), flushed when a menu closes; consent saves immediately. Window mode is left to Unity. Old `control_prefs.json` / `publish_consent.json` are migrated and deleted (`MigrateLegacy`). No PlayerPrefs anywhere.
+
+---
+
 ## Modal Menus
 
-`UI/ModalMenu.cs` (`ModalMenu`, `ModalMenuSpec`, `ModalMenuOption`) — one generic overlay modal (title, optional description, vertical options) on its own Screen Space Overlay canvas. Prefab at `Resources/UI/ModalMenu.prefab`, built by **Tools > Astral Planes > Build Modal Menu Prefab**, loaded on demand and kept across scenes.
-- Input is polled directly from gamepads and keyboard (the EventSystem's UI actions are unreliable in these scenes). East / Escape cancel.
+`UI/ModalMenu.cs` (`ModalMenu`, `ModalMenuSpec`, `ModalMenuOption`) — one generic overlay modal (title, optional description, vertical options) on its own Screen Space Overlay canvas. Prefab at `Resources/UI/ModalMenu.prefab` (hand-edited; its builder is gone), loaded on demand and kept across scenes. `MainMenu` / `OptionsScreen` borrow its fonts and row template (`MenuKit`).
+- Input goes through `MenuNav` (above). Up/Down/Left/Right move; East / Escape cancel.
 - Any open modal locks gameplay: input handlers check `ModalMenu.ShouldSuppressInput`.
-- Users: `PauseMenuController` (soft pause on gamepad Select — time and music keep running), `SettingsPanelController`, `QuitPrompt`, `GlobalEscapeQuitListener` / `GameFlowManager.QuitFlow.cs` (tap-vs-hold Escape), the `LocalPlayer` confirm/leave flows, `PhaseLibraryCarousel`, `PreviewBeatToggle`, `IntroInputHandler`.
+- Users: `OptionsMenu` (Paused, Restore / Reset confirms), `QuitPrompt`, `MainMenu` (VERSUS mode prompt), plus the input guards in `LocalPlayer`, `PhaseLibraryCarousel`, `PreviewBeatToggle`, `GlobalEscapeQuitListener`, `TrackSelectionJoinController`.
 
 ---
 
@@ -725,8 +747,19 @@ Related: `SetTint` and `RefreshLegibleRestTint` do one particle rewrite (they us
 
 ## Tutorials
 
-- **Narrated tutorial** (`Tutorial/NarratedTutorialController.cs`, `NarratedTutorialScript.cs`, `TutorialEvents.cs`, highlight ring / prompt view): event-gated narration for the Phase 0 motif in GeneratedTrack. Listen-only — gameplay code raises `TutorialEvents` (no-ops with zero subscribers), the controller latches them, and the stage is derived from the latches so narration never lags. Lines have `linesAuto` variants keyed on Auto/Manual placement.
-- **Control tutorial** (`Managers/ControlTutorialDirector.cs` + `.AbortHold.cs`, `Helpers/ControlTutorialHighlight.*`): per-player input-gated control walkthrough in TrackSelection. Holding East aborts it (`GameFlowManager.AbortTutorialSession` → `ReturnToJoinScreen`).
+The flow, from a fresh save:
+1. **Main menu** shows START (CONTINUE once any ring is saved). Both lead to TrackSelection.
+2. **Join screen** (TrackSelection): `Managers/ControlTutorialDirector.cs` shows the "Press any button to join" prompt and a small per-player control diagram. When everyone is ready, `GameFlowManager.BeginGameAfterTutorial` sets `RunControlSandbox` for a first solo run (tutorial not done) or **any** multiplayer session, raises `GameFlowManager.SandboxActive`, and loads GeneratedTrack.
+3. **Control sandbox** (`Tutorial/ControlSandboxDirector.cs`, copy in `Resources/Tutorial/ControlSandbox.json`, tuning in `ControlSandboxConfig`): started from `SceneFlowCoordinator.RunControlSandboxThenFirstMotif`. Lower-third narration, then the Drift and Charge diagram (`ControlTutorialDirector.BeginSandboxPanel` → `ControlTutorialHighlight` sandbox mode, pinned centred), then a dust lesson (role-coloured patches to carve). Returning players can hold South to skip. Tanks are topped up, a wrap-up line plays, leftover dust dissolves, and the motif **grows in place** around the ships (no interstitial road); only then is `SandboxActive` cleared. Holding East leaves for that player only; the full abort back to the join screen (`GameFlowManager.AbortTutorialSession`) happens only when nobody would remain.
+4. **Narrated tutorial** (`Tutorial/NarratedTutorialController.cs`, `NarratedTutorialScript.cs` + `Resources/Tutorial/NarratedTutorial.json`, `TutorialEvents.cs`): auto-created on every GeneratedTrack load; waits for `SandboxActive` to clear and runs only on phase 0 (destroys itself otherwise), after `IntroRecordHidden`. Listen-only — gameplay code raises `TutorialEvents` (no-ops with zero subscribers), the controller latches them, and the stage is derived from the latches so narration never lags. Gates: carve, tentacle, star armed, poke, burst, catch, place, ring, record filled / accessible / collected. Interruptions: discovery escaped, note discarded, out of energy. `cueLineIndex` turns a line into a Now!/Here! loop synced to the release window; `linesAuto` is the Cozy Co-Pilot (Auto placement) copy.
+5. **Tokens / highlights:** `{s}` (plural) and `{button}` (per-device Place label via `Tutorial/ControlLabels.cs`) expand in `TutorialPromptView.ExpandTokens`; `TutorialHighlightRing` draws the callout rings.
+6. **Record zooms are tutorial-only:** `GameFlowManager.RecordRecovery` zooms/dims only while `NarratedTutorialController.IsRunning`; the tutorial drives them from stage `spotlightLine` / `spotlightEndLine` (`BeginNarrationSpotlight`), and `ClaimsRingSpotlight` keeps the per-ring zoom out of the way. Normal play never zooms.
+7. **Finish:** collecting the record latches the last gate; the controller fades out, raises the static `NarratedTutorialController.Completed` (→ Steam `tutorial_completed`), and destroys itself. The saved ring marks the tutorial done, so later solo sessions skip both the sandbox and phase 0 narration.
+
+`ControlTutorialDirector` now owns only the panels: the join prompt (JoinSouth), the press-any prompt on TrackFinished, the sandbox diagram, the per-player minis, the hold-to-skip/abort bar (`.AbortHold.cs`) and the rejoin slot. `ControlTutorialHighlight.*` partials draw the gamepad (`Prefabs/UI/Control Scheme.prefab`) and KBM (`Resources/UI/Control Scheme KBM.prefab`) diagrams; the KBM diagram follows `ActiveKbmScheme`.
+
+**Editor cleanup (done 2026-11-29):** IntroInputHandler, the stray EventSystem PlayerInput and the Settings Glyph Hint were removed from Main.unity (the scripts are deleted too). The inactive "Start Text" object is still in the scene but nothing activates it. The duplicate "Mouse" control scheme and the unused actions were removed from `AstralPlanes.inputactions`; every KBM binding is in the `Keyboard` group only.
+- Left as is: the PlayerInput `m_ActionEvents` list on `Prefabs/Local Player.prefab` names long-gone actions (Brake / Bomb / Slow Motion / a Start map). PlayerInput only reads that list in *Invoke Unity Events* mode; this prefab uses *Send Messages* (`m_NotificationBehavior: 0`), so it is inert. To clear it: switch Behavior to Invoke Unity Events, empty the events, switch back to Send Messages, and save.
 
 ---
 
@@ -741,7 +774,7 @@ Related: `SetTint` and `RefreshLegibleRestTint` do one particle rewrite (they us
 | `BinFrontierAllocator` | `Music/BinFrontierAllocator.cs` | Which bin a track's next spawn targets, hole-filling behind the global frontier, the expansion "allow advance" token |
 | `PhaseLibrary` / `PhaseTransitionManager` / `SessionGenome` | `Phase/`, `Utilities/SessionGenome.cs` | Phase/motif catalogue, chapter/motif advancement, per-session seed |
 | `Hangar` | `UI/Hangar.cs` | DontDestroyOnLoad ship roster (see `project_hangar_ddol_planeselection_bug` memory) |
-| Steam | `SteamManager`, `SteamStatsManager*` | Steam init + stats funnel; the `SteamManager` prefab also hosts `MazeTelemetryRecorder` |
+| Steam | `SteamManager`, `SteamStatsManager*`, `SteamInputManager` | Steam init + stats funnel + native Steam Input (see **Input Layer**); the `SteamManager` prefab also hosts `MazeTelemetryRecorder` |
 
 ---
 

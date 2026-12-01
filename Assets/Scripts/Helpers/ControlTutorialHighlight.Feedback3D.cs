@@ -7,7 +7,6 @@ public partial class ControlTutorialHighlight
     [SerializeField] private float boostRotationMaxX = 50f;
     [Tooltip("Tilt the diagram with the live stick/trigger (a gamepad held in the hands). Off for the keyboard & mouse diagram.")]
     [SerializeField] private bool tiltWithInput = true;
-    [SerializeField] private float buttonPressScale  = 0.85f;
     [SerializeField] private float pivotLerpSpeed    = 8f;
 
     [Header("Root Fade + Alpha Pulse")]
@@ -15,8 +14,7 @@ public partial class ControlTutorialHighlight
     [SerializeField] private float rootAlphaPulseAmount = 0.07f;
     [SerializeField] private float rootAlphaPulseSpeed  = 1.5f;
 
-    [Header("Fly Movement (Drift step)")]
-    [SerializeField] private float flyMaxDistance   = 150f;
+    [Header("Return-to-origin")]
     [SerializeField] private float flyPositionSpeed = 6f;
 
     private void UpdatePivotFeedback()
@@ -25,20 +23,13 @@ public partial class ControlTutorialHighlight
 
         float targetRotZ  = 0f;
         float targetRotX  = 0f;
-        float targetScale = 1f;
+        const float targetScale = 1f;
 
-        if (tiltWithInput && (instr == Instruction.Drift || instr == Instruction.Boost || instr == Instruction.Release))
-        {
+        if (tiltWithInput && (instr == Instruction.Drift || instr == Instruction.Boost))
             targetRotZ = -_liveStick.x * stickRotationMaxZ;
- //           if (instr == Instruction.Drift)
- //               targetRotX = -_liveStick.y * stickRotationMaxZ * 0.5f;
-        }
 
-        if (tiltWithInput && (instr == Instruction.Boost || instr == Instruction.Release))
+        if (tiltWithInput && instr == Instruction.Boost)
             targetRotX = _liveThrust * boostRotationMaxX;
-
-        if (instr == Instruction.Release && _liveButtonHeld)
-            targetScale = buttonPressScale;
 
         float k = 1f - Mathf.Exp(-pivotLerpSpeed * Time.unscaledDeltaTime);
         _smoothRotZ  = Mathf.Lerp(_smoothRotZ,  targetRotZ,  k);
@@ -51,12 +42,6 @@ public partial class ControlTutorialHighlight
         // itself, and in the sandbox its scale is pinned by the sandbox pose (Dock.cs).
         if (!(_sandboxMode && pivot == transform))
             pivot.localScale = _pivotBaseScale * _smoothScale;
-    }
-
-    private void CacheOriginPosition()
-    {
-        if (_rootRectTransform)
-            _originPosition = _rootRectTransform.anchoredPosition;
     }
 
     private void FadeRootIn()  => _rootAlphaTarget = 1f;
@@ -90,25 +75,8 @@ public partial class ControlTutorialHighlight
     {
         if (!_rootRectTransform) return;
         if (UpdateSandboxPose()) return; // control sandbox: pinned centred pose (Dock.cs)
-        var instr = CurrentInstruction;
-
-        if (instr == Instruction.Drift || instr == Instruction.Boost || instr == Instruction.Release)
-        {
-            Vector2 raw = _originPosition + new Vector2(_liveStick.x, _liveStick.y) * flyMaxDistance;
-            var parentRT = _rootRectTransform.parent as RectTransform;
-            if (parentRT != null)
-            {
-                Rect r = parentRT.rect;
-                raw.x = Mathf.Clamp(raw.x, r.xMin, r.xMax);
-                raw.y = Mathf.Clamp(raw.y, r.yMin, r.yMax);
-            }
-            float k = 1f - Mathf.Exp(-flyPositionSpeed * Time.unscaledDeltaTime);
-            _rootRectTransform.anchoredPosition = Vector2.Lerp(_rootRectTransform.anchoredPosition, raw, k);
-        }
-        else
-        {
-            float k = 1f - Mathf.Exp(-flyPositionSpeed * Time.unscaledDeltaTime);
-            _rootRectTransform.anchoredPosition = Vector2.Lerp(_rootRectTransform.anchoredPosition, _originPosition, k);
-        }
+        // Outside the sandbox the panel rests at its origin (the old stick-follow Drift step is gone).
+        float k = 1f - Mathf.Exp(-flyPositionSpeed * Time.unscaledDeltaTime);
+        _rootRectTransform.anchoredPosition = Vector2.Lerp(_rootRectTransform.anchoredPosition, _originPosition, k);
     }
 }

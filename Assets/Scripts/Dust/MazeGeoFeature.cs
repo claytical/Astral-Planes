@@ -1,13 +1,16 @@
 using UnityEngine;
 
+// What each feature ACTUALLY produces (ROLE_SHAPE_AUDIT.md F2). Territories are a straight-line
+// nearest-seed (Voronoi) split of the maze pattern's solid cells — distance ignores walls, so a
+// territory can span corridors and come out as several fragments. Names kept (serialized enum).
 public enum MazeGeoFeature
 {
-    Continent,    // single large connected territory — existing farthest-point Voronoi behavior
-    Island,       // one small isolated cluster; cells outside radiusCells reassigned to neighbors
-    Archipelago,  // 2–4 disconnected clusters of the same role
-    Ridge,        // elongated strip: 2 seeds at opposing ends of the maze's long axis
-    Glade,        // territory with interior pockets softened to the lowest-hardness active role
-    Rings,        // concentric band: all Ring-feature roles get seeds at evenly-spaced radii
+    Continent,    // 1 seed, no radius cap: one unconstrained Voronoi region (big, roughly one blob)
+    Island,       // 1 seed + radius cap (radiusCells): a small disc; cells past the radius go to other roles
+    Archipelago,  // seedCount seeds (2–8) + radius cap: several separate discs of the same role
+    Ridge,        // 2 seeds at the two ENDS of the maze's long axis: two end caps, not a continuous strip
+    Glade,        // Continent with gladeCount discs punched out and handed to the softest OTHER role
+    Rings,        // 1 seed per role, placed by angle around the star: a pie WEDGE, not a concentric band
 }
 
 [System.Serializable]
@@ -16,10 +19,11 @@ public class MazeRoleGeoConfig
     public MusicalRole role;
     public MazeGeoFeature feature = MazeGeoFeature.Continent;
 
-    [Min(2), UnityEngine.Tooltip("Archipelago: number of island clusters.")]
+    [Min(2), UnityEngine.Tooltip("Archipelago: number of island clusters (clamped 2–8).")]
     public int seedCount = 2;
 
-    [Min(1f), UnityEngine.Tooltip("Island/Archipelago: max cluster radius in cells. Cells farther than this from their seed are reassigned.")]
+    [Min(1f), UnityEngine.Tooltip("Island/Archipelago: max cluster radius in cells. Cells farther than this from their seed are reassigned. " +
+        "LegacyVoronoi only — under BudgetedConnected the role's cell budget sets its size.")]
     public float radiusCells = 6f;
 
     [Min(1f), UnityEngine.Tooltip("Glade: radius of each punch-out clearing in cells.")]

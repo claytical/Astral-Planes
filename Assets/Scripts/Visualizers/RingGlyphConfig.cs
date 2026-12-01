@@ -358,6 +358,52 @@ public class RingGlyphConfig : ScriptableObject
     [Tooltip("Peak scale of the next-up placeholder ring's strain pulse (1 = none).")]
     public float nextUpStrainScale = 1.06f;
 
+    [Header("Record Knock (collected record gets shoved)")]
+    [Tooltip("Fraction of the ship's impact speed the record takes when a ship collects (or re-hits) it.")]
+    public float knockSpeedFromShip = 0.6f;
+
+    [Tooltip("Slowest first shove, in grid cells per second (a gentle touch still pushes it).")]
+    public float knockMinSpeedCells = 3f;
+
+    [Tooltip("Fastest the shoved record can slide, in grid cells per second.")]
+    public float knockMaxSpeedCells = 14f;
+
+    [Tooltip("Linear drag (1/s). Slide distance ≈ start speed / drag.")]
+    public float knockLinearDrag = 2f;
+
+    [Tooltip("Bounciness off dust, edges and ships (0 = dead stop, 1 = no loss).")]
+    [Range(0f, 1f)] public float knockRestitution = 0.55f;
+
+    [Tooltip("Share of sliding speed along a wall scrubbed off per bounce.")]
+    [Range(0f, 1f)] public float knockTangentFriction = 0.15f;
+
+    [Tooltip("Z spin from a hit, in degrees per second per cell/s of shove (off-centre hits spin more).")]
+    public float knockSpinDegPerCell = 45f;
+
+    [Tooltip("Angular drag on the Z spin (1/s).")]
+    public float knockAngularDrag = 1.5f;
+
+    [Tooltip("How much a wall bounce sets the spin to a rolling disc's (0 = keep spin, 1 = roll exactly).")]
+    [Range(0f, 1f)] public float knockRollGrip = 0.5f;
+
+    [Tooltip("Peak 3D rock (X/Y tilt, degrees) from a full-speed shove.")]
+    public float knockTumbleDegrees = 35f;
+
+    [Tooltip("Rock frequency (Hz).")]
+    public float knockTumbleFrequency = 1.6f;
+
+    [Tooltip("Rock damping (1/s). Higher settles flat sooner.")]
+    public float knockTumbleDamping = 4f;
+
+    [Tooltip("Below this speed (cells/s), with the spin and rock settled, the record is at rest and its exit starts.")]
+    public float knockRestSpeedCells = 0.25f;
+
+    [Tooltip("Longest the record slides before it's treated as at rest (seconds).")]
+    public float knockMaxSeconds = 3f;
+
+    [Tooltip("Impacts with dust faster than this (cells/s) flash the struck cell.")]
+    public float knockImpactFlashSpeedCells = 1.5f;
+
     [Header("Record Dock (trapped drift)")]
     [Tooltip("Speed of the docked record's slow wander inside its chamber.")]
     public float dockDriftWanderSpeed = 0.35f;

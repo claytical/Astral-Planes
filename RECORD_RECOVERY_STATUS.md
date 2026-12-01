@@ -17,15 +17,18 @@ Original design assessment: `~/.claude/plans/pasted-content-id-5a27-astral-toast
    - The record drifts inside its chamber and lunges at the shell every few seconds; the shell cells it hits flash white.
    - Only the next-up placeholder ring strains outward.
    - That ring lerps between the colours of the roles that could fill it now: active roles with an unfilled bin, minus the role currently walled into Cosmic Blocks.
-3. **Intro:** once the maze has grown, the camera zooms in on the record, holds, and pulls back.
-4. **Each recorded ring:** the camera spotlights the record while the notes land. On pull-back, the whole shell turns toward the ring's role colour (muted by `recordVaultRoleTint01`), rippling outward.
+> **Zooms are tutorial-only (2026-11-28).** Every record camera zoom and dim below (intro, per-ring spotlight, collect) plays only while `NarratedTutorialController.IsRunning` (`GameFlowManager.RecordRecovery.RecordZoomsEnabled`). In normal play the camera stays home and nothing dims.
+
+3. **Intro:** no timed zoom any more. In the tutorial, the narration zooms in and out on its own lines (stage `spotlightLine` / `spotlightEndLine` → `BeginNarrationSpotlight`); in normal play the record just sits in its vault.
+4. **Each recorded ring:** (tutorial only) the camera spotlights the record while the notes land, unless a narration spotlight is still ahead (`ClaimsRingSpotlight`). On pull-back, the whole shell turns toward the ring's role colour (muted by `recordVaultRoleTint01`), rippling outward.
    - During any zoom (`CameraZoomDirector.ZoomActive`) the record glides to its chamber centre and holds still.
 5. **Motif complete** (StarPool's bridge gate passes) puts the game into **record ready**. This plays in the normal view: the final ring gets **no zoom**, and any earlier ring's zoom still running is released.
    - Role walls are released and dust stops growing.
    - The final ring's notes land (`DockForCollection`, capped at one loop).
    - The shell takes the final ring's colour (retint ripple), then **explodes** in a chain reaction: the block where the record last struck ignites, and each block sets off its neighbours after a short jittered fuse (flash, then pop), capped at ~1.8 s.
    - The record is then collectable.
-6. **Collect:** a ship touching the record triggers the **centred** zoom (`HoldCentered`): the camera pans and zooms until the record fills the view like the original full-screen record.
+6. **Collect:** a ship touching the record **shoves** it (2026-11-30, `Visualizers/MotifRingGlyphApplicator.Knock.cs`). It slides with the ship's momentum, spins on Z (more for off-centre hits) and rocks in 3D (a damped X/Y tilt that settles flat). It bounces off solid dust / Cosmic Blocks (grid query, the struck cell flashes) and the play-area edges, and comes to rest (≤ `knockMaxSeconds`). Re-hitting it mid-slide shoves it again. The bridge (and its dust fade) waits for the rest, then the exit below plays from the rest point and Z angle. Tunables: RingGlyphConfig "Record Knock".
+   - Once at rest, the tutorial takes the **centred** zoom (`HoldCentered`): the camera pans and zooms until the record fills the view like the original full-screen record.
    - The bridge starts as soon as the camera has landed (`CameraZoomDirector.IsSettled`, minimum 0.3s, capped at settle + 0.5s).
    - The record exits at once: spin 0.8s, tilt 1.2s, shrink 1.5s (in-game ring config).
    - There is no wait for the loop boundary; the loop keeps playing unseen.

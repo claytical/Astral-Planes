@@ -76,17 +76,17 @@ public partial class ControlTutorialHighlight
         {
             instructionGroup.alpha = _labelAlpha;
         }
-        // The description line fades with the label.
-        if (descriptionText)
-        {
-            if (!_descriptionGroup) _descriptionGroup = descriptionText.GetComponent<CanvasGroup>();
-            if (_descriptionGroup) _descriptionGroup.alpha = _labelAlpha;
-        }
         else
         {
             var c = instructionText.color;
             c.a = _labelAlpha;
             instructionText.color = c;
+        }
+        // The description line fades with the label.
+        if (descriptionText)
+        {
+            if (!_descriptionGroup) _descriptionGroup = descriptionText.GetComponent<CanvasGroup>();
+            if (_descriptionGroup) _descriptionGroup.alpha = _labelAlpha;
         }
 
         // Ease scale up slightly when visible

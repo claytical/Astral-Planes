@@ -91,24 +91,13 @@ public sealed class SessionStateCoordinator
         _ghostCycleInProgress = value;
     }
 
-    public void CheckAllPlayersReady(Action beginTutorial, Action beginGameplay)
+    /// <summary>Everyone joined is ready (and VERSUS has enough players): run <paramref name="beginSession"/>.</summary>
+    public void CheckAllPlayersReady(Action beginSession)
     {
         if (!_players.All(p => p != null && p.IsReady)) return;
         // VERSUS waits on the join screen until a second player is in and ready.
         if (StartIntent.IsVersus && _players.Count < StartIntent.VersusMinPlayers) return;
-
-        if (ControlTutorialDirector.Instance != null)
-        {
-            beginTutorial?.Invoke();
-            return;
-        }
-
-        beginGameplay?.Invoke();
-    }
-
-    public void BeginGameAfterTutorial(Action beginGameplay)
-    {
-        beginGameplay?.Invoke();
+        beginSession?.Invoke();
     }
 
     public void StartShipSelectionPhase()

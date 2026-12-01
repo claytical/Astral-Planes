@@ -69,7 +69,7 @@
     {
       "id": "08_loop",
       "gateName": "RingCompleted",
-      "cueLineIndex": 3,
+      "cueLineIndex": 2,
       "lines": [
         "Now it's part of the groove!",
         "Fill the ring with notes to complete it.",

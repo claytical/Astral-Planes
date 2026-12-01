@@ -7,8 +7,9 @@ using TMPro;
 
 // Generic callout bindings: any number of on-screen parts per semantic ButtonId. The gamepad prefab
 // uses the named image fields (ButtonVisuals.cs) plus a binding for Select. The keyboard & mouse
-// diagram (Resources/UI/Control Scheme KBM, built by Tools/Astral Planes/Build KBM Control Scheme
-// Prefab) is wired only through bindings: one entry per key or mouse button.
+// diagram (Resources/UI/Control Scheme KBM, hand-edited prefab; its one-shot builder is gone) is
+// wired only through bindings: one entry per key or mouse button. SchemeFilter mirrors KbmScheme
+// plus Any; it stays separate because it is serialized in that prefab.
 public partial class ControlTutorialHighlight
 {
     public enum SchemeFilter { Any, Keyboard, Mouse }

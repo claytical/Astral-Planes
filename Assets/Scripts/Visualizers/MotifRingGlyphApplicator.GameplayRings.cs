@@ -693,6 +693,10 @@ public partial class MotifRingGlyphApplicator
         _dockMoving              = false;
         _dockDriftRoutine        = null; // killed by StopAllCoroutines above
         _dockDriftOffset         = Vector3.zero;
+        if (_knockActive) transform.rotation = Quaternion.identity;
+        _knockActive             = false;
+        _knockRoutine            = null; // killed by StopAllCoroutines above
+        _knockVel                = Vector2.zero;
         _pendingDeformationCount = 0;
         _pendingRingNotes.Clear();
         _ringFlareRippleCoroutine = null; // killed by StopAllCoroutines above

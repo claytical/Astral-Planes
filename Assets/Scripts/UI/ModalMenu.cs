@@ -9,31 +9,10 @@ public sealed class ModalMenuOption
 {
     public string label;
     public Action onChosen;
-    /// <summary>Value rows only: current value text, drawn as "label  <  value  >".</summary>
-    public Func<string> value;
-    /// <summary>Value rows only: Left/Right call this with -1/+1 (held = repeat); Confirm calls +1.
-    /// The modal stays open and the row redraws.</summary>
-    public Action<int> onAdjust;
-    /// <summary>Value rows only: false for toggles/choices, so holding Left/Right steps once
-    /// instead of flipping every repeat tick (volume rows keep true).</summary>
-    public bool repeats = true;
-
-    public bool IsValueRow => onAdjust != null;
-
     public ModalMenuOption(string label, Action onChosen = null)
     {
         this.label = label;
         this.onChosen = onChosen;
-    }
-
-    public static ModalMenuOption Value(string label, Func<string> value, Action<int> onAdjust, bool repeats = true) =>
-        new ModalMenuOption(label) { value = value, onAdjust = onAdjust, repeats = repeats };
-
-    internal string DisplayText()
-    {
-        if (!IsValueRow) return label;
-        string v = value != null ? value() : string.Empty;
-        return $"{label}    <  {v}  >"; // ASCII: the modal font has no arrow glyphs; "< " is never parsed as a TMP tag
     }
 }
 
@@ -63,13 +42,10 @@ public sealed class ModalMenuSpec
 /// loaded and kept alive across scenes on demand. MainMenu and OptionsScreen reuse its fonts and
 /// ButtonTemplate (see <see cref="Prefab"/>).
 ///
-/// Input is polled from the gamepad(s) and keyboard directly — the EventSystem's UI actions asset
-/// is unreliable in these scenes, and polling keeps one input path for every scene.
+/// Input is raw-polled through <see cref="MenuNav"/> (the same rules as MainMenu/OptionsScreen) —
+/// the EventSystem's UI actions asset is unreliable in these scenes, and polling keeps one input
+/// path for every scene. Up/Down/Tab and Left/Right all move the highlight.
 /// Any open modal locks gameplay: input handlers check <see cref="ShouldSuppressInput"/>.
-///
-/// Left/Right: in a spec with any value row (<see cref="ModalMenuOption.Value"/>), Left/Right only
-/// adjust the highlighted value row (held = repeat) and never move the highlight; Up/Down/Tab move.
-/// In a spec with no value rows (Yes/No prompts), Left/Right move the highlight as before.
 /// </summary>
 public class ModalMenu : MonoBehaviour
 {
@@ -100,15 +76,7 @@ public class ModalMenu : MonoBehaviour
     readonly List<ModalMenuButton> _rows = new List<ModalMenuButton>();
     ModalMenuSpec _spec;
     int _selected;
-    bool _stickHeld;
-    bool _hasValueRows;
-    // Horizontal (value-row) input: held direction, next repeat time, and "must release first"
-    // so a Left/Right already held when the modal opened can't adjust anything.
-    int _hHeldDir;
-    float _hRepeatAt;
-    bool _hNeedsRelease;
-    const float RepeatDelay = 0.35f;
-    const float RepeatInterval = 0.08f;
+    readonly MenuNav _nav = new MenuNav();
     Coroutine _fade;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -176,11 +144,9 @@ public class ModalMenu : MonoBehaviour
     {
         if (_shown && _spec != null && _spec != spec) EndSpec(); // replaced: the old spec is done
         _spec = spec;
-        _hasValueRows = spec.options.Exists(o => o.IsValueRow);
-        _hHeldDir = 0;
-        _hNeedsRelease = true;
         _selected = Mathf.Clamp(spec.defaultIndex, 0, spec.options.Count - 1);
-        _stickHeld = true; // ignore a stick already deflected at open
+        _nav.pad = spec.pad;
+        _nav.RequireRelease(); // ignore a stick/direction already held at open
         _shown = true;
         _openedFrame = Time.frameCount;
 
@@ -236,7 +202,7 @@ public class ModalMenu : MonoBehaviour
         {
             bool used = i < options.Count;
             _rows[i].gameObject.SetActive(used);
-            if (used) _rows[i].SetLabel(options[i].DisplayText());
+            if (used) _rows[i].SetLabel(options[i].label);
         }
     }
 
@@ -268,25 +234,9 @@ public class ModalMenu : MonoBehaviour
         // The press that opened us must not also act on us.
         if (Time.frameCount == _openedFrame) return;
 
-        int step = 0;
-        bool confirm = false, cancel = false;
-
-        if (_spec.pad != null) PollPad(_spec.pad, ref step, ref confirm, ref cancel);
-        else
-        {
-            var pads = Gamepad.all;
-            for (int i = 0; i < pads.Count; i++) PollPad(pads[i], ref step, ref confirm, ref cancel);
-        }
-        UpdateStickLatch();
-
-        var kb = Keyboard.current;
-        if (kb != null)
-        {
-            if (kb.upArrowKey.wasPressedThisFrame || (!_hasValueRows && kb.leftArrowKey.wasPressedThisFrame)) step = -1;
-            else if (kb.downArrowKey.wasPressedThisFrame || (!_hasValueRows && kb.rightArrowKey.wasPressedThisFrame) || kb.tabKey.wasPressedThisFrame) step = +1;
-            confirm |= kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
-            cancel |= kb.escapeKey.wasPressedThisFrame;
-        }
+        var f = _nav.Poll();
+        // Vertical wins; a fresh Left/Right press (not a repeat tick) also moves (Yes/No prompts).
+        int step = f.vertical != 0 ? f.vertical : (f.hRepeat ? 0 : f.horizontal);
 
         int count = _spec.options.Count;
         if (step != 0)
@@ -295,113 +245,18 @@ public class ModalMenu : MonoBehaviour
             RefreshHighlight();
         }
 
-        if (_hasValueRows)
-        {
-            int adjust = PollHorizontalRepeat(out bool isRepeat);
-            var row = _spec.options[_selected];
-            if (adjust != 0 && row.IsValueRow && (!isRepeat || row.repeats)) Adjust(adjust);
-        }
-
-        if (confirm && _spec.options[_selected].IsValueRow)
-        {
-            Adjust(+1); // Confirm steps a value row (wraps for toggles) and keeps the menu open
-        }
-        else if (confirm)
+        if (f.confirm)
         {
             var chosen = _spec.options[_selected];
             CloseInternal(); // close first so the callback may open another modal
             chosen.onChosen?.Invoke();
         }
-        else if (cancel && _spec.cancelable)
+        else if (f.back && _spec.cancelable)
         {
             var onCancel = _spec.onCancel;
             CloseInternal();
             onCancel?.Invoke();
         }
-    }
-
-    void Adjust(int dir)
-    {
-        var opt = _spec.options[_selected];
-        opt.onAdjust(dir);
-        // The callback may have replaced or closed the modal (e.g. a confirm sub-prompt).
-        if (_spec == null || !_shown) return;
-        if (_selected < _rows.Count && _selected < _spec.options.Count)
-            _rows[_selected].SetLabel(_spec.options[_selected].DisplayText());
-    }
-
-    /// <summary>Held Left/Right direction from the allowed pad(s) and keyboard, as one step on
-    /// press then repeats while held. Returns -1, 0 or +1.</summary>
-    int PollHorizontalRepeat(out bool isRepeat)
-    {
-        isRepeat = false;
-        int dir = 0;
-        if (_spec.pad != null) dir = HeldHorizontal(_spec.pad);
-        else
-            foreach (var p in Gamepad.all) { dir = HeldHorizontal(p); if (dir != 0) break; }
-
-        var kb = Keyboard.current;
-        if (dir == 0 && kb != null)
-        {
-            if (kb.leftArrowKey.isPressed) dir = -1;
-            else if (kb.rightArrowKey.isPressed) dir = +1;
-        }
-
-        if (dir == 0) { _hHeldDir = 0; _hNeedsRelease = false; return 0; }
-        if (_hNeedsRelease) return 0;
-
-        float now = Time.unscaledTime;
-        if (dir != _hHeldDir)
-        {
-            _hHeldDir = dir;
-            _hRepeatAt = now + RepeatDelay;
-            return dir;
-        }
-        if (now >= _hRepeatAt)
-        {
-            _hRepeatAt = now + RepeatInterval;
-            isRepeat = true;
-            return dir;
-        }
-        return 0;
-    }
-
-    static int HeldHorizontal(Gamepad pad)
-    {
-        if (pad == null) return 0;
-        if (pad.dpad.left.isPressed) return -1;
-        if (pad.dpad.right.isPressed) return +1;
-        Vector2 s = pad.leftStick.ReadValue();
-        if (Mathf.Abs(s.x) > 0.6f && Mathf.Abs(s.x) > Mathf.Abs(s.y)) return s.x > 0f ? +1 : -1;
-        return 0;
-    }
-
-    // Steps are assigned (not summed) so a device reported twice (Steam Deck) can't double-step.
-    // With value rows, horizontal input belongs to PollHorizontalRepeat, never to the highlight.
-    void PollPad(Gamepad pad, ref int step, ref bool confirm, ref bool cancel)
-    {
-        if (pad == null) return;
-        if (pad.dpad.up.wasPressedThisFrame || (!_hasValueRows && pad.dpad.left.wasPressedThisFrame)) step = -1;
-        else if (pad.dpad.down.wasPressedThisFrame || (!_hasValueRows && pad.dpad.right.wasPressedThisFrame)) step = +1;
-
-        Vector2 s = pad.leftStick.ReadValue();
-        bool vertical = Mathf.Abs(s.y) >= Mathf.Abs(s.x);
-        float v = vertical ? s.y : s.x;
-        if (Mathf.Abs(v) > 0.6f && !_stickHeld && step == 0 && (vertical || !_hasValueRows))
-            step = vertical ? (v > 0f ? -1 : +1) : (v > 0f ? +1 : -1);
-
-        confirm |= PadSemantics.ConfirmButton(pad).wasPressedThisFrame;
-        cancel |= PadSemantics.BackButton(pad).wasPressedThisFrame;
-    }
-
-    void UpdateStickLatch()
-    {
-        bool deflected = false;
-        if (_spec.pad != null) deflected = _spec.pad.leftStick.ReadValue().magnitude > 0.6f;
-        else
-            foreach (var p in Gamepad.all)
-                if (p.leftStick.ReadValue().magnitude > 0.6f) { deflected = true; break; }
-        _stickHeld = deflected;
     }
 
     void StartFade(float target)

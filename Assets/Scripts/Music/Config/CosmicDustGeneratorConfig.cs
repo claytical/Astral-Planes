@@ -110,6 +110,26 @@ public class CosmicDustGeneratorConfig : ScriptableObject
              "Only used when hideDustColorAtSpawn is false.")]
     public float hiddenRoleColorDarken01 = 0.55f;
 
+    [Header("Role Territory (ROLE_SHAPE_AUDIT.md F3/F8/F11)")]
+    [Tooltip("Strategy used when a motif's territoryStrategy is Default. LegacyVoronoi = straight-line nearest-seed split " +
+             "(pre-2026-11-30). BudgetedConnected = each role gets a cell budget, then grows connected through maze cells.")]
+    public TerritoryStrategy defaultTerritoryStrategy = TerritoryStrategy.LegacyVoronoi;
+    [Tooltip("A/B switch: anything but Default overrides every motif's territory strategy.")]
+    public TerritoryStrategy forceTerritoryStrategy = TerritoryStrategy.Default;
+    [Tooltip("Filler placement when a motif's fillerPlacement is Default. OutsideCores = filler picked after role assignment, " +
+             "weighted toward territory seams so wall cores stay solid. Random = the old up-front stipple.")]
+    public FillerPlacement defaultFillerPlacement = FillerPlacement.OutsideCores;
+    [Range(0f, 1f), Tooltip("BudgetedConnected density share: the sparsest role's weight relative to the busiest (1 = equal shares).")]
+    public float densityShareFloor01 = 0.35f;
+    [Min(1f), Tooltip("BudgetedConnected Ridge growth: cost of a step across the maze's long axis (along = 1). Higher = thinner spine.")]
+    public float ridgeCrossAxisCost = 3f;
+    [Min(0f), Tooltip("BudgetedConnected Rings growth: extra cost per radian away from the seed's bearing around the star. Higher = narrower, cleaner wedges.")]
+    public float ringAngularCost = 4f;
+    [Min(0.25f), Tooltip("OutsideCores filler: weight = exp(-depth / this). Smaller = filler hugs seams more tightly.")]
+    public float fillerCoreDepthCells = 2f;
+    [Tooltip("Log [MAZE:TERRITORY] metrics for every motif maze build, and also run the other territory strategy on the same maze (never applied) as a SHADOW line. Independent of VerboseLogging.")]
+    public bool logTerritoryComparison = true;
+
     [Header("Topology")]
     [Tooltip("When enabled, the dust grid wraps toroidally — cells at one edge connect to the opposite edge.")]
     public bool toroidal = false;

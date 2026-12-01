@@ -364,7 +364,7 @@ public class PhaseStarConfig : ScriptableObject
     [Min(0f)] public float budWiggleAmplitude = 0.08f;
     [Tooltip("How fast the ring of buds slowly turns (degrees per second).")]
     public float budSpinDegreesPerSecond = 12f;
-    [Tooltip("Tutorial callout (\"These are discoveries.\"): bud opacity at the peak of its pulse.")]
+    [Tooltip("Tutorial callout (StarArmed stage): bud opacity at the peak of its pulse.")]
     [Range(0f, 1f)] public float budHighlightAlpha = 1f;
     [Tooltip("Tutorial callout: bud width multiplier at the peak of its pulse.")]
     [Min(1f)] public float budHighlightWidthMul = 2.6f;

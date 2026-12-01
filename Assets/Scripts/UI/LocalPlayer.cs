@@ -46,12 +46,6 @@ public partial class LocalPlayer : MonoBehaviour
     private int _dustKeepClearOwnerId;
     private bool _dustKeepClearActive;
 
-    // Scene-agnostic navigation delegates.
-    // Subscribe from any scene-level UI manager (e.g. PhaseLibraryCarousel).
-    public System.Action OnNavigateNext;
-    public System.Action OnNavigatePrevious;
-    public System.Action OnChooseConfirm;
-
     private void Awake()
     {
         _sfxSource = GetComponent<AudioSource>();
@@ -71,7 +65,7 @@ public partial class LocalPlayer : MonoBehaviour
         DontDestroyOnLoad(this);
         GameFlowManager.Instance.RegisterPlayer(this);
 
-        _moveAction = _playerInput.actions["Move"]; // must match your action name
+        _moveAction = _playerInput.actions["Play/Move"];
 
         // IMPORTANT: Only create selection UI in TrackSelection.
         // Main scene should NOT spawn PlayerSelect/minis.
@@ -187,7 +181,6 @@ public partial class LocalPlayer : MonoBehaviour
             _playLeaveAction.canceled -= _onPlayLeaveCanceled;
         }
         UnbindPauseAction();
-        UnbindKbmInput();
         if (_releaseAction != null)
         {
             _releaseAction.performed -= _onReleasePerformed;

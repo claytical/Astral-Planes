@@ -394,7 +394,7 @@ public static class OptionsMenu
         Show(new ModalMenuSpec
         {
             title = RestoreLabel,
-            description = "Restore volume, controls and the default Groove Style? Your rings and your publish choice are kept.",
+            description = "Restore volume, Preview Beat and the default Groove Style? Your rings and your publish choice are kept.",
             options = new List<ModalMenuOption>
             {
                 new ModalMenuOption("Cancel", () => ShowData(RestoreLabel)),

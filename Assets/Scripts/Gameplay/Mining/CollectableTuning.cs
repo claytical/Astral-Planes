@@ -70,8 +70,29 @@ public sealed class ArrivalFlightParams
 [Serializable]
 public sealed class BaseMotionParams
 {
-    [Tooltip("World units/sec of linear drift at multiplier 1.0 (base speed before role multiplier and MIDI-velocity modulation).")]
+    [Tooltip("World units/sec of linear drift at referenceBpm and multiplier 1.0 (before tempo, role and MIDI-velocity scaling).")]
     public float baseLinearSpeed = 2.4f;
+
+    [Header("Tempo Scaling")]
+    [Tooltip("Motif BPM at which the tempo speed scale is 1. Faster motifs move collectables faster, slower motifs slower. 120 sits mid-range of current motifs (75–189 bpm).")]
+    [Min(1f)] public float referenceBpm = 120f;
+
+    [Tooltip("Shape of the tempo scale: (bpm / referenceBpm) ^ exponent. 1 = linear, 0.5 = gentler, 0 = BPM has no effect. Note-duration pulses (bass slam, harmony surge, lead pulse) already follow tempo and are not scaled again.")]
+    [Range(0f, 2f)] public float tempoSpeedExponent = 1f;
+
+    [Tooltip("Lower clamp on the tempo speed scale.")]
+    [Min(0f)] public float minTempoSpeedMul = 0.5f;
+
+    [Tooltip("Upper clamp on the tempo speed scale.")]
+    [Min(0f)] public float maxTempoSpeedMul = 1.75f;
+
+    /// <summary>Tempo multiplier on collectable base speed for a motif running at <paramref name="bpm"/>.</summary>
+    public float TempoSpeedMul(float bpm)
+    {
+        if (bpm <= 1f || referenceBpm <= 1f) return 1f;
+        float mul = UnityEngine.Mathf.Pow(bpm / referenceBpm, tempoSpeedExponent);
+        return UnityEngine.Mathf.Clamp(mul, minTempoSpeedMul, UnityEngine.Mathf.Max(minTempoSpeedMul, maxTempoSpeedMul));
+    }
 
     [Tooltip("Rigidbody2D linear damping applied to every Collectable once in-grid movement begins — ambient drag that helps velocity bleed off naturally (dust-trapped braking, post-bounce settling) instead of snapping to zero.")]
     [Range(0f, 2f)] public float linearDamping = 0.2f;

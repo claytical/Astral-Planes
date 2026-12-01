@@ -53,11 +53,8 @@ public partial class ControlTutorialHighlight
 
         _tutorialActive = false;
         _tutorialIndex = -1;
-        _inputGatedActive = false;
         StopReferenceCycle();
 
         if (_pressAnyAutoCo != null) { StopCoroutine(_pressAnyAutoCo); _pressAnyAutoCo = null; }
-        if (_timedTutorialCo != null) { StopCoroutine(_timedTutorialCo); _timedTutorialCo = null; }
-        if (_inputGatedCo != null) { StopCoroutine(_inputGatedCo); _inputGatedCo = null; }
     }
 }

@@ -1,5 +1,14 @@
 # SETTINGS_AUDIT — Player-Changeable Surface (2026-11-26)
 
+> **Superseded 2026-11-29.** This is the pre-rework inventory that drove OPTIONS_MENU_DESIGN.md. Since then:
+> - One store: `UI/GameSettings.cs` → `settings.json` (versioned, atomic). It holds volumes, Default Groove Style, Preview Beat and publish consent. `control_prefs.json` and `publish_consent.json` are migrated and deleted.
+> - The keyboard-vs-mouse scheme setting is **gone**: keyboard & mouse is one hybrid style (last device used wins).
+> - Settings and Pause are replaced by the two-pane Options screen (`OptionsMenu` / `OptionsScreen`) plus an in-run Paused modal (Resume / Options / Quit to Main Menu). Run Tutorial is removed.
+> - The game mode comes from MainMenu's VERSUS row (`StartIntent`), not ship select.
+> - Audio has Master / Music / Effects (ProceduralMixer exposes `MusicVol` / `EffectsVol`). Display has a Window Mode row, and `SessionAspectLock` letterboxes non-default aspects.
+>
+> Current behaviour is described in ECOSYSTEM.md → **Input Layer** and **Menus & Settings**. The tables below are left as the historical snapshot; §G has a status column.
+
 ## Context
 Goal: to simplify and merge the game's settings (controls, audio, publishing, save reset). Before designing anything, this lists everything a player can change and how. This document is an inventory only; no code was changed.
 
@@ -64,14 +73,16 @@ All except the Living Score prompt are vertical lists in `UI/ModalMenu.cs`, with
 - `TelemetryConfig` has dev toggles (bypassConsentForTesting, allowInsecureHttp).
 
 ## G. Inconsistencies (input for the design)
-1. **Settings and Pause share the Select button but have different contents.** Settings has Publish and Reset but no Run Tutorial. Pause has Run Tutorial but no Publish. Neither menu is a superset of the other.
-2. **Settings exists only in Main.** Players can't reach Publish or Reset from TrackSelection or during a run.
-3. **Settings always shows "Keyboard Controls"**, even when no keyboard player has joined. Saving "Mouse" with no mouse attached saves a scheme that never takes effect (`LocalPlayer.Input.cs:74`).
-4. **Groove Style resets every session.** It is the most personal choice and the only one not saved.
-5. **Consent is written twice and not atomically**, so a crash between writes can leave `HasDecided` saved without the publish value. Control prefs use Delete+Move, which is not truly atomic.
-6. **Reset leaves cloud and identity data behind.** Ring deletions reach Steam Cloud only on a clean exit. Control prefs and consent aren't covered by the Cloud pattern. Publisher identity survives the reset by design.
-7. **Preview beat is a hidden keyboard toggle** (B) with no gamepad route.
-8. **Stale comments:** `ControlPrefs.cs:8` ("W/Up boost"), `TelemetryConsent.cs:34` (HasDecided "gates the Settings option").
+| # | Issue (2026-11-26) | Status 2026-11-29 |
+|---|---|---|
+| 1 | **Settings and Pause share the Select button but have different contents.** | Done: one Options screen; Paused = Resume / Options / Quit. |
+| 2 | **Settings exists only in Main.** | Done: Options opens everywhere (DATA stays Main-only by design). |
+| 3 | **Settings always shows "Keyboard Controls"**, even with no keyboard player. | Done: the scheme setting was removed (hybrid KBM). |
+| 4 | **Groove Style resets every session.** | Done: Default Groove Style is saved; ship select writes it back. |
+| 5 | **Consent is written twice and not atomically.** | Done: one atomic write into `settings.json` (`TelemetryConsent.Decide`). |
+| 6 | **Reset leaves cloud and identity data behind.** | Partly: Reset offers to forget the publisher identity while publishing (Q1). Steam Cloud deletion timing not re-checked. |
+| 7 | **Preview beat is a hidden keyboard toggle** (B). | Done: Options → Audio → Preview Beat (shown while the carousel is engaged); B still works. |
+| 8 | **Stale comments** in `ControlPrefs.cs` / `TelemetryConsent.cs`. | Done: `ControlPrefs.cs` is now `Input/KbmScheme.cs`; comments fixed. |
 
 ## H. Consolidation directions to weigh (not decisions)
 - **One preferences store.** A single `settings.json` (versioned, atomic) holding scheme, publish, groove-style default, and any new audio/display values. It could be added to the Steam Cloud pattern so preferences follow the player across machines.

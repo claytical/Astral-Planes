@@ -30,6 +30,9 @@ public partial class CosmicDustGenerator
             ? new List<MazeRoleGeoConfig>(motif.roleGeoConfigs)
             : null;
         _activePatternType = motif?.mazePattern?.patternType ?? MazePatternType.FullFill;
+        _motifTerritoryStrategy = motif != null ? motif.territoryStrategy : TerritoryStrategy.Default;
+        _motifFillerPlacement   = motif != null ? motif.fillerPlacement : FillerPlacement.Default;
+        _territoryMotifName     = motif != null ? motif.name : "(none)";
         // Composed with the maze pattern's own floor (never below it, motif authoring can only add
         // more gray) rather than read from _activeMazePattern — that field is set later in
         // GenerateMazeForPhaseWithPaths, so reading motif.mazePattern directly here avoids any
@@ -66,6 +69,8 @@ public partial class CosmicDustGenerator
     {
         if (TryGetGeoConfig(role, out var cfg)) return cfg.feature;
 
+        // Never keyed on WHICH role this is — only pattern type, list order (Tunnels) and the
+        // role's note-density rank. Shapes per feature: see MazeGeoFeature / ROLE_SHAPE_AUDIT.md.
         return _activePatternType switch
         {
             MazePatternType.RingChokepoints => MazeGeoFeature.Rings,
@@ -282,11 +287,54 @@ public partial class CosmicDustGenerator
         }
 
         var occupied = BuildOccupiedCells(cells);
+
+        // Every strategy writes a TerritoryMap; only ApplyTerritoryMap touches the imprints
+        // (ROLE_SHAPE_AUDIT.md F3/F8/F11 — lets the comparison log shadow-run the other strategy).
+        var strategy   = ResolveTerritoryStrategy();
+        var fillerMode = ResolveFillerPlacement();
+        var map = new TerritoryMap();
+        if (strategy == TerritoryStrategy.BudgetedConnected)
+            BuildConnectedTerritory(map, occupied, voicesList, starCell, fillerMode);
+        else
+            yield return BuildLegacyTerritoryRoutine(map, occupied, voicesList, starCell, fillerMode);
+
+        ApplyTerritoryMap(map);
+        ApplyHiddenColorPreview(occupied);
+
+        if (GameFlowManager.VerboseLogging)
+        {
+            var counts = new Dictionary<RoleVoiceKey, int>();
+            foreach (var kv in map.owner)
+                counts[kv.Value] = (counts.TryGetValue(kv.Value, out var n) ? n : 0) + 1;
+            string summary = string.Join(", ", counts.Select(kv => $"{kv.Key}={kv.Value}"));
+            Debug.Log($"[MAZE] BuildMazeRoleImprints: strategy={strategy} filler={fillerMode}, cells={cells.Count}, " +
+                      $"hidden voices={map.owner.Count}, filler={map.filler.Count}, distribution=({summary})");
+        }
+
+        // Own switch, independent of VerboseLogging (one block per motif maze build).
+        if (config != null && config.logTerritoryComparison)
+            LogTerritoryComparison(map, strategy, fillerMode, occupied, voicesList, starCell);
+    }
+
+    /// <summary>
+    /// The pre-2026-11-30 assignment, writing into <paramref name="map"/> instead of the imprints.
+    /// With FillerPlacement.Random the result is the same as before; OutsideCores skips the
+    /// up-front stipple and picks filler from territory seams afterwards (F8).
+    /// </summary>
+    private IEnumerator BuildLegacyTerritoryRoutine(
+        TerritoryMap map,
+        List<Vector2Int> occupiedAll,
+        List<RoleVoiceKey> voicesList,
+        Vector2Int starCell,
+        FillerPlacement fillerMode)
+    {
+        var occupied = occupiedAll;
+        int fillerTarget = Mathf.Clamp(Mathf.RoundToInt(occupiedAll.Count * _genericFillRatio01), 0, occupiedAll.Count);
         int reservedFloorCount = 0;
-        if (_genericFillRatio01 > 0f && occupied.Count > 0)
+        if (fillerMode == FillerPlacement.Random && _genericFillRatio01 > 0f && occupied.Count > 0)
         {
             int preReservationCount = occupied.Count;
-            occupied = ReserveUniversalGenericFill(occupied);
+            occupied = ReserveUniversalGenericFill(map, occupied);
             reservedFloorCount = preReservationCount - occupied.Count;
         }
 
@@ -297,46 +345,32 @@ public partial class CosmicDustGenerator
 
         if (exactVoices != null && exactVoices.Count > 0)
         {
-            ClaimExactCountTerritoryAndFillGeneric(occupied, exactVoices, starCell, reservedFloorCount);
-            ApplyHiddenColorPreview(occupied);
-            yield break;
+            ClaimExactCountTerritoryAndFillGeneric(map, occupied, exactVoices, starCell, reservedFloorCount);
         }
-
-        if (voicesList.Count == 1)
+        else if (voicesList.Count == 1)
         {
             RoleVoiceKey onlyVoice = voicesList[0];
             for (int i = 0; i < occupied.Count; i++)
-                _imprints.SetHiddenRole(occupied[i], onlyVoice.role, onlyVoice.voiceIndex);
-
-            ApplyHiddenColorPreview(occupied);
-
-            if (GameFlowManager.VerboseLogging) Debug.Log($"[MAZE] BuildMazeRoleImprints: gray start, cells={cells.Count}, hidden single voice={onlyVoice}");
-            yield break;
+                map.SetOwner(occupied[i], onlyVoice);
         }
-
-        var (seedCells, seedVoices, actualSeedCount) = SelectRoleSeedsWithGeo(occupied, voicesList, starCell);
-
-        yield return AssignHiddenImprintsByNearestSeedRoutine(occupied, seedCells, seedVoices, actualSeedCount);
-        PostProcessGeoImprints(occupied, seedCells, seedVoices, actualSeedCount, voicesList);
-        ApplyHiddenColorPreview(occupied);
-
-        var counts = new Dictionary<RoleVoiceKey, int>();
-        for (int i = 0; i < actualSeedCount; i++)
-            counts[seedVoices[i]] = 0;
-
-        int hiddenCount = 0;
-        foreach (var kv in _imprints)
+        else
         {
-            if (kv.Value.hiddenRole == MusicalRole.None) continue;
-            hiddenCount++;
-            var key = new RoleVoiceKey(kv.Value.hiddenRole, kv.Value.hiddenVoiceIndex);
-            if (!counts.ContainsKey(key))
-                counts[key] = 0;
-            counts[key]++;
+            var (seedCells, seedVoices, actualSeedCount) = SelectRoleSeedsWithGeo(occupied, voicesList, starCell);
+            yield return AssignHiddenImprintsByNearestSeedRoutine(map, occupied, seedCells, seedVoices, actualSeedCount);
+            PostProcessGeoImprints(map, occupied, seedCells, seedVoices, actualSeedCount, voicesList);
         }
 
-        string summary = string.Join(", ", counts.Select(kv => $"{kv.Key}={kv.Value}"));
-        if (GameFlowManager.VerboseLogging) Debug.Log($"[MAZE] BuildMazeRoleImprints: gray start, cells={cells.Count}, hidden Voronoi voices={hiddenCount}, seeds={actualSeedCount}, distribution=({summary})");
+        // OutsideCores: exact-count leftovers already count toward the filler target.
+        if (fillerMode == FillerPlacement.OutsideCores)
+            PickFillerOutsideCores(map, fillerTarget - map.filler.Count);
+    }
+
+    private void ApplyTerritoryMap(TerritoryMap map)
+    {
+        foreach (var kv in map.owner)
+            _imprints.SetHiddenRole(kv.Key, kv.Value.role, kv.Value.voiceIndex);
+        foreach (var c in map.filler)
+            _imprints.SetHiddenRoleGenericFill(c, config.genericFillTint);
     }
 
     // Exact-count mode: each exact-flagged voice claims exactly round(avgNoteCount * multiplier)
@@ -350,6 +384,7 @@ public partial class CosmicDustGenerator
     // before any voice's (possibly much larger) multiplier-driven demand can exhaust the pool.
     // Pass 2 then claims each voice's remaining demand from what's left, same as before.
     private void ClaimExactCountTerritoryAndFillGeneric(
+        TerritoryMap map,
         List<Vector2Int> occupied,
         List<RoleVoiceKey> exactVoices,
         Vector2Int starCell,
@@ -358,6 +393,11 @@ public partial class CosmicDustGenerator
         var unclaimed = new List<Vector2Int>(occupied);
         var counts = new Dictionary<RoleVoiceKey, int>();
         Vector2 gridCenter = ComputeBoundsCenter(occupied);
+        // ROLE_SHAPE_AUDIT.md F5: a voice keeps the seeds it picked in pass 1 for pass 2 (fresh
+        // pass-2 seeds split it into two blobs), and new seeds keep away from every seed already
+        // placed (else every voice seeded at the same far-from-star side: disc, crescent, crescent…).
+        var seedsByVoice = new Dictionary<RoleVoiceKey, List<Vector2Int>>();
+        var allSeeds = new List<Vector2Int>();
 
         foreach (var voice in exactVoices) counts[voice] = 0;
 
@@ -367,7 +407,7 @@ public partial class CosmicDustGenerator
             int floorWant = cfg != null ? Mathf.Min(cfg.minCellCount, unclaimed.Count) : 0;
             if (floorWant <= 0 || unclaimed.Count == 0) continue;
 
-            counts[voice] += ClaimNearestCells(voice, cfg, floorWant, unclaimed, gridCenter, starCell, occupied.Count);
+            counts[voice] += ClaimNearestCells(map, voice, cfg, floorWant, unclaimed, gridCenter, starCell, occupied.Count, seedsByVoice, allSeeds);
         }
 
         foreach (var voice in exactVoices)
@@ -379,7 +419,7 @@ public partial class CosmicDustGenerator
             int remaining = Mathf.Min(Mathf.Max(0, targetCount - counts[voice]), unclaimed.Count);
             if (remaining <= 0 || unclaimed.Count == 0) continue;
 
-            counts[voice] += ClaimNearestCells(voice, cfg, remaining, unclaimed, gridCenter, starCell, occupied.Count);
+            counts[voice] += ClaimNearestCells(map, voice, cfg, remaining, unclaimed, gridCenter, starCell, occupied.Count, seedsByVoice, allSeeds);
         }
 
         // Shuffle leftover order (kept from the old two-sub-type split; harmless now).
@@ -390,7 +430,7 @@ public partial class CosmicDustGenerator
         }
         // One filler type (LEGIBILITY_AUDIT.md A3): every leftover cell is permanent filler.
         for (int i = 0; i < unclaimed.Count; i++)
-            _imprints.SetHiddenRoleGenericFill(unclaimed[i], config.genericFillTint);
+            map.SetFiller(unclaimed[i]);
 
         if (GameFlowManager.VerboseLogging)
         {
@@ -409,38 +449,46 @@ public partial class CosmicDustGenerator
     // their hidden-role imprint. totalOccupiedCount is the pre-claim pool size (not unclaimed.Count,
     // which shrinks across calls) so centerBias density reads consistently in both passes.
     private int ClaimNearestCells(
+        TerritoryMap map,
         RoleVoiceKey voice,
         MazeRoleGeoConfig cfg,
         int wantCount,
         List<Vector2Int> unclaimed,
         Vector2 gridCenter,
         Vector2Int starCell,
-        int totalOccupiedCount)
+        int totalOccupiedCount,
+        Dictionary<RoleVoiceKey, List<Vector2Int>> seedsByVoice,
+        List<Vector2Int> allSeeds)
     {
         if (wantCount <= 0 || unclaimed.Count == 0) return 0;
 
-        int seedCount = (cfg != null && cfg.feature == MazeGeoFeature.Archipelago)
-            ? Mathf.Clamp(cfg.seedCount, 1, unclaimed.Count)
-            : 1;
-
-        var seedPool = unclaimed;
-        float density = totalOccupiedCount > 0 ? (float)wantCount / totalOccupiedCount : 0f;
-        if (cfg != null && cfg.centerBiasFraction01 > 0f && density >= cfg.centerBiasMinDensity01)
+        if (!seedsByVoice.TryGetValue(voice, out var seeds))
         {
-            var byCenterDist = new List<Vector2Int>(unclaimed);
-            byCenterDist.Sort((a, b) =>
-                ((Vector2)a - gridCenter).sqrMagnitude.CompareTo(((Vector2)b - gridCenter).sqrMagnitude));
-            int keep = Mathf.Clamp(Mathf.RoundToInt(unclaimed.Count * cfg.centerBiasFraction01), seedCount, unclaimed.Count);
-            seedPool = byCenterDist.GetRange(0, keep);
-        }
+            int seedCount = (cfg != null && cfg.feature == MazeGeoFeature.Archipelago)
+                ? Mathf.Clamp(cfg.seedCount, 1, unclaimed.Count)
+                : 1;
 
-        var seeds = PickFarthestSeeds(seedPool, starCell, seedCount);
+            var seedPool = unclaimed;
+            float density = totalOccupiedCount > 0 ? (float)wantCount / totalOccupiedCount : 0f;
+            if (cfg != null && cfg.centerBiasFraction01 > 0f && density >= cfg.centerBiasMinDensity01)
+            {
+                var byCenterDist = new List<Vector2Int>(unclaimed);
+                byCenterDist.Sort((a, b) =>
+                    ((Vector2)a - gridCenter).sqrMagnitude.CompareTo(((Vector2)b - gridCenter).sqrMagnitude));
+                int keep = Mathf.Clamp(Mathf.RoundToInt(unclaimed.Count * cfg.centerBiasFraction01), seedCount, unclaimed.Count);
+                seedPool = byCenterDist.GetRange(0, keep);
+            }
+
+            seeds = PickFarthestSeeds(seedPool, starCell, seedCount, allSeeds);
+            seedsByVoice[voice] = seeds;
+            allSeeds.AddRange(seeds);
+        }
 
         unclaimed.Sort((a, b) => MinSqrDistToAny(a, seeds).CompareTo(MinSqrDistToAny(b, seeds)));
 
         int claim = Mathf.Min(wantCount, unclaimed.Count);
         for (int i = 0; i < claim; i++)
-            _imprints.SetHiddenRole(unclaimed[i], voice.role, voice.voiceIndex);
+            map.SetOwner(unclaimed[i], voice);
         unclaimed.RemoveRange(0, claim);
         return claim;
     }
@@ -450,7 +498,7 @@ public partial class CosmicDustGenerator
     // exact-count leftover split (below) rather than a seed+claim scatter (PickFarthestSeeds/
     // SelectRoleSeedsWithGeo), since those produce contiguous blob territories — the wrong shape
     // for isolated stippled filler cells.
-    private List<Vector2Int> ReserveUniversalGenericFill(List<Vector2Int> occupied)
+    private List<Vector2Int> ReserveUniversalGenericFill(TerritoryMap map, List<Vector2Int> occupied)
     {
         var pool = new List<Vector2Int>(occupied);
         for (int s = pool.Count - 1; s > 0; s--)
@@ -462,7 +510,7 @@ public partial class CosmicDustGenerator
         int fillCount = Mathf.Clamp(Mathf.RoundToInt(occupied.Count * _genericFillRatio01), 0, occupied.Count);
         // One filler type (LEGIBILITY_AUDIT.md A3): every reserved cell is permanent filler.
         for (int i = 0; i < fillCount; i++)
-            _imprints.SetHiddenRoleGenericFill(pool[i], config.genericFillTint);
+            map.SetFiller(pool[i]);
 
         var remaining = new List<Vector2Int>(occupied.Count - fillCount);
         for (int i = fillCount; i < pool.Count; i++) remaining.Add(pool[i]);
@@ -481,16 +529,22 @@ public partial class CosmicDustGenerator
     // Greedy farthest-point seeding scoped to an arbitrary cell pool: first seed is farthest from
     // starCell, each subsequent seed maximizes its minimum distance to seeds already chosen.
     // Mirrors the same idiom used by SelectRoleSeedsWithGeo's fallback pass, just pool-scoped.
-    private static List<Vector2Int> PickFarthestSeeds(List<Vector2Int> pool, Vector2Int starCell, int seedCount)
+    // avoidSeeds: seeds other voices already placed. The first seed then maximizes its minimum
+    // distance to the star AND those seeds, and later seeds keep away from them too — so voices
+    // spread around the maze instead of all seeding on the same far side.
+    private static List<Vector2Int> PickFarthestSeeds(List<Vector2Int> pool, Vector2Int starCell, int seedCount,
+                                                      List<Vector2Int> avoidSeeds = null)
     {
         var chosen = new List<Vector2Int>();
         if (pool.Count == 0) return chosen;
+        bool avoid = avoidSeeds != null && avoidSeeds.Count > 0;
 
         int bestIdx = 0;
         float bestDist = -1f;
         for (int i = 0; i < pool.Count; i++)
         {
             float d = (pool[i] - starCell).sqrMagnitude;
+            if (avoid) d = Mathf.Min(d, MinSqrDistToAny(pool[i], avoidSeeds));
             if (d > bestDist) { bestDist = d; bestIdx = i; }
         }
         chosen.Add(pool[bestIdx]);
@@ -504,6 +558,7 @@ public partial class CosmicDustGenerator
                 var candidate = pool[i];
                 if (chosen.Contains(candidate)) continue;
                 float minDist = MinSqrDistToAny(candidate, chosen);
+                if (avoid) minDist = Mathf.Min(minDist, MinSqrDistToAny(candidate, avoidSeeds));
                 if (minDist > nextBest) { nextBest = minDist; nextIdx = i; }
             }
             if (nextIdx < 0) break;
@@ -586,6 +641,7 @@ public partial class CosmicDustGenerator
     private const int kHiddenImprintCellsPerFrame = 400;
 
     private IEnumerator AssignHiddenImprintsByNearestSeedRoutine(
+        TerritoryMap map,
         List<Vector2Int> occupied,
         Vector2Int[] seedCells,
         RoleVoiceKey[] seedVoices,
@@ -609,7 +665,7 @@ public partial class CosmicDustGenerator
                 }
             }
 
-            _imprints.SetHiddenRole(gp, seedVoices[bestSeed].role, seedVoices[bestSeed].voiceIndex);
+            map.SetOwner(gp, seedVoices[bestSeed]);
 
             if (++sinceYield >= kHiddenImprintCellsPerFrame)
             {
@@ -657,9 +713,13 @@ public partial class CosmicDustGenerator
         // chord Rhythm part) must not get that budget applied once per voice — that would give it
         // 3x the territory of a single-voice role for the same authored/density-implied budget.
         // Compute the total once per distinct role, then split it as evenly as possible across
-        // that role's own voices. (The dedicated Ridge seeding pass below still grants a flat 2
-        // seeds per Ridge voice independent of this array — a similar latent fan-out risk for a
-        // multi-voice Ridge role, not fixed here since no current content hits it.)
+        // that role's own voices.
+        //
+        // The Rings and Ridge passes below follow the same budget (ROLE_SHAPE_AUDIT.md F6/F7):
+        // Rings used to seed one wedge per VOICE while totalSlots counted one per ROLE, so with a
+        // 3-voice ByVoice Rhythm (Opalite) the `filled < totalSlots` cap left the last-listed
+        // voices seedless and the angles were spaced for wedges that never got placed. Ridge used
+        // to seed 2 ends per voice.
         var voiceCountByRole = new Dictionary<MusicalRole, int>();
         foreach (var v in voicesList)
             voiceCountByRole[v.role] = voiceCountByRole.TryGetValue(v.role, out var c) ? c + 1 : 1;
@@ -703,9 +763,12 @@ public partial class CosmicDustGenerator
         var seedVoices = new RoleVoiceKey[totalSlots];
         var chosen = new HashSet<Vector2Int>();
 
+        // One wedge per ROLE: only the voice holding the role's budget slot (desiredCounts > 0)
+        // gets a wedge, exactly like a Continent/Island role's single seed.
         var ringVoices = new List<RoleVoiceKey>();
         for (int vi = 0; vi < voicesList.Count; vi++)
-            if (ResolveGeoFeature(voicesList[vi].role, roleIndexByRole[voicesList[vi].role]) == MazeGeoFeature.Rings)
+            if (desiredCounts[vi] > 0 &&
+                ResolveGeoFeature(voicesList[vi].role, roleIndexByRole[voicesList[vi].role]) == MazeGeoFeature.Rings)
                 ringVoices.Add(voicesList[vi]);
 
         int filled = 0;
@@ -743,12 +806,19 @@ public partial class CosmicDustGenerator
             }
         }
 
+        // Ridge: a role's two seeds sit at the two ends of the maze's long axis. They're shared
+        // across the role's voices (desiredCounts already split the budget of 2), alternating
+        // max end / min end per role, so a multi-voice Ridge role doesn't fan out to 2 per voice.
         bool widerX = (maxX - minX) >= (maxY - minY);
+        var ridgeEndByRole = new Dictionary<MusicalRole, int>();
         for (int vi = 0; vi < voicesList.Count && filled < totalSlots; vi++)
         {
             if (ResolveGeoFeature(voicesList[vi].role, roleIndexByRole[voicesList[vi].role]) != MazeGeoFeature.Ridge) continue;
-            for (int pass = 0; pass < 2 && filled < totalSlots; pass++)
+            for (int k = 0; k < desiredCounts[vi] && filled < totalSlots; k++)
             {
+                var ridgeRole = voicesList[vi].role;
+                int pass = ridgeEndByRole.TryGetValue(ridgeRole, out var re) ? re : 0;
+                ridgeEndByRole[ridgeRole] = (pass + 1) % 2;
                 int bestIdx2 = -1;
                 float bestVal = pass == 0 ? float.MinValue : float.MaxValue;
                 for (int i = 0; i < occupied.Count; i++)
@@ -820,6 +890,7 @@ public partial class CosmicDustGenerator
     }
 
     private void PostProcessGeoImprints(
+        TerritoryMap map,
         List<Vector2Int> occupied,
         Vector2Int[] seedCells,
         RoleVoiceKey[] seedVoices,
@@ -846,6 +917,22 @@ public partial class CosmicDustGenerator
         var gladeRoleTotals = new Dictionary<MusicalRole, int>();
         var gladeRoleOrdinal = new Dictionary<MusicalRole, int>();
 
+        // Per-voice cluster radius (squared); +inf for voices with no radius cap. Used both for a
+        // voice's own eviction and to pick where an evicted cell goes (ROLE_SHAPE_AUDIT.md F4).
+        var clusterRadiusSqByVoice = new Dictionary<RoleVoiceKey, float>();
+        for (int vi = 0; vi < voicesList.Count; vi++)
+        {
+            var v = voicesList[vi];
+            var f = ResolveGeoFeature(v.role, roleIndexByRole[v.role]);
+            if (f == MazeGeoFeature.Island || f == MazeGeoFeature.Archipelago)
+            {
+                var c = ResolveGeoConfig(v.role);
+                float r = c != null ? c.radiusCells : Mathf.Lerp(4f, 9f, GetWeightNorm01ByVoice(v));
+                clusterRadiusSqByVoice[v] = r * r;
+            }
+            else clusterRadiusSqByVoice[v] = float.PositiveInfinity;
+        }
+
         for (int vi = 0; vi < voicesList.Count; vi++)
         {
             RoleVoiceKey voice = voicesList[vi];
@@ -854,15 +941,12 @@ public partial class CosmicDustGenerator
 
             if (feature == MazeGeoFeature.Island || feature == MazeGeoFeature.Archipelago)
             {
-                float radius = cfg != null ? cfg.radiusCells : Mathf.Lerp(4f, 9f, GetWeightNorm01ByVoice(voice));
-                float radiusSq = radius * radius;
+                float radiusSq = clusterRadiusSqByVoice[voice];
 
                 for (int i = 0; i < occupied.Count; i++)
                 {
                     Vector2Int gp = occupied[i];
-                    if (!_imprints.TryGetValue(gp, out var geoImp)) continue;
-                    var geoVoice = new RoleVoiceKey(geoImp.hiddenRole, geoImp.hiddenVoiceIndex);
-                    if (!geoVoice.Equals(voice)) continue;
+                    if (!map.TryGetOwner(gp, out var geoVoice) || !geoVoice.Equals(voice)) continue;
 
                     float minOwnSeedDistSq = float.MaxValue;
                     for (int s = 0; s < seedCount; s++)
@@ -874,16 +958,23 @@ public partial class CosmicDustGenerator
 
                     if (minOwnSeedDistSq <= radiusSq) continue;
 
-                    float bestOtherDist = float.MaxValue;
-                    int bestOtherSeed = -1;
+                    // Hand the cell to the nearest other seed that can actually hold it: one whose
+                    // voice has no radius cap or whose own radius covers the cell. The old "nearest
+                    // other seed, any" rule dropped far-flung orphan fragments into capped
+                    // neighbours' territory. Plain nearest is the fallback when nothing qualifies.
+                    float bestOtherDist = float.MaxValue, bestFitDist = float.MaxValue;
+                    int bestOtherSeed = -1, bestFitSeed = -1;
                     for (int s = 0; s < seedCount; s++)
                     {
                         if (seedVoices[s].Equals(voice)) continue;
                         float d = (gp - seedCells[s]).sqrMagnitude;
                         if (d < bestOtherDist) { bestOtherDist = d; bestOtherSeed = s; }
+                        float cap = clusterRadiusSqByVoice.TryGetValue(seedVoices[s], out var rsq) ? rsq : float.PositiveInfinity;
+                        if (d <= cap && d < bestFitDist) { bestFitDist = d; bestFitSeed = s; }
                     }
-                    if (bestOtherSeed >= 0)
-                        pendingReassignments.Add((gp, seedVoices[bestOtherSeed]));
+                    int target = bestFitSeed >= 0 ? bestFitSeed : bestOtherSeed;
+                    if (target >= 0)
+                        pendingReassignments.Add((gp, seedVoices[target]));
                 }
             }
             else if (feature == MazeGeoFeature.Glade)
@@ -892,7 +983,9 @@ public partial class CosmicDustGenerator
                 float softestResistance = float.MaxValue;
                 for (int vi2 = 0; vi2 < voicesList.Count; vi2++)
                 {
-                    if (voicesList[vi2].Equals(voice)) continue;
+                    // Another voice of the same role isn't "another role": a clearing handed to it
+                    // would still be this role's territory (ROLE_SHAPE_AUDIT.md F10).
+                    if (voicesList[vi2].role == voice.role) continue;
                     var prof = _roleDensity.GetResolvedRoleProfile(voicesList[vi2]);
                     float r = prof != null ? prof.carveResistance01 : 0.5f;
                     if (r < softestResistance) { softestResistance = r; softVoice = voicesList[vi2]; }
@@ -900,8 +993,7 @@ public partial class CosmicDustGenerator
 
                 var territory = new List<Vector2Int>();
                 for (int i = 0; i < occupied.Count; i++)
-                    if (_imprints.TryGetValue(occupied[i], out var gladeImp)
-                        && gladeImp.hiddenRole == voice.role && gladeImp.hiddenVoiceIndex == voice.voiceIndex)
+                    if (map.TryGetOwner(occupied[i], out var gladeVoice) && gladeVoice.Equals(voice))
                         territory.Add(occupied[i]);
 
                 if (territory.Count == 0) continue;
@@ -938,7 +1030,7 @@ public partial class CosmicDustGenerator
         }
 
         foreach (var (cell, newVoice) in pendingReassignments)
-            _imprints.SetHiddenRole(cell, newVoice.role, newVoice.voiceIndex);
+            map.SetOwner(cell, newVoice);
     }
 
     // DIAGNOSTIC: one line per maze build (motif and interstitial), always on, tallying why cells

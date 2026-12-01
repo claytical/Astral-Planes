@@ -77,7 +77,14 @@ public partial class Vehicle
 
         var ringApplicator = coll.gameObject.GetComponent<MotifRingGlyphApplicator>();
         var gfmForRecord = GameFlowManager.Instance;
-        if (ringApplicator != null && ringApplicator.IsDocked && gfmForRecord != null && gfmForRecord.RecordReady)
+        if (ringApplicator != null && ringApplicator.IsKnockActive)
+        {
+            // The collected record is still sliding from its shove: hitting it shoves it again
+            // (or it bounces off this ship). No tether breaks or denial shake on a finished record.
+            ringApplicator.Knock(transform.position, coll.relativeVelocity.magnitude,
+                                 rb != null ? rb.linearVelocity : Vector2.zero);
+        }
+        else if (ringApplicator != null && ringApplicator.IsDocked && gfmForRecord != null && gfmForRecord.RecordReady)
         {
             // Record recovery: the finished record is waiting to be collected. Any touch collects it
             // (once it's collectable); no tether breaks or denial shake on a finished record.
@@ -93,7 +100,7 @@ public partial class Vehicle
                           $"dockR={ringApplicator.DockWorldRadius:F3} dockPos={(Vector2)ringApplicator.DockWorldPosition} " +
                           $"cam={(cam != null ? (Vector2)cam.transform.position : Vector2.zero)} camSize={(cam != null ? cam.orthographicSize : 0f):F2}", this);
             }
-            gfmForRecord.TryCollectRecord(this);
+            gfmForRecord.TryCollectRecord(this, coll.relativeVelocity.magnitude);
         }
         else if (ringApplicator != null)
         {

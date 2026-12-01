@@ -36,7 +36,7 @@ public class TutorialPromptView : MonoBehaviour
         var parentCanvas = panel.parent != null ? panel.parent.GetComponentInParent<Canvas>(true) : null;
         if (parentCanvas != null) cv.sortingLayerID = parentCanvas.sortingLayerID;
         cv.sortingOrder = 20000;
-        // Narration plays during record zooms ("There's a piece of music trapped here."), and the
+        // Narration plays during record zooms (stage spotlightLine), and the
         // zoom's dim covers camera-space UI: the panel lives in a zoom-safe overlay canvas.
         CameraZoomDirector.MoveToOverlay(panel as RectTransform);
         // Re-bind: the panel already lives in an overlay canvas, so MoveToOverlay no-ops and would

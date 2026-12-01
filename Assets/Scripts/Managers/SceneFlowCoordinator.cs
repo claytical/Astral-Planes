@@ -445,7 +445,7 @@ public sealed class SceneFlowCoordinator
         if (ptm.currentMotif != null)
             _gameFlow.harmony.SetActiveProfile(ptm.currentMotif.chordProgression, true);
 
-        GameFlowManager.SandboxActive = true;
+        // SandboxActive is already on (raised in BeginGameAfterTutorial, confirmed in setup above).
         var director = ControlSandboxDirector.Create(_gameFlow, _session.Players, ptm.currentMotif);
         yield return director.Run();
 

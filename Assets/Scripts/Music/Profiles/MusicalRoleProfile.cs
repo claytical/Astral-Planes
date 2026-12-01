@@ -72,7 +72,7 @@ public class MusicalRoleProfile : ScriptableObject
     [Range(0f, 10f)] public float evasionCells = 3f;
 
     [Header("Collectable Movement")]
-    [Tooltip("Global speed multiplier for this role's collectable motion — scales drift, role pulses (bass slam, lead pulse, harmony surge), and flee. 1 = baseline feel (2.4 u/s drift). MIDI velocity still modulates drift ±25%. Does not affect DiscoveryTrackNode speed.")]
+    [Tooltip("Role multiplier on this role's collectable motion, applied on top of the motif tempo scale (CollectableTuning.baseMotion.referenceBpm: faster BPM = faster collectables) — scales drift, role pulses (bass slam, lead pulse, harmony surge), and flee. 1 = baseline feel. MIDI velocity still modulates drift ±25%. Does not affect DiscoveryTrackNode speed.")]
     [Min(0f)] public float collectableSpeed = 1f;
 
     [Tooltip("Seconds to ramp from rest to full drift speed. Lower = snappier direction changes; also governs glide-to-rest and tether correction.")]

@@ -3,28 +3,24 @@
   "stages": [
     {
       "id": "01_welcome",
-      "gateName": "None",
       "lines": [
         "Hello, Sonic Wanderer{s}!"
       ]
     },
     {
       "id": "02_drift",
-      "gateName": "None",
       "lines": [
         "Let's get moving."
       ]
     },
     {
       "id": "03_charge",
-      "gateName": "None",
       "lines": [
         "Now pick up some speed."
       ]
     },
     {
       "id": "04_dust",
-      "gateName": "None",
       "lines": [
         "Charging burns energy, but it's the only way through dust.",
         "Every color feels a little different.",
@@ -33,7 +29,6 @@
     },
     {
       "id": "05_wrapUp",
-      "gateName": "None",
       "lines": [
         "Looks like you've got the basics down."
       ]

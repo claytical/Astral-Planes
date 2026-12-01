@@ -250,7 +250,8 @@ public partial class Collectable
                 // Piston: each charge spans from the current position to the opposite
                 // cage edge in exactly one note duration at multiplier 1 — short notes
                 // slam, long notes press. The cage (home radius) sets the reach;
-                // collectableSpeed scales the whole charge.
+                // collectableSpeed scales the whole charge. Tempo already enters through
+                // note duration, so the tempo scale only raises the _speed floor here.
                 _bassChargeSign = -_bassChargeSign;
                 _intentDir = new Vector2(0f, _bassChargeSign);
                 float curY = _rb != null ? _rb.position.y : transform.position.y;

@@ -16,8 +16,9 @@ using UnityEngine;
 //    (CameraZoomDirector.ZoomActive: intro, ring and ready spotlights) the record glides back to the
 //    chamber centre and holds still, so it sits exactly where the zoom is anchored.
 // While docked: no auto-hide, no play-area refit. Ship contact breaks/plucks tethers as before
-// during play, and collects the record once RecordReady (Vehicle.Damage.cs). The spin-off exit
-// plays from the dock at dock size (SpinAndRollOffActiveRings restores _fitScale).
+// during play, and collects the record once RecordReady (Vehicle.Damage.cs). Collecting shoves it
+// (Knock.cs): it slides, spins and rocks to a rest point, which becomes the dock position. The
+// spin-off exit plays from there at dock size (SpinAndRollOffActiveRings restores _fitScale).
 public partial class MotifRingGlyphApplicator
 {
     private bool    _docked;
@@ -114,7 +115,7 @@ public partial class MotifRingGlyphApplicator
     }
 
     private bool DriftSuspended => _dockMoving || _gameplayFadingOut || _spinOffPending || _shakeCoroutine != null
-                                   || CameraZoomDirector.ZoomActive;
+                                   || _knockActive || CameraZoomDirector.ZoomActive;
 
     private const float kDriftSettleSeconds = 0.3f;
 
@@ -122,7 +123,7 @@ public partial class MotifRingGlyphApplicator
     // (The other suspensions own the transform themselves, so they leave the offset alone.)
     private void SettleDriftForZoom()
     {
-        if (_dockMoving || _gameplayFadingOut || _spinOffPending || _shakeCoroutine != null) return;
+        if (_dockMoving || _gameplayFadingOut || _spinOffPending || _shakeCoroutine != null || _knockActive) return;
         if (_dockDriftOffset.sqrMagnitude < 0.000001f) { _dockDriftOffset = Vector3.zero; return; }
         float k = 1f - Mathf.Exp(-Time.deltaTime * (4.6f / kDriftSettleSeconds)); // ~99% in kDriftSettleSeconds
         _dockDriftOffset = Vector3.Lerp(_dockDriftOffset, Vector3.zero, k);

@@ -7,7 +7,6 @@ public partial class LocalPlayer
     public AudioClip clickFx;
     public float friction = 0.5f;
 
-    [Header("Gameplay Input")]
     private Vector2 _virtualStick;      // desired travel direction fed to Vehicle.Move, radius ≤ 1
 
     [Header("Mouse (fly toward cursor)")]
@@ -63,8 +62,6 @@ public partial class LocalPlayer
         _driveAction  = _playerInput.actions.FindAction("Play/Drive", throwIfNotFound: false);
         _thrustAction = _playerInput.actions.FindAction("Play/Thrust", throwIfNotFound: false);
     }
-
-    private void UnbindKbmInput() { }
 
     // Raw key steering vector (screen direction), read from this player's own keyboard so it
     // also works before the Play map is active (tutorial gates).
@@ -208,7 +205,7 @@ public partial class LocalPlayer
         _virtualStick = v.sqrMagnitude > 0.0001f ? v.normalized : Vector2.zero;
     }
 
-    // Mouse scheme: fly toward the cursor as drawn on screen (Camera.main, orthographic in
+    // Mouse half of the hybrid KBM style (last device used wins): fly toward the cursor as drawn on screen (Camera.main, orthographic in
     // GeneratedTrack — also correct during CameraZoomDirector spotlights).
     //
     // Star snap: with the cursor on (or near) a live Star, steer at the Star itself and never
@@ -280,11 +277,9 @@ public partial class LocalPlayer
             bool held = _thrustAction.enabled && _thrustAction.IsPressed()
                         && !_inputLocked && !ModalMenu.ShouldSuppressInput;
             // Left click or Shift; both boost immediately.
-            bool boost = held;
-
-            if (boost && !_kbmThrustHeld) plane.TurnOnBoost(1f);
-            else if (!boost && _kbmThrustHeld) plane.TurnOffBoost();
-            _kbmThrustHeld = boost;
+            if (held && !_kbmThrustHeld) plane.TurnOnBoost(1f);
+            else if (!held && _kbmThrustHeld) plane.TurnOffBoost();
+            _kbmThrustHeld = held;
         }
     }
 
@@ -299,9 +294,7 @@ public partial class LocalPlayer
 
     }
 
-    // PlayerInput (SendMessages) callbacks for actions polled elsewhere; kept so the messages
-    // have a receiver.
-    public void OnMouseMove(InputValue value) { }
+    // PlayerInput (SendMessages) callbacks for Turn/Drive, which are polled in Update instead.
     public void OnTurn(InputValue value) { }
     public void OnDrive(InputValue value) { }
 
@@ -342,7 +335,6 @@ public partial class LocalPlayer
             NotifySelectionNavigatedOnce();
         }
 
-        OnNavigateNext?.Invoke();
     }
 
     public void OnPrevious(InputValue value)
@@ -358,6 +350,5 @@ public partial class LocalPlayer
             NotifySelectionNavigatedOnce();
         }
 
-        OnNavigatePrevious?.Invoke();
     }
 }

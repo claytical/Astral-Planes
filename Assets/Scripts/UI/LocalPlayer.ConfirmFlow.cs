@@ -30,15 +30,12 @@ public partial class LocalPlayer
     {
         // Selection/Choose and Play/Choose are bound to buttonSouth (buttonEast = A on a native
         // Switch Pro; Steam Input's semantic pad already reports Choose as south — see
-        // PadSemantics / AstralPlanes.inputactions). The settings panel's buttons respond to
-        // Unity's UI Submit/Cancel instead, routed separately. A confirm press meant only to confirm
-        // that panel must not also fall through to whatever this raw action drives here (menu
-        // confirm, ship-select, restart, etc.) — same guard role as LivingScorePanel.ShouldSuppressConfirm.
-        // ShouldSuppressInput (not just IsOpen) also covers the same frame the panel just closed
-        // on this exact press.
+        // PadSemantics / AstralPlanes.inputactions). ModalMenu / OptionsScreen / MainMenu raw-poll
+        // the same press (MenuNav), so a confirm meant for an open menu must not also fall through
+        // to whatever this action drives here (ship-select, restart, etc.) — same guard role as
+        // LivingScorePanel.ShouldSuppressConfirm. ShouldSuppressInput (not just IsOpen) also covers
+        // the frame the menu just closed on this exact press.
         if (ModalMenu.ShouldSuppressInput) return;
-
-        OnChooseConfirm?.Invoke();
 
         if (_isReady ||GameFlowManager.Instance == null) return;
 
@@ -57,7 +54,6 @@ public partial class LocalPlayer
                 _selection.Confirm();
                 SetColor();
                 _isReady = true;
-                IsReady = true;
                 if (ControlTutorialDirector.Instance != null)
                     ControlTutorialDirector.Instance.Mini_Clear(this);
                 GameFlowManager.Instance.CheckAllPlayersReady();
@@ -131,7 +127,6 @@ public partial class LocalPlayer
     {
         IsEliminated = false;
         _isReady = false;
-        IsReady = false;
         _isInContinueWindow = false;
         _isRespawning = false;
     }

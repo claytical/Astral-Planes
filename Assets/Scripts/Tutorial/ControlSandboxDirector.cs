@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Pre-motif control sandbox (GeneratedTrack, every new session). Players are in their vehicles
+/// Pre-motif control sandbox (GeneratedTrack: a first solo run, and every multiplayer session). Players are in their vehicles
 /// on an empty field. For each command a device-neutral narration line plays and fades out, then
 /// the Control Scheme panel fades the command in centred (never alongside narration), holds until
 /// the input is detected, fades it out, and after a short gap the next one follows:
@@ -13,8 +13,9 @@ using UnityEngine;
 /// (Resources/Tutorial/ControlSandbox.json). No PhaseStar exists here, so no tentacles; carved
 /// sandbox dust never regrows (VoidGrow cells drop their imprint on a vehicle carve).
 ///
-/// Run() returns once the lesson is done (or skipped); SceneFlowCoordinator then opens the single
-/// rainbow road into the session's motif. Returning players (any ring saved) can hold South to skip.
+/// Run() returns once the lesson is done (or skipped); SceneFlowCoordinator then grows the session's
+/// motif in place around the ships (no interstitial road). Returning players (any ring saved) can
+/// hold South (Place) to skip.
 /// </summary>
 public class ControlSandboxDirector : MonoBehaviour
 {
@@ -105,10 +106,10 @@ public class ControlSandboxDirector : MonoBehaviour
         _dustLessonActive = false;
         EndSkipHoldUi(completed: _skipped);
 
-        if (ctd != null) ctd.EndSandboxPanel(completed: !_skipped);
+        if (ctd != null) ctd.EndSandboxPanel();
 
         // No interstitial road any more: the motif grows in right here once Run() returns.
-        // Top everyone up now, close on a wrap-up line, and clear whatever lesson dust is left so
+        // Top everyone up now (nobody starts the first motif on fumes from charging practice), close on a wrap-up line, and clear whatever lesson dust is left so
         // the maze's ClearMaze doesn't pop it.
         foreach (var p in _players)
             if (p && p.plane != null) p.plane.RecoverEnergy(p.plane.capacity);
@@ -377,8 +378,6 @@ public class ControlSandboxDirector : MonoBehaviour
         if (_pending == Pending.None) _pending = Pending.OutOfFuel;
     }
 
-    // Tanks are topped up the moment the road takes the vehicles (input locks for the carry),
-    // so nobody starts the first motif on fumes from all the charging practice.
     // Every patch not already dissolved by meeting its quota dissolves together; returns when done.
     IEnumerator DissolveAllPatches()
     {
@@ -403,7 +402,7 @@ public class ControlSandboxDirector : MonoBehaviour
         }
     }
 
-    // Hold South (any player) to skip straight to the path. Uses the panel's hold bar.
+    // Hold South (any player) to skip straight to the motif. Uses the panel's hold bar.
     void TickSkip()
     {
         bool held = false;
@@ -571,6 +570,6 @@ public class ControlSandboxDirector : MonoBehaviour
 
         // Quit / scene unload mid-sandbox: never leave the session flagged as in the sandbox.
         GameFlowManager.SandboxActive = false;
-        if (!_lessonDone && !_skipped) ControlTutorialDirector.Instance?.EndSandboxPanel(completed: false);
+        if (!_lessonDone && !_skipped) ControlTutorialDirector.Instance?.EndSandboxPanel();
     }
 }

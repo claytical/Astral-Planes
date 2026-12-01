@@ -13,16 +13,8 @@
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
-                    "name": "Up",
-                    "type": "Button",
-                    "id": "7e5987d9-6667-4b82-8c9a-ff55697ed190",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
+                    "initialStateCheck": true,
+                    "priority": 0
                 },
                 {
                     "name": "Previous",
@@ -31,16 +23,8 @@
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
-                    "name": "Down",
-                    "type": "Button",
-                    "id": "43297345-e770-4d26-bd90-2bc2dd9c6a75",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
+                    "initialStateCheck": true,
+                    "priority": 0
                 },
                 {
                     "name": "Choose",
@@ -49,7 +33,8 @@
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": false
+                    "initialStateCheck": false,
+                    "priority": 0
                 },
                 {
                     "name": "Leave",
@@ -58,16 +43,8 @@
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
-                    "name": "Join",
-                    "type": "Button",
-                    "id": "b7a66551-1443-404e-9d84-578744d68d7b",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
+                    "initialStateCheck": true,
+                    "priority": 0
                 }
             ],
             "bindings": [
@@ -88,7 +65,7 @@
                     "path": "<Keyboard>/rightArrow",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Next",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -110,7 +87,7 @@
                     "path": "<Keyboard>/leftArrow",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Previous",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -143,7 +120,7 @@
                     "path": "<Keyboard>/enter",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Choose",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -154,7 +131,7 @@
                     "path": "<Mouse>/leftButton",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Choose",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -165,7 +142,7 @@
                     "path": "<Keyboard>/escape",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Leave",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -191,72 +168,6 @@
                     "action": "Leave",
                     "isComposite": false,
                     "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "4b40a9b2-8579-4c3f-83ed-4b72d69497e7",
-                    "path": "<Gamepad>/dpad/up",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Generic Gamepad",
-                    "action": "Up",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "816ad38a-b761-45b4-91da-df4c573cf7e4",
-                    "path": "<Keyboard>/upArrow",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Keyboard;Mouse",
-                    "action": "Up",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "231baeb4-2fbb-49cd-8c58-bbe835f74ff1",
-                    "path": "<Gamepad>/dpad/down",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Generic Gamepad",
-                    "action": "Down",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "9b17b558-97bf-4d10-a04b-be45f9af0b37",
-                    "path": "<Keyboard>/downArrow",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Keyboard;Mouse",
-                    "action": "Down",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "3af31d52-14af-446b-9579-288674dc7f8a",
-                    "path": "<Keyboard>/anyKey",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Keyboard;Mouse",
-                    "action": "Join",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "c9f4e210-010d-41d8-a90c-1ba6541e3aa4",
-                    "path": "<Mouse>/leftButton",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Keyboard;Mouse",
-                    "action": "Join",
-                    "isComposite": false,
-                    "isPartOfComposite": false
                 }
             ]
         },
@@ -271,7 +182,8 @@
                     "expectedControlType": "Stick",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": false
+                    "initialStateCheck": false,
+                    "priority": 0
                 },
                 {
                     "name": "Turn",
@@ -280,7 +192,8 @@
                     "expectedControlType": "Axis",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": true
+                    "initialStateCheck": true,
+                    "priority": 0
                 },
                 {
                     "name": "Drive",
@@ -289,7 +202,8 @@
                     "expectedControlType": "Axis",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": true
+                    "initialStateCheck": true,
+                    "priority": 0
                 },
                 {
                     "name": "Choose",
@@ -298,7 +212,8 @@
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": true
+                    "initialStateCheck": true,
+                    "priority": 0
                 },
                 {
                     "name": "Thrust",
@@ -307,25 +222,8 @@
                     "expectedControlType": "Analog",
                     "processors": "",
                     "interactions": "Hold",
-                    "initialStateCheck": true
-                },
-                {
-                    "name": "RightShoulder",
-                    "type": "Button",
-                    "id": "6bc629a8-25b4-4def-867b-76ecec9100a8",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "LeftShoulder",
-                    "type": "Button",
-                    "id": "cb3c4eaf-17f7-4565-8c2c-fe83fa667a73",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
+                    "initialStateCheck": true,
+                    "priority": 0
                 },
                 {
                     "name": "Quit",
@@ -334,7 +232,8 @@
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": false
+                    "initialStateCheck": false,
+                    "priority": 0
                 },
                 {
                     "name": "Leave",
@@ -343,7 +242,8 @@
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": false
+                    "initialStateCheck": false,
+                    "priority": 0
                 },
                 {
                     "name": "Pause",
@@ -352,43 +252,8 @@
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "West",
-                    "type": "Button",
-                    "id": "57517f6e-0d8b-40fb-a67f-7082933bab5e",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "North",
-                    "type": "Button",
-                    "id": "dd665717-3661-4856-a2db-86fce17396e9",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "South",
-                    "type": "Button",
-                    "id": "e0a28126-5053-402f-bf38-1b093b360724",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "MouseMove",
-                    "type": "Value",
-                    "id": "eef69fac-cc82-4337-8f3e-5ba6beca37df",
-                    "expectedControlType": "Vector2",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
+                    "initialStateCheck": false,
+                    "priority": 0
                 },
                 {
                     "name": "ReleaseNote",
@@ -397,7 +262,8 @@
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": false
+                    "initialStateCheck": false,
+                    "priority": 0
                 }
             ],
             "bindings": [
@@ -429,7 +295,7 @@
                     "path": "<Keyboard>/a",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Turn",
                     "isComposite": false,
                     "isPartOfComposite": true
@@ -440,7 +306,7 @@
                     "path": "<Keyboard>/d",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Turn",
                     "isComposite": false,
                     "isPartOfComposite": true
@@ -462,7 +328,7 @@
                     "path": "<Keyboard>/leftArrow",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Turn",
                     "isComposite": false,
                     "isPartOfComposite": true
@@ -473,7 +339,7 @@
                     "path": "<Keyboard>/rightArrow",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Turn",
                     "isComposite": false,
                     "isPartOfComposite": true
@@ -495,7 +361,7 @@
                     "path": "<Keyboard>/s",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Drive",
                     "isComposite": false,
                     "isPartOfComposite": true
@@ -506,7 +372,7 @@
                     "path": "<Keyboard>/w",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Drive",
                     "isComposite": false,
                     "isPartOfComposite": true
@@ -528,7 +394,7 @@
                     "path": "<Keyboard>/downArrow",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Drive",
                     "isComposite": false,
                     "isPartOfComposite": true
@@ -539,32 +405,10 @@
                     "path": "<Keyboard>/upArrow",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Drive",
                     "isComposite": false,
                     "isPartOfComposite": true
-                },
-                {
-                    "name": "",
-                    "id": "95d896d9-5c00-4776-be5a-330086c83f0a",
-                    "path": "<Mouse>/delta",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Keyboard;Mouse",
-                    "action": "MouseMove",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "11629135-8746-44a8-bec3-ea129d5e3e99",
-                    "path": "<Pointer>/delta",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Keyboard;Mouse",
-                    "action": "MouseMove",
-                    "isComposite": false,
-                    "isPartOfComposite": false
                 },
                 {
                     "name": "",
@@ -594,7 +438,7 @@
                     "path": "<Keyboard>/enter",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Choose",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -616,7 +460,7 @@
                     "path": "<Mouse>/leftButton",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Thrust",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -627,7 +471,7 @@
                     "path": "<Keyboard>/leftShift",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Thrust",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -638,7 +482,7 @@
                     "path": "<Keyboard>/rightShift",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Thrust",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -671,30 +515,8 @@
                     "path": "<Keyboard>/escape",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "Leave",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "f168ab98-f600-45fb-969e-4cebdc34007e",
-                    "path": "<Gamepad>/rightShoulder",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Generic Gamepad;Switch;Xbox;Playstation",
-                    "action": "RightShoulder",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "31ed0095-5d7e-4b21-ad30-362aa375195c",
-                    "path": "<Gamepad>/leftShoulder",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Generic Gamepad;Switch;Xbox;Playstation",
-                    "action": "LeftShoulder",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -744,50 +566,6 @@
                 },
                 {
                     "name": "",
-                    "id": "659e56cf-5b89-4d4e-aa5f-0ccbaa103653",
-                    "path": "<Gamepad>/buttonWest",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Playstation;Xbox;Switch;Generic Gamepad",
-                    "action": "West",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "1d50aa73-c1a0-4019-9816-094162d721d4",
-                    "path": "<Gamepad>/buttonNorth",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Generic Gamepad;Switch;Xbox;Playstation",
-                    "action": "North",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "066021d3-f3b1-49b0-9108-530fa86c325e",
-                    "path": "<Gamepad>/buttonSouth",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Playstation;Xbox;Generic Gamepad",
-                    "action": "South",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "a6bdadeb-878a-488e-892e-eb3099c26603",
-                    "path": "<SwitchProControllerHID>/buttonEast",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Switch",
-                    "action": "South",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "d794aacf-ec6d-4c3f-8ee7-d03ea365e824",
                     "path": "<Gamepad>/buttonSouth",
                     "interactions": "",
@@ -814,7 +592,7 @@
                     "path": "<Keyboard>/space",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "ReleaseNote",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -825,7 +603,7 @@
                     "path": "<Mouse>/rightButton",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "ReleaseNote",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -840,19 +618,11 @@
                     "name": "OpenSettings",
                     "type": "Button",
                     "id": "bf40b808-f4da-40f4-a8f7-091c8585b2ec",
-                    "expectedControlType": "Button",
+                    "expectedControlType": "",
                     "processors": "",
                     "interactions": "Press",
-                    "initialStateCheck": false
-                },
-                {
-                    "name": "Confirm",
-                    "type": "Button",
-                    "id": "53bdad2a-d5e6-42bb-b7eb-99b37352c500",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "Press",
-                    "initialStateCheck": false
+                    "initialStateCheck": false,
+                    "priority": 0
                 }
             ],
             "bindings": [
@@ -873,7 +643,7 @@
                     "path": "<Keyboard>/f1",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "OpenSettings",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -884,30 +654,8 @@
                     "path": "<Keyboard>/o",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard;Mouse",
+                    "groups": ";Keyboard",
                     "action": "OpenSettings",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "fa356a97-d179-46ca-9d3d-20fbc106f78e",
-                    "path": "<Gamepad>/buttonSouth",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Generic Gamepad;Xbox;Playstation",
-                    "action": "Confirm",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "e78fbb47-510c-4e05-984c-810b6ff5959f",
-                    "path": "<SwitchProControllerHID>/buttonEast",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Switch",
-                    "action": "Confirm",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }
@@ -971,22 +719,6 @@
                 {
                     "devicePath": "<Mouse>",
                     "isOptional": true,
-                    "isOR": false
-                }
-            ]
-        },
-        {
-            "name": "Mouse",
-            "bindingGroup": "Mouse",
-            "devices": [
-                {
-                    "devicePath": "<Keyboard>",
-                    "isOptional": false,
-                    "isOR": false
-                },
-                {
-                    "devicePath": "<Mouse>",
-                    "isOptional": false,
                     "isOR": false
                 }
             ]

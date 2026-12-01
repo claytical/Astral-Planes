@@ -112,9 +112,9 @@ MonoBehaviour:
     minCellCount: 25
     centerBiasFraction01: 0
     centerBiasMinDensity01: 0.35
-  genericFillNeverRegrowRatio: 0.66
+  territoryStrategy: 2
+  fillerPlacement: 2
   genericFillRatio01: 0.33
-  genericFillRegrowSoftenMultiplier01: 1
   chordProgression: {fileID: 11400000, guid: 72948641f168645a3ab969303689bac7, type: 2}
   alternateChordProgressionProfile: {fileID: 11400000, guid: 6b3f14ce0d8f5443aa08fb83a1197d6b,
     type: 2}
@@ -137,11 +137,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5915d8e97b8ed4a8c8951a507761de5b, type: 2}
   - {fileID: 11400000, guid: 4f1867e74c16449b4a60d5f4b0d0fc54, type: 2}
   - {fileID: 11400000, guid: 32fadec6465d64a78ae8d9d2c5d82d9d, type: 2}
-  selectionWeight: 1
   beatIntroCount: 0
   driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3
-  trapGrowSeconds: 0.4
   trapRole: 4

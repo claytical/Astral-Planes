@@ -19,7 +19,7 @@ public partial class PhaseStarDustAffect
     private static readonly AnimationCurve BudWidthCurve = new AnimationCurve(
         new Keyframe(0f, 1.0f), new Keyframe(0.6f, 0.7f), new Keyframe(1f, 0.25f));
 
-    // Tutorial callout ("These are discoveries."): the tendrils brighten, thicken and pulse.
+    // Tutorial callout (StarArmed stage): the tendrils brighten, thicken and pulse.
     private bool _budHighlightTarget;
     private float _budHighlight01;
 

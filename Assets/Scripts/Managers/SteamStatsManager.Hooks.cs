@@ -1,5 +1,5 @@
 // Gameplay-event wiring for the analytics funnel. Every subscription here is external —
-// none of GameFlowManager, ControlTutorialDirector, PhaseTransitionManager, or
+// none of GameFlowManager, NarratedTutorialController, PhaseTransitionManager, or
 // InstrumentTrackController know analytics exists. See the analytics plan doc for the
 // stat -> trigger mapping.
 public partial class SteamStatsManager
@@ -22,12 +22,12 @@ public partial class SteamStatsManager
             _sessionStateWired = true;
         }
 
-        // Tutorial completion fires before GameState.Playing, so this must be caught by its
-        // own poll rather than piggybacking on the Playing-state wiring below.
-        if (!_tutorialWired && ControlTutorialDirector.Instance != null)
+        // tutorial_completed = the narrated tutorial finished (first record collected). The
+        // event is static (the controller is created per GeneratedTrack load), so wire it once.
+        if (!_tutorialWired)
         {
-            ControlTutorialDirector.Instance.OnTutorialCompleted -= HandleTutorialCompleted;
-            ControlTutorialDirector.Instance.OnTutorialCompleted += HandleTutorialCompleted;
+            NarratedTutorialController.Completed -= HandleTutorialCompleted;
+            NarratedTutorialController.Completed += HandleTutorialCompleted;
             _tutorialWired = true;
         }
     }

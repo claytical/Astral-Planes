@@ -10,8 +10,4 @@ public partial class GameFlowManager
         if (GetComponent<GlobalEscapeQuitListener>() == null)
             gameObject.AddComponent<GlobalEscapeQuitListener>();
     }
-
-    // Single call site for a real desktop application exit — mirrors QuitToSelection() being the
-    // single call site for the "return to ship-select" terminal flow.
-    public void QuitApplication() => QuitPrompt.QuitNow();
 }

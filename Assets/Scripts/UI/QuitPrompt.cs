@@ -3,16 +3,13 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>"Quit the game?" confirmation, shown through the generic <see cref="ModalMenu"/>.
-/// Opened by a keyboard Escape tap (GlobalEscapeQuitListener) or the pause menu's Quit option.</summary>
+/// Opened by a keyboard Escape tap outside a run (GlobalEscapeQuitListener → OptionsMenu.OpenFromEscape).</summary>
 public static class QuitPrompt
 {
-    static ModalMenuSpec _spec;
-
-
     /// <param name="pad">Gamepad allowed to answer; null = any gamepad.</param>
     public static void Show(Gamepad pad = null)
     {
-        _spec = new ModalMenuSpec
+        ModalMenu.Show(new ModalMenuSpec
         {
             title = "Quit?",
             pad = pad,
@@ -22,15 +19,14 @@ public static class QuitPrompt
                 new ModalMenuOption("Yes", QuitNow),
                 new ModalMenuOption("No"),
             },
-        };
-        ModalMenu.Show(_spec);
+        });
     }
 
-    /// <summary>In-run quit (pause menu): confirm, then the same full teardown back to Main as the
+    /// <summary>In-run quit (Paused menu, OptionsMenu.ShowPaused): confirm, then the same full teardown back to Main as the
     /// hold-East "Giving Up" abort (GameFlowManager.QuitToSelection).</summary>
     public static void ShowQuitToMainMenu(Gamepad pad = null)
     {
-        _spec = new ModalMenuSpec
+        ModalMenu.Show(new ModalMenuSpec
         {
             title = "Quit to Main Menu?",
             pad = pad,
@@ -42,8 +38,7 @@ public static class QuitPrompt
             },
             keepOpen = () => GameFlowManager.Instance != null &&
                              GameFlowManager.Instance.CurrentState == GameState.Playing,
-        };
-        ModalMenu.Show(_spec);
+        });
     }
 
     /// <summary>Single real app-exit call site. Application.Quit() is ignored in the Editor, so

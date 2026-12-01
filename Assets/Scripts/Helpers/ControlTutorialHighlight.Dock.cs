@@ -3,8 +3,7 @@ using UnityEngine;
 /// <summary>
 /// Control-sandbox presentation: each command fades in centred at full size, holds while the
 /// player works out the input, and fades out once ControlSandboxDirector detects it. The panel
-/// never moves or rescales in the sandbox. While sandbox mode is on, the Drift-step stick-follow
-/// in Feedback3D is suppressed (the pose is pinned here). Tilt/squash feedback still runs.
+/// never moves or rescales in the sandbox (the pose is pinned here). Tilt feedback still runs.
 /// </summary>
 public partial class ControlTutorialHighlight
 {
@@ -73,7 +72,7 @@ public partial class ControlTutorialHighlight
 
     public float StepConfirmSeconds => stepConfirmClip != null ? stepConfirmClip.length : 0f;
 
-    /// <summary>Fades the panel out and restores its normal pose. Does not raise OnTutorialFinished.</summary>
+    /// <summary>Fades the panel out and restores its normal pose.</summary>
     public void EndSandbox(bool immediate)
     {
         if (!_sandboxMode) return;

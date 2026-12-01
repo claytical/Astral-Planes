@@ -1,0 +1,194 @@
+# Motif Difficulty Scale (2026-11-30)
+
+**What this is:** a 1–5 difficulty rating for every shipping motif. It is built from four axes:
+- the maze pattern,
+- the role shapes (territories, and the walls they become),
+- the harvest work, and
+- execution pressure, which now includes tempo-scaled collectable speed.
+
+**Companions:** `ROLE_SHAPE_AUDIT.md` (territory and block shapes), `PUZZLE_DESIGN_GUIDE.md` (the layers and the solution count), `MAZE_VAULT_AUDIT.md`.
+
+**Confidence:**
+- Every number marked *computed* was read from asset YAML on 2026-11-30 (scratch script `motifdump.py` / `score.py`, not checked in).
+- The Navigation and Territory scores are **judged** against the rubric below. Check them with `[MAZE:DIAG]` / `[MAZE:TERRITORY]` in a playtest.
+- All 12 motifs use `territoryStrategy: BudgetedConnected`, so territories are connected growths, not Voronoi fragments.
+- Nothing here has been playtested.
+
+---
+
+## 1. The scale
+
+| Tier | Name | Composite | Motifs |
+|---|---|---|---|
+| **1** | Drift | < 2.0 | Platform Zero |
+| **2** | Current | 2.0 – 2.7 | Last Light Boogie, Rooftop Hop, Phantom Strut, Midnight Junction, Switchyard, Assembly Line Shuffle |
+| **3** | Undertow | 2.7 – 3.4 | Machine Room, Deja Vu Disco (`Opalite.asset`), Silhouette Ballroom, Funhouse Stumble |
+| **4** | Riptide | 3.4 – 4.0 | *(empty: see §5)* |
+| **5** | Maelstrom | ≥ 4.0 | Parallax Garden |
+
+**Composite** = 0.30 × Navigation + 0.25 × Territory + 0.25 × Work + 0.20 × Pressure. Each axis runs from 1 to 5.
+
+Maze and role shape (Navigation + Territory) carry 55% of the weight because they are the puzzle. Pressure carries the least because it measures reflexes, not planning.
+
+## 2. Ranked table
+
+| # | Motif | Planet | Maze | **Comp** | Nav | Terr | Work | Press | Character |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Platform Zero | Somnambulist | Tunnels – Boulevards | **1.81** | 1.0 | 2.0 | 1.2 | 3.5 | Easy puzzle, twitchy hands |
+| 2 | Last Light Boogie | Somnambulist | Tunnels – Braided Loops | **2.44** | 3.0 | 3.0 | 1.9 | 1.6 | Real maze, no rush |
+| 3 | Rooftop Hop | Fugue Frontier | Strokes – Starburst | **2.51** | 1.5 | 2.0 | 2.9 | 4.1 | Open field, Star you chase |
+| 4 | Phantom Strut | Tranceway | Lanes – Wavy Currents | **2.54** | 2.0 | 2.0 | 3.1 | 3.3 | Leaky lanes, long haul |
+| 5 | Midnight Junction | Tranceway | Lanes – Diamond Lattice | **2.54** | 3.0 | 2.5 | 1.8 | 2.8 | Closed cells, light load |
+| 6 | Switchyard | Somnambulist | Tunnels – Long Hallways | **2.55** | 2.5 | 2.5 | 1.5 | 4.0 | Hallways, Quick Star |
+| 7 | Assembly Line Shuffle | Tranceway | Lanes – Dashed Strafes | **2.58** | 2.5 | 2.5 | 3.5 | 1.6 | Heavy load, relaxed pace |
+| 8 | Machine Room | Tranceway | Lanes – Fat Ribbons | **2.92** | 3.0 | 3.0 | 2.3 | 3.4 | Thick walls, fastest notes |
+| 9 | Deja Vu Disco | Reverie Cluster | Rings – Widening Orbits | **3.18** | 3.5 | 3.0 | 3.3 | 2.7 | Concentric walls, 5 wedges |
+| 10 | Silhouette Ballroom | Hypnagogic Array | Boxes – Round Clearings | **3.21** | 4.5 | 4.0 | 2.1 | 1.7 | Carve everything, slowly |
+| 11 | Funhouse Stumble | Reverie Cluster | Rings – Spiral Gates | **3.30** | 3.5 | 3.5 | 3.2 | 2.9 | Spiral gates, trapped start |
+| 12 | Parallax Garden | Hypnagogic Array | Boxes – Plus Plazas | **4.35** | 4.0 | 5.0 | 5.0 | 3.3 | Hard-dust continent, 12 harvests |
+
+Tutorial Motif is not scored. It has 1 role and `nodesPerStar` 2, so it sits below tier 1 by construction.
+
+---
+
+## 3. The four axes
+
+### 3.1 Navigation: the maze pattern (judged, 1–5)
+This axis measures how much the walls constrain movement before any role walls off.
+
+It weighs four things:
+- **open fraction**: is the map corridors in dust, or dust with clearings?
+- **wall thickness to cross**: the number of cells to carve through to make a shortcut;
+- **doors and loops**: gaps, braid and connectors;
+- **filler leak**: `max(genericFillRatio01, minGenericFillRatio01)`. Cleared filler never regrows, so the maze dissolves as you play.
+
+| Maze | Score | Why |
+|---|---|---|
+| Tunnels – Boulevards | 1.0 | Walls 1 cell thick and 5-wide corridors. **57% filler** (`Platform Zero.asset` is now 0.57, not the guide's 0.10), so the walls are a sieve. |
+| Strokes – Starburst | 1.5 | Mostly open space; 9 thin radiating strokes (dilate 0.2); 12% filler. |
+| Lanes – Wavy Currents | 2.0 | Lanes 2 thick with no gaps, but **52% filler** leaks them. |
+| Tunnels – Long Hallways | 2.5 | Walls 1 thick, corridors 3 wide, about 40 rooms. Braid 0.1 means long detours; 33% filler offsets it. |
+| Lanes – Dashed Strafes | 2.5 | Lanes 2 thick with a 4-cell gap every 12: built-in doors. |
+| Tunnels – Braided Loops | 3.0 | **Walls 2 thick** (no free shortcuts) and corridors 3 wide. Braid 0.8 gives about 5 routes per room pair. |
+| Lanes – Diamond Lattice | 3.0 | Cross-hatched walls, 1 thick, form closed diamond cells; 3-cell doors every 10. No filler. |
+| Lanes – Fat Ribbons | 3.0 | Lanes 10 wide are free along their axis, but crossing one means carving **4 cells**. No gaps. |
+| Rings – Widening Orbits | 3.5 | Closed concentric rings with **no gaps**, thicker toward the edge. Every move inward or outward is a carve. |
+| Rings – Spiral Gates | 3.5 | Rings 2 thick, each with one 4-wide gate twisted 35°, forcing a spiral route. |
+| Boxes – Plus Plazas | 4.0 | A solid field with 4 plus-shaped 9×9 plazas; 50% connector chance. |
+| Boxes – Round Clearings | 4.5 | A solid field with 6 round 7×7 clearings and **no connectors**. Almost all movement is carving. |
+
+### 3.2 Territory: role shapes (judged, 1–5)
+This axis measures how hard it is to find, carve and live with each role's dust. It weighs three things:
+- **Legibility.** Rings wedges (one sector per role around the Star) read best. Continent and Island are one region. Archipelago is scattered. Ridge splits Bass to the two far ends of the long axis.
+- **Who owns the bulk.** Under BudgetedConnected, a role's cell share is `lerp(densityShareFloor01, 1, density weight)`, so the note-heaviest role owns the most map. It is easy when that role is soft (Lead 0.25–0.3) and hard when it is Bass (0.78) or Groove (0.55–0.85).
+- **Closure.** When a role's ring completes, its dust becomes Cosmic Blocks. In a solid field (Boxes) or behind thick walls (Fat Ribbons, Braided Loops), a large completed territory cuts the map apart. In open or leaky mazes it hardly matters.
+
+| Motif | Shapes (computed density weight) | Score | Why |
+|---|---|---|---|
+| Platform Zero | Bass Ridge, Lead Continent (1.0), Harmony Archipelago, Rhythm Island | 2.0 | Soft Lead owns the bulk. Hard Bass sits at the far ends but is easy to avoid. The filler sieve neutralizes closure. |
+| Rooftop Hop | All Archipelago on strokes; Lead largest (0.81) | 2.0 | Soft majority; blocks on thin strokes barely close anything. |
+| Phantom Strut | All Archipelago; Lead largest (0.69) | 2.0 | Filler sits outside cores, so walls stay leaky. Groove (0.85) is a mid-sized share. |
+| Switchyard | **Exact-count**, about 18 cells per voice (8 voices) | 2.5 | Compact discs scattered across the map; small blocks; lots of hunting. |
+| Assembly Line Shuffle | All Archipelago; Lead 1.0, Groove (0.85 resist) 0.31 | 2.5 | Soft majority, but a Groove share of the hardest dust. |
+| Midnight Junction | All Archipelago; Lead largest (0.74) | 2.5 | Each completion seals some lattice cells. |
+| Last Light Boogie | Bass Ridge, Lead Continent (0.74), Harmony Archipelago, Rhythm Island | 3.0 | Like Platform Zero, but with 2-thick walls: Lead's completion walls off real corridors. |
+| Machine Room | Bass **authored** Archipelago ×6, radius 7; others Archipelago | 3.0 | Six Bass outposts on 4-thick ribbons; blocked ribbons become absolute walls. |
+| Deja Vu Disco | 5 wedges; Lead 1.0, Groove 0.34, Rhythm 0.17 | 3.0 | The most legible layout, but crossing a wedge boundary means cutting closed rings. |
+| Funhouse Stumble | 4 wedges, nearly equal (0.48–0.52) | 3.5 | Every wedge is mid-to-hard dust (0.475–0.78) with no soft role to lean on. A wedge completion locks its gates. |
+| Silhouette Ballroom | 3 roles; **Bass largest (0.63)** in a solid field | 4.0 | The hardest dust is most of the map, and completing Bass isolates the clearings. |
+| Parallax Garden | **Bass Continent (0.72) + Groove Continent (0.67)**, Harmony Island, Rhythm Archipelago | 5.0 | Two hard continents fill a solid field. Closure after either one reshapes the whole map. |
+
+### 3.3 Work: harvest effort (computed, 1–5)
+```
+work = nodesPerStar × mean over roles ( avg notes per bin ÷ (1 − carveResistance) )
+score = 1 + 4 · ln(work / 45) / ln(310 / 45)        (log scale, clamped 1–5)
+```
+Each zap needs one bloomed cell of the role, and carve time grows as 1/(1 − resistance), so the formula estimates total carve effort. It uses the mean over roles, not the cheapest route. Players who skip hard roles do better than this.
+
+| Motif | N | Roles | Zaps/bin | Work | Score |
+|---|---|---|---|---|---|
+| Platform Zero | 6 | 4 | 4.1 | 49 | 1.2 |
+| Switchyard | 5 | 5 | 5.0 | 59 | 1.5 |
+| Midnight Junction | 7 | 4 | 4.4 | 67 | 1.8 |
+| Last Light Boogie | 6 | 4 | 5.1 | 70 | 1.9 |
+| Silhouette Ballroom | 6 | 3 | 4.3 | 75 | 2.1 |
+| Machine Room | 4 | 4 | 10.0 | 85 | 2.3 |
+| Rooftop Hop | 8 | 4 | 5.8 | 115 | 2.9 |
+| Phantom Strut | 8 | 4 | 4.9 | 125 | 3.1 |
+| Funhouse Stumble | 8 | 4 | 5.5 | 132 | 3.2 |
+| Deja Vu Disco | 8 | 5 | 5.9 | 140 | 3.3 |
+| Assembly Line Shuffle | 8 | 4 | 6.4 | 153 | 3.5 |
+| Parallax Garden | **12** | 4 | **9.0** | **304** | 5.0 |
+
+Groove at 0.85 resistance costs 6.7× per note. That is what lifts Rooftop Hop, Phantom Strut, Assembly Line Shuffle and Deja Vu Disco, even though their Groove note counts are small.
+
+### 3.4 Pressure: execution (computed, 1–5)
+Pressure is the mean of three sub-scores, plus 0.5 for a vehicle trap:
+
+| Sub-score | Formula | Range |
+|---|---|---|
+| **Capture window** | min `mineNodeExpireAfterLoops` × loop seconds; log-scaled, 28 s → 1, 4 s → 5 | Platform Zero has 4.1 s; Funhouse has 28.4 s (8 loops) |
+| **Star** | Drifting = 1, Fast = 3, Quick = 5 (drift 0.5 / 2 / 10 u/s) | |
+| **Collectable speed** | tempo × note-weighted mean role `collectableSpeed`; linear, 0.8 → 1, 2.1 → 5 | Tempo = clamp(bpm / 120, 0.5, 1.75) (`CollectableTuning.baseMotion.TempoSpeedMul`, added 2026-11-30) |
+
+| Motif | bpm | Tempo × | Collectable speed | Window | Star | Pressure |
+|---|---|---|---|---|---|---|
+| Last Light Boogie | 75 | 0.62 | **0.81** | 12.8 s | Drifting | 1.6 |
+| Assembly Line Shuffle | 100 | 0.83 | 1.14 | 19.2 s | Drifting | 1.6 |
+| Silhouette Ballroom | 75 | 0.62 | **0.81** | 9.6 s | Drifting | 1.7 |
+| Deja Vu Disco | 115 | 0.96 | 1.27 | 12.5 s | Fast | 2.7 |
+| Midnight Junction | 161 | 1.34 | 1.82 | 8.9 s | Drifting | 2.8 |
+| Funhouse Stumble | 135 | 1.12 | 1.47 | 28.4 s | Fast | 2.9 (incl. trap) |
+| Phantom Strut | 160 | 1.33 | 1.64 | 9.0 s | Fast | 3.3 |
+| Parallax Garden | 168 | 1.40 | 1.58 | 8.6 s | Fast | 3.3 |
+| Machine Room | 189 | 1.57 | **2.10** | 15.2 s | Fast | 3.4 |
+| Platform Zero | 175 | 1.46 | 2.00 | **4.1 s** | Drifting | 3.5 |
+| Switchyard | 160 | 1.33 | 1.63 | 9.0 s | **Quick** | 4.0 |
+| Rooftop Hop | 167 | 1.39 | 1.77 | 8.6 s | **Quick** | 4.1 |
+
+The collectable speed figure is in world units per second at `baseLinearSpeed` 1 (the asset value). It is the drift floor; note-duration pulses also scale with tempo through note length.
+
+The tempo link shifts difficulty: a slow motif is now gentler at catch time, and a fast one is sharper. Platform Zero and Machine Room gain the most. Last Light Boogie and Silhouette Ballroom become the calmest motifs to catch in.
+
+---
+
+## 4. Reading the profiles
+
+The composite hides shape, and the axes tell you *what kind* of hard a motif is:
+
+| Profile | Motifs | Feel |
+|---|---|---|
+| **Reflex** (Pressure ≫ puzzle) | Platform Zero, Rooftop Hop, Switchyard | Easy to route; hard to catch: a short window, a fleeing Star, fast notes |
+| **Puzzle** (Nav + Terr ≫ Pressure) | Last Light Boogie, Silhouette Ballroom | Real walls, slow tempo, time to think |
+| **Endurance** (Work ≫ others) | Assembly Line Shuffle, Phantom Strut | Simple map, long harvest list, lots of hard Groove dust |
+| **Balanced** | Midnight Junction, Machine Room, Deja Vu Disco, Funhouse Stumble | Moderate on every axis |
+| **Everything** | Parallax Garden | High on every axis except Pressure |
+
+## 5. Findings
+
+1. **Tier 4 is empty.** The jump from Funhouse Stumble (3.30) to Parallax Garden (4.35) is the largest gap on the scale. Parallax Garden is an outlier: 12 harvests, 9 notes per bin, and two hard continents in a solid field. That is about 2× the work of any other motif.
+2. **Platform Zero is a reflex motif, not a beginner puzzle.** Its puzzle is the easiest in the game (57% filler dissolves the maze). Its 4.1 s capture window and 2.0 u/s notes are the harshest catch conditions, and the tempo link made the notes faster still. As an opener, consider raising `mineNodeExpireAfterLoops` to 5–6 (about 7 s).
+3. **Planet order is roughly sound.** Somnambulist Station has tiers 1–2 and Hypnagogic Array has the hardest pair. Fugue Frontier's only motif (Rooftop Hop, 2.51) is tier 2; if it sits late in the run, it will read as a breather.
+4. **Groove at 0.85 resistance is the hidden work multiplier.** Small Groove note counts still cost a lot of carving. Lowering Groove resistance, or Groove notes per bin, is the cheapest way to tune the Work axis.
+5. **The Rings motifs are the most legible yet still tier 3.** Wedges read clearly. The difficulty comes from closed or gated ring walls and, in Funhouse, all-hard dust.
+
+## 6. Levers (move a motif along one axis)
+
+| Axis | Lower | Raise |
+|---|---|---|
+| Navigation | ↑ `genericFillRatio01`; a pattern with gaps or connectors | Boxes or thick-wall patterns; ↓ braid / gaps |
+| Territory | Make the soft role note-heaviest; Rings wedges | Pin a hard role to Continent via `roleGeoConfigs` (as in Parallax Garden) |
+| Work | ↓ `nodesPerStar`, ↓ notes per bin, ↓ Groove/Bass resistance | The reverse |
+| Pressure | ↑ `mineNodeExpireAfterLoops`; Drifting Star; lower bpm or `tempoSpeedExponent` | Quick Star; higher bpm; `spawnVehicleTrap` |
+
+**Filling tier 4:** Funhouse Stumble or Deja Vu Disco with `nodesPerStar` 10 would land at about 3.5–3.6. So would Silhouette Ballroom with a Fast Star and `nodesPerStar` 8.
+
+## 7. Re-scoring
+
+When an asset changes, rerun the scratch scripts or recompute by hand:
+- **Work** and **Pressure** are fully mechanical (formulas above).
+- **Navigation** and **Territory** follow the rubric tables. Adjust them after a playtest with the `[MAZE:TERRITORY]` metrics:
+  - `frags` and `largest` feed legibility;
+  - the share of the hardest role feeds bulk.
+
+If the scale becomes a live tool, an editor report under `Tools/Astral Planes/` could compute Work and Pressure from the assets and read judged Nav/Terr overrides from a small table.

@@ -203,6 +203,11 @@ public partial class CosmicDustGenerator
             });
         }
 
+        // The connectors above treat a single open cell as "connected", so a hole that only meets
+        // a tunnel at a corner, or an exit joined through a pinch, passes them while the hull can't
+        // fit through. Re-check at real ship clearance and widen whatever the hull would brush.
+        EnsureInterstitialShipPassable(holeCells, exits, w, h);
+
         _isBootstrappingMaze = false;
 
         onExitsComputed?.Invoke(exits);
@@ -323,6 +328,75 @@ public partial class CosmicDustGenerator
             trace = predecessor[trace];
         }
         return carved;
+    }
+
+    // Clearance-aware final pass (DustReachability, same doorway pattern as Blocks.cs): from the
+    // live ship cells, every exit anchor and every other ship must be reachable by a centre whose
+    // whole clearance disk (widest active hull) is free of wall. Outer-ring walls are hard (routes
+    // never trench along the border); interior maze walls are soft and get carved permanently
+    // wherever the cheapest route's clearance disk touches them.
+    private void EnsureInterstitialShipPassable(
+        List<Vector2Int> holeCells, List<PathExitInfo> exits, int w, int h)
+    {
+        if (_mazePatternCells == null || w < 3 || h < 3) return;
+
+        int rc = ComputeShipClearanceCells();
+
+        var seeds = new List<Vector2Int>();
+        var liveVehicles = _gfm != null ? _gfm.GetVehicles() : null;
+        if (liveVehicles != null)
+            foreach (var v in liveVehicles)
+                if (v != null && v.isActiveAndEnabled)
+                    AddInteriorHoleCell(seeds, drums.WorldToGridPosition(v.transform.position), w, h);
+        if (seeds.Count == 0 && holeCells != null) seeds.AddRange(holeCells);
+        if (seeds.Count == 0) return;
+
+        // Seed from the first ship only; the others are targets, so a ship walled off from ship 0
+        // gets a route carved too (seeds always count as reached, even when wedged).
+        var reachSeeds = new List<Vector2Int> { seeds[0] };
+        var targets = new List<(Vector2Int cell, string label)>();
+        for (int i = 1; i < seeds.Count; i++) targets.Add((seeds[i], $"vehicle{i}"));
+        foreach (var e in exits) targets.Add((e.AnchorCell, $"exit-{e.Side}"));
+
+        Func<Vector2Int, bool> hard = c => !IsStrictInterior(c, w, h) && !IsOpenCell(c);
+        Func<Vector2Int, bool> soft = c => IsStrictInterior(c, w, h) && !IsOpenCell(c);
+
+        int carvedCells = 0, fixedTargets = 0, unreachable = 0;
+        var path = new List<Vector2Int>(128);
+        var toCarve = new List<Vector2Int>(64);
+
+        foreach (var (cell, label) in targets)
+        {
+            _reach.Run(w, h, rc, reachSeeds, hard, soft);
+            if (!_reach.TryGetBestNear(cell, out var node, out int cost))
+            {
+                // The mouth itself is narrower than the hull (border walls are hard): widen it, retry.
+                CarvePermanentDisk(cell, rc);
+                _reach.Run(w, h, rc, reachSeeds, hard, soft);
+                if (!_reach.TryGetBestNear(cell, out node, out cost))
+                {
+                    Debug.LogWarning($"[MAZE] Interstitial: {label} at {cell} unreachable at clearance {rc}.");
+                    unreachable++;
+                    continue;
+                }
+            }
+            if (cost <= 0) continue;
+
+            _reach.TracePath(node, path);
+            toCarve.Clear();
+            foreach (var step in path)
+                _reach.ForEachInClearance(step, p => { if (soft(p)) toCarve.Add(p); });
+            foreach (var p in toCarve)
+            {
+                if (!soft(p)) continue; // duplicate within this path, already carved
+                DespawnDustAtAndMarkPermanent(p);
+                carvedCells++;
+            }
+            fixedTargets++;
+        }
+
+        Debug.Log($"[MAZE] interstitial-passable clearance={rc} targets={targets.Count} fixed={fixedTargets} " +
+                  $"carved={carvedCells} unreachable={unreachable}");
     }
 
     private static bool Contains(IReadOnlyList<Vector2Int> list, Vector2Int c)

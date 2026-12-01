@@ -63,9 +63,7 @@ public partial class GameFlowManager
     {
         // The control lesson is no longer a TrackSelection screen: everyone ready -> GeneratedTrack,
         // which opens in the control sandbox (ControlSandboxDirector) before the first motif.
-        SessionState.CheckAllPlayersReady(
-            beginTutorial: BeginGameAfterTutorial,
-            beginGameplay: BeginGameAfterTutorial);
+        SessionState.CheckAllPlayersReady(BeginGameAfterTutorial);
     }
 
     /// <summary>
@@ -74,7 +72,11 @@ public partial class GameFlowManager
     /// </summary>
     public bool RunControlSandbox { get; set; }
 
-    /// <summary>True while the GeneratedTrack control sandbox is running (before its path is taken).</summary>
+    /// <summary>
+    /// True while the GeneratedTrack control sandbox is running, through the motif grow-in.
+    /// Raised in BeginGameAfterTutorial (before the scene load), re-asserted by
+    /// SceneFlowCoordinator.HandleTrackSceneSetupAsync, cleared by RunControlSandboxThenFirstMotif.
+    /// </summary>
     public static bool SandboxActive { get; set; }
 
     public void BeginGameAfterTutorial()

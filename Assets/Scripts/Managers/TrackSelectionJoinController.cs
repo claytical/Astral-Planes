@@ -47,6 +47,11 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class TrackSelectionJoinController : MonoBehaviour
 {
+    // The keyboard & mouse control scheme in AstralPlanes.inputactions. The keyboard player always
+    // joins with it (mouse optional); keys vs. mouse is a live "last device wins" choice
+    // (LocalPlayer.ActiveKbmScheme), not a setting — the old scheme option was removed 2026-11-28.
+    private const string KeyboardSchemeName = "Keyboard";
+
     private readonly HashSet<int> _excludedIds = new();
     private float _lastJoinTime = float.MinValue;
     private const float GraceSeconds = 0.5f;
@@ -126,10 +131,7 @@ public class TrackSelectionJoinController : MonoBehaviour
     // They are always redundant with the Steam Virtual entry for the same physical controller.
     private void TryExcludeHidGamepad(Gamepad gp)
     {
-        if (gp.description.interfaceName != "HID") return;
-        bool hasSteamVirtual = InputSystem.devices.OfType<Gamepad>()
-            .Any(g => g.description.interfaceName != "HID");
-        if (!hasSteamVirtual) return;
+        if (!PadFilter.IsRedundantHid(gp)) return;
 
         _excludedIds.Add(gp.deviceId);
         if (GameFlowManager.VerboseLogging)
@@ -355,8 +357,8 @@ public class TrackSelectionJoinController : MonoBehaviour
 
     // ---- Keyboard & mouse player ----
     // One player pairs BOTH Keyboard.current and Mouse.current under the "Keyboard" scheme (keys and
-    // mouse are one hybrid style, last device used steers). Joins on Enter / Space / left
-    // click, under the same grace cooldown as gamepads. A keyboard player who backed out while
+    // mouse are one hybrid style, last device used steers). Joins on any key (except
+    // Esc / F1 / O, which open menus) or any mouse button, under the same grace cooldown as gamepads. A keyboard player who backed out while
     // others stayed in must hold the join input to rejoin (UpdateRejoinHold), like a gamepad.
     private void TryJoinKeyboardMouse(PlayerInputManager pim, HashSet<int> assignedIds)
     {
@@ -379,7 +381,7 @@ public class TrackSelectionJoinController : MonoBehaviour
             : new InputDevice[] { kb };
 
         // One hybrid keyboard & mouse scheme (mouse optional); see LocalPlayer.Input.
-        string scheme = ControlPrefs.KeyboardSchemeName;
+        string scheme = KeyboardSchemeName;
         if (GameFlowManager.VerboseLogging)
             Debug.Log($"[JoinController] Joining keyboard/mouse player | scheme={scheme}");
         pim.JoinPlayer(controlScheme: scheme, pairWithDevices: devices);

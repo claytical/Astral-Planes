@@ -45,7 +45,7 @@ public class ControlSandboxConfig : ScriptableObject
     public float dustGrowInSeconds = 0.8f;
 
     [Header("Skip (returning players)")]
-    [Tooltip("Seconds of holding South to skip straight to the path.")]
+    [Tooltip("Seconds of holding South to skip straight to the motif.")]
     public float skipHoldSeconds = 1.5f;
 
     [Header("Hints")]

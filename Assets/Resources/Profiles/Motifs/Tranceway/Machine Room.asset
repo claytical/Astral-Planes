@@ -38,6 +38,7 @@ MonoBehaviour:
     breadth01: 0.109
     pressure01: 0.2
     maxConsecutiveLoopSeconds: 0
+  drumVolumeMultiplier: 1
   entryLoopCount: 1
   resetFirstCarryOnStart: 0
   bridgeSamples:
@@ -62,9 +63,9 @@ MonoBehaviour:
     minCellCount: 0
     centerBiasFraction01: 0
     centerBiasMinDensity01: 0.35
-  genericFillNeverRegrowRatio: 1
+  territoryStrategy: 2
+  fillerPlacement: 0
   genericFillRatio01: 0
-  genericFillRegrowSoftenMultiplier01: 1
   chordProgression: {fileID: 11400000, guid: 5406d8891b5c641b3b1e738eba3930bf, type: 2}
   alternateChordProgressionProfile: {fileID: 11400000, guid: b956b0bff50d748d88897368376e5eeb,
     type: 2}
@@ -79,11 +80,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 78866b7dd2ae548e58701513e594c6f8, type: 2}
   - {fileID: 11400000, guid: 084784ba43b68423f9639d66c00a30fb, type: 2}
   - {fileID: 11400000, guid: 1111cabdb9975409ab3a137aa59ae5bc, type: 2}
-  selectionWeight: 1
   beatIntroCount: 0
   driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3
-  trapGrowSeconds: 0.4
   trapRole: 4

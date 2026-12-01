@@ -18,7 +18,7 @@ MonoBehaviour:
   entryDrumLoops:
   - {fileID: 8300000, guid: a9a20e9fe971c472089c314b966df47c, type: 3}
   intensityClipTags:
-  - clip: {fileID: 8300000, guid: 654bb5b929c4c417baaf56d71057e3c7, type: 3}
+  - clip: {fileID: 8300000, guid: a9a20e9fe971c472089c314b966df47c, type: 3}
     depth01: 0
     breadth01: 0
     pressure01: 0
@@ -52,9 +52,9 @@ MonoBehaviour:
   starBehavior: {fileID: 11400000, guid: 40e4098fb94c1460aaf328cc0cbf8f8d, type: 2}
   mazePattern: {fileID: 11400000, guid: bf8917c265d44b5dbb9dd9571088d897, type: 2}
   roleGeoConfigs: []
-  genericFillNeverRegrowRatio: 1
+  territoryStrategy: 2
+  fillerPlacement: 2
   genericFillRatio01: 0
-  genericFillRegrowSoftenMultiplier01: 1
   chordProgression: {fileID: 11400000, guid: e7e83b9a382cd456a99566c339aaadc1, type: 2}
   alternateChordProgressionProfile: {fileID: 11400000, guid: ca3447ad7edd345dd80f3239695c1c8f,
     type: 2}
@@ -65,11 +65,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 838ccfdde7364419f8358cf3b179b947, type: 2}
   - {fileID: 11400000, guid: 11167fa4617b441d7aa6dec4267a12b0, type: 2}
   - {fileID: 11400000, guid: e318268b8e9cf41f7b785e9f4a14e1fa, type: 2}
-  selectionWeight: 1
   beatIntroCount: 0
   driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3
-  trapGrowSeconds: 0.4
   trapRole: 4

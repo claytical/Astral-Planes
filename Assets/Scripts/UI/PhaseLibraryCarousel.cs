@@ -785,9 +785,10 @@ public class PhaseLibraryCarousel : MonoBehaviour
         if (Time.frameCount == _engagedFrame) return; // the menu press that engaged us
 
         // This polls raw device state directly (no Input Action / EventSystem involved), so it
-        // has no built-in awareness of modal UI on top of it. The settings panel's own Confirm
-        // press must not also be read here as "confirm the carousel and load TrackSelection" —
-        // same guard role as the one in IntroInputHandler.OnAnyInput / LocalPlayer.HandleConfirm.
+        // has no built-in awareness of modal UI on top of it. An open menu's own Confirm press
+        // must not also be read here as "confirm the carousel and load TrackSelection" — same
+        // guard role as the one in LocalPlayer.HandleConfirm. (Menus themselves poll via MenuNav;
+        // this carousel keeps its own poll because it only reads its horizontal axis + confirm.)
         // ShouldSuppressInput (not just IsOpen) also covers the same frame the panel just closed
         // on this exact press — Close() runs synchronously inside the Confirm callback, earlier
         // in this same frame, which would otherwise clear IsOpen before this Update() runs.
@@ -818,8 +819,7 @@ public class PhaseLibraryCarousel : MonoBehaviour
         if (!_hasEntries)
         {
             // No saved rings (incl. the fresh-game preview): confirm goes straight to ship select.
-            // This raw poll is what handles gamepad South; IntroInputHandler only sees the
-            // PlayerInput's Submit action. One-shot so both paths can't load the scene twice.
+            // This raw poll is what handles gamepad South. One-shot so the scene can't load twice.
             if (confirm && !_loadingTrackSelection)
             {
                 _loadingTrackSelection = true;

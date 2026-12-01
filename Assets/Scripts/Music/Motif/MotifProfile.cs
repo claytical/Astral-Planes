@@ -69,6 +69,13 @@ public class MotifProfile : ScriptableObject
     [Tooltip("Per-role geographic feature overrides. When empty, feature defaults are derived from mazePattern.patternType (e.g. RingChokepoints → Rings, DrunkenStrokes → Archipelago). Add entries here only to break the natural pairing.")]
     public List<MazeRoleGeoConfig> roleGeoConfigs = new();
 
+    [Tooltip("How maze cells are divided among roles. Default = CosmicDustGeneratorConfig.defaultTerritoryStrategy " +
+             "(its forceTerritoryStrategy overrides this). See ROLE_SHAPE_AUDIT.md.")]
+    public TerritoryStrategy territoryStrategy = TerritoryStrategy.Default;
+
+    [Tooltip("Where permanent filler goes. Default = CosmicDustGeneratorConfig.defaultFillerPlacement.")]
+    public FillerPlacement fillerPlacement = FillerPlacement.Default;
+
     [Range(0f, 1f), Tooltip("Fraction of ALL occupied maze cells — every generation mode (default Voronoi, single-voice, exact-count) — reserved as generic filler BEFORE role-territory assignment runs. 0 = no universal filler (default; existing motifs unaffected). Composes additively with exact-count mode's own per-voice leftover-becomes-filler math: cells reserved here are removed from the pool exact-count voices claim from, so an exact-count motif can end up with MORE total filler than this ratio alone implies. All filler is permanent once cleared (single filler type since 2026-11-17).")]
     public float genericFillRatio01 = 0f;
 

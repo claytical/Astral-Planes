@@ -233,8 +233,9 @@ public partial class Collectable : MonoBehaviour
 
     private Camera _cam;
     private Rigidbody2D _rb;
-    private float _profileSpeedMul = 1f;    // profile collectableSpeed — global multiplier on all motion
-    private float _speed;                   // tuning.baseMotion.baseLinearSpeed × multiplier × velocity modulation, resolved at Initialize
+    private float _profileSpeedMul = 1f;    // profile collectableSpeed — role multiplier on all motion
+    private float _tempoSpeedMul = 1f;      // motif BPM / referenceBpm scale (CollectableTuning) — applied to _speed only
+    private float _speed;                   // baseLinearSpeed × tempo × role multiplier × velocity modulation, resolved at Initialize
     private float _steerAccel = 20f;        // _speed / collectableAccelSeconds — full speed on every note length
     private System.Random _rng;
     private MusicalRole _role = MusicalRole.None;
@@ -376,10 +377,16 @@ public partial class Collectable : MonoBehaviour
         _rng ??= new System.Random(StableSeed());
         _leadHeadingDeg = (float)(_rng.NextDouble() * 360.0);
 
-        // Speed: global role multiplier × base linear speed × MIDI-velocity modulation (±25%).
+        var drums = assignedInstrumentTrack != null ? assignedInstrumentTrack.drumTrack : null;
+        float bpm = (drums != null && drums.drumLoopBPM > 1f) ? drums.drumLoopBPM : 120f;
+
+        // Speed: base linear speed × motif tempo scale × role multiplier × MIDI-velocity
+        // modulation (±25%). Tempo applies to _speed only — note-duration pulses (bass slam,
+        // harmony surge, lead pulse) already follow tempo via _intentInterval.
+        _tempoSpeedMul = tuning.baseMotion.TempoSpeedMul(bpm);
         _profileSpeedMul = _roleProfile != null ? Mathf.Max(0f, _roleProfile.collectableSpeed) : 1f;
         float velMod = Mathf.Lerp(0.75f, 1.25f, Mathf.Clamp01(spawnVelocity127 / 127f));
-        _speed = tuning.baseMotion.baseLinearSpeed * _profileSpeedMul * velMod;
+        _speed = tuning.baseMotion.baseLinearSpeed * _tempoSpeedMul * _profileSpeedMul * velMod;
 
         // Steering accel: reach full speed in collectableAccelSeconds, on every note length.
         // Duration-derived pulse speeds (bass slam, harmony surge) can exceed _speed, so
@@ -388,8 +395,6 @@ public partial class Collectable : MonoBehaviour
         _steerAccel = _speed / _accelSeconds;
 
         // Intent interval: the note's duration in musical time (ticks @ 480/quarter).
-        var drums = assignedInstrumentTrack != null ? assignedInstrumentTrack.drumTrack : null;
-        float bpm = (drums != null && drums.drumLoopBPM > 1f) ? drums.drumLoopBPM : 120f;
         _intentInterval = Mathf.Clamp(noteDurationTicks * 60f / (bpm * 480f), 0.25f, 6f);
         _intentTimer = 0f; // rest until the playhead first crosses this note's step
 

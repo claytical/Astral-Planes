@@ -47,30 +47,22 @@ public class NarratedTutorialController : MonoBehaviour
     int _spotlightStage = -1;
     const float SpotlightSettleTimeout = 2.5f;
 
-    // The star whose buds stage 03 ("These are discoveries.") lights up.
+    // The star whose buds the StarArmed stage lights up.
     PhaseStar _budStar;
     bool _budHighlightOn;
 
     static NarratedTutorialController _instance;
 
     /// <summary>
-    /// The auto-started Phase 0 tutorial is in charge of the motif-start record zoom (its own lines
-    /// zoom in and out), so GameFlowManager.IntroduceRecord skips its timed zoom.
+    /// Raised once when the tutorial finishes for real (the record was collected and the last line
+    /// faded). SteamStatsManager maps this to the tutorial_completed milestone.
     /// </summary>
-    public static bool WillDriveIntroZoom
-    {
-        get
-        {
-            if (_instance == null || _instance._manualStart || !_instance.enabled) return false;
-            var ptm = GameFlowManager.Instance != null ? GameFlowManager.Instance.phaseTransitionManager : null;
-            return ptm != null && ptm.CurrentPhaseIndex == 0;
-        }
-    }
+    public static event System.Action Completed;
 
     /// <summary>
-    /// True while the narrated tutorial is running: an on-demand start (pause menu), or the
-    /// auto-start on the Phase 0 motif. Record camera zooms (GameFlowManager.RecordRecovery) only
-    /// play while this is true; normal play keeps the camera home with nothing dimmed.
+    /// True while the narrated tutorial is running (it auto-starts on the Phase 0 motif only).
+    /// Record camera zooms (GameFlowManager.RecordRecovery) only play while this is true, and the
+    /// tutorial drives them from its own lines (spotlightLine); normal play keeps the camera home.
     /// </summary>
     public static bool IsRunning
     {
@@ -78,15 +70,14 @@ public class NarratedTutorialController : MonoBehaviour
         {
             var t = _instance;
             if (t == null || !t.enabled) return false;
-            if (t._manualStart) return true;
             var ptm = GameFlowManager.Instance != null ? GameFlowManager.Instance.phaseTransitionManager : null;
             return ptm != null && ptm.CurrentPhaseIndex == 0;
         }
     }
 
     /// <summary>
-    /// A stage still ahead (or current) zooms on the record from its own lines (spotlightLine, e.g.
-    /// "You've completed your first ring!") and hasn't yet. Until it has, GameFlowManager's per-ring
+    /// A stage still ahead (or current) zooms on the record from its own lines (spotlightLine) and
+    /// hasn't yet. Until it has, GameFlowManager's per-ring
     /// zoom stays out of the way, so the camera follows the narration rather than two competing
     /// clocks (note landing vs. holdSeconds).
     /// </summary>
@@ -121,52 +112,26 @@ public class NarratedTutorialController : MonoBehaviour
 
     void OnIntroRecordHidden() => _introHidden = true;
 
-    // True when started on demand (pause menu): skips the Phase 0 restriction and the intro-ring wait.
-    bool _manualStart;
-
-    /// <summary>
-    /// Restarts the tutorial from the first stage on whatever motif is playing. Replaces any running
-    /// instance; latches start empty so every gate must be earned again.
-    /// </summary>
-    public static NarratedTutorialController RunNow()
-    {
-        var existing = FindAnyObjectByType<NarratedTutorialController>();
-        if (existing != null)
-        {
-            existing.StopAllCoroutines();
-            existing.enabled = false;
-            Destroy(existing.gameObject);
-        }
-        var go = new GameObject("NarratedTutorialController");
-        var c = go.AddComponent<NarratedTutorialController>();
-        c._manualStart = true;
-        return c;
-    }
-
     IEnumerator Start()
     {
         // Subscribe immediately: the rings can finish fading while we are still loading below.
         TutorialEvents.IntroRecordHidden += OnIntroRecordHidden;
 
-        // Auto-start only runs on the Phase 0 tutorial motif. Wait for the phase manager to apply the motif.
-        // An on-demand start (pause menu) runs on any motif.
-        if (!_manualStart)
-        {
-            // The control sandbox runs first in a new session (phase 0 is already resolved
-            // under it); its own narration owns the panel until the vehicles take its path.
-            while (GameFlowManager.SandboxActive) yield return null;
+        // The control sandbox runs first in a new session (phase 0 is already resolved under it);
+        // its own narration owns the panel until the motif has grown in around the ships.
+        while (GameFlowManager.SandboxActive) yield return null;
 
-            PhaseTransitionManager ptm = null;
-            float waited = 0f;
-            while (waited < 15f)
-            {
-                if (ptm == null) ptm = FindAnyObjectByType<PhaseTransitionManager>();
-                if (ptm != null && ptm.CurrentPhaseIndex >= 0) break;
-                waited += Time.unscaledDeltaTime;
-                yield return null;
-            }
-            if (ptm == null || ptm.CurrentPhaseIndex != 0) { Destroy(gameObject); yield break; }
+        // Only runs on the Phase 0 tutorial motif. Wait for the phase manager to apply the motif.
+        PhaseTransitionManager ptm = null;
+        float waited = 0f;
+        while (waited < 15f)
+        {
+            if (ptm == null) ptm = FindAnyObjectByType<PhaseTransitionManager>();
+            if (ptm != null && ptm.CurrentPhaseIndex >= 0) break;
+            waited += Time.unscaledDeltaTime;
+            yield return null;
         }
+        if (ptm == null || ptm.CurrentPhaseIndex != 0) { Destroy(gameObject); yield break; }
 
         _script = NarratedTutorialScript.Load();
         if (_script == null) { Destroy(gameObject); yield break; } // Load() already logged why
@@ -176,20 +141,17 @@ public class NarratedTutorialController : MonoBehaviour
         _gfm = GameFlowManager.Instance;
         if (_gfm != null) _gfm.OnMotifCompleted += HandleRecordComplete;
 
-        if (!_manualStart)
+        // Hold the first message until the intro rings have disappeared.
+        float introWait = 0f;
+        while (!_introHidden && introWait < IntroHiddenTimeout)
         {
-            // Hold the first message until the intro rings have disappeared.
-            float introWait = 0f;
-            while (!_introHidden && introWait < IntroHiddenTimeout)
-            {
-                introWait += Time.unscaledDeltaTime;
-                yield return null;
-            }
-            if (!_introHidden)
-                Debug.LogWarning("[NarratedTutorial] Intro rings never reported hidden; starting the tutorial anyway.");
-            else if (_script.introSettleSeconds > 0f)
-                yield return new WaitForSecondsRealtime(_script.introSettleSeconds);
+            introWait += Time.unscaledDeltaTime;
+            yield return null;
         }
+        if (!_introHidden)
+            Debug.LogWarning("[NarratedTutorial] Intro rings never reported hidden; starting the tutorial anyway.");
+        else if (_script.introSettleSeconds > 0f)
+            yield return new WaitForSecondsRealtime(_script.introSettleSeconds);
 
         yield return Run();
     }
@@ -313,7 +275,7 @@ public class NarratedTutorialController : MonoBehaviour
         _firstNote = c != null ? c.transform : null;
     }
 
-    // While the player is on the "Can you hear it?" stage, the highlight follows whichever
+    // While the player is on the NoteCaught stage, the highlight follows whichever
     // note is sounding as it launches, so it matches what they hear.
     void OnNoteSounded(Collectable c)
     {
@@ -363,14 +325,11 @@ public class NarratedTutorialController : MonoBehaviour
         return true;
     }
 
-    // "{s}" is a plural suffix: "Wanderer{s}" -> "Wanderers" with 2+ players. Read at show time
-    // because players can still be joining/leaving when the tutorial starts.
-    static string ExpandTokens(string text) => TutorialPromptView.ExpandTokens(text);
-
     // Shows a line and restarts the skip clock; a press made while it faded never skips the next line.
     IEnumerator ShowLine(string text, bool eventDriven)
     {
-        yield return _view.Show(ExpandTokens(text), eventDriven);
+        // Tokens ({s}, {button}) expand at show time: players can still be joining/leaving.
+        yield return _view.Show(TutorialPromptView.ExpandTokens(text), eventDriven);
         _lineShownTime = Time.unscaledTime;
         _skipRequested = false;
     }
@@ -511,23 +470,14 @@ public class NarratedTutorialController : MonoBehaviour
                 }
             }
 
-            // "These are discoveries.": the star's buds glow while that stage is up.
+            // StarArmed stage: the star's buds glow while it is up.
             SetBudHighlight(st.gate == TutorialGate.StarArmed);
 
             yield return ShowLine(stLines[line], eventDriven);
             eventDriven = false;
             if (line == last) PulseForGate(st.gate);
-            // "These are discoveries.": ring the whole tendril mass as the line appears.
+            // StarArmed stage: ring the whole tendril mass as the first line appears.
             if (line == 0 && st.gate == TutorialGate.StarArmed) PulseTendrils();
-
-            // Line first, then the camera visits the record and comes home; that visit is the
-            // line's hold ("There's a piece of music trapped here.").
-            bool visited = false;
-            if (line == st.spotlightDuringLine && _spotlightStage != _stage)
-            {
-                yield return SpotlightVisit();
-                visited = true;
-            }
 
             if (line == stCue && _cueCompletedStage != _stage)
             {
@@ -538,27 +488,7 @@ public class NarratedTutorialController : MonoBehaviour
             else if (line < last)
             {
                 // Narration line: auto-advance on the hold interval, unless the player got ahead.
-                // After a spotlight visit the line has already been up for the whole zoom.
-                yield return WaitUntilSuperseded(visited ? 0.5f : _script.holdSeconds, ignoreAdvance: finishLines);
-            }
-            else if (st.gate == TutorialGate.None)
-            {
-                // Final stage: stays up until an interruption or the record completes. Once the
-                // record has been collected (the closing "listen" beat, playing over the bridge), or
-                // for a replay started from the pause menu, it holds one interval, fades out, and finishes.
-                if (_manualStart || _latched.Contains(TutorialGate.RecordCollected))
-                {
-                    for (float t = 0f; t < _script.holdSeconds && _pending == Interruption.None; t += Time.unscaledDeltaTime)
-                        yield return null;
-                    if (_pending == Interruption.None)
-                    {
-                        yield return _view.Hide();
-                        Destroy(gameObject);
-                        yield break;
-                    }
-                }
-                else
-                    while (_pending == Interruption.None) yield return null;
+                yield return WaitUntilSuperseded(_script.holdSeconds, ignoreAdvance: finishLines);
             }
             else
             {
@@ -601,6 +531,7 @@ public class NarratedTutorialController : MonoBehaviour
         for (float t = 0f; t < _script.minLineSeconds; t += Time.unscaledDeltaTime)
             yield return null;
         yield return _view.Hide();
+        Completed?.Invoke();
         Destroy(gameObject);
     }
 
@@ -699,25 +630,6 @@ public class NarratedTutorialController : MonoBehaviour
         yield return null;
         yield return null;
         for (float t = 0f; t < SpotlightSettleTimeout && !gfm.IsSpotlightSettled && !Superseded(); t += Time.unscaledDeltaTime)
-            yield return null;
-    }
-
-    // With the line up: wait a beat, zoom in on the record, hold, pull back, and wait until the
-    // camera is home. Ends early (releasing the zoom) if the player moves on or an interruption queues.
-    IEnumerator SpotlightVisit()
-    {
-        for (float t = 0f; t < _script.spotlightLeadSeconds && !Superseded(); t += Time.unscaledDeltaTime)
-            yield return null;
-        if (Superseded()) { _spotlightStage = _stage; yield break; }
-
-        yield return BeginSpotlight();
-        if (_spotlightId != 0)
-            for (float t = 0f; t < _script.spotlightHoldSeconds && !Superseded(); t += Time.unscaledDeltaTime)
-                yield return null;
-        EndSpotlight();
-
-        var gfm = GameFlowManager.Instance;
-        for (float t = 0f; gfm != null && t < SpotlightSettleTimeout && !gfm.IsCameraHome && !Superseded(); t += Time.unscaledDeltaTime)
             yield return null;
     }
 

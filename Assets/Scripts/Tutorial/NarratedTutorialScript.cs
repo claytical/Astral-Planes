@@ -36,8 +36,6 @@ public class TutorialStage
     public int spotlightLine = -1;
     [Tooltip("Line that releases the record spotlight (the camera pulls back as it appears). -1 = when the stage ends.")]
     public int spotlightEndLine = -1;
-    [Tooltip("Line shown first; then the camera zooms in on the record, holds, and pulls back before the next line. -1 = none.")]
-    public int spotlightDuringLine = -1;
 }
 
 [Serializable]
@@ -65,10 +63,6 @@ public class NarratedTutorialScript : ScriptableObject
     public float introSettleSeconds = 0.5f;
     [Tooltip("A commit press with no carried note skips the current delay, but only after the line has been up this long (stops accidental double-presses).")]
     public float skipMinLineSeconds = 0.4f;
-    [Tooltip("spotlightDuringLine: seconds the line is up before the camera zooms in.")]
-    public float spotlightLeadSeconds = 1.5f;
-    [Tooltip("spotlightDuringLine: seconds the camera holds on the record before pulling back.")]
-    public float spotlightHoldSeconds = 1.5f;
     [Tooltip("Vehicle-plow cells carved to satisfy the carve gate.")]
     public int carveCellThreshold = 25;
 
@@ -175,11 +169,6 @@ public class NarratedTutorialScript : ScriptableObject
             {
                 Debug.LogWarning($"[NarratedTutorial] Stage '{label}' spotlightLine {st.spotlightLine} is outside its {st.lines.Length} lines; spotlight disabled.");
                 st.spotlightLine = -1;
-            }
-            if (st.spotlightDuringLine < -1 || st.spotlightDuringLine >= st.lines.Length)
-            {
-                Debug.LogWarning($"[NarratedTutorial] Stage '{label}' spotlightDuringLine {st.spotlightDuringLine} is outside its {st.lines.Length} lines; disabled.");
-                st.spotlightDuringLine = -1;
             }
             if (st.spotlightEndLine >= 0 && st.spotlightEndLine <= st.spotlightLine)
             {

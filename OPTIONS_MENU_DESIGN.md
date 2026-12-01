@@ -2,6 +2,8 @@
 
 Built from SETTINGS_AUDIT.md §H. It addresses §G items 1–7. This is a design draft: no code has been written, and the open decisions are listed in §8.
 
+> **Historical draft (§1–§9).** What was built is in §10–§11 and ECOSYSTEM.md → **Menus & Settings**. Since this draft: **P is no longer a pause key** (in-run keys are gamepad Select, Escape, F1, O), the **Keyboard Scheme row / `kbmScheme` setting was removed** (keyboard & mouse is one hybrid style, last device used wins), and **Run Tutorial** is gone.
+
 ---
 
 ## 1. Goals
@@ -147,7 +149,7 @@ Q1–Q4 were built as recommended. Q5 (moving the Living Score prompt into Modal
 **Decisions as built**
 - **Q1:** The Reset confirm shows a third option, "Erase & Withdraw Published Records", only while Publish is on. The publisher identity is deleted only after the server confirms the withdrawal. If the withdrawal fails or takes longer than 20s, nothing is erased and the player sees: Try Again / Erase Progress Only / Cancel.
 - **Q2:** Groove Style is a single global value. A player's confirm at ship select writes it, and Options → Controls edits the same value. After a player confirms once, their own choice is kept for the rest of the session, including respawns.
-- **Q3:** An Escape tap opens Options with Quit highlighted, replacing the direct Quit prompt.
+- **Q3:** ~~An Escape tap opens Options with Quit highlighted.~~ Superseded by §11: in a run an Escape tap opens Paused with **Resume** focused; outside a run it opens the Quit prompt.
 - **Q4:** Window Mode (Fullscreen = borderless window / Windowed = 75% of the screen) is a row under **Audio & Display**. A one-row Display submenu would have been pointless. Unity saves the window mode itself, so it is not stored in settings.json.
 
 **Deviations from §2–§6**
@@ -167,16 +169,16 @@ Q1–Q4 were built as recommended. Q5 (moving the Living Score prompt into Modal
 - `LocalPlayer.HandleLeavePressed`, the ship-select undo and the tutorial abort hold.
 - `TrackSelectionJoinController.Update`, which handles joining, the hold-back-to-carousel timer and rejoin holds.
 
-Inside the modal, a menu that has value rows uses Left/Right only to adjust values. Menus without value rows, such as the Yes/No prompts, still use Left/Right to move the highlight.
+Inside the modal, Left/Right move the highlight (Yes/No prompts). Value rows live only in OptionsScreen.
 
 **Files**
 - New: `UI/GameSettings.cs` (named this way to avoid `UnityEditor.PlayerSettings`), `UI/OptionsMenu.cs` and `Editor/AudioRoutingReport.cs`.
 - Rewritten:
-  - `ControlPrefs.cs` and `TelemetryConsent.cs` are now facades over GameSettings. The consent API is `Decide(bool)`, which does one atomic write.
+  - `TelemetryConsent.cs` is now a facade over GameSettings. The consent API is `Decide(bool)`, which does one atomic write. (`ControlPrefs.cs` was a facade too until the scheme setting was removed on 2026-11-28; it is now `Input/KbmScheme.cs`, just the enum.)
   - `SaveDataReset.cs` has `ResetProgress()`.
   - `SettingsPanelController.cs` is now a bootstrap that installs OptionsMenu.
 - Deleted: `UI/PauseMenuController.cs`.
-- Patched: ModalMenu (value rows, `onClosed`, horizontal repeat), PreviewBeatToggle, LocalPlayer (Pause / Input / LeaveFlow / SelectionLaunch / ConfirmFlow), GlobalEscapeQuitListener, LivingScorePanel, PublisherIdentity (`Forget`), AudioMixConfig + its asset, and both mixers.
+- Patched: ModalMenu (`onClosed`; value rows + horizontal repeat were added here and removed 2026-11-29 once Options moved to OptionsScreen), PreviewBeatToggle, LocalPlayer (Pause / Input / LeaveFlow / SelectionLaunch / ConfirmFlow), GlobalEscapeQuitListener, LivingScorePanel, PublisherIdentity (`Forget`), AudioMixConfig + its asset, and both mixers.
 
 **Still open**
 - Playtest everything in §9.
@@ -200,14 +202,14 @@ Inside the modal, a menu that has value rows uses Left/Right only to adjust valu
 - **Sandbox rule unchanged:** `playerCount > 1 || !TutorialComplete`. "Tutorial complete" is any saved ring (`StartIntent.TutorialComplete`).
 - **Carousel:** hidden in Main until it's engaged (`PhaseLibraryCarousel.Engage`). Back (East or Escape) returns to the menu. Its confirm now also calls `StartShipSelectionPhase` (IntroInputHandler used to do that on the same press).
 - **Retired:**
-  - `IntroInputHandler` is an empty stub. Main.unity's UI/Submit binding still points at it.
+  - `IntroInputHandler` is an empty stub. Removed from Main.unity and deleted 2026-11-29.
   - The "Start Text" prompt and the press-any tutorial prompt.
-  - The Settings glyph hint, now hidden on Main every time.
+  - The Settings glyph hint (object and `SelectGlyphHint.cs` deleted 2026-11-29).
 - **Title:** `IntroTitleFader.SetVisible` shows the title while the menu is up and fades it out for the carousel and Options.
 - **Escape:**
   - A tap on the menu opens the Quit prompt.
   - In the carousel or Options, Escape is Back, and `MenuNav.ClaimEscape` stops `GlobalEscapeQuitListener` from also opening Quit.
-  - In a run, a tap opens Paused with Quit focused.
+  - In a run, a tap opens Paused with Resume focused.
 - **Join screen:** hold-East now reads "Back to Main Menu".
 
 ### Options (`UI/OptionsScreen.cs`; rows defined in `UI/OptionsMenu.cs`)
@@ -216,16 +218,16 @@ Inside the modal, a menu that has value rows uses Left/Right only to adjust valu
   - Up/Down picks a category. Right or Confirm enters the panel.
   - In the panel, Up/Down picks a row and Left/Right adjusts it; sliders repeat when held. Left on a row with no value, or Back, returns to the categories. Back there closes the screen.
 - **Rows:**
-  - AUDIO: MASTER / MUSIC / EFFECTS (sliders with a fill bar), PREVIEW BEAT.
-  - CONTROLS: GROOVE STYLE, KEYBOARD SCHEME (only with a keyboard), CONTROL REFERENCE (Gamepad/Keyboard/Mouse). The reference text for the chosen device shows under the rows.
-  - DISPLAY: WINDOW MODE.
+  - AUDIO: MASTER / MUSIC / EFFECTS (sliders with a fill bar), PREVIEW BEAT (only while the carousel is engaged).
+  - CONTROLS: DEFAULT GROOVE STYLE, CONTROL REFERENCE (Gamepad/Keyboard/Mouse). The reference shows that device's diagram prefab under the rows, cycling through each control with its action name. (KEYBOARD SCHEME was removed 2026-11-28.)
+  - DISPLAY: WINDOW MODE. Hidden on mobile platforms.
   - DATA: PUBLISH FLIGHT RECORDS, RESTORE DEFAULT SETTINGS, RESET ALL PROGRESS. The two action rows open the existing ModalMenu confirms, including Erase & Withdraw, then return to DATA.
 - **Implementation:**
   - Built at runtime (sort order 500), borrowing ModalMenu's fonts and ButtonTemplate (`UI/MenuKit.cs`).
-  - Input comes from `UI/MenuInput.cs` (`MenuNav`). ModalMenu's own polling was left unchanged rather than moved into MenuNav.
+  - Input comes from `UI/MenuNav.cs` (`MenuNav`; the file was `MenuInput.cs`). Since 2026-11-29 ModalMenu polls through MenuNav too.
   - While open, `ModalMenu.NotifyExternalOpen` makes `IsOpen`/`ShouldSuppressInput` true, so every existing gameplay guard (ship-select Left/Right, join controller, Leave, movement) holds.
 - **Entry points:**
-  - **In a run:** Select/P opens "Paused": Resume / Options / Quit to Main Menu. **Run Tutorial is removed.** Back from Options returns to Paused.
+  - **In a run:** gamepad Select (the player's own Play/Pause) or keyboard Escape / F1 / O opens "Paused": Resume / Options / Quit to Main Menu. **Run Tutorial is removed.** Back from Options returns to Paused.
   - **Outside a run:** Select/F1/O opens Options directly, as does the main menu's OPTIONS row.
 
 ### Playtest checklist
@@ -247,3 +249,7 @@ Inside the modal, a menu that has value rows uses Left/Right only to adjust valu
 - [ ] **Ship select:** Options opened from Select doesn't move ships or Groove Style. Escape with Options open closes it and doesn't open Quit.
 - [ ] **In a run:** Paused has no Run Tutorial. Options there has no DATA, and Back returns to Paused.
 - [ ] **Layout:** check row and text fit at 1920×1080 and in windowed 16:9. Long values ("Groove Commander") overlap no titles.
+- [ ] **Keyboard & mouse (hybrid):** WASD steers; moving the mouse hands steering to the cursor; pressing WASD hands it back. The KBM diagram and `{button}` labels follow the live half.
+- [ ] **Steam Input:** with Steam running, each controller appears once; VERSUS isn't enabled by one pad alone (disabled native pads aren't counted); Switch A confirms.
+- [ ] **Ultrawide / narrow aspects:** 21:9 and 32:9 widen the grid up to 80 columns; narrower than 16:9 letterboxes (`SessionAspectLock`); menus stay centred.
+- [ ] **ModalMenu via MenuNav:** Quit prompt and Paused navigate with D-pad / stick / arrows / Left-Right; a held stick at open doesn't move the highlight.

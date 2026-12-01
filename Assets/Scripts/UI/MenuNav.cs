@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Raw-polled menu navigation shared by MainMenu and OptionsScreen. It follows ModalMenu's rules:
-/// D-pad / arrows / left stick, PadSemantics confirm and back, and one pad or any pad. Steps are
+/// Raw-polled menu navigation shared by MainMenu, OptionsScreen and ModalMenu: D-pad / arrows /
+/// left stick, PadSemantics confirm and back, and one pad or any pad. Steps are
 /// assigned rather than summed, so a pad that a Steam Deck reports twice can't double-step.
 /// Left/Right come back as a held direction that fires once, then repeats; the menu decides
 /// what a horizontal press means.

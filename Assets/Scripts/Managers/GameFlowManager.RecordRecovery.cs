@@ -23,9 +23,11 @@ using UnityEngine;
 //
 //  Motif complete (OnMotifHarvestComplete, from StarPool's bridge gate): RecordReady. Spotlight,
 //  the final ring lands, pull back, the shell explodes outward, and the record is collectable.
-//  A ship touching it (TryCollectRecord) gets the ring spotlight again, and this time the record's
-//  spin / tilt / scale-out exit plays under it; the camera pulls back once the interstitial maze
-//  has grown around the players (ReleaseRecordExitZoom).
+//  A ship touching it (TryCollectRecord) shoves it: it slides, spins and rocks off the maze dust
+//  and screen edges to a rest point (MotifRingGlyphApplicator.Knock.cs). Once it rests, the ring
+//  spotlight returns, the bridge starts, and the record's spin / tilt / scale-out exit plays under
+//  it from there; the camera pulls back once the interstitial maze has grown around the players
+//  (ReleaseRecordExitZoom).
 //
 //  The camera zoom is presentation only; gameplay reads GameplayFrame. All of these zooms (and
 //  the dim that hides everything but the record) play only during the narrated tutorial
@@ -76,8 +78,6 @@ public partial class GameFlowManager
     [SerializeField] private float recordZoomFraming = 2.6f;
     [Tooltip("Seconds the camera takes to settle on the record before the intro hold starts.")]
     [SerializeField] private float recordZoomSettleSeconds = 0.9f;
-    [Tooltip("Seconds the intro stays zoomed in on the record (after settling).")]
-    [SerializeField] private float recordIntroHoldSeconds = 1.6f;
     [Tooltip("Seconds the camera stays on the record after a ring's notes have all landed.")]
     [SerializeField] private float recordRingHoldSeconds = 0.6f;
     [Tooltip("Longest a ring-completion zoom may last, in drum loops (notes land in time with playback).")]
@@ -120,27 +120,11 @@ public partial class GameFlowManager
             }
         }
 
-        if (docked && NarratedTutorialController.WillDriveIntroZoom)
-        {
-            // The narrated tutorial zooms in and out on its own lines (BeginNarrationSpotlight).
-            TutorialEvents.RaiseIntroRecordHidden();
-            yield break;
-        }
-
-        if (docked && !RecordZoomsEnabled)
-        {
-            // Normal play: no zoom, no dim — the record just sits in its vault.
-            TutorialEvents.RaiseIntroRecordHidden();
-            yield break;
-        }
-
         if (docked)
         {
-            var zoom = CameraZoomDirector.GetOrCreate();
-            int id = HoldOnRecord(zoom, rings, dockPos);
-            yield return new WaitForSeconds(recordZoomSettleSeconds + recordIntroHoldSeconds);
-            if (zoom != null) zoom.Release(id);
-            yield return new WaitForSeconds(recordZoomSettleSeconds);
+            // No timed intro zoom: in the tutorial (RecordZoomsEnabled) the narration zooms in and
+            // out on its own lines (BeginNarrationSpotlight); in normal play the record just sits
+            // in its vault with no zoom or dim.
             TutorialEvents.RaiseIntroRecordHidden();
             yield break;
         }
@@ -565,18 +549,28 @@ public partial class GameFlowManager
     /// ring, and once settled the motif bridge starts; the record's exit plays under the spotlight,
     /// which lifts once the interstitial maze has grown (<see cref="ReleaseRecordExitZoom"/>).
     /// </summary>
-    public bool TryCollectRecord(Vehicle vehicle)
+    /// <param name="impactSpeed">The hit's speed (world units/s), e.g. the collision's pre-solve
+    /// relative speed; negative = use the ship's current speed.</param>
+    public bool TryCollectRecord(Vehicle vehicle, float impactSpeed = -1f)
     {
         if (!RecordReady || !RecordCollectable || RecordExitZoomActive) return false;
         RecordCollectable = false; // RecordReady stays up (no walls, no regrowth) until the bridge starts
-        Debug.Log($"[RECORD] Record collected by {(vehicle != null ? vehicle.name : "?")} — zooming in, then bridging.");
+        Debug.Log($"[RECORD] Record collected by {(vehicle != null ? vehicle.name : "?")} — shoved; bridging once it rests.");
         TutorialEvents.RaiseRecordCollected();
 
         var rings = GetMotifRingGlyphApplicator();
         RecordExitZoomActive = true; // "collected record is exiting", zoom or not (BridgeCoordinator)
-        // Tutorial only: centre and zoom on the exit. Normal play: it spins off in place.
-        _recordExitZoomId    = rings != null && RecordZoomsEnabled
-            ? HoldRecordCentered(CameraZoomDirector.GetOrCreate(), rings) : 0;
+        _recordExitZoomId    = 0;    // tutorial zoom is taken once the record has come to rest
+
+        // The hit shoves the record: it slides, spins and rocks to a rest point in the maze
+        // (MotifRingGlyphApplicator.Knock.cs), and the exit plays from there.
+        if (rings != null && vehicle != null)
+        {
+            Vector2 shipVel = vehicle.rb != null ? vehicle.rb.linearVelocity : Vector2.zero;
+            float speed = impactSpeed >= 0f ? impactSpeed : shipVel.magnitude;
+            rings.Knock(vehicle.transform.position, speed, shipVel);
+        }
+
         if (_recordExitRoutine != null) StopCoroutine(_recordExitRoutine);
         _recordExitRoutine = StartCoroutine(RecordExitRoutine(rings));
         return true;
@@ -584,6 +578,20 @@ public partial class GameFlowManager
 
     private IEnumerator RecordExitRoutine(MotifRingGlyphApplicator rings)
     {
+        // Let the shoved record come to rest first: the maze stays solid (the bridge's dust fade
+        // hasn't started) so it has walls to bounce off.
+        if (rings != null && rings.IsKnockActive)
+        {
+            float knockCap = (rings.config != null ? rings.config.knockMaxSeconds : 3f) + 0.5f;
+            for (float w = 0f; rings != null && rings.IsKnockActive && w < knockCap; w += Time.deltaTime)
+                yield return null;
+        }
+
+        // Tutorial only: centre and zoom on the exit at the rest point. Normal play: it spins off
+        // where it landed.
+        if (rings != null && RecordZoomsEnabled && RecordExitZoomActive)
+            _recordExitZoomId = HoldRecordCentered(CameraZoomDirector.GetOrCreate(), rings);
+
         // Start the spin as soon as the pan and zoom have landed (the record big and centred).
         var zoom = CameraZoomDirector.GetOrCreate();
         float cap = recordZoomSettleSeconds + 0.5f;

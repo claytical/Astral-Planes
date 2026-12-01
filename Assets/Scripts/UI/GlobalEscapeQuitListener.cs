@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 // Arbitrates a single physical keyboard Escape press between two independent listeners that
 // both react to it: the existing per-player Leave/abort hold-to-confirm flows
 // (LocalPlayer.LeaveFlow.cs, bound via AstralPlanes.inputactions' Selection/Play "Leave"
-// action — ungrouped, so it fires regardless of control scheme) and the Options menu
+// action — in the Keyboard binding group) and the Options menu
 // (OptionsMenu). Escape is the keyboard's only pause key (P was removed 2026-11-28).
 //
 // Added at runtime to GameFlowManager's DontDestroyOnLoad object (GameFlowManager.QuitFlow), so

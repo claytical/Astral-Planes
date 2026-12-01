@@ -13,6 +13,13 @@ public partial class MotifRingGlyphApplicator
     /// </summary>
     public IEnumerator SpinAndRollOffActiveRings(float spinDuration, float rollDuration, bool skipLoopWait = false)
     {
+        // A shoved record (Knock.cs) normally rests before the bridge starts; if not, let it land.
+        if (_knockActive)
+        {
+            float cap = config != null ? config.knockMaxSeconds + 0.5f : 3f;
+            for (float w = 0f; _knockActive && w < cap; w += Time.deltaTime)
+                yield return null;
+        }
         StopDockDrift(easeBack: false);
         // Prevent per-deformation scale-to-zero while waiting, but keep rings rotating so
         // the record stays animated during the wait (rings look live, not frozen).
@@ -89,7 +96,8 @@ public partial class MotifRingGlyphApplicator
         yield return RunSpinRollScale(
             _gameplayRings.Concat(_remainingRings).ToArray(), spinDuration, rollDuration);
 
-        // Spin/tilt/shrink never move the record, so this is exactly where it vanished.
+        // Spin/tilt/shrink never move the record (a shove has already come to rest), so this is
+        // exactly where it vanished.
         _lastRecordVanishWorldPos = transform.position;
 
         DestroyList(_gameplayRings);
@@ -112,6 +120,8 @@ public partial class MotifRingGlyphApplicator
         float   scaleDur      = config != null ? config.scaleDownDuration : 0.5f;
         float   speedBase     = config != null ? config.rotSpeedMax       : 300f;
         Vector3 originalScale = transform.localScale;
+        // Start from wherever the record rests (a shoved record lands turned; Knock.cs).
+        float   startZ        = transform.eulerAngles.z;
 
         // Capture each ring's current Z rotation and assign staggered exit speeds.
         // Alternating direction + index spread creates the "deformed but in-sync" wobble.
@@ -130,11 +140,11 @@ public partial class MotifRingGlyphApplicator
         {
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / spinDuration);
-            transform.rotation = Quaternion.Euler(0f, 0f, -360f * t);
+            transform.rotation = Quaternion.Euler(0f, 0f, startZ - 360f * t);
             AdvanceRingZRots(rings, ringZRots, ringSpeeds);
             yield return null;
         }
-        transform.rotation = Quaternion.identity;
+        transform.rotation = Quaternion.Euler(0f, 0f, startZ);
 
         // Rotating onto the X axis takes the ring stack out of the flat plane it was
         // solid on — drop collision here so the vehicle can phase through for the
@@ -147,7 +157,7 @@ public partial class MotifRingGlyphApplicator
         {
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / rollDuration);
-            transform.localEulerAngles = new Vector3(Mathf.Lerp(0f, tiltDeg, t), 0f, 0f);
+            transform.localEulerAngles = new Vector3(Mathf.Lerp(0f, tiltDeg, t), 0f, startZ);
             AdvanceRingZRots(rings, ringZRots, ringSpeeds);
             yield return null;
         }

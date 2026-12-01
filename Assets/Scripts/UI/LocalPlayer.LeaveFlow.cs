@@ -150,7 +150,7 @@ public partial class LocalPlayer
 
     // Gameplay abort: holding East during Play (South-only now owns ReleaseNote, see
     // AstralPlanes.inputactions) fully quits the run back to Main, same as the GameOver
-    // quit path (LocalPlayer.Input.cs:OnQuit) — unlike the tutorial's lighter
+    // quit path (LocalPlayer.Input.cs:OnQuit) and the Paused menu's Quit — unlike the tutorial's lighter
     // ReturnToJoinScreen(), a live run has an active track/dust/vehicles that need the full
     // teardown QuitToSelection() already does.
     private Coroutine _playLeaveHoldCo;
