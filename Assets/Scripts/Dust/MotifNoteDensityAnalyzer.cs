@@ -13,6 +13,8 @@ public sealed class DustMotifDensitySnapshot
     public Dictionary<RoleVoiceKey, float> WeightNorm01ByVoice = new();
     public Dictionary<MusicalRole, float> WeightNorm01ByRole = new();
     public Dictionary<RoleVoiceKey, float> AvgNoteCountByVoice = new();
+    // Largest single bin's note count per voice — the most flowers one harvest can demand.
+    public Dictionary<RoleVoiceKey, int> MaxNoteCountByVoice = new();
 
     public float GetWeightNorm01ByVoice(RoleVoiceKey voice) =>
         WeightNorm01ByVoice.TryGetValue(voice, out var w) ? w : 0.5f;
@@ -22,6 +24,9 @@ public sealed class DustMotifDensitySnapshot
 
     public float GetAvgNoteCount(RoleVoiceKey voice) =>
         AvgNoteCountByVoice.TryGetValue(voice, out var v) ? v : 0f;
+
+    public int GetMaxNoteCount(RoleVoiceKey voice) =>
+        MaxNoteCountByVoice.TryGetValue(voice, out var v) ? v : 0;
 }
 
 public static class MotifNoteDensityAnalyzer
@@ -62,6 +67,7 @@ public static class MotifNoteDensityAnalyzer
             var track = FindTrack(tracks, voice);
             if (track == null) continue;
             avgByVoice[voice] = AverageNoteCount(track);
+            snapshot.MaxNoteCountByVoice[voice] = MaxNoteCount(track);
         }
 
         if (avgByVoice.Count == 0)
@@ -122,6 +128,19 @@ public static class MotifNoteDensityAnalyzer
             : 0.5f;
         float wSum = UnityEngine.Mathf.Max(0.0001f, noteDensityWeight + bpmDensityWeight);
         return UnityEngine.Mathf.Clamp01((noteBusyness01 * noteDensityWeight + bpmBusyness01 * bpmDensityWeight) / wSum);
+    }
+
+    private static int MaxNoteCount(InstrumentTrack track)
+    {
+        int bins = UnityEngine.Mathf.Max(1, track.maxLoopMultiplier);
+        int max = 0;
+        for (int b = 0; b < bins; b++)
+        {
+            var noteSet = track.GetNoteSetForBin(b);
+            if (noteSet?.persistentTemplate == null) continue;
+            if (noteSet.persistentTemplate.Count > max) max = noteSet.persistentTemplate.Count;
+        }
+        return max;
     }
 
     private static float AverageNoteCount(InstrumentTrack track)

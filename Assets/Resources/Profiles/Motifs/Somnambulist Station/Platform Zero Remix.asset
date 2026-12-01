@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 644406ac13b5548d3940aef1183c6592, type: 3}
-  m_Name: Platform Zero
+  m_Name: Platform Zero Remix
   m_EditorClassIdentifier: Assembly-CSharp::MotifProfile
   motifId: bounce-all
   displayName: Platform Zero
@@ -64,7 +64,7 @@ MonoBehaviour:
   roleGeoConfigs: []
   territoryStrategy: 2
   fillerPlacement: 2
-  genericFillRatio01: 0.57
+  genericFillRatio01: 0
   chordProgression: {fileID: 11400000, guid: b694e005e0c824d9293ee969bd1d9851, type: 2}
   alternateChordProgressionProfile: {fileID: 11400000, guid: e7e83b9a382cd456a99566c339aaadc1,
     type: 2}

@@ -42,6 +42,8 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Dust grow/clear/fade animation timing | CosmicDustGeneratorConfig → Cell Animation Timing *(T2-1)* |
 | Per-role dust color, resistance, energy, regrowth, bomb | `Resources/Profiles/Musical Roles/<Role>.asset` (MusicalRoleProfile) |
 | Maze layout per pattern + star navigation per maze | `Resources/Mazes/<Pattern>.asset` (MazePatternConfig) |
+| Filler floor per pattern (overrides a lower motif `genericFillRatio01`) | MazePatternConfig `minGenericFillRatio01` |
+| Role territory size, harvest floor, growth order | CosmicDustGeneratorConfig → Role Territory (`densityShareFloor01`, `harvestCellsPerNote`, `growLargestBudgetFirst`, `logTerritoryComparison`); per motif `roleGeoConfigs` / exact-count |
 | Wisps | `Resources/WispConfig.asset` |
 
 ### Music
@@ -64,6 +66,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Discovery node expiry blast, dust drag, spin/wobble | `Resources/Config/DiscoveryTrackNodeConfig.asset` (Expiry / In Dust / Character Animation) *(T2-2)* |
 | SuperNode motion, lifetime, look (29 knobs) | `Resources/Config/SuperNodeTrackNodeConfig.asset` *(T2-3)* |
 | Collectable motion/deposit/trail/bomb (shared) | `Resources/Config/CollectableTuning.asset` |
+| How often a note checks whether ships can still reach it (its only dust clearing besides the spawn flight) | CollectableTuning → Dust Collision (`escapeCheckSeconds`) |
 | Collectable motion per role | MusicalRoleProfile + `Resources/Profiles/Movement Archetypes/*.asset` |
 
 ### Rings, records, path exits, platform

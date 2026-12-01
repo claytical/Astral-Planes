@@ -54,6 +54,8 @@ public partial class Collectable
 
             Vector2 cur = _rb.position;
 
+            TickEscapeCheck(dustGen, fdt);
+
             // Only a collectable with dust on its own cell AND all 8 neighbors is trapped;
             // anything less keeps moving (and bouncing) so it never reads as stuck.
             if (IsFullyTrapped(cur, drums, dustGen))
@@ -464,20 +466,19 @@ public partial class Collectable
         }
     }
 
-    // While a timeline-armed movement intent is live, the note plows through dust
-    // instead of bouncing — the ghost pulse opens temporary gray corridors.
-    private bool IsPlowWindowActive() => _intentTimer > 0f && !_inCarry && !_handled;
+    // Notes never clear dust while moving (dust just deflects them). The one exception: a note
+    // no ship can reach — walled off by Cosmic Blocks or uncarveable dust — breaks itself out.
+    private float _escapeCheckTimer;
 
-    private void TryPlowDustCell(CosmicDust dust)
+    private void TickEscapeCheck(CosmicDustGenerator dustGen, float dt)
     {
-        if (dust == null) return;
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen = _gfm != null ? _gfm.dustGenerator : null;
-        var drums = assignedInstrumentTrack != null ? assignedInstrumentTrack.drumTrack : null;
-        if (gen == null || drums == null) return;
-
-        Vector2Int cell = drums.WorldToGridPosition(dust.transform.position);
-        gen.CarveCellPreserveGray(cell, arrivalCarveFadeSeconds, DustClearSource.CollectablePlow, runPreExplode: true);
+        _escapeCheckTimer -= dt;
+        if (_escapeCheckTimer > 0f) return;
+        _escapeCheckTimer = escapeCheckSeconds;
+        if (dustGen == null || _handled || _isBomb) return;
+        if (!TryGetReachCell(out var cell)) return;
+        if (dustGen.IsCellReachableForShipsAnyWalls(cell)) return;
+        dustGen.OpenNoteEscape(cell, arrivalCarveFadeSeconds);
     }
 
     private void OnCollisionEnter2D(Collision2D coll)
@@ -497,12 +498,6 @@ public partial class Collectable
         var dust = coll.collider != null ? coll.collider.GetComponent<CosmicDust>() : null;
         if (dust != null)
         {
-            if (IsPlowWindowActive())
-            {
-                TryPlowDustCell(dust);
-                return;
-            }
-
             Vector2 away = Vector2.zero;
 
             if (coll.contactCount > 0)
@@ -524,13 +519,6 @@ public partial class Collectable
         if (coll.collider == null) return;
         var dust = coll.collider.GetComponent<CosmicDust>();
         if (dust == null) return;
-
-        if (IsPlowWindowActive())
-        {
-            // Drive through the wall instead of being pushed out of it.
-            TryPlowDustCell(dust);
-            return;
-        }
 
         Vector2 n = Vector2.zero;
         if (coll.contactCount > 0) n = coll.GetContact(0).normal;

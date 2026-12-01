@@ -31,7 +31,8 @@ Assets still hold the old serialized `regrowthDelay` and `dustTiming` YAML. Unit
 | Dust is carved | The cell empties and schedules regrowth. | `FinalizeVehicleCarve` → `CarveCell` |
 | Dust regrows with buds | It can be eaten by the Star. | `CommitRegrowCell` (VehiclePlow source → `BloomFlower`) |
 | Star consumes dust | The cell empties. | `ZapClearCellHeld` (held by the discovery node) |
-| Star becomes active (has zapped enough energy) | Regrowth is **suspended** for that role. The Star hands its hold to the discovery it ejects. Captured: the role stays suspended. Escaped or expired, charge lost, a SuperNode resolves, or the Star is destroyed first: the role resumes once no other hold of that role is live. | `PhaseStar.ZapState` `readyNow` → `AcquireRegrowHold`; `SpawnNodeCommon` → `node.AdoptRoleRegrowthHold`; end → `ReleaseRoleRegrowthHold(role, captured)` |
+| Star becomes active (has zapped enough energy) | Regrowth is **suspended** for that role. The Star hands its hold to the discovery it ejects. Captured: the role stays suspended. Escaped or expired, charge lost, a SuperNode resolves, or the Star is destroyed first: once no other hold of that role is live, the role resumes **budless** (2026-12-01): every empty territory cell regrows role-tinted with no bud or carve seed (`ResumeRoleRegrowthBudless`, source `DiscoveryFailed`). | `PhaseStar.ZapState` `readyNow` → `AcquireRegrowHold`; `SpawnNodeCommon` → `node.AdoptRoleRegrowthHold`; end → `ReleaseRoleRegrowthHold(role, captured)` |
+| Captured, but the burst ends without filling its ring (notes discarded/lost) | Treated as a failed attempt: budless resume, as above. Without this the role stayed suspended forever (deadlock, 2026-12-01 Platform Zero playtest). | `InstrumentTrackController.HandleCollectableBurstCleared` → `NotifyRoleBurstCleared` (waits 2 frames for the wall swap) |
 | Ring is completed | The role's remaining dust becomes Cosmic Blocks. Empty cells stay empty. | `ApplyRoleBlock` → `MarkRoleBlocked` |
 | Role is released | Blocks turn back into ordinary dust. Empty cells resume regrowth. | `CosmicBlockField.ApplyPendingSwap` → `ResumeRoleRegrowth(previous)` |
 
@@ -41,7 +42,7 @@ Assets still hold the old serialized `regrowthDelay` and `dustTiming` YAML. Unit
 - **Resuming:** re-requests regrowth for every Empty cell in the role's territory. A carved cell's VehiclePlow source is still on record, so it comes back with a bud.
 - **`ReleaseRoleBlock` never resumes regrowth,** because it also runs during teardown.
 - **Ring completes but no wall goes up** (`!AnyOtherRoleCanProgress`): the role is released straight away.
-- **Discovery escapes or expires:** its consumed cells are released while the role is still suspended. If no other discovery of that role is live and none was captured, the role then resumes and every empty cell regrows.
+- **Discovery escapes or expires:** its consumed cells are released while the role is still suspended. If no other discovery of that role is live and none was captured, the role then resumes and every empty cell regrows in role colour **without buds** — the player must carve it again for star food. Standing flowers of the role also **wilt** (`WiltRoleFlowers` → `HideFlower`), so leftover buds can't refill the next Star; cells mid-regrow finish budless. Only the ring-release path (`ResumeRoleRegrowth`) keeps VehiclePlow buds.
 - **Not gated:** Gravity Void rings. They create new dust rather than regrowing it.
 
 ---
@@ -72,7 +73,7 @@ The solid-transition callback (`CosmicDustGenerator.cs:69-81`) runs on every cha
 ### `CellFlags` (`CosmicDustCellRegistry.cs:6`)
 | Flag | Set by | Cleared by | Meaning |
 |---|---|---|---|
-| `ForceGrayRegrow` | `CarveCellPreserveGray`, jail | `CommitRegrowCell` (after the role is resolved) | regrow as None and never earn a tint |
+| `ForceGrayRegrow` | `CarveCellPreserveGray` (jail removed 12-01) | `CommitRegrowCell` (after the role is resolved) | regrow as None and never earn a tint |
 | `ZapForceGray` | `ZapClearCellHeld`, `ClearAndHoldRoleCells` | `CommitRegrowCell` | same idea, for star or track drains |
 | `VoidGrow` | void ring scheduling | `FinalizeVehicleCarve` (also drops the imprint) | cell came from the Gravity Void |
 | `PlayerCarved` | `FinalizeVehicleCarve` | `CommitRegrowCell` | used for legibility and flowers |
@@ -117,8 +118,8 @@ Every clear goes through `ClearCell` (`Clearing.cs:7`) except `DespawnDustAt`, `
 | VehiclePlow | `ChipDustByVehicle` / `CarveDustByVehicle` → `FinalizeVehicleCarve` | normal; promotes the role; the flower bloom is allowed |
 | StarDrain | `ZapClearCellHeld` (`Clearing.cs:152`) via PhaseStarDustAffect | **held**; DiscoveryTrackNode / PhaseStar.OnDestroy releases it |
 | TrackFilled | `ClearAndHoldRoleCells` (`Clearing.cs:190`) via `InstrumentTrack.DustCoupling.cs:26` | **held** across the whole role; released at `:45` |
-| CollectableArrival / CollectablePlow | `CarveCellPreserveGray` | ForceGray, so it comes back gray |
-| Jail | `CreateJailCenterForCollectable` (`CellLifecycle.cs:193`) | ForceGray, plus a DustClaim hold on the centre |
+| CollectableArrival / CollectableEscape | `CarveCellPreserveGray` | ForceGray, so it comes back gray |
+| Jail | removed 2026-12-01 (notes no longer clear on landing / at spawn destination) | — |
 | SuperNode | `SuperNodeTrackNode.cs:377` → `CarveCellPreserveGray` | ForceGray |
 | CollectableDiscard / CollectableBombBlast | `TriggerDiscardBlast` (`DiscardBlast.cs:23`) | a `permanentClearRatio01` share becomes permanent craters |
 | StarBurrow, Zap, System | star nav, misc | normal |
@@ -165,9 +166,9 @@ Tiers follow the earlier audits: **T1** = bug or risk, **T2** = duplication or c
 |---|---|---|
 | F1 | T2 | ✅ **Done 2026-11-25.** All vetoes now go through one predicate, `CosmicDustGenerator.IsRegrowBlocked` (keep-clear/claim, collectable on the cell, spawn-grid availability, vehicle overlap), exposed as `_regrow.IsRegrowBlocked`. It is used by the delay coroutine, the step gate, and both checks in `CommitRegrowCell`. Keep-clear still *waits* in the delay coroutine instead of polling. Behaviour change: the commit step now also refuses a cell a note or collectable moved onto during grow-in. Side note: `IsKeepClearCell` and `IsDustSpawnBlocked` were the same `dustClaims.IsBlocked` lookup all along, so the old "two independent systems" comments were wrong. |
 | F2 | T2 | ✅ **Done 2026-11-25.** `DustRegrowthScheduler` is deleted. `CosmicDustRegrowthController` now owns the delay, commit and void-grow coroutines plus the step queue, and one `CancelAll()` stops everything. The controller is created lazily and lives as long as the generator; the bridge no longer sets it to null. Also fixed: a routine that finished on its first frame could leave a stale entry that permanently blocked void growth on that cell. `StartTracked` now reserves the key before starting the coroutine. |
-| F3 | T3 | **The override plumbing is unused.** `regrowDelaySeconds` / `delayOverride` parameters exist on `ClearCell`, `CarveCell`, `CarveCellPreserveGray`, `CreateJailCenterForCollectable`, `TriggerDiscardBlast`, `ReleaseHeldCells` and `DustClearRequest`, and the `_pendingRegrowDelay` dictionary backs them. Every caller passes -1. Kept for now as the overhaul's hook; delete them if the composition model doesn't need per-call timing. |
+| F3 | T3 | **The override plumbing is unused.** `regrowDelaySeconds` / `delayOverride` parameters exist on `ClearCell`, `CarveCell`, `CarveCellPreserveGray`, `TriggerDiscardBlast`, `ReleaseHeldCells` and `DustClearRequest`, and the `_pendingRegrowDelay` dictionary backs them. Every caller passes -1. Kept for now as the overhaul's hook; delete them if the composition model doesn't need per-call timing. |
 | F4 | T3 | ✅ **Done 2026-11-25.** Removed `DustRegrowthScheduler` (including `PendingCorridorRegrowth`, `RegrowCellsPerStep` and `ColliderEnableDelaySeconds`), the `clearImprintOnRefresh` parameter, the `GenericFillSolidCount` counter (generic fill is still kept out of voice density), the `EnsureRegrowController` calls, and the orphan "Density gate" comment from F10. |
-| F5 | T1 | **Repeated clears put regrowth off indefinitely.** `ClearCell` on a cell that is already Empty or PendingRegrow restarts the timer (`refreshIfPending: true`, `Clearing.cs:16-19`). A collectable sitting still in its plow window, or a ship nosing a cleared cell over and over, can keep a cell open forever. That may be fine, but nothing makes it a deliberate choice. Decide this explicitly in the composition model. |
+| F5 | T1 | **Repeated clears put regrowth off indefinitely.** `ClearCell` on a cell that is already Empty or PendingRegrow restarts the timer (`refreshIfPending: true`, `Clearing.cs:16-19`). A ship nosing a cleared cell over and over, can keep a cell open forever. That may be fine, but nothing makes it a deliberate choice. Decide this explicitly in the composition model. |
 | F6 | T1 | **Duplicate step-queue entries.** `CancelRegrow` removes the cell from `_pendingStepRegrowSet` but leaves it in the queue (`CosmicDustRegrowthController.cs:87`). Enqueuing it again adds a second entry, which spends 2 of the step budget on one cell. The effect is minor: a short regrow stall when the queue is busy. |
 | F7 | T1 | **Clears during suppression never regrow.** `RequestRegrowCellAt` drops requests while `_regrowthSuppressed` is set and keeps no record of them. That is fine when ClearMaze follows, but if `ResumeRegrowthAfterBridge` ever runs without a maze rebuild (for example a cancelled bridge), those cells stay holes. |
 | F8 | T2 | **Five ways a cell can stay open.** Permanent (generic fill, craters, interstitial, star cell; note-commit clearing removed 11-25), held (star drain, track fill), keep-clear claims, ForceGray (stays open in effect, but regrows gray), and Cosmic Block passages. Each has its own set and its own release rule. The composition overhaul's "open space" state should probably replace several of them. |

@@ -44,6 +44,62 @@ public partial class CosmicDust
 
     private ParticleSystem _coreParticleSystem;
 
+    // ── Hardness grain ──────────────────────────────────────────────────
+    // Carve resistance shown as core texture, on its own axis (hue/value stay the brightness =
+    // star-readiness axis, CosmicDust.Legibility.cs): hard dust = a packed core (denser emission,
+    // slightly smaller particles), soft dust = a loose, see-through one. Particle size never
+    // exceeds the base, so walls don't creep into corridors. Set by the generator wherever a
+    // cell's role (or hidden role) becomes known (CosmicDustGenerator.RefreshHardnessVisual).
+    private static bool  s_hardnessGrainEnabled = true;
+    private static float s_coreSoftEmissionMul  = 0.45f;
+    private static float s_coreHardEmissionMul  = 1.6f;
+    private static float s_coreHardSizeMul      = 0.8f;
+
+    public static void SetHardnessGrainParams(bool enabled, float softEmissionMul, float hardEmissionMul, float hardSizeMul)
+    {
+        s_hardnessGrainEnabled = enabled;
+        s_coreSoftEmissionMul  = Mathf.Max(0f, softEmissionMul);
+        s_coreHardEmissionMul  = Mathf.Max(0f, hardEmissionMul);
+        s_coreHardSizeMul      = Mathf.Clamp(hardSizeMul, 0.1f, 1f);
+    }
+
+    private float _hardness01 = -1f; // -1 = never set (neutral grain)
+    public float Hardness01 => Mathf.Max(0f, _hardness01);
+
+    /// <summary>Core grain for a carve resistance in 0..1. Live particles turn over within a lifetime.</summary>
+    public void SetHardness01(float resistance01)
+    {
+        if (_coreParticleSystem == null) return;
+        float r = s_hardnessGrainEnabled ? Mathf.Clamp01(resistance01) : 0.5f;
+        if (_hardness01 >= 0f && Mathf.Abs(r - _hardness01) < 0.01f) return;
+        _hardness01 = r;
+        ApplyHardnessGrain(r, 0f);
+    }
+
+    // emphasis01 > 0 pushes the grain further toward "packed" (scouting preview pulse).
+    private void ApplyHardnessGrain(float r, float emphasis01)
+    {
+        if (_coreParticleSystem == null) return;
+        float g = Mathf.Lerp(r, 1f, Mathf.Clamp01(emphasis01));
+        float emissionMul = s_hardnessGrainEnabled
+            ? Mathf.Lerp(s_coreSoftEmissionMul, s_coreHardEmissionMul, g) : 1f;
+        float sizeMul = s_hardnessGrainEnabled ? Mathf.Lerp(1f, s_coreHardSizeMul, g) : 1f;
+
+        var main = _coreParticleSystem.main;
+        main.startSize = s_coreParticleSize * sizeMul;
+        _particles?.SetExtraSystemMultiplier(_coreParticleSystem, emissionMul);
+        _particles?.ApplyEmissionMultiplierImmediate(_particles.CurrentMultiplier);
+    }
+
+    private void ResetHardnessGrain()
+    {
+        _hardness01 = -1f;
+        if (_coreParticleSystem == null) return;
+        var main = _coreParticleSystem.main;
+        main.startSize = s_coreParticleSize;
+        _particles?.SetExtraSystemMultiplier(_coreParticleSystem, 1f);
+    }
+
     // Haze only dims when a core exists to carry the wall — without one, keep the legacy look.
     private float HazeAlphaMul => _coreParticleSystem != null ? s_hazeAlphaMul : 1f;
 

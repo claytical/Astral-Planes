@@ -165,7 +165,7 @@ public partial class Vehicle
         }
     }
 
-    // Non-destructive resistance telegraph: tints upcoming solid cells by predicted resistance
+    // Non-destructive resistance telegraph: packs upcoming solid cells' core grain by predicted resistance
     // before contact, so route choice is visible instead of discovered by draining fuel. Runs
     // whenever the vehicle isn't boosting — boosting already gives direct carve feedback via
     // DoPlowTick, so showing both would be redundant.

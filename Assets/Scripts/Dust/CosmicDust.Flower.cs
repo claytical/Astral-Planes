@@ -39,6 +39,27 @@ public partial class CosmicDust
 
     public bool HasBloomedFlower { get; private set; }
 
+    // Sorting of the prefab's flower bud, captured from the first dust cell to wake, so the
+    // carve-seed tell (DustSeedField) draws in the same band the flower will bloom into.
+    private static bool s_flowerSortingCaptured;
+    private static int s_flowerSortingLayerId;
+    private static int s_flowerSortingOrder;
+
+    public static bool TryGetFlowerSorting(out int layerId, out int order)
+    {
+        layerId = s_flowerSortingLayerId;
+        order = s_flowerSortingOrder;
+        return s_flowerSortingCaptured;
+    }
+
+    private void CaptureFlowerSorting()
+    {
+        if (s_flowerSortingCaptured || flowerDiamondA == null) return;
+        s_flowerSortingLayerId = flowerDiamondA.sortingLayerID;
+        s_flowerSortingOrder = flowerDiamondA.sortingOrder;
+        s_flowerSortingCaptured = true;
+    }
+
     public void BloomFlower(Color roleColorRgb)
     {
         HasBloomedFlower = true;

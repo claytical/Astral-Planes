@@ -70,6 +70,11 @@ public partial class CosmicDustGenerator : MonoBehaviour
         {
             _roleDensity.TrackRoleDensityChange(cell, becomesSolid);
             OnCellSolidTransitionForBlocks(cell, becomesSolid); // role-wide Cosmic Blocks (Blocks.cs)
+            if (becomesSolid)
+            {
+                RefreshHardnessVisual(cell);                     // carve-resistance grain (CoreHaze.cs)
+                if (_seeds != null) _seeds.Hide(cell);           // the flower blooms in the seed's place
+            }
             // Any route to Solid (regrow commit, void growth, maze spawn) ends the pending
             // regrow cycle — a stale VehiclePlow source must never grant a later, non-carved
             // regrow its flower bud.
@@ -235,6 +240,7 @@ public partial class CosmicDustGenerator : MonoBehaviour
     public void HardStopRegrowthForBridge(bool hideTransientDust = true)
     {
         _regrowthSuppressed = true;
+        HideAllCarveSeeds();
         // Blocks revert before the bridge fades the maze (their ClearCell gate would otherwise
         // keep them standing through the fade).
         ReleaseRoleBlock();
@@ -322,6 +328,8 @@ public partial class CosmicDustGenerator : MonoBehaviour
         CosmicDust.SetCoreHazeParams(config.dustCoreEnabled, config.dustCoreFootprintMul, config.dustCoreScatter,
                                      config.dustCoreEmissionMul, config.dustCoreAlphaMul, config.dustHazeAlphaMul,
                                      config.dustCoreParticleSize);
+        CosmicDust.SetHardnessGrainParams(config.hardnessGrainEnabled, config.coreSoftEmissionMul,
+                                          config.coreHardEmissionMul, config.coreHardSizeMul);
         TryEnsureRefs();
         EnsureCellGrid();
         // Init extracted systems (no pooling/legacy queues required).
@@ -740,6 +748,16 @@ public partial class CosmicDustGenerator : MonoBehaviour
 
     public float GetLiveCarveResistance01(Vector2Int cell) => _resistance.GetLiveCarveResistance01(cell);
 
+    // Carve resistance shown as the dust core's grain (CosmicDust.CoreHaze.cs). Runs on every
+    // transition to Solid (maze spawn, regrow, void growth), after the cell's role/imprint is set;
+    // the resolver reads revealed role > hidden role > baked imprint, so uncarved territory
+    // already shows how hard it is.
+    private void RefreshHardnessVisual(Vector2Int cell)
+    {
+        if (TryGetDustAt(cell, out var dust) && dust != null)
+            dust.SetHardness01(GetLiveCarveResistance01(cell));
+    }
+
     // Fraction of the grid currently Solid, for callers that want to pace/throttle spawning
     // (e.g. GravityVoidController) as a motif's dust accumulates.
     public float GetSolidFraction()
@@ -964,6 +982,7 @@ public partial class CosmicDustGenerator : MonoBehaviour
             dust.clearing.drainResistance01 = resistance.drainResistance01;
             dust.ApplyRoleAndCharge(role, color, (float)exhaustUnits / maxUnits, maxUnits);
             dust.SyncParticleColor();
+            dust.SetHardness01(resistance.carveResistance01);
         }
     }
 

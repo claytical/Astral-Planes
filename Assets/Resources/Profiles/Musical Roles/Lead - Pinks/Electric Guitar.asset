@@ -15,8 +15,8 @@ MonoBehaviour:
   role: 2
   dustColors:
     baseColor: {r: 0.92941177, g: 0.49019608, b: 0.6156863, a: 0.7607843}
-    shadowColor: {r: 0.475, g: 0.2505274, b: 0.31466243, a: 1}
-  baseAlpha: 0.25
+    shadowColor: {r: 0.645, g: 0.34115705, b: 0.4264463, a: 1}
+  baseAlpha: 0.708
   maxEnergyUnits: 2
   carveResistance01: 0.3
   drainResistance01: 0.75
@@ -39,7 +39,6 @@ MonoBehaviour:
   volumeMultiplier: 0.211
   minVelocity: 80
   maxVelocity: 127
-  regrowthDelay: 1
   bombBlastRadiusMul: 1
   bombPermanentClearRatio01: 0
   configSelectionMode: 2
@@ -47,4 +46,3 @@ MonoBehaviour:
   sameRootAcrossBins: 0
   overrideDrumIntensity: 0
   drumCarveWeight: 1
-  drumIntensityCeiling01: 1

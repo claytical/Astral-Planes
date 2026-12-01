@@ -25,6 +25,17 @@ public sealed class CosmicDustParticleEmissionSystem
     private float _baseEmission;
     private float _emissionMulCurrent = 1f;
 
+    // One child system whose rate gets an extra factor on top of the shared multiplier: the dust
+    // core's hardness grain (CosmicDust.CoreHaze.cs SetHardness01). Null = none.
+    private ParticleSystem _extraScaledSystem;
+    private float _extraScaledMul = 1f;
+
+    public void SetExtraSystemMultiplier(ParticleSystem ps, float mul)
+    {
+        _extraScaledSystem = ps;
+        _extraScaledMul = Mathf.Max(0f, mul);
+    }
+
     public float CurrentMultiplier => _emissionMulCurrent;
     public float BaseEmissionScalar => _baseEmission;
     public ParticleSystem.MinMaxCurve BaseEmissionCurve => _baseEmissionCurve;
@@ -164,7 +175,8 @@ public sealed class CosmicDustParticleEmissionSystem
             em.enabled = true;
 
             if (_baseRateOverTime != null && i < _baseRateOverTime.Length)
-                em.rateOverTime = ScaleCurve(_baseRateOverTime[i], mul);
+                em.rateOverTime = ScaleCurve(_baseRateOverTime[i],
+                    ps == _extraScaledSystem ? mul * _extraScaledMul : mul);
         }
     }
 

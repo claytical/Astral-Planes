@@ -190,36 +190,6 @@ public partial class CosmicDustGenerator
         return MusicalRole.None;
     }
 
-    public void CreateJailCenterForCollectable(
-        Vector2Int gpCenter,
-        float holdSeconds,
-        int ownerId,
-        DustClearMode mode = DustClearMode.HideInstant,
-        float fadeSeconds = 0.10f,
-        float regrowDelaySeconds = -1f)
-    {
-        // Collectable-driven clear: regrow gray so the hidden imprint stays unrevealed
-        // (and the regrown cell can't become a PhaseStar tentacle target).
-        SetCellFlag(gpCenter, CellFlags.ForceGrayRegrow);
-        ClearCell(gpCenter, mode, fadeSeconds, scheduleRegrow: true, source: DustClearSource.Jail, regrowDelaySeconds: regrowDelaySeconds);
-
-        if (dustClaims != null && holdSeconds > 0f)
-        {
-            string owner = $"Collectable#{ownerId}";
-            dustClaims.ClaimCell(owner, gpCenter, DustClaimType.TemporaryCarve, seconds: holdSeconds, refresh: true);
-        }
-
-        var neighbors = new Vector2Int[] { new(1,0), new(-1,0), new(0,1), new(0,-1) };
-        foreach (var n in neighbors)
-        {
-            var np = gpCenter + n;
-            if (!IsInBounds(np)) continue;
-            if (!HasDustAt(np)) continue;
-            SetCellFlag(np, CellFlags.ForceGrayRegrow);
-            ClearCell(np, mode, fadeSeconds, scheduleRegrow: true, source: DustClearSource.Jail, regrowDelaySeconds: regrowDelaySeconds);
-        }
-    }
-
     public void BeginSlowFadeAllDust(float durationSeconds)
     {
         if (_gridState.CellState == null || _gridState.CellGo == null || _gridState.Width <= 0 || _gridState.Height <= 0) return;
@@ -346,6 +316,7 @@ public partial class CosmicDustGenerator
         }
 
         _regrow.RequestRegrowCellAt(gridPos, delay, refreshIfPending);
+        TryShowCarveSeed(gridPos, delay);
     }
 
     public void SetStarKeepClear(Vector2Int centerCell, int radiusCells, bool forceRemoveExisting) =>

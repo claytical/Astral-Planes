@@ -286,7 +286,9 @@ public partial class InstrumentTrackController : MonoBehaviour
     private void HandleCollectableBurstCleared(InstrumentTrack track, int burstId, bool hadNotes)
     {
         // StarPool subscribes directly to each track's OnCollectableBurstCleared event and
-        // handles re-arming and bridge-gate logic. Nothing to do here.
+        // handles re-arming and bridge-gate logic. Here: a captured harvest whose burst ends
+        // without filling its ring releases the role (CosmicDustGenerator.RoleRegrowth.cs).
+        GameFlowManager.Instance?.dustGenerator?.NotifyRoleBurstCleared(track);
     }
     private void UnsubscribeChordEvents()
     {

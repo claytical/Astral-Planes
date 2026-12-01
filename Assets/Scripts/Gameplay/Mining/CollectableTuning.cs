@@ -225,8 +225,12 @@ public sealed class DustCollisionParams
     [Tooltip("Fade time for dust cells carved along the arrival flight path.")]
     public float arrivalCarveFadeSeconds = 0.15f;
 
+    [Tooltip("Seconds between checks for whether any ship can still reach this note. Notes never clear dust while moving; only a note walled off by Cosmic Blocks or uncarveable dust breaks itself out (CosmicDustGenerator.OpenNoteEscape).")]
+    [Min(0.1f)] public float escapeCheckSeconds = 0.5f;
+
     public void Validate()
     {
+        escapeCheckSeconds = Mathf.Max(0.1f, escapeCheckSeconds);
         dustCollisionEnterImpulse = Mathf.Max(0f, dustCollisionEnterImpulse);
         dustCollisionStayForce = Mathf.Max(0f, dustCollisionStayForce);
         arrivalCarveFadeSeconds = Mathf.Max(0f, arrivalCarveFadeSeconds);

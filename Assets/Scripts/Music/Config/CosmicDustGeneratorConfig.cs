@@ -28,6 +28,16 @@ public class CosmicDustGeneratorConfig : ScriptableObject
     [Range(0f, 2f)] public float dustCoreAlphaMul = 1f;
     [Tooltip("Haze alpha relative to the cell's tint alpha (only when a core exists). Lower = clearer corridors, thinner bloom.")]
     [Range(0f, 1f)] public float dustHazeAlphaMul = 0.4f;
+    [Tooltip("Show carve resistance as core grain: hard dust packed (denser, finer core), soft dust loose. " +
+             "Own axis — never touches hue/brightness, which mean star readiness.")]
+    public bool hardnessGrainEnabled = true;
+    [Tooltip("Core emission at resistance 0 (filler, soft roles), relative to the core's normal rate.")]
+    [Range(0f, 2f)] public float coreSoftEmissionMul = 0.45f;
+    [Tooltip("Core emission at resistance 1, relative to the core's normal rate.")]
+    [Range(0f, 3f)] public float coreHardEmissionMul = 1.6f;
+    [Tooltip("Core particle size at resistance 1, relative to dustCoreParticleSize. Kept ≤ 1 so hard walls " +
+             "don't creep into corridors.")]
+    [Range(0.3f, 1f)] public float coreHardSizeMul = 0.8f;
 
     [Header("Spawn")]
     [Tooltip("Frame budget for initial maze spawn (milliseconds). Tune for target hardware.")]
@@ -121,6 +131,12 @@ public class CosmicDustGeneratorConfig : ScriptableObject
     public FillerPlacement defaultFillerPlacement = FillerPlacement.OutsideCores;
     [Range(0f, 1f), Tooltip("BudgetedConnected density share: the sparsest role's weight relative to the busiest (1 = equal shares).")]
     public float densityShareFloor01 = 0.35f;
+    [Min(0f), Tooltip("BudgetedConnected density mode: each role's territory is at least its largest bin's note count × this, " +
+             "so it can always grow enough flowers for a harvest and still leave a wall. Taken from roles above their floor. 0 = off.")]
+    public float harvestCellsPerNote = 3f;
+    [Tooltip("BudgetedConnected: the role with the largest cell budget grows its whole territory before the others start, " +
+             "so it forms solid regions instead of being boxed into fragments. Off = all roles take turns by fill ratio.")]
+    public bool growLargestBudgetFirst = true;
     [Min(1f), Tooltip("BudgetedConnected Ridge growth: cost of a step across the maze's long axis (along = 1). Higher = thinner spine.")]
     public float ridgeCrossAxisCost = 3f;
     [Min(0f), Tooltip("BudgetedConnected Rings growth: extra cost per radian away from the seed's bearing around the star. Higher = narrower, cleaner wedges.")]

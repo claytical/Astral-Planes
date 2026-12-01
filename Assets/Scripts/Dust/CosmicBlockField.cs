@@ -45,6 +45,16 @@ public class CosmicBlockField : MonoBehaviour
     [SerializeField] private int shimmerMaxConcurrent = 24;
     [SerializeField, Range(0f, 1f)] private float shimmerFloor01 = 0.15f;
 
+    [Header("Next-wall preview")]
+    [Tooltip("While a burst is live, its role's dust (the next wall) swells part-way toward block form.")]
+    [SerializeField] private bool preBlockEnabled = true;
+    [Tooltip("How far toward full block size the previewed dust swells when the burst's last note resolves.")]
+    [SerializeField, Range(0f, 1f)] private float preBlockMaxShare01 = 0.35f;
+    [Tooltip("Share of preBlockMaxShare01 shown the moment the burst spawns, so the preview reads before any note lands.")]
+    [SerializeField, Range(0f, 1f)] private float preBlockFloor01 = 0.25f;
+    [SerializeField] private float preBlockTickSeconds = 0.25f;
+    private float _nextPreBlockTick;
+
     private MotifRingGlyphApplicator _boundApplicator;
     private bool _swapPending;
     private InstrumentTrack _pendingTrack;
@@ -193,6 +203,8 @@ public class CosmicBlockField : MonoBehaviour
             Gen?.EnsureTargetsReachable();
         }
 
+        TickNextWallPreview();
+
         if (!shimmerEnabled || Time.time < _nextShimmer) return;
         var gen = Gen;
         if (gen == null || gen.RoleBlockedCells.Count == 0) { _nextShimmer = Time.time + shimmerIntervalSlow; return; }
@@ -212,6 +224,47 @@ public class CosmicBlockField : MonoBehaviour
         for (int i = 0; i < k; i++)
             if (gen.TryFlashSolidCell(_shimmerScratch[Random.Range(0, _shimmerScratch.Count)], flash, shimmerFlashSeconds))
                 _shimmerFlashEnds.Enqueue(Time.time + shimmerFlashSeconds);
+    }
+
+    // The burst's completion is the next ring, so its role is the next wall. Shown only when the
+    // outcome is certain: exactly one live burst, and ApplyPendingSwap would actually wall it.
+    private void TickNextWallPreview()
+    {
+        if (Time.time < _nextPreBlockTick) return;
+        _nextPreBlockTick = Time.time + preBlockTickSeconds;
+        var gen = Gen;
+        if (gen == null) return;
+
+        InstrumentTrack track = null;
+        float progress = 0f;
+        bool show = preBlockEnabled && !BridgeActive
+            && !(_boundApplicator != null && _boundApplicator.IsRecordLeaving)
+            && TryGetSingleLiveBurst(out track, out progress)
+            && track.assignedRole != MusicalRole.None
+            && track.assignedRole != gen.BlockedRole      // re-walling the same role: nothing moves
+            && AnyOtherRoleCanProgress(track);            // no wall rises when it would deadlock
+
+        if (!show) { gen.ClearPreBlockPreview(); return; }
+        gen.SetPreBlockPreview(track.assignedRole, preBlockMaxShare01 * Mathf.Lerp(preBlockFloor01, 1f, progress));
+    }
+
+    // SuperNode shards can make several bursts live at once; the last role to complete wins, so
+    // the next wall isn't predictable and the preview stays off.
+    private static bool TryGetSingleLiveBurst(out InstrumentTrack track, out float progress)
+    {
+        track = null;
+        progress = 0f;
+        var gfm = GameFlowManager.Instance;
+        var tracks = gfm != null && gfm.controller != null ? gfm.controller.tracks : null;
+        if (tracks == null) return false;
+        foreach (var t in tracks)
+        {
+            if (t == null || !t.TryGetLiveBurstProgress01(out float p)) continue;
+            if (track != null) return false;
+            track = t;
+            progress = p;
+        }
+        return track != null;
     }
 
     private static float MaxLiveBurstProgress(out bool anyLive)

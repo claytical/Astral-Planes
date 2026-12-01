@@ -86,6 +86,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
         public readonly HashSet<int> steps = new();
     }
     private readonly Dictionary<int, BurstState> _bursts = new();
+    public bool HasLiveBursts => _bursts.Count > 0;
 
     /// <summary>
     /// True while this track has a live collectable burst; progress01 = the most-resolved

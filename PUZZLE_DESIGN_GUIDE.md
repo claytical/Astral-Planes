@@ -14,6 +14,16 @@
 - `MAZE_VAULT_AUDIT.md`: vault shapes.
 - `RECORD_RECOVERY_STATUS.md`: the record and its vault.
 
+**Updated 2026-12-01** for code that changed after the first draft: walls move with every harvest (§6), territories are BudgetedConnected (§3), and three new tells (next-wall preview, hardness grain, carve seeds).
+
+**Second pass, 2026-12-01** (after a Platform Zero playtest):
+- Platform Zero's motif filler is now **0**; the Boulevards floor keeps it at 10% (§1, §3).
+- Territory budgets have a **harvest floor**, and the biggest role **grows first** (§3).
+- A **failed attempt** now costs the role its flowers (§6).
+- Notes no longer carve dust while they move (§6).
+
+Older counts that depend on the filler ratio or Voronoi territories are marked where they changed.
+
 **Confidence.** Every number below was read from the asset YAML or the code on 2026-11-25. Items marked **(est.)** are derived, not observed. Confirm them in a playtest with `[MAZE:DIAG]` and `[VAULT] Planned`.
 
 ---
@@ -22,12 +32,12 @@
 
 The motif grows a maze of dust. The **pattern** decides where the walls are. Each wall cell secretly belongs to one of the motif's **roles** (Bass, Harmony, …) or is grey **filler**, and it shows that role only as a darkened, latent tint.
 
-1. The player boosts to **carve** dust. Carving reveals the cell's role.
-2. A carved cell regrows 3 s later with a **flower bud**.
+1. The player boosts to **carve** dust. Carving reveals the cell's role. How hard a cell is to carve shows *before* contact as the grain of its core (§4).
+2. A carved cell holds a small dim **seed** in its role's colour, then regrows 3 s later with a **flower bud**.
 3. Each role has a **Star** that can only eat **bloomed cells of its own role**. Its tendrils show how many more it needs: one per note it will release.
 4. A fed Star ejects a **discovery node**.
 5. Catching the node releases the notes, and carrying them home fills one **bin** of that role's ring.
-6. When a ring is complete, that role's dust hardens into impassable **Cosmic Blocks**, so the maze changes shape.
+6. **Every harvest walls the role just harvested**: when its ring lands on the record, that role's dust hardens into impassable **Cosmic Blocks** and the previous wall reverts, so the maze changes shape every harvest. While the notes are still being caught, the coming wall is already visibly swelling (§6).
 7. When the motif's shared **harvest budget** (`nodesPerStar`) is spent, the record's sealed **vault** explodes.
 8. The player collects the record and picks an **exit**.
 
@@ -51,7 +61,7 @@ The puzzle is a routing and scheduling problem:
 | `starBehavior` | Drifting Star | Slow (drift 0.5, hungry 1.1), keep-clear radius 3, jitter 0.2. |
 | `mazePattern` | Tunnels – Boulevards | See §2. |
 | `roleGeoConfigs` | *(empty)* | Territory comes from defaults (§3). |
-| `genericFillRatio01` | 0 | The maze's floor of **0.10** applies, so 10% of the dust is grey filler. |
+| `genericFillRatio01` | **0** (set 2026-12-01; it was 0.57 for a while) | The pattern's `minGenericFillRatio01` (0.1) wins, so **10%** of the walls are still grey filler, which never regrows once carved. A 12-01 run logged 16 filler cells out of 162. |
 | `chordProgression` | Uneasy – Mirror (i-V-i-V) | None (musical only). |
 | `alternateChordProgressionProfile` | Sad – Resolve (i-iv-V-i) | Enables the **SuperNode** branch (§6). |
 | `intensityClipTags` | 6 clips on the diagonal (0, .2 … 1) | Carving moves one ladder of intensity (§7). |
@@ -67,6 +77,8 @@ The puzzle is a routing and scheduling problem:
 | 1 | **Rhythm** | Jazz Keys | **0.10** (softest) | ByVoice, 1 config, so 1 voice | groove-bounce: **3** |
 | 2 | **Harmony** | Still Sky | **0.475** | RandomPerBin, 1 config | harmony-bounce: **2** |
 | 3 | **Lead** | Palm Guitar | **0.25** | **ByBin, 2 configs** | lead-bounce uses `lead-16`: **16**; lead-bounce-alt: **1**. Alternates 16 / 1 / 16 / 1. |
+
+*Counts are from the riff assets. A 12-01 `[MAZE:TERRITORY] harvest supply` log reported the largest bin as Harmony **3** and Rhythm **2**: the reverse of this table. That log counts `persistentTemplate` entries; Star zaps count distinct note steps. Confirm in play before relying on the Harmony/Rhythm split.*
 
 Things to notice:
 - **Lead costs the most and swings the most.** Its first bin needs 16 zaps; its second needs 1. That makes Lead a toll you pay once to unlock a cheap follow-up (see §9).
@@ -119,36 +131,60 @@ Simulated over 300 seeds with the real algorithm (est.):
 
 ## 3. Layer 2: Territories (who owns which wall)
 
-After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell with a role or with filler. Platform Zero takes the default path:
+After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell with a role or with filler. All shipping motifs use `territoryStrategy: BudgetedConnected` (ROLE_SHAPE_AUDIT.md §7).
 
-1. **Filler first.** Effective ratio = max(motif `genericFillRatio01`, pattern `minGenericFillRatio01`) = max(0, 0.10) = **10%**.
-   - It is scattered at random across all wall cells.
-   - It uses its own grey (`genericFillTint`) and has carve resistance 0.
+### How BudgetedConnected works
+
+1. **Budget: how many cells each role gets.** Cells are **never** mapped from note counts (unless the role uses exact-count mode, below). Instead:
+   - *average notes per bin* = the mean of `persistentTemplate.Count` over the role's `maxLoopMultiplier` bins. The role profile's `configSelectionMode` decides which config fills each bin. For example, configs of 1, 4 and 2 notes under **ByBin** give bins 1, 4, 2, 1, so the average is 2.0. **RandomPerBin** draws per bin. **ByVoice** gives each voice one config.
+   - *weight* = clamp01(average ÷ motif mean ÷ 2). Anything at 2× the motif mean or more saturates at 1.
+   - *share* = lerp(`densityShareFloor01` = 0.35, 1, weight). The role gets *share ÷ Σ shares* of all wall cells.
+2. **Harvest floor (2026-12-01).** Every voice gets at least ⌈largest bin's notes × `harvestCellsPerNote`⌉ cells (`CosmicDustGeneratorConfig`, default 3). Shortfalls are taken proportionally from voices above their floor. If the floors alone exceed the maze, they are scaled down and a warning is logged.
+3. **Seeds.** Each role's geography feature places its seeds:
+   - **Tunnels:** the first-listed role gets **Ridge**, 2 seeds at opposite ends of the long axis.
+   - **Every other role** gets a feature from its weight: ≥ 0.66 → Continent, ≤ 0.33 → Island, anything between → Archipelago.
+4. **Growth.** Each role grows outward through wall cells only, so a territory follows the walls instead of jumping corridors.
+   - **The role with the largest budget grows its whole territory first (2026-12-01, `growLargestBudgetFirst`).** Before this, Lead in Platform Zero was boxed in by the smaller roles and split into 8 fragments (largest piece 27%, `reseeds=6`).
+   - The other roles then take turns by fill ratio.
+   - A walled-in role restarts beside its own region and logs `reseeds=`.
+5. **Filler.** Effective ratio = max(motif `genericFillRatio01`, pattern `minGenericFillRatio01`).
+   - With `OutsideCores`, filler is taken from the role territories *after* growth, weighted toward the seams between them, and never below a role's harvest floor.
+   - Filler uses its own grey and has carve resistance 0.
    - It is **permanent once cleared**: it never regrows.
-   - It gives free holes in the walls and is never fed to a Star.
-2. **Voronoi territories.** Each role gets seeds placed by its **geography feature**, and every remaining wall cell goes to the nearest seed. Tunnels has a special rule: **the first-listed role gets Ridge**, which is 2 seeds at opposite ends of the long axis. Every other role gets a feature from its **density rank**:
+   - It is never fed to a Star.
 
-   *weight = (role's average notes per bin ÷ motif mean) ÷ 2, clamped to 0..1*
+**Platform Zero (filler 0, so the 10% floor applies).**
+- Shares: Bass ≈ 22%, Rhythm ≈ 22%, Harmony ≈ 19%, Lead ≈ 37%. Lead's 16-note bin saturates its weight; the others sit near the 0.35 floor.
+- A 12-01 run, before the growth-order change, had **162** wall cells.
 
-   - weight ≥ 0.66 → **Continent** (one sprawling territory)
-   - weight ≤ 0.33 → **Island** (one compact cluster)
-   - anything between → **Archipelago** (2–8 scattered footholds)
+| Role | Budget | Cells after filler | Largest bin | Floor (×3) | Wall after that harvest ≈ |
+|---|---|---|---|---|---|
+| Bass | 35 | 30 | 3 | 9 | 27 |
+| Harmony | 35 | 30 | 3 | 9 | 27 |
+| Rhythm | 31 | 30 | 2 | 6 | 28 |
+| Lead | 61 | 56 | 16 | 48 | 40 |
 
-| Role | Average notes per bin | Weight (est.) | Feature (est.) | What the player sees |
-|---|---|---|---|---|
-| Bass | 3 | 0.36 | **Ridge** (Tunnels, index 0) | Two hard Bass ends at the far left and far right of the screen. |
-| Rhythm | 3 | 0.36 | Archipelago | Soft Rhythm patches scattered around. |
-| Harmony | 2 | 0.24 | Island | One compact Harmony cluster. |
-| Lead | (16+1)/2 = 8.5 | 1.0 (clamped) | **Continent** | Lead owns the biggest single block of the maze. |
-
-*Motif mean = 16.5 / 4 = 4.125. The estimate assumes the Lead bins alternate evenly. The real figure is `NoteSet.persistentTemplate.Count` per bin.*
+- Lead has the most dust but the **least per note**: about 3.5 cells per note it must harvest, against 10–15 for the others.
+- To give Lead more, raise `harvestCellsPerNote` (5 → Lead floor 80) or lower `densityShareFloor01`.
 
 **Design reading.**
 - **The biggest territory belongs to the role with the most notes, not the first-listed role.** The `MotifProfile.cs:261` comment ("first role … largest Voronoi territory") is wrong; see §11.
-- In Platform Zero, Lead's Continent puts its 16-zap harvest in the largest field of carveable, low-resistance (0.25) dust. That is easy to feed but slow to fill.
+- **A harvest needs flowers, not a cleared territory.** One bloomed cell per note in the bin (§5). So the wall that rises (§6) is roughly **territory − notes harvested − cells carved after the Star charged − doorways**. A heavy harvest punches holes in its own wall: Lead's 16-note bin leaves 16+ holes, while Harmony walls almost its whole territory. Bigger territories make bigger obstacles.
+- In Platform Zero, Lead puts its 16-zap harvest in the largest field of soft (0.25) dust. That field is easy to feed but slow to fill, and walling it reshapes most of the map.
 - The Bass Ridge splits the hardest dust across the two far ends. Feeding the Bass Star means a long boulevard run to one side.
 
-**Override.** Add `roleGeoConfigs` entries to pin a feature per role. You can also use exact-count mode (`useExactNoteCount`, `notesToCellsMultiplier`, `minCellCount`), as Switchyard does, to size territories to note counts. In exact-count mode, unclaimed cells become filler.
+**Checking it.**
+- `logTerritoryComparison` (default on) prints `[MAZE:TERRITORY] ACTIVE=…` (the maze you play), a `harvest supply` block, and `SHADOW=LegacyVoronoi`.
+- `harvest supply` lists `cells`, `maxBinNotes`, `floor` and `wallAfterHarvest≈` per role, with a WARN when a role falls short.
+- `SHADOW` is the other strategy run on the same cells **for comparison only; it is never applied**. Turn `logTerritoryComparison` off to skip it.
+
+**Overrides.**
+- Add `roleGeoConfigs` entries to pin a feature per role.
+- **Exact-count mode** (`useExactNoteCount`, `notesToCellsMultiplier`, `minCellCount`), as Switchyard uses, sizes territories as round(average notes × multiplier), with `minCellCount` as the floor. Unclaimed cells become filler.
+
+### Legacy path (`LegacyVoronoi`, selectable, not used by shipping motifs)
+1. Filler is stippled first, at random, across all wall cells.
+2. Each role gets seeds from its feature, and every remaining wall cell goes to the nearest seed. This produces fragmented territories; the log's `SHADOW` lines show it. In the 12-01 run it gave Lead only 11 cells and Rhythm 6.
 
 ---
 
@@ -166,9 +202,11 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 | Bass | 0.78 | **4.5×** |
 
 - **Fuel.** Hull drag drains energy at `energyDrainPerSecond × lerp(1, 0.1, drainResistance) × lerp(1, 5, resistance)`. Hard dust costs time and fuel.
+- **Hardness grain (2026-12-01).** Carve resistance is shown on its own axis, the grain of each cell's dense **core** layer: hard dust (Bass) is packed and fine, soft dust (Rhythm, filler) is loose and see-through. Colour and brightness are untouched, because they mean star readiness. It shows on uncarved territory too, since resistance resolves from the hidden role. When not boosting, the ship's scouting preview briefly packs the grain of the cells ahead, harder cells more (it used to brighten them, which read as "ripe"). Knobs: `CosmicDustGeneratorConfig` → Core / Haze (`hardnessGrainEnabled`, `coreSoftEmissionMul`, `coreHardEmissionMul`, `coreHardSizeMul`). Code: `CosmicDust.CoreHaze.cs`, `CosmicDust.ResistancePreview.cs`.
 - **Reveal.** A carved cell drops its latent tint and shows its true role colour. Carving is also how you **scout**: territories are only hinted at until you cut into them.
 - **Regrow.** Cleared role cells come back after a **constant 3 s**, carrying a **flower bud**.
-  - Only plow and bomb-blast clears bloom; other clears regrow without one.
+  - Only plow and bomb-blast clears bloom. Every other clear regrows without one, including a note's spawn-flight carve and a failed attempt's regrowth (§6).
+  - **Seed (2026-12-01):** while a blooming cell waits to regrow, it shows a small dim diamond in its role's latent colour that grows over the delay; the two-diamond flower replaces it on regrow. Seeds vanish if the regrow is cancelled, suspended (role harvested) or walled. Code: `DustSeedField.cs`, `CosmicDustGenerator.Seeds.cs`; toggle `carveSeedsEnabled` on the generator.
   - Filler never regrows.
   - The per-role `regrowthDelay` values (Bass 8, Harmony 2, Rhythm 4, Lead 1) are **stale data**. No code reads them.
 
@@ -192,12 +230,24 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 ## 6. Layer 5: Capture and its consequences
 
 - **Discovery node.** A fed Star ejects a node, which expires after `mineNodeExpireAfterLoops` = **3 loops**. At 175 bpm that is about **4.1 s**, a tight window. An expired node refunds its budget slot.
-- **Regrowth hold.** Once a Star's zaps are met, its role's regrowth is held. If the node is **captured**, the role stays **suspended**: cleared cells of that role do not regrow while it is suspended. Holes you cut stay open for a while.
-- **Bins and rings.** Each successful harvest fills one bin. The cap is `maxLoopMultiplier` = **4** bins per role.
-- **Ring complete → wall.** When a role's ring completes, that role's dust becomes impassable **Cosmic Blocks**.
-  - In Boulevards, where every wall is 1 cell thick, a ring completion turns that role's shortcuts back into **hard walls**.
-  - Exception: this does not happen if no other role can still make progress.
-  - Filling Harmony's Island is local. Filling Lead's Continent can reshape most of the map.
+- **Regrowth hold.** Once a Star's zaps are met, its role's regrowth is held. If the node is **captured**, the role stays **suspended**: cleared cells of that role do not regrow while it is suspended. Holes you cut stay open until the ring lands.
+- **Failed attempt (2026-12-01).** A failed attempt is a node that escapes or expires, a lost charge, a Star destroyed first, or a capture whose notes all end without filling the ring (discarded or lost). After a failed attempt (`CosmicDustGenerator.RoleRegrowth.cs`):
+  - **Every standing flower of that role wilts** (`WiltRoleFlowers`), so leftover buds can't refill the next Star.
+  - Cells mid-regrow finish without a bud.
+  - Every empty cell of the territory regrows **without a bud** and no carve seed. It is plenty of fresh dust, but none of it is star food.
+  - The budget slot is refunded, but **the zaps are lost**: the next attempt starts from fresh carving.
+  - Before this pass, a captured-but-unfilled harvest left its role suspended forever. Three roles stuck that way stalled the motif.
+- **Notes and dust (2026-12-01).**
+  - A note carves only along its **spawn flight** (source `CollectableArrival`, gray regrow). That includes its landing cell.
+  - It no longer clears a plus-shape when it lands, or while it moves; dust simply deflects it.
+  - The one exception is a note **no ship can reach**, walled off by Cosmic Blocks or uncarveable dust. It breaks itself out along the cheapest ship-wide route: blocks on the route turn into passage, uncarveable (`Solid`) cells are carved, and ordinary dust is left for ships to plow. The vault shell is never broken. The check runs every `CollectableTuning.dustCollision.escapeCheckSeconds` (0.5 s): `Collectable.Movement.cs` `TickEscapeCheck` → `CosmicDustGenerator.OpenNoteEscape`.
+- **Bins and rings.** Each successful harvest fills one bin, which lands on the record as one ring. The cap is `maxLoopMultiplier` = **4** bins per role.
+- **Every ring → the wall moves** (`CosmicBlockField.cs`). When a ring lands, the **previous** role's Cosmic Blocks revert and every solid cell of the **just-harvested** role becomes a block. So each harvest walls the role you just fed, and you can't feed that role again until another role's harvest moves the wall.
+  - The walled role has no Star: the ejecting Star is destroyed at ejection and isn't respawned while its role is walled (`StarPool.Spawning.cs`). It swims back in when the wall reverts.
+  - Exceptions: no wall rises if no **other** role can still make progress (it would deadlock the motif), and re-walling the same role leaves the existing wall standing.
+  - Doorways (cells that keep every ship, note and Star reachable) stay as grey **passage**: carvable, never star food.
+  - In Boulevards, where every wall is 1 cell thick, a wall turns that role's shortcuts back into **hard walls**. Walling Harmony's Island is local. Walling Lead's Continent reshapes most of the map.
+- **Next-wall preview (2026-12-01).** From the moment a burst spawns, the burst's role's dust swells part-way toward block form, growing as its notes resolve (`CosmicBlockField` → `CosmicDustGenerator.SetPreBlockPreview`). The standing wall shimmers at the same time. When the ring lands, the blocks finish the swell rather than pop in. The preview is suppressed when the outcome is uncertain (SuperNode shards: several bursts live) or no wall will rise. **Previewed cells are still carvable**, so cutting a path through the coming wall before it lands is a readable strategy. Knobs on `CosmicBlockField`: `preBlockEnabled`, `preBlockMaxShare01`, `preBlockFloor01`.
 - **Lead's alternation.** `GetConfigForRoleAtBin` hands Lead bin 0 → lead-bounce (16 notes) and bin 1 → lead-bounce-alt (1 note). The first Lead harvest is the most expensive action in the motif; the second is the cheapest.
 - **SuperNode.**
   - **Trigger:** a Star's target track is already full (4 bins), and `alternateChordProgressionProfile` is set.
@@ -237,7 +287,7 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 
 ## 9. Solutions: how many ways to solve it
 
-A "solution" is a run that spends the budget. Failed harvests refund their slot and change nothing, so they don't count. The estimate below is a stack of four layers. Each layer multiplies the one above it, and only the first two are strategic choices.
+A "solution" is a run that spends the budget. Failed harvests refund their slot, so they don't count as solutions, but they are **not free**: the role's flowers wilt and its territory regrows budless (§6), so the zaps must be paid again. The estimate below is a stack of four layers. Each layer multiplies the one above it, and only the first two are strategic choices.
 
 ### A. Strategic: which role, in what order
 
@@ -314,7 +364,7 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | `genericFillRatio01` | C | Permanent free holes, so walls leak. |
 | `mineNodeExpireAfterLoops`, bpm | — | Execution difficulty, not solution count: they shorten the capture window. |
 
-**Caveats.** This model assumes that each successful harvest fills exactly one bin, in order 0 → 3, and that a ring completion doesn't take a role out early. Grid rows (18) and dead-end counts are estimates; check them with `[MAZE:DIAG]`. Scratch script: `solutions.py` in the session scratchpad, not checked in.
+**Caveats.** This model assumes that each successful harvest fills exactly one bin, in order 0 → 3. It ignores the moving wall (§6): since each harvest walls that role until another role is harvested, the same role can't be harvested twice in a row (except when no other role can progress). That rules out sequences with adjacent repeats, so W is an **upper bound**; for Platform Zero, words of length 6 over 4 letters with no adjacent repeat and no letter more than 4 times number 4·3⁵ = **972**. Grid rows (18) and dead-end counts are estimates; check them with `[MAZE:DIAG]`. Scratch script: `solutions.py` in the session scratchpad, not checked in.
 
 ---
 
@@ -328,8 +378,8 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | `nodesPerStar` | 6 | 5 | 6 |
 | Roles | 4 (B, R, H, L) | 5 (B, R, H, L, Groove); **Rhythm has 4 ByVoice configs, so 4 Rhythm voices** | 4 (B, R, H, L) |
 | Maze | Boulevards (6/5, walls 1, braid .3) | Long Hallways (4/3, walls 1, braid .1, about 40 rooms) | Braided Loops (5/3, **walls 2**, braid .8, about 24 rooms) |
-| Territory | Defaults (Ridge + density rank) | **Exact-count**, 20 cells per note, minimum 25 | Defaults |
-| Filler | 10% (floor) | **33%** | 10% (floor) |
+| Territory | BudgetedConnected density shares (Bass Ridge; Lead largest, grows first) | **Exact-count**, 20 cells per note, minimum 25 | Defaults |
+| Filler | 10% (pattern floor; motif 0) | **33%** | 10% (floor) |
 | Star | Drifting (slow, pocket 3) | **Quick** (drift 10, pocket 5) | Drifting |
 | Character | Wide roads, paper walls, one toll role | Long hallways, a Star you chase, leaky grey walls | Slow tempo, real walls, many loops |
 
@@ -340,6 +390,8 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 - **Make Bass the hub.** Add `roleGeoConfigs { Bass: Continent }`. The hardest dust now dominates the map, so routes curve around it.
 - **Leaky maze for new players.** Set `genericFillRatio01 = 0.3`. Carved grey holes never close, so the maze opens up permanently as you play.
 - **Shorter, denser motif.** Set `nodesPerStar = 4`: W drops to 4⁴ = 256, and the vault shell thins to 1.
+- **More room for a heavy role / bigger walls.** Raise `harvestCellsPerNote` (`CosmicDustGeneratorConfig`) so note-heavy roles keep a large wall after their harvest. Lower `densityShareFloor01` to make every share follow note counts more closely.
+- **Truly no filler.** Set the motif's `genericFillRatio01` to 0 **and** the pattern's `minGenericFillRatio01` to 0. The pattern floor otherwise keeps 10%.
 - **Longer capture window at speed.** Raise `mineNodeExpireAfterLoops` on each NoteSetConfig to 5–6. At 175 bpm, 3 loops is only about 4 s.
 
 ---
@@ -355,6 +407,12 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | `MotifProfile.cs:92` | `driveBeatsFromDensity` tooltip says "dust density" | Intensity is carve energy now. |
 | `CosmicDustGeneratorConfig.cs:94` | Filler only comes from exact-count mode | It also comes from the universal ratio and the pattern floor. |
 | `CosmicDustGenerator.RecordDock.cs:15-17` | Vault at "a random edge spot" | Placement now follows the pattern (PatternAnchor). |
+| §0, §6 (first draft) | "When a ring is complete (4 bins) → Cosmic Blocks" | Walls move with **every** harvest; the previous wall reverts (`CosmicBlockField.cs`). Fixed 2026-12-01. |
+| §1 (first draft → 12-01) | Platform Zero filler | It went 0 → 0.57 → **0** (12-01). The effective figure is 10% from the Boulevards floor. |
+| §1 role table vs. 12-01 log | Harmony 2 / Rhythm 3 notes per bin | `harvest supply` reported Harmony 3 / Rhythm 2. This is unconfirmed (template entries vs. distinct steps). |
+| ECOSYSTEM.md (Collectable, ≈375) | "While an intent is armed the note plows through dust" | Removed 12-01. Notes only carve on spawn flight, or to escape when unreachable. Fixed in ECOSYSTEM.md. |
+| §3 (first draft) | Voronoi territories | BudgetedConnected on all shipping motifs (ROLE_SHAPE_AUDIT.md). |
+| `CosmicDust.ResistancePreview.cs` (before 12-01) | Scouting preview brightened hard cells | Clashed with brightness = ripe; now a grain pulse. |
 | ECOSYSTEM.md (≈166, 269, 460-505, 609, 710, 839-871) | Per-role regrow delays, `PermanentlyClearOneCellForRole`, "wisps" (plural) | Constant 3 s, a removed method, and a single wisp. |
 | CONFIG_AUDIT.md:43, 107 | Lists "regrowth" as a per-role setting | Not per-role any more. |
 
@@ -371,7 +429,8 @@ Paths are relative to `Assets/Scripts/`.
 | Nav and vault Auto tables, filler floor | `Dust/MazePatternConfig.cs:70-84, 411-434, 483` |
 | Geo feature resolution | `Dust/CosmicDustGenerator.MazeGeneration.cs:27-96` |
 | Role imprint pipeline | same file `:246-340` (filler `:453-479`, exact-count `:352-405`, Voronoi `:588-942`, Ridge `:746-767`) |
-| Density weights | `Dust/MotifNoteDensityAnalyzer.cs:74-108` |
+| Density weights, largest-bin note count | `Dust/MotifNoteDensityAnalyzer.cs` (`AvgNoteCountByVoice`, `MaxNoteCountByVoice`) |
+| Territory budgets, harvest floor, growth order, filler | `Dust/CosmicDustGenerator.TerritoryConnected.cs` (`ComputeTerritoryBudgets`, `ApplyHarvestFloors`, `GrowConnectedTerritories`, `PickFillerOutsideCores`, `LogHarvestSupply`) |
 | Role and config selection | `Music/Motif/MotifProfile.cs:168-336` |
 | Plow and carve | `Gameplay/Core/Vehicle.Plow.cs:150-228`, `Dust/CosmicDust.Collision.cs:44-63` |
 | Chip, reveal, regrow delay | `Dust/CosmicDustGenerator.CellLifecycle.cs:96-177, 300-317` |
@@ -380,8 +439,12 @@ Paths are relative to `Assets/Scripts/`.
 | Zap count = notes in next bin | `Phase/Star/PhaseStar.ZapState.cs:255-304` |
 | Star spawning, budget | `Phase/Star/StarPool.Spawning.cs:33-93`, `StarPool.EjectionEvents.cs:140-220` |
 | Regrowth hold and suspend | `Dust/CosmicDustGenerator.RoleRegrowth.cs`, `PhaseStar.ZapState.cs:95`, `PhaseStar.EjectionLogic.cs:193` |
+| Failed attempt: wilt + budless regrow, unfilled-harvest release | `Dust/CosmicDustGenerator.RoleRegrowth.cs` (`ReleaseRoleRegrowthHold`, `WiltRoleFlowers`, `ResumeRoleRegrowthBudless`, `NotifyRoleBurstCleared`); hook in `Music/InstrumentTrackController.cs` `HandleCollectableBurstCleared` |
+| Note dust rules (spawn carve, escape) | `Gameplay/Mining/Collectable.SpawnArrival.cs` (flight carve), `Collectable.Movement.cs` (`TickEscapeCheck`), `Dust/CosmicDustGenerator.Blocks.cs` (`IsCellReachableForShipsAnyWalls`, `OpenNoteEscape`) |
 | SuperNode | `Phase/Star/PhaseStar.EjectionLogic.cs:316-395` |
-| Ring → Cosmic Blocks | `Dust/CosmicBlockField.cs:86-154`, `CosmicDustGenerator.Blocks.cs:78-107` |
+| Ring → Cosmic Blocks, next-wall preview | `Dust/CosmicBlockField.cs`, `CosmicDustGenerator.Blocks.cs` (`SetPreBlockPreview`, `ApplyRoleBlock`), `CosmicDust.BlockForm.cs` (`SetPreBlock`) |
+| Hardness grain | `Dust/CosmicDust.CoreHaze.cs` (`SetHardness01`), `CosmicDustGenerator.RefreshHardnessVisual` |
+| Carve seeds | `Dust/DustSeedField.cs`, `CosmicDustGenerator.Seeds.cs` |
 | Drum intensity axes | `Dust/CarveEnergyAccumulator.cs`, `Music/DrumTrack.BeatIntensity.cs:80-225` |
 | Vault size, shape, release | `Managers/GameFlowManager.RecordRecovery.cs:66, 167-171, 439-509`, `Dust/CosmicDustGenerator.RecordDock.cs:382-385` |
 | Grid size | `Music/DrumTrackGridMapper.cs:428-460`, `Resources/Config/DrumTrackConfig.asset` |

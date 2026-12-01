@@ -484,13 +484,6 @@ public sealed class InstrumentTrackCompositionSpawner
             if (!TryResolveSpawnDestinationCell(drumTrack, usedCells, absStep, finalStep, note, noteSet, out cell)) continue;
             usedCells.Add(cell);
 
-            bool hasDust = dustGen.HasDustAt(cell);
-            if (hasDust)
-            {
-                const float jailHold = 4f;
-                dustGen.CreateJailCenterForCollectable(cell, jailHold, ownerId: burstId);
-            }
-
             Vector3 targetWorld = drumTrack.GridToWorldPosition(cell);
             if (originWorld.HasValue && spawnJitterRadius > 0f)
                 targetWorld += (Vector3)(UnityEngine.Random.insideUnitCircle * spawnJitterRadius);
@@ -504,7 +497,7 @@ public sealed class InstrumentTrackCompositionSpawner
                 originWorld = originWorld ?? _getHostPosition(),
                 targetWorld = targetWorld,
                 targetCell = cell,
-                cellHasDust = hasDust,
+                cellHasDust = dustGen.HasDustAt(cell),
                 noteSet = noteSet,
                 burstId = burstId,
             });

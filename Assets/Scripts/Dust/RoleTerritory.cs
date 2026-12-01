@@ -39,6 +39,8 @@ public sealed class TerritoryMap
     public readonly HashSet<Vector2Int> filler = new HashSet<Vector2Int>();
     /// <summary>Planned cell budget per voice (BudgetedConnected only; empty for legacy).</summary>
     public readonly Dictionary<RoleVoiceKey, int> budget = new Dictionary<RoleVoiceKey, int>();
+    /// <summary>Harvest floor per voice (BudgetedConnected density mode): filler never takes a voice below it.</summary>
+    public readonly Dictionary<RoleVoiceKey, int> floor = new Dictionary<RoleVoiceKey, int>();
     /// <summary>Times a voice had to re-seed because its growth front was walled in.</summary>
     public readonly Dictionary<RoleVoiceKey, int> reseeds = new Dictionary<RoleVoiceKey, int>();
 

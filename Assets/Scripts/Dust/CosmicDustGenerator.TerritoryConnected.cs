@@ -166,6 +166,7 @@ public partial class CosmicDustGenerator
                 float share = rs > 0 ? (float)vs / rs : (IsFirstVoiceOfRole(voices, v) ? 1f : 0f);
                 raw[v] = roleCells * share;
             }
+            ApplyHarvestFloors(map, raw, voices, capacity);
         }
 
         // Largest-remainder rounding so budgets sum to the rounded total.
@@ -187,6 +188,50 @@ public partial class CosmicDustGenerator
             map.budget[order[i]]++;
             assigned++;
         }
+    }
+
+    // Density shares ignore what a harvest needs. Floor each voice at its largest bin's notes ×
+    // harvestCellsPerNote (enough flowers for one harvest, with a wall left over), taking the
+    // difference proportionally from voices above their floors. Same floors-then-excess rule as
+    // exact-count mode. Floors are recorded on the map so filler can't undo them.
+    private void ApplyHarvestFloors(TerritoryMap map, Dictionary<RoleVoiceKey, float> raw, List<RoleVoiceKey> voices, int capacity)
+    {
+        float perNote = config != null ? Mathf.Max(0f, config.harvestCellsPerNote) : 0f;
+        if (perNote <= 0f || _densitySnapshot == null || capacity <= 0) return;
+
+        var floorOf = new Dictionary<RoleVoiceKey, float>();
+        float floorSum = 0f;
+        foreach (var v in voices)
+        {
+            float f = Mathf.Ceil(_densitySnapshot.GetMaxNoteCount(v) * perNote);
+            floorOf[v] = f;
+            floorSum += f;
+        }
+        if (floorSum <= 0f) return;
+
+        if (floorSum >= capacity)
+        {
+            float k = capacity / floorSum;
+            foreach (var v in voices) { raw[v] = floorOf[v] * k; floorOf[v] = raw[v]; }
+            Debug.LogWarning($"[MAZE:TERRITORY] harvest floors ({floorSum:F0} cells) exceed the maze ({capacity}) — scaled ×{k:F2}. " +
+                             $"Lower harvestCellsPerNote or use a denser wall pattern. motif='{_territoryMotifName}'");
+        }
+        else
+        {
+            float need = 0f, excess = 0f;
+            foreach (var v in voices)
+            {
+                if (raw[v] < floorOf[v]) need += floorOf[v] - raw[v];
+                else excess += raw[v] - floorOf[v];
+            }
+            if (need > 0f && excess > 0f)
+            {
+                float k = Mathf.Min(1f, need / excess);
+                foreach (var v in voices)
+                    raw[v] = raw[v] < floorOf[v] ? floorOf[v] : raw[v] - (raw[v] - floorOf[v]) * k;
+            }
+        }
+        foreach (var v in voices) map.floor[v] = Mathf.FloorToInt(floorOf[v]);
     }
 
     private static bool IsFirstVoiceOfRole(List<RoleVoiceKey> voices, RoleVoiceKey v)
@@ -308,17 +353,46 @@ public partial class CosmicDustGenerator
             PushSeed(i, best);
         }
 
+        // Largest role budget grows first (config.growLargestBudgetFirst): the role whose harvests
+        // need the most flowers claims one solid region before smaller roles can box it in and
+        // scatter it into fragments. The rest then share the remaining cells fairly.
+        var first = new bool[n];
+        bool anyFirst = false;
+        if (config == null || config.growLargestBudgetFirst)
+        {
+            var roleBudget = new Dictionary<MusicalRole, int>();
+            for (int i = 0; i < n; i++)
+                roleBudget[voices[i].role] = (roleBudget.TryGetValue(voices[i].role, out var rb) ? rb : 0) + budget[i];
+            var topRole = MusicalRole.None;
+            int topBudget = 0, secondBudget = 0;
+            foreach (var kv in roleBudget)
+            {
+                if (kv.Value > topBudget) { secondBudget = topBudget; topBudget = kv.Value; topRole = kv.Key; }
+                else if (kv.Value > secondBudget) secondBudget = kv.Value;
+            }
+            if (topRole != MusicalRole.None && topBudget > secondBudget && roleBudget.Count > 1)
+                for (int i = 0; i < n; i++)
+                    if (voices[i].role == topRole && budget[i] > 0) { first[i] = true; anyFirst = true; }
+        }
+
         var taken = new HashSet<Vector2Int>();
         int unclaimedLeft = poolSet.Count;
         int guard = poolSet.Count * 8 + 64;
 
         while (unclaimedLeft > 0 && guard-- > 0)
         {
-            // Fairest voice with work to do: lowest claimed/budget.
+            // While the first-growing role still owes cells, only it grows (reseeding itself
+            // when walled in). Afterwards: fairest voice with work to do, lowest claimed/budget.
+            bool firstPhase = false;
+            if (anyFirst)
+                for (int i = 0; i < n; i++)
+                    if (first[i] && claimed[i] < budget[i]) { firstPhase = true; break; }
+
             int pick = -1;
             float bestRatio = float.MaxValue;
             for (int i = 0; i < n; i++)
             {
+                if (firstPhase && !first[i]) continue;
                 if (claimed[i] >= budget[i] || heaps[i].Count == 0) continue;
                 float r = (float)claimed[i] / budget[i];
                 if (r < bestRatio) { bestRatio = r; pick = i; }
@@ -326,11 +400,14 @@ public partial class CosmicDustGenerator
 
             if (pick < 0)
             {
-                // Everyone is done or walled in. Reseed one starving voice next to its own
-                // territory (nearest unclaimed cell to its anchor) — a new, but nearby, fragment.
+                // Everyone (in this phase) is done or walled in. Reseed one starving voice next to
+                // its own territory (nearest unclaimed cell to its anchor) — a new, but nearby, fragment.
                 int starving = -1;
                 for (int i = 0; i < n; i++)
+                {
+                    if (firstPhase && !first[i]) continue;
                     if (claimed[i] < budget[i] && heaps[i].Count == 0) { starving = i; break; }
+                }
                 if (starving < 0) break;
 
                 Vector2Int from = hasAnchor[starving] ? anchor[starving] : starCell;
@@ -393,8 +470,28 @@ public partial class CosmicDustGenerator
             keyed.Add((Mathf.Log(u) / Mathf.Max(1e-6f, w), kv.Key)); // larger = picked first
         }
         keyed.Sort((a, b) => b.key.CompareTo(a.key));
-        int take = Mathf.Min(count, keyed.Count);
-        for (int i = 0; i < take; i++) map.SetFiller(keyed[i].cell);
+
+        // Harvest floors (ApplyHarvestFloors): filler never takes a voice below its floor.
+        Dictionary<RoleVoiceKey, int> left = null;
+        if (map.floor.Count > 0)
+        {
+            left = new Dictionary<RoleVoiceKey, int>();
+            foreach (var kv in map.owner)
+                left[kv.Value] = (left.TryGetValue(kv.Value, out var n) ? n : 0) + 1;
+        }
+
+        int taken = 0;
+        for (int i = 0; i < keyed.Count && taken < count; i++)
+        {
+            var cell = keyed[i].cell;
+            if (left != null && map.owner.TryGetValue(cell, out var v))
+            {
+                if (map.floor.TryGetValue(v, out var fl) && left[v] <= fl) continue;
+                left[v]--;
+            }
+            map.SetFiller(cell);
+            taken++;
+        }
     }
 
     // ------------------------------------------------------------------
@@ -412,6 +509,7 @@ public partial class CosmicDustGenerator
         var wrap = TerritoryWrap;
         Debug.Log(TerritoryMetrics.Format("ACTIVE", strategy, fillerMode, _territoryMotifName,
             TerritoryMetrics.Compute(active, wrap)));
+        LogHarvestSupply(active, voicesList);
 
         var other = strategy == TerritoryStrategy.BudgetedConnected
             ? TerritoryStrategy.LegacyVoronoi
@@ -424,6 +522,35 @@ public partial class CosmicDustGenerator
 
         Debug.Log(TerritoryMetrics.Format("SHADOW", other, fillerMode, _territoryMotifName,
             TerritoryMetrics.Compute(shadow, wrap)));
+    }
+
+    // Per role: territory cells vs. what its biggest harvest eats. wallAfterHarvest is the rough
+    // Cosmic Block size after that harvest (solid cells left; post-charge carving and doorways
+    // make it smaller).
+    private void LogHarvestSupply(TerritoryMap map, List<RoleVoiceKey> voicesList)
+    {
+        if (_densitySnapshot == null) return;
+        var cells = new Dictionary<MusicalRole, int>();
+        foreach (var kv in map.owner)
+            cells[kv.Value.role] = (cells.TryGetValue(kv.Value.role, out var n) ? n : 0) + 1;
+        var maxNotes = new Dictionary<MusicalRole, int>();
+        var floors = new Dictionary<MusicalRole, int>();
+        foreach (var v in voicesList)
+        {
+            maxNotes[v.role] = Mathf.Max(maxNotes.TryGetValue(v.role, out var m) ? m : 0, _densitySnapshot.GetMaxNoteCount(v));
+            if (map.floor.TryGetValue(v, out var f)) floors[v.role] = (floors.TryGetValue(v.role, out var fs) ? fs : 0) + f;
+        }
+        var sb = new System.Text.StringBuilder();
+        foreach (var kv in maxNotes)
+        {
+            int c = cells.TryGetValue(kv.Key, out var cc) ? cc : 0;
+            bool hasFloor = floors.TryGetValue(kv.Key, out var fl);
+            sb.Append($"\n[MAZE:TERRITORY]   HARVEST {kv.Key} cells={c} maxBinNotes={kv.Value} floor={(hasFloor ? fl.ToString() : "-")} " +
+                      $"wallAfterHarvest≈{Mathf.Max(0, c - kv.Value)}");
+            if (c < kv.Value) sb.Append("  WARN: fewer cells than one harvest needs");
+            else if (hasFloor && c < fl) sb.Append("  WARN: below harvest floor (territory walled in?)");
+        }
+        if (sb.Length > 0) Debug.Log("[MAZE:TERRITORY] harvest supply" + sb, this);
     }
 
     // Drains a coroutine (and any IEnumerators it yields) in one go.

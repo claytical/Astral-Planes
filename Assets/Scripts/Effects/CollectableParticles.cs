@@ -50,6 +50,11 @@ public class CollectableParticles : MonoBehaviour
         }
         if (!particleSystem) return;
 
+        // The prefab's start colour is authored green; colour-over-lifetime multiplies with it,
+        // so neutralise it and let the role gradient alone decide the hue.
+        ParticleSystem.MainModule main = particleSystem.main;
+        main.startColor = Color.white;
+
         var g = new Gradient();
         g.SetKeys(
             new [] {

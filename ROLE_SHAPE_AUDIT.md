@@ -155,6 +155,9 @@ Under BudgetedConnected, budgeting and shape are separate steps:
 | Territory strategy | Per motif: `MotifProfile.territoryStrategy`. Globally: `CosmicDustGeneratorConfig.defaultTerritoryStrategy`; `forceTerritoryStrategy` overrides every motif for A/B testing |
 | Filler placement | `MotifProfile.fillerPlacement`, `config.defaultFillerPlacement` (OutsideCores); falloff `fillerCoreDepthCells` |
 | BudgetedConnected shapes | `densityShareFloor01` (how much sparse roles get), `ridgeCrossAxisCost` (spine thinness), `ringAngularCost` (wedge tightness) |
+| Enough dust per harvest / bigger walls | `CosmicDustGeneratorConfig.harvestCellsPerNote` (floor = largest bin's notes × this; 0 = off) |
+| Growth order | `CosmicDustGeneratorConfig.growLargestBudgetFirst` (biggest role grows its whole territory first) |
+| Comparison logging | `CosmicDustGeneratorConfig.logTerritoryComparison` (ACTIVE + harvest supply + SHADOW; off skips the shadow build) |
 | Debug | VerboseLogging → `[MAZE] SelectRoleSeedsWithGeo` (features and seeds), `[MAZE] BuildMazeRoleImprints … distribution=`; `logRoleBlocks` → `[ROLE_BLOCK]` |
 
 ## 6. Verify (not yet playtested)
@@ -179,8 +182,11 @@ Every strategy fills a map. `ApplyTerritoryMap` is the only writer of hidden imp
 1. **Budget.**
    - If any role is exact-count: `max(minCellCount, round(avgNotes × notesToCellsMultiplier))` for each exact role, scaled to fit. Other roles get nothing, and leftovers become filler (the same rule as legacy).
    - Otherwise: a density share per role, `lerp(densityShareFloor01, 1, weight)`, split across the role's voices by seed slots.
+   - **Harvest floor (2026-12-01, `ApplyHarvestFloors`):** each voice gets at least ⌈largest bin's notes × `harvestCellsPerNote`⌉ (default 3). The shortfall is taken proportionally from voices above their floor. If the floors exceed the maze, they are scaled and a warning is logged. Floors are stored on `TerritoryMap.floor`, and `PickFillerOutsideCores` never takes a voice below its floor.
 2. **Seeds.** The same `SelectRoleSeedsWithGeo`.
-3. **Growth.** Each voice has its own min-heap. Turns go to the voice with the lowest `claimed / budget`. Step cost depends on the feature:
+3. **Growth.** Each voice has its own min-heap.
+   - **Largest budget first (2026-12-01, `growLargestBudgetFirst`, default on).** The role with the strictly largest total budget grows alone until it has claimed its budget, reseeding itself when walled in. This came from Platform Zero, where Lead (budget 61) ended up in 8 fragments with `reseeds=6`. On a tie, nobody goes first.
+   - Then turns go to the voice with the lowest `claimed / budget`. Step cost depends on the feature:
    - path steps by default;
    - Ridge: along the long axis costs 1, across it costs `ridgeCrossAxisCost`;
    - Rings: path steps plus `ringAngularCost × |bearing − seed bearing|`;
@@ -192,6 +198,8 @@ Every strategy fills a map. `ApplyTerritoryMap` is the only writer of hidden imp
 ```
 [MAZE:TERRITORY] ACTIVE=<strategy> motif='…' filler=<mode> total= fillerCells= wallHoles=%
 [MAZE:TERRITORY]   <voice> cells= budget= frags= largest=% depth= [reseeds=]
+[MAZE:TERRITORY] harvest supply
+[MAZE:TERRITORY]   HARVEST <role> cells= maxBinNotes= floor= wallAfterHarvest≈  [WARN …]
 [MAZE:TERRITORY] SHADOW=<other strategy> …   (run on the same cells, never applied)
 ```
 - `frags`: connected pieces of a role's wall. Lower is more readable.

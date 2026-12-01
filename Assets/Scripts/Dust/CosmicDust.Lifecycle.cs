@@ -137,6 +137,7 @@ public partial class CosmicDust
         if (_retintOverRoutine  != null) { StopCoroutine(_retintOverRoutine);  _retintOverRoutine  = null; }
         if (_tintFadeInRoutine  != null) { StopCoroutine(_tintFadeInRoutine);  _tintFadeInRoutine  = null; }
         if (_flowerGrowInRoutine != null) { StopCoroutine(_flowerGrowInRoutine); _flowerGrowInRoutine = null; }
+        StopPreviewPulse();
         CancelTintPulse(restoreToBase: false);
     }
     public void PrepareForReuse()
@@ -155,6 +156,7 @@ public partial class CosmicDust
         HideFlower();
         ResetBlockFormImmediate();
         ResetPassageFormImmediate();
+        ResetHardnessGrain();
         _nonBoostClearSeconds = 0f;
         _growInOverride = -1f;
         _hiddenHintColor = Color.clear;

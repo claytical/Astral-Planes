@@ -13,8 +13,6 @@ MonoBehaviour:
   m_Name: Tunnels - Long Hallways
   m_EditorClassIdentifier: Assembly-CSharp::MazePatternConfig
   patternType: 6
-  dustTiming:
-    regrowDelay: 4
   clearBoxes:
     clearBoxCount: 4
     clearBoxWidth: 5
@@ -72,10 +70,10 @@ MonoBehaviour:
     waveAmplitude: 0
     waveLength: 16
   tunnels:
-    corridorStep: 4
-    corridorWidth: 3
+    corridorStep: 5
+    corridorWidth: 4
     straightness01: 0.95
-    braid01: 0.1
+    braid01: 0.15
     plazaChance01: 0
     plazaExtraCells: 0
   porousBorder:
@@ -95,4 +93,9 @@ MonoBehaviour:
     ringTangentialStrength: 0.6
     burrowCarveRadiusCells: 1
     burrowCarveInterval: 0.12
+  recordVault:
+    shape: 0
+    placement: 0
+    geodeRoughness01: 0.45
+    capsuleLength: 1.8
   minGenericFillRatio01: 0.1

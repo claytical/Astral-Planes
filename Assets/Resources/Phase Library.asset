@@ -18,6 +18,16 @@ MonoBehaviour:
     motifs:
     - {fileID: 11400000, guid: 39d204e098aac450aaa74bc66d2708b4, type: 2}
     loopMotifs: 0
+  - phaseName: Phase One
+    phaseId: b5c91fc3d6cc409fab1b55f478404f43
+    motifs:
+    - {fileID: 11400000, guid: 0495acbd848014a93be00bef013eff25, type: 2}
+    - {fileID: 11400000, guid: 502e1dbe45b6f48d382f958755a1431f, type: 2}
+    - {fileID: 11400000, guid: fd55a6c198c204b529157188a734f1a1, type: 2}
+    - {fileID: 11400000, guid: 2ebe13842f6934c5fa02ce7c3e2adcb9, type: 2}
+    - {fileID: 11400000, guid: f9abe6e5273434d7fb55b469d228a727, type: 2}
+    - {fileID: 11400000, guid: 779602b41d6d34af689aad7072e82af8, type: 2}
+    loopMotifs: 0
   - phaseName: Somnambulist Station
     phaseId: 883cf97b56fd40de8b345caeb71fc5c1
     motifs:

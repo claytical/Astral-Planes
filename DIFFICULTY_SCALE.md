@@ -20,11 +20,13 @@
 
 | Tier | Name | Composite | Motifs |
 |---|---|---|---|
-| **1** | Drift | < 2.0 | Platform Zero |
-| **2** | Current | 2.0 – 2.7 | Last Light Boogie, Rooftop Hop, Phantom Strut, Midnight Junction, Switchyard, Assembly Line Shuffle |
+| **1** | Drift | < 2.0 | *(empty since 12-01; Platform Zero was here at 1.81)* |
+| **2** | Current | 2.0 – 2.7 | Platform Zero, Last Light Boogie, Rooftop Hop, Phantom Strut, Midnight Junction, Switchyard, Assembly Line Shuffle |
 | **3** | Undertow | 2.7 – 3.4 | Machine Room, Deja Vu Disco (`Opalite.asset`), Silhouette Ballroom, Funhouse Stumble |
 | **4** | Riptide | 3.4 – 4.0 | *(empty: see §5)* |
 | **5** | Maelstrom | ≥ 4.0 | Parallax Garden |
+
+> **2026-12-01 re-score (est.).** Platform Zero's motif filler went from 0.57 to **0**, so the Boulevards floor of 10% applies and the walls stop being a sieve. Lead now grows one large territory first. Its Nav goes 1.0 → **1.5** and its Terr 2.0 → **2.5**, so the composite goes 1.81 → **2.08**. That moves it into **tier 2 and leaves tier 1 empty**. It is still the lowest-scoring motif. Every motif also became slightly harsher on failure: a failed attempt now wilts the role's flowers (PUZZLE_DESIGN_GUIDE.md §6). This is not scored yet.
 
 **Composite** = 0.30 × Navigation + 0.25 × Territory + 0.25 × Work + 0.20 × Pressure. Each axis runs from 1 to 5.
 
@@ -34,7 +36,7 @@ Maze and role shape (Navigation + Territory) carry 55% of the weight because the
 
 | # | Motif | Planet | Maze | **Comp** | Nav | Terr | Work | Press | Character |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | Platform Zero | Somnambulist | Tunnels – Boulevards | **1.81** | 1.0 | 2.0 | 1.2 | 3.5 | Easy puzzle, twitchy hands |
+| 1 | Platform Zero | Somnambulist | Tunnels – Boulevards | **2.08** *(was 1.81)* | 1.5 | 2.5 | 1.2 | 3.5 | Easy puzzle, twitchy hands |
 | 2 | Last Light Boogie | Somnambulist | Tunnels – Braided Loops | **2.44** | 3.0 | 3.0 | 1.9 | 1.6 | Real maze, no rush |
 | 3 | Rooftop Hop | Fugue Frontier | Strokes – Starburst | **2.51** | 1.5 | 2.0 | 2.9 | 4.1 | Open field, Star you chase |
 | 4 | Phantom Strut | Tranceway | Lanes – Wavy Currents | **2.54** | 2.0 | 2.0 | 3.1 | 3.3 | Leaky lanes, long haul |
@@ -64,7 +66,7 @@ It weighs four things:
 
 | Maze | Score | Why |
 |---|---|---|
-| Tunnels – Boulevards | 1.0 | Walls 1 cell thick and 5-wide corridors. **57% filler** (`Platform Zero.asset` is now 0.57, not the guide's 0.10), so the walls are a sieve. |
+| Tunnels – Boulevards | 1.5 *(was 1.0)* | Walls 1 cell thick and 5-wide corridors. Filler is now **10%** (the pattern floor; Platform Zero's motif value is 0 since 12-01, after a spell at 0.57). Walls are thin but no longer a sieve. |
 | Strokes – Starburst | 1.5 | Mostly open space; 9 thin radiating strokes (dilate 0.2); 12% filler. |
 | Lanes – Wavy Currents | 2.0 | Lanes 2 thick with no gaps, but **52% filler** leaks them. |
 | Tunnels – Long Hallways | 2.5 | Walls 1 thick, corridors 3 wide, about 40 rooms. Braid 0.1 means long detours; 33% filler offsets it. |
@@ -85,7 +87,7 @@ This axis measures how hard it is to find, carve and live with each role's dust.
 
 | Motif | Shapes (computed density weight) | Score | Why |
 |---|---|---|---|
-| Platform Zero | Bass Ridge, Lead Continent (1.0), Harmony Archipelago, Rhythm Island | 2.0 | Soft Lead owns the bulk. Hard Bass sits at the far ends but is easy to avoid. The filler sieve neutralizes closure. |
+| Platform Zero | Bass Ridge, Lead Continent (1.0, grows first), Harmony Archipelago, Rhythm Island | 2.5 *(was 2.0)* | Soft Lead owns about 37% of the walls as one large region. Walling it after a harvest reshapes most of the map, now that filler no longer leaks it. Hard Bass sits at the far ends. |
 | Rooftop Hop | All Archipelago on strokes; Lead largest (0.81) | 2.0 | Soft majority; blocks on thin strokes barely close anything. |
 | Phantom Strut | All Archipelago; Lead largest (0.69) | 2.0 | Filler sits outside cores, so walls stay leaky. Groove (0.85) is a mid-sized share. |
 | Switchyard | **Exact-count**, about 18 cells per voice (8 voices) | 2.5 | Compact discs scattered across the map; small blocks; lots of hunting. |
@@ -166,8 +168,9 @@ The composite hides shape, and the axes tell you *what kind* of hard a motif is:
 
 ## 5. Findings
 
+0. **Tier 1 is empty (12-01).** Platform Zero re-scored to 2.08 once its filler dropped. To restore an entry tier, give Platform Zero back some filler (`genericFillRatio01` ≈ 0.3). Alternatively, rebase the tier cut-offs.
 1. **Tier 4 is empty.** The jump from Funhouse Stumble (3.30) to Parallax Garden (4.35) is the largest gap on the scale. Parallax Garden is an outlier: 12 harvests, 9 notes per bin, and two hard continents in a solid field. That is about 2× the work of any other motif.
-2. **Platform Zero is a reflex motif, not a beginner puzzle.** Its puzzle is the easiest in the game (57% filler dissolves the maze). Its 4.1 s capture window and 2.0 u/s notes are the harshest catch conditions, and the tempo link made the notes faster still. As an opener, consider raising `mineNodeExpireAfterLoops` to 5–6 (about 7 s).
+2. **Platform Zero is a reflex motif, not a beginner puzzle.** Its puzzle is still the easiest in the game. Its walls are 1 cell thick; filler is now 10%, not 57%, so the maze no longer dissolves. Its 4.1 s capture window and 2.0 u/s notes are the harshest catch conditions, and the tempo link made the notes faster still. As an opener, consider raising `mineNodeExpireAfterLoops` to 5–6 (about 7 s).
 3. **Planet order is roughly sound.** Somnambulist Station has tiers 1–2 and Hypnagogic Array has the hardest pair. Fugue Frontier's only motif (Rooftop Hop, 2.51) is tier 2; if it sits late in the run, it will read as a breather.
 4. **Groove at 0.85 resistance is the hidden work multiplier.** Small Groove note counts still cost a lot of carving. Lowering Groove resistance, or Groove notes per bin, is the cheapest way to tune the Work axis.
 5. **The Rings motifs are the most legible yet still tier 3.** Wedges read clearly. The difficulty comes from closed or gated ring walls and, in Funhouse, all-hard dust.

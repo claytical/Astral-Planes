@@ -81,9 +81,86 @@ public partial class CosmicDustGenerator
     // Apply / release
     // ------------------------------------------------------------------
 
+    // ------------------------------------------------------------------
+    // Next-wall preview (CosmicBlockField drives it while a burst is live)
+    // ------------------------------------------------------------------
+
+    private MusicalRole _preBlockRole = MusicalRole.None;
+    private readonly HashSet<Vector2Int> _preBlockCells = new HashSet<Vector2Int>();
+    private readonly HashSet<Vector2Int> _preBlockScan = new HashSet<Vector2Int>();
+    private float _preBlockMulApplied = 1f;
+    private float _nextPreBlockRescan;
+    private const float kPreBlockRescanSeconds = 1f;
+
+    /// <summary>
+    /// Swells every cell that would wall if <paramref name="role"/>'s ring completed now (the same
+    /// test ApplyRoleBlock uses) part-way toward block form: <paramref name="share01"/> of the way
+    /// from normal size to roleBlockParticleSizeMul. Role None or share 0 clears the preview.
+    /// </summary>
+    public void SetPreBlockPreview(MusicalRole role, float share01)
+    {
+        if (role == MusicalRole.None || share01 <= 0f || _gridState.CellState == null)
+        {
+            ClearPreBlockPreview();
+            return;
+        }
+        if (role != _preBlockRole) ClearPreBlockPreview();
+        _preBlockRole = role;
+
+        float mul = Mathf.Lerp(1f, Mathf.Max(1f, roleBlockParticleSizeMul), Mathf.Clamp01(share01));
+        bool mulChanged = Mathf.Abs(mul - _preBlockMulApplied) > 0.01f;
+        bool rescan = Time.time >= _nextPreBlockRescan;
+        if (!rescan && !mulChanged) return;
+        _preBlockMulApplied = mul;
+
+        if (rescan)
+        {
+            _nextPreBlockRescan = Time.time + kPreBlockRescanSeconds;
+            _preBlockScan.Clear();
+            for (int y = 0; y < _gridState.Height; y++)
+            for (int x = 0; x < _gridState.Width; x++)
+            {
+                if (_gridState.CellState[x, y] != DustCellState.Solid) continue;
+                var gp = new Vector2Int(x, y);
+                if (HasCellFlag(gp, CellFlags.RoleBlocked) || _rolePassageCells.Contains(gp)) continue;
+                if (!IsBlockCandidateRole(gp, role)) continue;
+                _preBlockScan.Add(gp);
+            }
+            // Cells that stopped qualifying relax back to normal size.
+            foreach (var gp in _preBlockCells)
+                if (!_preBlockScan.Contains(gp) && TryGetDustAt(gp, out var old) && old != null)
+                    old.SetPreBlock(1f);
+            _preBlockCells.Clear();
+            _preBlockCells.UnionWith(_preBlockScan);
+        }
+
+        // SetPreBlock early-outs on an unchanged target, so re-applying to every cell is cheap.
+        foreach (var gp in _preBlockCells)
+            if (TryGetDustAt(gp, out var dust) && dust != null)
+                dust.SetPreBlock(mul);
+    }
+
+    /// <summary>Relaxes every previewed cell back to normal size.</summary>
+    public void ClearPreBlockPreview()
+    {
+        if (_preBlockCells.Count > 0)
+        {
+            foreach (var gp in _preBlockCells)
+                if (TryGetDustAt(gp, out var dust) && dust != null)
+                    dust.SetPreBlock(1f);
+            _preBlockCells.Clear();
+        }
+        _preBlockRole = MusicalRole.None;
+        _preBlockMulApplied = 1f;
+        _nextPreBlockRescan = 0f;
+    }
+
     /// <summary>Reverts every Cosmic Block to ordinary dust.</summary>
     public void ReleaseRoleBlock()
     {
+        // The swap that follows (ApplyRoleBlock) continues each previewed cell's swell from its
+        // current size; cells that don't wall relax back.
+        ClearPreBlockPreview();
         foreach (var cell in _roleBlockedCells)
         {
             ClearCellFlag(cell, CellFlags.RoleBlocked);
@@ -192,6 +269,8 @@ public partial class CosmicDustGenerator
             if (_roleBlockedCells.Remove(gp)) ClearCellFlag(gp, CellFlags.RoleBlocked);
             // A carved passage cell is reset by PrepareForReuse on regrow; just forget it.
             _rolePassageCells.Remove(gp);
+            _preBlockCells.Remove(gp); // carved out of the coming wall
+
             return;
         }
         if (_blockedRole == MusicalRole.None) return;
@@ -319,6 +398,62 @@ public partial class CosmicDustGenerator
             _reach.Run(_gridState.Width, _gridState.Height, ComputeShipClearanceCells(), _reachSeeds, HardWallForShips);
         }
         return _reach.IsReachableNear(gp);
+    }
+
+    /// <summary>
+    /// Like <see cref="IsCellReachableForShips"/>, but also runs when no Cosmic Blocks stand:
+    /// uncarveable (Solid-flagged) dust can wall a note in on its own. Same predicate, so it
+    /// shares the per-frame cache. True when there are no ships yet.
+    /// </summary>
+    public bool IsCellReachableForShipsAnyWalls(Vector2Int gp)
+    {
+        if (IsBlockAt(gp)) return false;
+        if (_reachCacheFrame != Time.frameCount)
+        {
+            if (!GatherReachSeedsAndTargets()) return true;
+            _reachCacheFrame = Time.frameCount;
+            _reach.Run(_gridState.Width, _gridState.Height, ComputeShipClearanceCells(), _reachSeeds, HardWallForShips);
+        }
+        return _reach.IsReachableNear(gp);
+    }
+
+    private readonly List<Vector2Int> _noteEscapeScratch = new List<Vector2Int>(32);
+
+    /// <summary>
+    /// A note no ship can reach breaks itself out: along the cheapest ship-wide route to it, Cosmic
+    /// Blocks revert to passage and uncarveable (Solid-flagged) dust loses its flag and is carved.
+    /// Ordinary dust on the route is left alone — ships plow it. The record vault's shell is never
+    /// broken (its repair routine would rebuild it anyway). Returns true if anything opened.
+    /// </summary>
+    public bool OpenNoteEscape(Vector2Int gp, float fadeSeconds)
+    {
+        if (!GatherReachSeedsAndTargets()) return false;
+        _reach.Run(_gridState.Width, _gridState.Height, ComputeShipClearanceCells(), _reachSeeds,
+            c => IsSealedVaultShell(c) && TryGetCellState(c, out var st) && st == DustCellState.Solid,
+            HardWallForShips);
+        _reachCacheFrame = -1;
+        if (!_reach.TryGetBestNear(gp, out var node, out int cost) || cost <= 0) return false;
+
+        var toOpen = _noteEscapeScratch;
+        toOpen.Clear();
+        _reach.TracePath(node, _reachPath);
+        foreach (var step in _reachPath)
+            _reach.ForEachInClearance(step, p => { if (HardWallForShips(p) && !toOpen.Contains(p)) toOpen.Add(p); });
+
+        int opened = 0;
+        foreach (var c in toOpen)
+        {
+            if (IsSealedVaultShell(c)) continue;
+            if (_roleBlockedCells.Contains(c)) { UnblockCell(c); opened++; continue; }
+            if (HasCellFlag(c, CellFlags.Solid))
+            {
+                ClearCellFlag(c, CellFlags.Solid);
+                CarveCellPreserveGray(c, fadeSeconds, DustClearSource.CollectableEscape, runPreExplode: true);
+                opened++;
+            }
+        }
+        if (logRoleBlocks) Debug.Log($"[ROLE_BLOCK] note escape from {gp}: {opened} cell(s) opened", this);
+        return opened > 0;
     }
 
     private readonly List<Vector2Int> _watchdogScratch = new List<Vector2Int>(16);

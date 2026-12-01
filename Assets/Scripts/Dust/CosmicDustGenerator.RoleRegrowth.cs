@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -64,8 +65,107 @@ public partial class CosmicDustGenerator
             SuspendRoleRegrowth(role); // no-op if already suspended/blocked
             return;
         }
-        if (n == 0 && !_harvestedRoles.Contains(role) && GetRoleRegrowState(role) == RoleRegrowState.Suspended)
-            ResumeRoleRegrowth(role);
+        // Failed attempt: the role's standing flowers wilt back to uncarved (not star food), and
+        // the empty territory regrows role-tinted but budless — fresh dust to carve
+        // (ResumeRoleRegrowthBudless).
+        if (n == 0 && !_harvestedRoles.Contains(role))
+        {
+            WiltRoleFlowers(role);
+            if (GetRoleRegrowState(role) == RoleRegrowState.Suspended)
+                ResumeRoleRegrowthBudless(role);
+        }
+    }
+
+    /// <summary>
+    /// Failed attempt: every standing flower of the role is removed, so the cell reads as uncarved
+    /// latent dust again and the next Star can't eat it — the player has to carve again. Cells
+    /// still growing in are retagged so they finish without a bud.
+    /// </summary>
+    private void WiltRoleFlowers(MusicalRole role)
+    {
+        if (role == MusicalRole.None || _imprints == null) return;
+        _roleRegrowScratch.Clear();
+        foreach (var kv in _imprints)
+        {
+            var imp = kv.Value;
+            if (imp.hiddenRoleIsGenericFill) continue;
+            var territory = imp.role != MusicalRole.None ? imp.role : imp.hiddenRole;
+            if (territory == role) _roleRegrowScratch.Add(kv.Key);
+        }
+
+        int wilted = 0;
+        foreach (var cell in _roleRegrowScratch)
+        {
+            if (TryGetDustAt(cell, out var dust) && dust != null && dust.HasBloomedFlower)
+            {
+                dust.HideFlower();
+                wilted++;
+            }
+            if (TryGetCellState(cell, out var st) && st != DustCellState.Solid && _pendingRegrowSource.ContainsKey(cell))
+                _pendingRegrowSource[cell] = DustClearSource.DiscoveryFailed; // finish growing budless
+        }
+
+        if (GameFlowManager.VerboseLogging)
+            Debug.Log($"[DUST:ROLE] role={role} failed attempt → wilted {wilted} flower(s)", this);
+        _roleRegrowScratch.Clear();
+    }
+
+    /// <summary>
+    /// A track's collectable burst ended. If it was a captured harvest whose ring never filled
+    /// (notes discarded or lost), nothing else would ever release the role — treat it as a failed
+    /// attempt. Waits two frames so a ring that DID fill has already walled/released the role
+    /// (BinRingController.OnBinFilled → CosmicBlockField.LateUpdate).
+    /// </summary>
+    public void NotifyRoleBurstCleared(InstrumentTrack track)
+    {
+        if (track == null || track.assignedRole == MusicalRole.None || !isActiveAndEnabled) return;
+        StartCoroutine(ReleaseUnfilledHarvestAfterSwap(track));
+    }
+
+    private IEnumerator ReleaseUnfilledHarvestAfterSwap(InstrumentTrack track)
+    {
+        yield return null;
+        yield return null;
+        if (track == null) yield break;
+        var role = track.assignedRole;
+        if (!_harvestedRoles.Contains(role)) yield break;
+        if (GetRoleRegrowState(role) != RoleRegrowState.Suspended) yield break;
+        if (_liveDiscoveries.ContainsKey(role)) yield break;
+        if (track.HasLiveBursts) yield break;
+        if (track.spawnedCollectables != null)
+            foreach (var go in track.spawnedCollectables)
+                if (go != null) yield break;
+
+        if (GameFlowManager.VerboseLogging)
+            Debug.Log($"[DUST:ROLE] role={role} harvest ended without a ring → treated as a failed attempt", this);
+        WiltRoleFlowers(role);
+        ResumeRoleRegrowthBudless(role);
+    }
+
+    /// <summary>
+    /// Failed discovery attempt: every empty cell of the role's territory regrows in the role's
+    /// colour but WITHOUT a bud (and no carve seed) — plenty of new dust, but the player still has
+    /// to carve it for star food. The ring-release path (ResumeRoleRegrowth) keeps its buds.
+    /// </summary>
+    private void ResumeRoleRegrowthBudless(MusicalRole role)
+    {
+        if (role == MusicalRole.None) return;
+        if (GetRoleRegrowState(role) == RoleRegrowState.Normal) return;
+        _roleRegrowState.Remove(role);
+        _harvestedRoles.Remove(role);
+
+        CollectTerritoryCells(role, includePendingAndClearing: false);
+        foreach (var cell in _roleRegrowScratch)
+        {
+            _pendingRegrowSource[cell] = DustClearSource.DiscoveryFailed; // not a blooming source
+            ClearCellFlag(cell, CellFlags.ForceGrayRegrow);               // regrow role-tinted
+            ClearCellFlag(cell, CellFlags.ZapForceGray);
+            RequestRegrowCellAt(cell, -1f, refreshIfPending: true);
+        }
+
+        if (GameFlowManager.VerboseLogging)
+            Debug.Log($"[DUST:ROLE] role={role} failed attempt → budless regrow n={_roleRegrowScratch.Count}", this);
+        _roleRegrowScratch.Clear();
     }
 
     // Motif begins (ClearMaze): every role regrows normally.

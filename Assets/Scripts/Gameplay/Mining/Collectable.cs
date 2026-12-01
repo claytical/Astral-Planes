@@ -41,6 +41,7 @@ public partial class Collectable : MonoBehaviour
     private float dustCollisionStayForce => tuning.dustCollision.dustCollisionStayForce;
 // ---- Spawn Arrival Intro ----
     private float arrivalCarveFadeSeconds => tuning.dustCollision.arrivalCarveFadeSeconds;
+    private float escapeCheckSeconds => tuning.dustCollision.escapeCheckSeconds;
     private Coroutine _spawnArrivalRoutine;
     private bool _inSpawnArrival;              // in protected flight: vehicles pass through, no collection
     private Collider2D[] _solidColliders;      // non-trigger colliders, disabled during flight
@@ -432,11 +433,8 @@ public partial class Collectable : MonoBehaviour
             _currentCell = dt.CellOf(transform.position);
             RegisterOccupant(_currentCell);
             GetDustClaims()?.ClaimCell($"Collectable#{_id}", _currentCell, DustClaimType.Occupancy, seconds: -1f);
-
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            var dustGen = _gfm?.dustGenerator;
-            if (dustGen != null)
-                dustGen.CreateJailCenterForCollectable(_currentCell, holdSeconds: 0f, ownerId: _id);
+            // No landing clear: the spawn flight already carved this cell, and notes only clear
+            // dust otherwise when no ship can reach them (Collectable.Movement.cs TickEscapeCheck).
         }
     }
 

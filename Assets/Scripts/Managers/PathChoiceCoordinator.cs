@@ -18,7 +18,8 @@ public sealed class PathChoiceCoordinator
     private readonly List<PathExitLockedStub> _lockedStubs = new();
     private MazePathExit _winnerExit;
     private Vehicle _winnerVehicle;
-    private HashSet<(string phaseId, string motifId)> _playedKeys = new();
+    // MotifIndex rides along because slots in a phase can share a motifId (copied assets); see IsPlayed.
+    private HashSet<(string phaseId, string motifId, int motifIndex)> _playedKeys = new();
 
     public PathChoiceCoordinator(GameFlowManager gameFlow, SessionStateCoordinator session, SceneFlowCoordinator sceneFlow)
     {
@@ -58,12 +59,12 @@ public sealed class PathChoiceCoordinator
             yield break;
         }
 
-        // Exits come from the motif maze: inward and/or outward along the current motif's arm
-        // (or all four arms from the hub), each on the screen edge matching its direction. Only
-        // a library with nothing to move to (a lone hub) skips the interstitial.
-        _playedKeys = new HashSet<(string, string)>();
+        // Phase exits (Up/Down) come from the motif maze; in-phase exits (Right/Left) are the next
+        // two motifs forward (see PickForwardMotifs). Each sits on the screen edge matching its
+        // direction. Only a library with nothing to move to skips the interstitial.
+        _playedKeys = new HashSet<(string, string, int)>();
         foreach (var r in RingSessionStore.LoadAllRingsFromDisk())
-            _playedKeys.Add((r.PhaseId, r.MotifId));
+            _playedKeys.Add((r.PhaseId, r.MotifId, r.MotifIndex));
 
         var mazeExits = ptm.GetMazeExits();
 
@@ -89,6 +90,17 @@ public sealed class PathChoiceCoordinator
         // in the graph, because PhaseLibraryCarousel browses with that same graph.
         if (ptm.CurrentPhaseIndex <= 1)
             mazeExits.RemoveAll(e => e.Dir == MazeArm.Down);
+
+        // Within a phase the interstitial only moves forward: Right = next motif, Left = the one
+        // after. The graph's Left/Right are ring neighbours (Left from motif 0 wraps to the last
+        // motif), which suits the carousel but not progression, so they're replaced here.
+        if (ptm.CurrentPhaseIndex >= 1)
+        {
+            mazeExits.RemoveAll(e => e.Dir == MazeArm.Left || e.Dir == MazeArm.Right);
+            var forward = PickForwardMotifs(ptm);
+            if (forward.Count > 0) mazeExits.Add(new MotifMazeGraph.Exit(MazeArm.Right, ptm.CurrentPhaseIndex, forward[0]));
+            if (forward.Count > 1) mazeExits.Add(new MotifMazeGraph.Exit(MazeArm.Left, ptm.CurrentPhaseIndex, forward[1]));
+        }
 
         if (mazeExits.Count == 0)
         {
@@ -325,8 +337,8 @@ public sealed class PathChoiceCoordinator
         Debug.Log($"[Wisp] assigned to {targetExit.Side} exit -> phase {targetExit.TargetPhaseIndex} motif {targetExit.TargetMotifIndex} kind={targetExit.Kind}");
     }
 
-    // The wisp leads toward the path that hasn't been explored in this phase (Right/next-in-ring
-    // preferred over Left). Once the phase is exhausted it leads to the next-phase (Up) exit.
+    // The wisp leads toward the path that hasn't been explored in this phase (Right = next motif
+    // forward, preferred over Left = the one after). Once the phase is exhausted it leads to the next-phase (Up) exit.
     private MazePathExit PickWispExit()
     {
         var rightSide = MotifMaze.SideOf(MazeArm.Right);
@@ -439,7 +451,45 @@ public sealed class PathChoiceCoordinator
         var ptm = _gameFlow.phaseTransitionManager;
         var motif = ptm.PeekMotif(phaseIdx, motifIdx);
         var phaseId = ptm.PeekPhaseId(phaseIdx);
-        return motif != null && phaseId != null && _playedKeys.Contains((phaseId, motif.motifId));
+        if (motif == null || phaseId == null) return false;
+
+        // Slots sharing a motifId (a copied asset whose id wasn't changed) are told apart by the
+        // saved ring's MotifIndex — same rule as PhaseLibraryCarousel.FindSnapshot. A unique id
+        // matches on id alone so rings survive a motif reorder.
+        int sharing = 0;
+        int count = ptm.PeekMotifCount(phaseIdx);
+        for (int i = 0; i < count; i++)
+            if (ptm.PeekMotif(phaseIdx, i)?.motifId == motif.motifId) sharing++;
+
+        foreach (var key in _playedKeys)
+        {
+            if (key.phaseId != phaseId || key.motifId != motif.motifId) continue;
+            if (sharing > 1 && key.motifIndex != motifIdx) continue;
+            return true;
+        }
+        return false;
+    }
+
+    // The next motifs forward round the current phase, in order. Motifs ahead of the current one
+    // are offered played or not; once the walk wraps past the end only unplayed ones qualify, so
+    // the last motif leads back to anything skipped (or to nothing, leaving just the phase exit).
+    private List<int> PickForwardMotifs(PhaseTransitionManager ptm, int max = 2)
+    {
+        var picks = new List<int>(max);
+        int phase = ptm.CurrentPhaseIndex;
+        int cur = ptm.currentMotifIndex;
+        int count = ptm.PeekMotifCount(phase);
+        if (cur < 0 || count <= 1) return picks;
+
+        for (int k = 1; k < count && picks.Count < max; k++)
+        {
+            int j = (cur + k) % count;
+            if (ptm.PeekMotif(phase, j) == null) continue; // empty library slot
+            bool wrapped = j < cur;
+            if (wrapped && IsPlayed(phase, j)) continue;
+            picks.Add(j);
+        }
+        return picks;
     }
 
     private bool AllMotifsRecordedInPhase(PhaseTransitionManager ptm)

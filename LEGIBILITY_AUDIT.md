@@ -105,7 +105,11 @@ Cost: S ≈ under a day · M ≈ 1–3 days · L ≈ larger.
   - **Excluded:** the permanent "no Down out of phase 1" exit gets no gate.
   - **Lifetime:** destroyed when a vehicle wins an exit or the interstitial ends.
   - **Known gap:** if the locked phase exits were the *only* exits, the interstitial is skipped, so no gate shows.
-- **All audit items are now addressed.** Open follow-ups: the post-commit ring immunity tell (C5), the next-block-location tell (E1), the void auto-eject tell (D2), and the tutorial lines ("bright dust feeds stars", "one star at a time").
+- **All audit items are now addressed.** Open follow-ups: the post-commit ring immunity tell (C5), the void auto-eject tell (D2), and the tutorial lines ("bright dust feeds stars", "one star at a time").
+- **2026-12-01 puzzle pass** (compiles; not playtested). See PUZZLE_DESIGN_GUIDE.md §4 and §6.
+  - **E1 next-block location: done.** While a burst is live, the dust that will wall when it lands (its role) swells part-way toward block form (`CosmicBlockField` next-wall preview → `CosmicDustGenerator.SetPreBlockPreview` → `CosmicDust.SetPreBlock`).
+  - **Hardness grain.** Carve resistance now reads as the core layer's grain (packed = hard, loose = soft), on its own axis. Fixes a conflict with A1/A2: the scouting `PreviewResistance` used to *brighten* hard cells, so a Bass wall flashed as if ripe. It now pulses the grain instead.
+  - **Carve seeds.** A plow- or bomb-cleared role cell shows a dim seed until it regrows with its flower (`DustSeedField`). This extends A4's "say what the empty cell is waiting for" to pending blooms.
 
 **How A1/A2 were done:** the brightness rule sits inside `CosmicDust.SetBaseTint`, so every recolor path inherits it.
 - The dead `_hiddenHintColor` path was revived rather than deleted. Its existing call sites were already in the right places.
@@ -133,7 +137,7 @@ All paths are under `Assets/Scripts/` unless noted. Line numbers are as of this 
 - **The player needs to know:** whether a gray cell will ever turn into star food.
 - **What they see:** the same light gray (`mazeTint`, `Music/Config/CosmicDustGeneratorConfig.cs:56`) for:
   - quick-regrow generic filler, which stays `None` forever;
-  - ForceGray regrows that still hide a Voronoi role: collectable jail and plow, and SuperNode carve (`Dust/CosmicDustGenerator.CellLifecycle.cs:251,266`; `CarveCellPreserveGray` in `Dust/CosmicDustGenerator.Clearing.cs:113`);
+  - ForceGray regrows that still hide a Voronoi role: collectable spawn-flight carve (jail and plow removed 2026-12-01), and SuperNode carve (`Dust/CosmicDustGenerator.CellLifecycle.cs:251,266`; `CarveCellPreserveGray` in `Dust/CosmicDustGenerator.Clearing.cs:113`);
   - role cells that regrew as `None` through the neighbor fallback (`Dust/DustRoleDensityTracker.cs:187-216`).
 - **Dead code:** a hint path was meant to tell these apart, but it does nothing. `DustImprintStore.ApplyHiddenHintToDust` (`Dust/DustImprintStore.cs:126`) feeds `CosmicDust.SetHiddenHintColor` (`Dust/CosmicDust.TintPulse.cs:531`). `_hiddenHintColor` is written and cleared but **never read** (verified by grep).
 - **Proposal:** when a cell that still has a hidden role regrows gray, give it the same darkened preview a fresh maze uses (`ApplyHiddenColorPreview`, `Dust/CosmicDustGenerator.MazeGeneration.cs:550-572`). Keep light gray only for true `None` filler, and delete the dead hint path (5 call sites, including `CosmicDustGenerator.cs:561` and `VoidGrowth.cs:113,291,398`).

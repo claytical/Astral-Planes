@@ -24,9 +24,29 @@ public partial class CosmicDust
 
     public bool IsBlockForm { get; private set; }
 
+    // Next-wall preview (CosmicBlockField → CosmicDustGenerator.SetPreBlockPreview): while a burst
+    // is live, its role's dust swells part-way toward block form so the player can see where the
+    // next wall will rise. Same size lane as the block swell, so SetBlockForm(true) continues the
+    // swell from wherever the preview left it (BlockFormRoutine lerps from _blockSizeMul).
+    private float _preBlockTarget = 1f;
+    private const float kPreBlockMaxStaggerSeconds = 0.15f;
+
+    /// <summary>Partial block swell (1 = none). Ignored while the cell is (or is becoming) a real block.</summary>
+    public void SetPreBlock(float sizeMul)
+    {
+        if (IsBlockForm) return;
+        sizeMul = Mathf.Max(1f, sizeMul);
+        if (Mathf.Abs(sizeMul - _preBlockTarget) < 0.01f) return;
+        _preBlockTarget = sizeMul;
+        if (_blockFormRoutine != null) { StopCoroutine(_blockFormRoutine); _blockFormRoutine = null; }
+        if (!isActiveAndEnabled) { ApplyBlockSizeMul(sizeMul); return; }
+        _blockFormRoutine = StartCoroutine(BlockFormRoutine(sizeMul, Random.Range(0f, kPreBlockMaxStaggerSeconds)));
+    }
+
     public void SetBlockForm(bool on, float sizeMul = 1f) // sizeMul only matters when on; callers pass their config value
     {
         IsBlockForm = on;
+        _preBlockTarget = 1f; // the real form (on or off) supersedes any next-wall preview
         // A block shows no flower bud and never reads as bright star food. The bloom itself is
         // kept (HasBloomedFlower), so a cell that reverts to dust gets its earned bud back.
         if (flowerRoot != null) flowerRoot.SetActive(!on && HasBloomedFlower);
@@ -99,6 +119,7 @@ public partial class CosmicDust
     {
         if (_blockFormRoutine != null) { StopCoroutine(_blockFormRoutine); _blockFormRoutine = null; }
         IsBlockForm = false;
+        _preBlockTarget = 1f;
         ApplyBlockSizeMul(1f);
     }
 }
