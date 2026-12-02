@@ -8,6 +8,69 @@ public partial class DrumTrack
     // in near-zero time even under a stale-timing race.
     private const double kMinFadeWindowSec = 0.025;
 
+    // ── Continuous motif handoff ────────────────────────────────────────────
+    // Set by PrepareContinuousHandoff when the next motif shares this one's BPM and steps: the
+    // transport is not restarted, ApplyMotif arms the new motif's intensity clip nearest the one
+    // playing (not an entry loop), and BeginOrContinueMotifTransport leaves the clock alone.
+    private bool _continuousHandoff;
+    private float _handoffDepth01, _handoffBreadth01, _handoffPressure01;
+
+    public bool IsContinuousHandoff => _continuousHandoff;
+
+    /// <summary>True when the transport can run straight on into <paramref name="next"/>.</summary>
+    public bool CanContinueInto(MotifProfile next)
+    {
+        if (!_started || next == null || _pendingTimingValid) return false;
+        return Mathf.Abs(next.bpm - drumLoopBPM) <= 0.001f && Mathf.Max(1, next.stepsPerLoop) == totalSteps;
+    }
+
+    /// <summary>
+    /// Call before InstrumentTrackController.BeginNewMotif / PTM.StartChapter at a motif change.
+    /// Arms a seamless handoff when timing matches; otherwise clears it (hard restart as before).
+    /// </summary>
+    public bool PrepareContinuousHandoff(MotifProfile next, string who)
+    {
+        _continuousHandoff = CanContinueInto(next);
+        if (!_continuousHandoff) return false;
+
+        // Match by the clip that's playing: its tag in the outgoing motif gives the target point.
+        // Off-tag (e.g. still on an entry loop) → the live smoothed axes.
+        _handoffDepth01 = _lastDepth01;
+        _handoffBreadth01 = _lastBreadth01;
+        _handoffPressure01 = _lastPressure01;
+        if (_intensityTags != null && _currentDrumClip != null)
+        {
+            foreach (var t in _intensityTags)
+            {
+                if (t.clip != _currentDrumClip) continue;
+                _handoffDepth01 = t.depth01;
+                _handoffBreadth01 = t.breadth01;
+                _handoffPressure01 = t.pressure01;
+                break;
+            }
+        }
+
+        Debug.Log($"[DRUM] continuous handoff armed by {who}: {(_motif ? _motif.motifId : "null")} → {next.motifId} " +
+                  $"clip={(_currentDrumClip ? _currentDrumClip.name : "null")} axes=({_handoffDepth01:F2},{_handoffBreadth01:F2},{_handoffPressure01:F2})");
+        return true;
+    }
+
+    /// <summary>
+    /// Motif play-start. After a continuous handoff the drums keep running on their grid (no step-0
+    /// reset); otherwise identical to BeginMotifTransport.
+    /// </summary>
+    public void BeginOrContinueMotifTransport(string who)
+    {
+        if (_continuousHandoff && _started)
+        {
+            _continuousHandoff = false;
+            if (logBeatSeqGates || GameFlowManager.VerboseLogging)
+                Debug.Log($"[DRUM] ContinueMotifTransport by {who}: motif={(_motif ? _motif.motifId : "null")} clip={(_currentDrumClip ? _currentDrumClip.name : "null")} pending={(_pendingDrumLoop ? _pendingDrumLoop.name : "none")}");
+            return;
+        }
+        BeginMotifTransport(who);
+    }
+
     private AudioClip ChooseEntryClip()
     {
         if (_entryLoops == null || _entryLoops.Count == 0) return null;
@@ -91,10 +154,38 @@ public partial class DrumTrack
         int  oldSteps     = oldMotif?.stepsPerLoop ?? totalSteps;
         float oldBpm      = oldMotif?.bpm ?? drumLoopBPM;
 
+        bool handoff = _continuousHandoff && _started && !restartTransport;
+        bool wasLatched = _carryLatched;
         CommitMotifRefs(motif, motifChanged, restartTransport, stepsChanged, bpmChanged);
-        AudioClip clip = ChooseEntryClip();
+
+        AudioClip clip;
+        if (handoff)
+        {
+            // Seamless motif change: no entry window, keep the carry latch, and cross to the
+            // incoming motif's intensity clip nearest the one playing now.
+            _carryLatched = wasLatched;
+            _entryLoopsRemaining = 0;
+            _lastDepth01 = _handoffDepth01;
+            _lastBreadth01 = _handoffBreadth01;
+            _lastPressure01 = _handoffPressure01;
+            clip = ResolveNearestIntensityClip(_handoffDepth01, _handoffBreadth01, _handoffPressure01)
+                   ?? ChooseEntryClip();
+        }
+        else
+        {
+            clip = ChooseEntryClip();
+        }
+
         armAtNextBoundary = ResolveTimingCommit(motif, armAtNextBoundary, motifChanged, stepsChanged, bpmChanged,
                                                 restartTransport, oldSteps, oldBpm, clip, who);
+
+        if (handoff && (clip == null || clip == _currentDrumClip))
+        {
+            // Already on the right clip (or nothing to cross to): keep it rolling, cancel any armed swap.
+            if (_pendingDrumLoopDspStart <= 0.0) { _pendingDrumLoop = null; _pendingDrumLoopArmed = false; }
+            if (GameFlowManager.VerboseLogging) Debug.Log($"[DRUM][MOTIF] handoff keeps clip={(_currentDrumClip ? _currentDrumClip.name : "null")} by {who}");
+            return;
+        }
         ScheduleClipChange(clip, armAtNextBoundary, restartTransport, who);
     }
 

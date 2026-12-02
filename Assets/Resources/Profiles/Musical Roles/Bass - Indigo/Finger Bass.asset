@@ -36,10 +36,9 @@ MonoBehaviour:
   midiPreset: 5
   lowestNote: 35
   highestNote: 60
-  volumeMultiplier: 0.8
+  volumeMultiplier: 1.14
   minVelocity: 60
   maxVelocity: 120
-  regrowthDelay: 8
   bombBlastRadiusMul: 3
   bombPermanentClearRatio01: 0.399
   configSelectionMode: 2
@@ -47,4 +46,3 @@ MonoBehaviour:
   sameRootAcrossBins: 0
   overrideDrumIntensity: 0
   drumCarveWeight: 1
-  drumIntensityCeiling01: 1

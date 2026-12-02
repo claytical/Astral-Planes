@@ -228,9 +228,13 @@ public partial class DrumTrack
     {
         // Do NOT clear _motif or loop lists. This is a state reset, not a motif reset.
         ClearBassDropState();
-        _lastDepth01 = 0f;
-        _lastBreadth01 = 0f;
-        _lastPressure01 = 0f;
+        // A continuous handoff carries the intensity point across (PrepareContinuousHandoff).
+        if (!_continuousHandoff)
+        {
+            _lastDepth01 = 0f;
+            _lastBreadth01 = 0f;
+            _lastPressure01 = 0f;
+        }
 
         if (GameFlowManager.VerboseLogging) Debug.Log($"[DRUM][BeatSeq] Soft reset by {who} motif={(_motif ? _motif.motifId : "null")}");
     }

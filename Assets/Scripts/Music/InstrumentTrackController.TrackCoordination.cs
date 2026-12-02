@@ -59,6 +59,13 @@ public partial class InstrumentTrackController
         _binAllocator.ClearAdvanceTokens();
         _loopHash.Clear();
 
+        // Same-tempo motif change: the old loops keep playing (on their own players) until the new
+        // motif's first discovery. Must run before the hard clear empties them.
+        var carry = gameObject.GetOrAddComponent<CarryoverLoopPlayer>();
+        var drums = _gfm != null ? _gfm.activeDrumTrack : null;
+        if (drums != null && drums.IsContinuousHandoff) carry.Capture(tracks, drums);
+        else carry.End("hard motif change");
+
         // Hard reset all tracks (loop content, bins, allocation, burst state).
         if (tracks != null)
         {

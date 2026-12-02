@@ -255,6 +255,14 @@ public sealed class SceneFlowCoordinator
         if (_gameFlow.spawnGrid == a.spawnGrid) _gameFlow.spawnGrid = null;
     }
 
+    // Arms (or clears) DrumTrack's seamless same-tempo handoff into the motif about to start. Must
+    // run before controller.BeginNewMotif, which captures the outgoing loops when it's armed.
+    private void PrepareDrumHandoff(MotifProfile next, string who)
+    {
+        var drums = _gameFlow.activeDrumTrack;
+        if (drums != null) drums.PrepareContinuousHandoff(next, who);
+    }
+
     public IEnumerator StartNextMotifInPhase()
     {
         // A collected record's exit spotlight never outlives the motif it belonged to.
@@ -263,6 +271,9 @@ public sealed class SceneFlowCoordinator
             _gameFlow.dustGenerator.ResumeRegrowthAfterBridge();
 
         _bridge.StampMotifStartTime();
+        var ptmNext = _gameFlow.phaseTransitionManager;
+        PrepareDrumHandoff(ptmNext != null ? ptmNext.PeekMotif(ptmNext.CurrentPhaseIndex, ptmNext.currentMotifIndex + 1) : null,
+                           "GFM/StartNextMotifInPhase");
         if (_gameFlow.controller != null) _gameFlow.controller.BeginNewMotif("MotifBridge");
 
         if (_gameFlow.phaseTransitionManager == null)
@@ -277,14 +288,15 @@ public sealed class SceneFlowCoordinator
         {
             _gameFlow.phaseTransitionManager.AdvancePhase("GFM/StartNextMotifInPhase(Exhausted)");
             yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(doHardReset: false));
-            if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginMotifTransport("GFM/StartNextMotifInPhase(Exhausted)");
+            if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginOrContinueMotifTransport("GFM/StartNextMotifInPhase(Exhausted)");
             _gameFlow.StartCoroutine(RevealAndFadeRecordAfterMaze());
             yield break;
         }
 
         yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(doHardReset: false));
-        // Play begins now: restart the drums so the playhead's step 0 lines up with it.
-        if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginMotifTransport("GFM/StartNextMotifInPhase");
+        // Play begins now: restart the drums so the playhead's step 0 lines up with it — unless the
+        // tempo carried straight across, in which case the drums just keep going.
+        if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginOrContinueMotifTransport("GFM/StartNextMotifInPhase");
         // Not yielded — mirrors StartChosenMotifOrPhase: the name → record sequence plays
         // over gameplay instead of holding up the bridge.
         _gameFlow.StartCoroutine(RevealAndFadeRecordAfterMaze());
@@ -797,6 +809,9 @@ public sealed class SceneFlowCoordinator
             _gameFlow.dustGenerator.ResumeRegrowthAfterBridge();
 
         _bridge.StampMotifStartTime();
+        PrepareDrumHandoff(_gameFlow.phaseTransitionManager != null
+                               ? _gameFlow.phaseTransitionManager.PeekMotif(phaseIndex, motifIndex) : null,
+                           "GFM/PathChoice");
         if (_gameFlow.controller != null) _gameFlow.controller.BeginNewMotif("MotifBridge");
 
         if (_gameFlow.phaseTransitionManager == null)
@@ -823,9 +838,10 @@ public sealed class SceneFlowCoordinator
         if (entryPortal != null)
             entryPortal.CloseAndDestroy(_gameFlow.PathEntryPortalCloseSeconds);
 
-        // Play begins now: restart the drums on the new motif's entry clip so the playhead's
-        // step 0 lines up with it. Before the wisp carry so it lives one full new loop.
-        if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginMotifTransport("GFM/PathChoice");
+        // Play begins now. Same tempo as the motif left behind → the drums never stopped and keep
+        // their grid (crossing to the new motif's matching intensity clip); otherwise restart on the
+        // entry clip so step 0 lines up. Before the wisp carry so it lives one full new loop.
+        if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginOrContinueMotifTransport("GFM/PathChoice");
 
         // An uncaught wisp whose exit the player followed reappears now (despawns at first loop boundary).
         Vector2Int wispEntryCell = default;

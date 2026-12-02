@@ -293,6 +293,10 @@ public partial class DrumTrack : MonoBehaviour
             return;
         }
 
+        // A hard restart ends any seamless handoff and the old motif's carried-over loops.
+        _continuousHandoff = false;
+        CarryoverLoopPlayer.EndActive("transport restart");
+
         // Drop everything in flight: decks, armed/scheduled swap, crossfade.
         try { _activeDrum.Stop(); } catch { }
         try { if (_inactiveDrum != null) _inactiveDrum.Stop(); } catch { }

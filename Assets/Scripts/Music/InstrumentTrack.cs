@@ -665,6 +665,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
         // its one filled bin) commits a second overlapping note instead of replacing the
         // first — both then play back simultaneously via loopPattern.GetNotesAt, an audible
         // doubled/unison note.
+        CarryoverLoopPlayer.EndActive("commit"); // e.g. SuperNode instant commits skip the burst
         persistentLoopNotes.RemoveAll(t => t.stepIndex == stepIndex);
         persistentLoopNotes.Add((stepIndex, qNote, durationTicks, force, authoredRootMidi));
         _noteCommitTimes[stepIndex] = Time.time;
@@ -781,6 +782,8 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
         int forcedTargetBin = -1,
         Vehicle multiplierOwner = null)
     {
+        // The new motif's first discovery takes over from the previous motif's carried-over loops.
+        CarryoverLoopPlayer.EndActive("burst");
         _compositionSpawner.SpawnBurst(
             noteSet, maxToSpawn, forcedBurstId,
             originWorld, repelFromWorld,
