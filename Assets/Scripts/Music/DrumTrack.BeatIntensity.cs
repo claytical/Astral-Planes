@@ -4,6 +4,23 @@ public partial class DrumTrack
 {
     private float _nextIntensityPollTime;
 
+    /// <summary>
+    /// Intensity of the drums the player is hearing right now: the pressure01 tag of the audible
+    /// clip (a bass drop plays the top-pressure clip, so it reads 1). Untagged clips (entry loops)
+    /// read 0. Drives the trapped record's beat behaviour (MotifRingGlyphApplicator.Beat.cs).
+    /// </summary>
+    public float AudibleIntensity01
+    {
+        get
+        {
+            var clip = _activeDrum != null ? _activeDrum.clip : null;
+            if (clip == null || _intensityTags == null) return 0f;
+            foreach (var t in _intensityTags)
+                if (t.clip == clip) return Mathf.Clamp01(t.pressure01);
+            return 0f;
+        }
+    }
+
     // Called every loop boundary regardless of poll mode. Owns the entry-window countdown
     // (one tick per loop — it used to tick inside EvaluateAndScheduleClip, which BinFill and
     // Continuous polling would burn through in seconds). In BinFill mode evaluation is owned by
@@ -110,10 +127,12 @@ public partial class DrumTrack
         float depth01    = rawDepth01 * intensity01;
         float breadth01  = rawBreadth01 * intensity01;
         float pressure01 = intensity01;
+        // Double-time tier gate: every allocated bin holds every instrument (hard gate, not an axis).
+        bool fullCoverage = _trackController != null && _trackController.HasFullRoleCoverage();
 
         if (logBeatSeqGates) Debug.Log(
             $"[DRUM][BeatSeq] motif={_motif.motifId} intensity={intensity01:F3} (raw carve energy={rawIntensity01:F3}) " +
-            $"depth={rawDepth01:F3}->{depth01:F3} breadth={rawBreadth01:F3}->{breadth01:F3} tags={tagCt}"
+            $"depth={rawDepth01:F3}->{depth01:F3} breadth={rawBreadth01:F3}->{breadth01:F3} fullCoverage={fullCoverage} tags={tagCt}"
         );
 
         var audibleClip = drumAudioSource != null ? drumAudioSource.clip : null;
@@ -135,7 +154,7 @@ public partial class DrumTrack
         }
 
         // 4) Select nearest-match target clip
-        var targetClip = ResolveNearestIntensityClip(depth01, breadth01, pressure01, excludeClip);
+        var targetClip = ResolveNearestIntensityClip(depth01, breadth01, pressure01, excludeClip, fullCoverage);
         if (targetClip == null)
         {
             Debug.LogWarning($"[DRUM][BeatSeq] exit: ResolveNearestIntensityClip returned null depth={depth01:F3} breadth={breadth01:F3} pressure={pressure01:F3} motif={_motif.motifId}");

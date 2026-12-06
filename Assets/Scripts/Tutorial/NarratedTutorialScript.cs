@@ -36,6 +36,8 @@ public class TutorialStage
     public int spotlightLine = -1;
     [Tooltip("Line that releases the record spotlight (the camera pulls back as it appears). -1 = when the stage ends.")]
     public int spotlightEndLine = -1;
+    [Tooltip("> 0: the spotlight is a standalone beat before spotlightLine — zoom in, hold this long, zoom back out, then show the line (the previous line stays up as its caption). spotlightEndLine is ignored. 0 = the zoom spans spotlightLine..spotlightEndLine.")]
+    public float spotlightBeatSeconds = 0f;
 }
 
 [Serializable]

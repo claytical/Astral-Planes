@@ -109,6 +109,12 @@ public class MotifProfile : ScriptableObject
     [Tooltip("Hidden role of the trap dust: shown as that role's darkened (latent) color like any uncarved cell; carving reveals it.")]
     public MusicalRole trapRole = MusicalRole.None;
 
+    [Header("Trapped Notes")]
+    [Tooltip("Difficulty lever: the share of each burst's notes that land buried in dust, so the ship must carve to reach them. -1 = off: notes land where the music puts them (step → column, pitch → row) and the maze decides. 0 = nudge every buried note out to open space. 1 = bury every note. Nudges stay within Trap Nudge Radius of the musical cell. See TRAPPED_NOTES_AUDIT.md.")]
+    [Range(-1f, 1f)] public float trappedNoteShare01 = -1f;
+    [Min(1), Tooltip("How far (grid cells) a note may be moved from its musical landing cell to meet Trapped Note Share.")]
+    public int trapNudgeRadiusCells = 3;
+
     private void OnValidate() {
         if (beatIntroCount < 0) beatIntroCount = 0;
         if (entryDrumLoops == null) entryDrumLoops = new List<AudioClip>();
@@ -116,7 +122,13 @@ public class MotifProfile : ScriptableObject
         if (bridgeSamples == null) bridgeSamples = new List<AudioClip>();
         if (beatIntroCount > entryDrumLoops.Count) beatIntroCount = entryDrumLoops.Count;
         ValidateTimingAgainstClips();
+        if (!IsPlayable)
+            Debug.LogWarning($"[MotifProfile:{name}] no roleNoteConfigs — this motif has no tracks and can't spawn a Star. " +
+                             "Import its MIDI with Tools/Astral Planes/MIDI → Riff Importer (Target MotifProfile = this motif).");
     }
+
+    /// <summary>Has at least one role to play. Without one the motif has no tracks and never spawns a Star.</summary>
+    public bool IsPlayable => roleNoteConfigs != null && GetActiveRoles().Count > 0;
 
     /// <summary>
     /// True when a clip's length is a whole-number ratio of the phrase in either direction:

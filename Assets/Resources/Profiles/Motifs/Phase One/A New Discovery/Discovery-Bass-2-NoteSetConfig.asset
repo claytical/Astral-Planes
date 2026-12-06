@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Discovery-Bass-2-NoteSetConfig
   m_EditorClassIdentifier: Assembly-CSharp::RoleMotifNoteSetConfig
   id: Discovery-Bass-2
-  roleProfile: {fileID: 11400000, guid: 6ffff740db144459387528ee1b1b902b, type: 2}
+  roleProfile: {fileID: 11400000, guid: f8e67d54befd046728c25a61d43582c5, type: 2}
   riff: {fileID: 11400000, guid: d1c4a7e535cf74cec8bdaebca52af8c6, type: 2}
   mineNodeExpireAfterLoops: 3
   ascendLoops: 0

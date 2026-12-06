@@ -51,6 +51,12 @@ MonoBehaviour:
   voidEjectExitSpeedMultiplier: 0.35
   voidProbeRadiusWorld: 0.6
   voidEnergyRecoveryPerSecond: 5
+  roleEnergyEnabled: 1
+  noteFuelMin: 5
+  noteFuelMax: 16
+  carveFuelPerResistTick: 0.4
+  freshDustYieldMin: 0.1
+  freshDustYieldMax: 0.6
   useVehiclePlacementResonance: 1
   vehiclePlacementColorLerpSpeed: 10
   vehiclePlacementMinTint: 0.08

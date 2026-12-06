@@ -18,4 +18,11 @@ public struct IntensityClipTag
     [Min(0f), Tooltip("0 = no cap. Once this clip has been continuously audible for this many " +
         "seconds, it's excluded from selection until a different clip takes over.")]
     public float maxConsecutiveLoopSeconds;
+
+    // Double-time tier: only eligible while every allocated bin holds every instrument in the
+    // motif (InstrumentTrackController.HasFullRoleCoverage). Author the clip at the same BPM and
+    // bar length with the hits doubled; tag it high on pressure/breadth.
+    [Tooltip("Only eligible while every allocated bin is filled by every instrument in the motif " +
+        "(e.g. a double-time loop). Same BPM/length as the other clips.")]
+    public bool requiresFullCoverage;
 }

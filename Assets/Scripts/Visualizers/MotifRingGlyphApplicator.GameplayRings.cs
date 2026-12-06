@@ -143,9 +143,16 @@ public partial class MotifRingGlyphApplicator
         var worldPos = ring.Root.transform.TransformPoint(
             new Vector3(Mathf.Cos(angle) * tugR, Mathf.Sin(angle) * tugR, 0f));
 
+        SpawnDentFirework(ring, worldPos);
+    }
+
+    // The spark at a note's dent: the playback firework (parented so it stays glued to the spinning
+    // dent, sized for the current camera zoom), or a swelling dot if no firework is wired.
+    private void SpawnDentFirework(RingEntry ring, Vector3 worldPos)
+    {
+        if (ring.Root == null) return;
         if (notePlaybackFireworkPrefab != null)
         {
-            // Parented so it stays glued to the spinning dent (see SpawnNoteFirework).
             var go = Instantiate(notePlaybackFireworkPrefab, worldPos, Quaternion.identity, ring.Root.transform);
             var ps = go.GetComponentInChildren<ParticleSystem>();
             if (ps != null)
@@ -156,6 +163,7 @@ public partial class MotifRingGlyphApplicator
                 var psRenderer = ps.GetComponent<ParticleSystemRenderer>();
                 if (psRenderer != null) psRenderer.sortingOrder = TravelDotSortingOrder;
             }
+            MatchParticlesToZoom(go);
         }
         else if (noteTravelDotPrefab != null)
         {
@@ -434,6 +442,7 @@ public partial class MotifRingGlyphApplicator
                 onLaunch: () =>
                 {
                     revealedNotes.Add(capturedNote);
+                    RememberRingNote(ring, track, role, color, binSteps, outerR, capturedNote);
                     if (OnNoteRecordedToRing != null)
                     {
                         Vector3 dentWorld = ring.Root != null
@@ -654,9 +663,21 @@ public partial class MotifRingGlyphApplicator
                 t += Time.deltaTime;
                 ApplyNextUpColor(ring, Color.Lerp(from, to, t / dur));
 
-                // Strain: a quick outward swell, then a slow settle.
-                strainT += Time.deltaTime / Mathf.Max(0.05f, config.nextUpStrainPeriod);
-                float p = strainT - Mathf.Floor(strainT);
+                // Strain: a quick outward swell, then a slow settle. Once the drums run it swells on
+                // the beat (every lunge-cadence beats, so it heaves with the record); before that it
+                // free-runs on nextUpStrainPeriod.
+                float p;
+                if (TryGetRecordBeat(out double beatPos, out _))
+                {
+                    int cadence = LungeCadenceBeats(TryGetNearbyPlayerDir(out _));
+                    double cyc  = beatPos / cadence + 0.2; // swell peaks (p = 0.2) on the beat
+                    p = (float)(cyc - System.Math.Floor(cyc));
+                }
+                else
+                {
+                    strainT += Time.deltaTime / Mathf.Max(0.05f, config.nextUpStrainPeriod);
+                    p = strainT - Mathf.Floor(strainT);
+                }
                 float swell = p < 0.2f ? Mathf.SmoothStep(0f, 1f, p / 0.2f) : 1f - Mathf.SmoothStep(0f, 1f, (p - 0.2f) / 0.8f);
                 float s = 1f + (Mathf.Max(1f, config.nextUpStrainScale) - 1f) * swell;
                 ring.Root.transform.localScale = new Vector3(restScale.x * s, restScale.y * s, restScale.z);
@@ -693,6 +714,10 @@ public partial class MotifRingGlyphApplicator
         _dockMoving              = false;
         _dockDriftRoutine        = null; // killed by StopAllCoroutines above
         _dockDriftOffset         = Vector3.zero;
+        ClearScatter();
+        _exitHorizon = null;
+        _markersSentEarly = false;
+        _ringRecords.Clear();
         if (_knockActive) transform.rotation = Quaternion.identity;
         _knockActive             = false;
         _knockRoutine            = null; // killed by StopAllCoroutines above

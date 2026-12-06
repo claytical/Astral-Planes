@@ -106,6 +106,9 @@ public partial class Vehicle
 
     private enum FootprintMode { ScoutingPreview, Carve }
 
+    // Role-energy fuel delta summed over this tick's footprint (DoPlowTick).
+    private float _tickCarveFuel;
+
     // Walks a forward-facing rectangle of grid cells — halfWidthCells wide, from minDepthCells to
     // maxDepthCells deep ahead of the vehicle along `forward` — converting each sampled world
     // position to a grid cell and applying the per-cell logic for `mode` inline. Shared by
@@ -158,7 +161,7 @@ public partial class Vehicle
                 if (!gen.CanVehicleChip(cell)) continue; // uncarveable: stays a real wall
 
                 gen.SuppressCellColliderForPlow(cell);
-                gen.ChipDustByVehicle(cell, chipAmount, fade, profile.carveResistanceBypass01, profile);
+                _tickCarveFuel += gen.ChipDustByVehicle(cell, chipAmount, fade, profile.carveResistanceBypass01, profile, vehicleConfig);
                 _isActivePlow = true;
                 _dustResistance01 = Mathf.Max(_dustResistance01, effectiveRes);
             }
@@ -220,10 +223,13 @@ public partial class Vehicle
         // Charging always carves; drain is still felt at every speed.
         const bool canCarve = true;
         float totalVelocityDrain = 0f;
+        _tickCarveFuel = 0f;
 
         ForEachFootprintCell(forward, 0, depth, halfW, cellSize,
             FootprintMode.Carve, gen, canCarve, chipAmount, fade, ref totalVelocityDrain);
 
         _plowVelocityDrain = totalVelocityDrain;
+        // Role energy: one summed delta per tick so the fuel bar reads it as a single gain/drain.
+        ApplyCarveFuel(_tickCarveFuel);
     }
 }

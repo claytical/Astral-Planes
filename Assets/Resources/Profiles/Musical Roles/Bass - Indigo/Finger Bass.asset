@@ -36,7 +36,7 @@ MonoBehaviour:
   midiPreset: 5
   lowestNote: 35
   highestNote: 60
-  volumeMultiplier: 1.14
+  volumeMultiplier: 0.92
   minVelocity: 60
   maxVelocity: 120
   bombBlastRadiusMul: 3

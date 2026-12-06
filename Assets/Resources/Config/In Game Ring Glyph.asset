@@ -66,12 +66,47 @@ MonoBehaviour:
   rollOffDuration: 1.2
   tiltXDegrees: 75
   scaleDownDuration: 1.5
+  horizonRiseCells: 6
+  horizonFrameFraction: 0.6
+  horizonEase:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 2.2
+      outSlope: 2.2
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   breakShakeDuration: 0.35
   breakShakeAmplitude: 0.18
   breakShakeFrequency: 18
   denialShakeDuration: 0.14
   denialShakeAmplitude: 0.07
   denialShakeFrequency: 40
+  enableRingCompleteFlare: 1
+  ringCompleteBurstPoints: 12
+  ringCompletePulseScale: 1.08
+  ringCompletePulseCount: 2
+  ringCompletePulseDuration: 0.9
+  ringCompleteRippleStepDelay: 0.08
+  ringCompleteRippleRise: 0.12
+  ringCompleteRippleFall: 0.6
+  ringCompleteFlareAlpha: 1
   recordHoldDuration: 5
   recordFadeOutDuration: 0.75
   nextUpHighlightColor: {r: 0.95, g: 0.95, b: 1, a: 1}
@@ -79,9 +114,51 @@ MonoBehaviour:
   nextUpMaximizeBrightness: 1
   nextUpStrainPeriod: 1.2
   nextUpStrainScale: 1.06
+  knockSpeedFromShip: 0.6
+  knockMinSpeedCells: 3
+  knockMaxSpeedCells: 14
+  knockLinearDrag: 2
+  knockRestitution: 0.55
+  knockTangentFriction: 0.15
+  knockSpinDegPerCell: 45
+  knockAngularDrag: 1.5
+  knockRollGrip: 0.5
+  knockTumbleDegrees: 12
+  knockTumbleFrequency: 1.6
+  knockTumbleDamping: 4
+  knockRestSpeedCells: 0.25
+  knockMaxSeconds: 3
+  knockImpactFlashSpeedCells: 1.5
+  ringScatterMinDeg: 60
+  ringScatterMaxDeg: 85
+  ringScatterInnerScale: 0.7
+  ringScatterAxisSpreadDeg: 60
+  ringScatterBurstSeconds: 0.3
+  ringPrecessMin: 120
+  ringPrecessMax: 260
+  collectTumbleBeats: 4
+  ringCollectBeats: 1.5
+  wholeHoldBeats: 1
+  ringScatterBounceScale: 0.4
+  closeUpLineWidthCompensation: 0.7
+  closeUpGlowScale: 0.4
+  closeUpParticleAlpha: 0.088
   dockDriftWanderSpeed: 0.35
   dockDriftWanderShare: 0.45
-  dockLungeIntervalRange: {x: 2.5, y: 5}
   dockLungeSeconds: 0.7
+  dockLungeBeatsCalm: 2
+  dockLungeEveryBeatIntensity: 0.35
+  dockLungePlayerRadius: 4
+  dockLeanTowardPlayerShare: 0.5
+  recordBeatIntensitySmoothSeconds: 0.4
+  recordBeatGlowCalm: 0.35
+  recordBeatGlowIntense: 0.9
+  recordBeatGlowAlphaFloor: 0.85
+  recordBeatThrobCalm: 1.02
+  recordBeatThrobIntense: 1.06
+  recordBeatOffbeatShare: 0.6
+  recordBeatDecayShare: 0.6
+  recordBeatEighthsThreshold: 0.7
+  logRecordBeat: 0
   dockHoldDuration: 1
   dockMoveDuration: 1.2

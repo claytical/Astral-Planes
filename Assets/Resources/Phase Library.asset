@@ -28,6 +28,15 @@ MonoBehaviour:
     - {fileID: 11400000, guid: f9abe6e5273434d7fb55b469d228a727, type: 2}
     - {fileID: 11400000, guid: 779602b41d6d34af689aad7072e82af8, type: 2}
     loopMotifs: 0
+  - phaseName: New World
+    phaseId: ecb8742e8c334abc9e25b9da7fb4c571
+    motifs:
+    - {fileID: 11400000, guid: a9e923c4c80a3468a8f2f752b8981177, type: 2}
+    - {fileID: 11400000, guid: 30fd92c416aba4a82a263516a0a548c7, type: 2}
+    - {fileID: 11400000, guid: a14f2eb697977467b86e78dba1621c84, type: 2}
+    - {fileID: 11400000, guid: 45b2cf1f1dd4842ef8b93bbe7ea244e1, type: 2}
+    - {fileID: 11400000, guid: 7e657d5907dbc49f48d243b0e77ee999, type: 2}
+    loopMotifs: 0
   - phaseName: Somnambulist Station
     phaseId: 883cf97b56fd40de8b345caeb71fc5c1
     motifs:

@@ -5,79 +5,65 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
+// ================================================================================================
+// MIDI → Riff importer: one folder of .mid clips → RiffAssets (+ optional NoteSetConfigs wired
+// into a MotifProfile).
+//
+// Everything that can be read off the files is autodetected on Scan:
+//  - Source Key = the key the DAW session was written in, defaulting to the most common first-note
+//    pitch class across the folder. Every riff's authoredRootMidi is that key's tonic, placed at
+//    the nearest octave to the clip's first note. NoteSetFactory moves authoredRootMidi onto the
+//    chord tone by pitch class (the riff keeps its authored octave), so it must be the tonic, not
+//    the first note: a clip starting on the 5th would otherwise land a 5th off from its siblings.
+//  - Grid: one step = one 16th note, always (StepsPerBar = 16). The runtime never rescales riff
+//    steps — NoteSetFactory uses event.step as a drum step, and DrumTrack's step is a 16th.
+//  - Loop length = the target motif's stepsPerLoop (one DrumTrack bin) when a motif is set. Without
+//    one, Clip Length (bars) is guessed from the folder's latest note onset (ringing tails ignored),
+//    rounded up to a power of two — DAW exports trim trailing silence, so check it.
+//  - octaveShift: kept from an existing RiffAsset on re-import, else 0. It is a by-ear register
+//    nudge (e.g. after an instrument preset change), not something the MIDI can tell us.
+//  - Role: kept from an existing config on re-import, else the unique MusicalRoleProfile whose role
+//    name appears in the clip's subfolder name (Bass/, Harmony/, ...).
+//
+// Re-import overwrites RiffAssets in place (GUID kept) and reuses existing configs, so it is safe
+// to re-run on a folder. Voice order for ByVoice roles = filename order within each role.
+// ================================================================================================
 public class MidiToRiffImporterWindow : EditorWindow
 {
-    private int _tab;
+    private const int StepsPerBar = 16; // runtime grid: one step = one 16th (DrumTrack timing)
 
-    // ---------------- Single-clip tab ----------------
-    private DefaultAsset _midiFile;
-    private string _riffId = "riff";
-    private int _authoredRootMidi = 60;  // C4 default
-    private int _stepsPerBar = 16;
-    private int _clipBars = 0;          // 0 = auto (loop length from last note end); >0 = fixed clip length in bars
+    private DefaultAsset _folder;
+    private MotifProfile _targetMotif;
+    private int _clipBars = 2;
+    private int _sourceKeyPc; // 0..11, the folder's tonic pitch class
+    // The motif's bin is authoritative; the Clip Length field only applies when no motif is set.
+    private int LoopSteps => _targetMotif != null && _targetMotif.stepsPerLoop > 0
+        ? _targetMotif.stepsPerLoop
+        : Mathf.Max(1, _clipBars) * StepsPerBar;
 
-    private int _channelFilter = -1;    // -1 = any
-    private bool _clampToBar = false;   // only import within first bar (0..15)
-    private bool _dedupeSameStepSameNoteKeepLoudest = true;
+    private bool _scanned;
+    private Vector2 _scroll;
+    private readonly List<ClipEntry> _clips = new List<ClipEntry>();
 
-    private bool _clampDurToNextOnset = true;
-    private bool _verboseLog = false;
-
-    // ---------------- Batch tab ----------------
-    private DefaultAsset _batchFolder;
-    private int _motifRootMidi = 60;    // target root for the whole motif — pitch class is what matters
-    // Batch grid is set by clip length, not Steps/Bar: every clip in a motif folder is exported at the
-    // same length and must fill exactly one DrumTrack bin (32 steps). Steps/Bar is derived from these.
-    // Loop length can't be read off the .mid itself — DAW exports trim trailing silence (e.g. a 2-bar
-    // groove clip whose last note ends at beat 3 exports as 0.75 bar).
-    private int _batchClipBars = 2;
-    private int _batchLoopSteps = DefaultBinSteps;
-    private const int DefaultBinSteps = 32; // DrumTrack totalSteps — one bin
-    private int _batchStepsPerBar => _batchClipBars > 0 ? _batchLoopSteps / _batchClipBars : 0;
-    private int _batchChannelFilter = -1;
-    private bool _batchClampToBar = false;
-    private bool _batchClampDurToNextOnset = true;
-    private bool _batchDedupe = true;
-    private bool _batchVerboseLog = false;
-    private bool _batchScanned;
-    private Vector2 _batchScroll;
-    private int _batchReferenceIndex = -1; // index into _batchClips designated as the true root/bass anchor
-    private int _lastAppliedReferenceIndex = int.MinValue; // sentinel distinct from -1 so the first post-scan frame always applies once
-    private readonly List<BatchClipEntry> _batchClips = new List<BatchClipEntry>();
-
-    // Optional second stage: also create+wire a RoleMotifNoteSetConfig per riff into this motif.
-    // Leave null to only create RiffAssets, matching the previous (pre-config-wiring) behavior.
-    private MotifProfile _batchTargetMotif;
-    private MusicalRoleProfile _batchBulkRoleProfile;
-
-    // Per-subfolder role quick-apply. Must be persistent instance state (not a local dictionary
-    // rebuilt each OnGUI) so each folder's picked MusicalRoleProfile survives across redraws while
-    // the user is still choosing it in the object field, before they click that folder's Apply button.
-    private readonly Dictionary<string, MusicalRoleProfile> _batchFolderRolePickers = new Dictionary<string, MusicalRoleProfile>();
-
-    // Per-subfolder octave nudge. octaveShift is a musical register choice (how far above/below the
-    // shared chord root this role should sit), not something derivable from raw MIDI bytes the way
-    // authoredRootMidi is — different roles routinely need different values (bass near 0, lead often
-    // +1/+2), so this must be settable per role, not just the single batch-wide reference-clip value.
-    private readonly Dictionary<string, int> _batchFolderOctaveShiftPickers = new Dictionary<string, int>();
+    // Per-subfolder pickers: persistent so a pick survives redraws; a change applies to every row
+    // in that subfolder, rows can still be overridden individually.
+    private readonly Dictionary<string, MusicalRoleProfile> _folderRole = new Dictionary<string, MusicalRoleProfile>();
+    private readonly Dictionary<string, int> _folderOctave = new Dictionary<string, int>();
 
     private static readonly string[] NoteNames =
         { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 
-    private class BatchClipEntry
+    private class ClipEntry
     {
         public string midiAssetPath;
         public string riffId;
-        public string subfolder; // immediate parent folder name — lets clips be organized/role-assigned per subfolder
+        public string subfolder; // immediate parent folder name
         public bool parseOk;
-        public int detectedFirstNoteMidi = -1;
-        public bool pitchClassMatch;
+        public int rootMidi = -1; // first note (lowest at earliest tick); -1 = no notes
+        public int lastOnsetStep; // on the 16th grid
         public int octaveShift;
-        public int? existingOctaveShift; // from a RiffAsset already at the output path — preserves by-ear tuning on re-import
-
-        // Second-stage config wiring (only used if _batchTargetMotif is assigned).
         public MusicalRoleProfile roleProfile;
-        public int order; // within-role append order — matters for ByVoice roles (voice 0 = first appended)
+        public bool Importable => parseOk && rootMidi >= 0;
     }
 
     [MenuItem("Tools/Astral Planes/MIDI → Riff Importer")]
@@ -86,389 +72,244 @@ public class MidiToRiffImporterWindow : EditorWindow
         GetWindow<MidiToRiffImporterWindow>("MIDI → Riff");
     }
 
+    // ============================================================================================
+    // GUI
+    // ============================================================================================
+
     private void OnGUI()
     {
-        _tab = GUILayout.Toolbar(_tab, new[] { "Single Clip", "Batch (Folder)" });
-        GUILayout.Space(8);
+        EditorGUILayout.LabelField("MIDI → Riff Importer (folder)", EditorStyles.boldLabel);
 
-        if (_tab == 0) DrawSingleTab();
-        else DrawBatchTab();
-    }
+        _folder = (DefaultAsset)EditorGUILayout.ObjectField("Source Folder", _folder, typeof(DefaultAsset), false);
+        _targetMotif = (MotifProfile)EditorGUILayout.ObjectField("Wire into Motif (optional)", _targetMotif, typeof(MotifProfile), false);
 
-    // ============================================================================================
-    // Single-clip tab
-    // ============================================================================================
-
-    private void DrawSingleTab()
-    {
-        EditorGUILayout.LabelField("MIDI → Riff Importer (16-step bar)", EditorStyles.boldLabel);
-
-        _midiFile = (DefaultAsset)EditorGUILayout.ObjectField("MIDI File (.mid)", _midiFile, typeof(DefaultAsset), false);
-
-        _riffId = EditorGUILayout.TextField("Riff ID", _riffId);
-        _authoredRootMidi = EditorGUILayout.IntSlider("Authored Root MIDI", _authoredRootMidi, 0, 127);
-
-        _stepsPerBar = EditorGUILayout.IntField("Steps/Bar", _stepsPerBar);
-        EditorGUILayout.HelpBox("Assumes 4/4 time throughout this pipeline. Steps/Bar sets quantization resolution only (16 = 16th notes, 32 = 32nd notes).", MessageType.Info);
-        _clipBars = Mathf.Max(0, EditorGUILayout.IntField("Clip Length (bars, 0 = auto)", _clipBars));
-        if (_clipBars > 0)
-        {
-            int loop = _clipBars * _stepsPerBar;
-            EditorGUILayout.LabelField($"Loop Steps: {loop}" + (loop != DefaultBinSteps ? $"  ⚠ bin is {DefaultBinSteps}" : ""));
-        }
-
-        _channelFilter = EditorGUILayout.IntSlider("Channel Filter (-1 = any)", _channelFilter, -1, 15);
-
-        _clampToBar = EditorGUILayout.ToggleLeft("Clamp to first bar (0..15 steps)", _clampToBar);
-        _clampDurToNextOnset = EditorGUILayout.ToggleLeft("Clamp duration to next onset (monophonic-friendly)", _clampDurToNextOnset);
-        _dedupeSameStepSameNoteKeepLoudest = EditorGUILayout.ToggleLeft("Dedupe same step+note (keep loudest)", _dedupeSameStepSameNoteKeepLoudest);
-        _verboseLog = EditorGUILayout.ToggleLeft("Verbose log", _verboseLog);
-
-        GUILayout.Space(10);
-
-        GUI.enabled = _midiFile != null;
-        if (GUILayout.Button("Import → Create RiffAsset"))
-        {
-            try
-            {
-                ImportAndCreateAsset();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogError($"[MIDI→RIFF] Import failed: {ex}");
-            }
-        }
-        GUI.enabled = true;
-    }
-
-    private void ImportAndCreateAsset()
-    {
-        string assetPath = AssetDatabase.GetAssetPath(_midiFile);
-        if (string.IsNullOrEmpty(assetPath) || !assetPath.EndsWith(".mid", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"Selected asset is not a .mid file: {assetPath}");
-
-        var riff = BuildRiff(
-            assetPath, _riffId, _authoredRootMidi, octaveShift: 0, stepsPerBar: _stepsPerBar,
-            channelFilter: _channelFilter, clampToBar: _clampToBar, clampDurToNextOnset: _clampDurToNextOnset,
-            dedupeSameStepSameNote: _dedupeSameStepSameNoteKeepLoudest, verboseLog: _verboseLog,
-            fixedLoopSteps: _clipBars > 0 ? _clipBars * _stepsPerBar : 0,
-            ticksPerQuarterUsed: out int ticksPerQuarter);
-
-        var asset = CreateRiffAsset(assetPath, _riffId, riff);
-        AssetDatabase.SaveAssets();
-        AssetDatabase.Refresh();
-        Selection.activeObject = asset;
-
-        Debug.Log($"[MIDI→RIFF] Created {AssetDatabase.GetAssetPath(asset)} events={riff.events?.Count ?? 0} tq={ticksPerQuarter} stepsPerBar={_stepsPerBar} loopSteps={riff.loopSteps} clampToBar={_clampToBar}");
-        if (riff.events != null)
-            foreach (var ev in riff.events)
-                Debug.Log($"[MIDI→RIFF]   note={ev.midiNote} step={ev.step} dur={ev.durSteps} vel={ev.velocity01:F2}");
-        if (_stepsPerBar > 64)
-            Debug.LogWarning($"[MIDI→RIFF] Steps/Bar={_stepsPerBar} seems high. For a standard 4/4 grid: 16 = 16th notes, 32 = 32nd notes.");
-    }
-
-    // ============================================================================================
-    // Batch tab — one folder of .mid clips → many RiffAssets for one MotifProfile.
-    //
-    // Each clip's authored root is read straight off its own first MIDI note (real byte data from
-    // the exported file — never a hand-typed note name), so DAW-specific octave-label conventions
-    // (e.g. Ableton Live's middle-C labeling vs this project's C4=60) can't introduce a wrong root.
-    // The octave correction is NOT inferred by voting across every clip that happens to share the
-    // target's pitch class — different voices (a subwoofer root vs. a chord-tone a register above)
-    // can legitimately sit an octave or more apart despite sharing a letter name, so that heuristic
-    // is unreliable. Instead the user designates exactly one scanned clip as the root/bass reference;
-    // its own detected-root-vs-target delta becomes the single Riff.octaveShift applied uniformly
-    // across every clip in the folder.
-    // ============================================================================================
-
-    private void DrawBatchTab()
-    {
-        EditorGUILayout.LabelField("Batch Import (folder → RiffAssets for one MotifProfile)", EditorStyles.boldLabel);
-
-        _batchFolder = (DefaultAsset)EditorGUILayout.ObjectField("Source Folder", _batchFolder, typeof(DefaultAsset), false);
-        _motifRootMidi = EditorGUILayout.IntSlider("Motif Root MIDI (target)", _motifRootMidi, 0, 127);
-        EditorGUILayout.HelpBox(
-            "Each clip's authored root is auto-detected from its own first MIDI note — no manual note-name conversion needed. " +
-            $"After scanning, pick exactly one clip below (typically your bass/anchor voice) as the Root reference — its detected " +
-            $"root vs. the target ({NoteNames[((_motifRootMidi % 12) + 12) % 12]}) determines the single octave shift applied to " +
-            "every clip in the folder via Riff.octaveShift. Other clips sharing the target's pitch class are flagged as a hint " +
-            "only — they are not averaged or voted on, since different voices can legitimately sit in different octaves.",
-            MessageType.Info);
-
-        using (new EditorGUILayout.HorizontalScope())
-        {
-            _batchClipBars = Mathf.Max(1, EditorGUILayout.IntField("Clip Length (bars)", _batchClipBars));
-            _batchLoopSteps = Mathf.Max(1, EditorGUILayout.IntField("Loop Steps", _batchLoopSteps));
-        }
-        _batchChannelFilter = EditorGUILayout.IntSlider("Channel Filter", _batchChannelFilter, -1, 15);
-        string gridError = BatchGridError();
-        if (gridError != null)
-            EditorGUILayout.HelpBox(gridError, MessageType.Error);
-        else
-            EditorGUILayout.LabelField(
-                $"→ Steps/Bar: {_batchStepsPerBar}" + (_batchLoopSteps != DefaultBinSteps ? $"   ⚠ Loop Steps ≠ bin size ({DefaultBinSteps})" : ""),
-                EditorStyles.miniBoldLabel);
-        _batchClampToBar = EditorGUILayout.ToggleLeft("Clamp to first bar (0..15 steps)", _batchClampToBar);
-        _batchClampDurToNextOnset = EditorGUILayout.ToggleLeft("Clamp duration to next onset (monophonic-friendly)", _batchClampDurToNextOnset);
-        _batchDedupe = EditorGUILayout.ToggleLeft("Dedupe same step+note (keep loudest)", _batchDedupe);
-        _batchVerboseLog = EditorGUILayout.ToggleLeft("Verbose log", _batchVerboseLog);
-
-        GUILayout.Space(10);
-        EditorGUILayout.LabelField("Optional: wire into a MotifProfile", EditorStyles.boldLabel);
-        _batchTargetMotif = (MotifProfile)EditorGUILayout.ObjectField("Target MotifProfile", _batchTargetMotif, typeof(MotifProfile), false);
-        EditorGUILayout.HelpBox(
-            "If set, Import Batch also creates a RoleMotifNoteSetConfig per riff (using the role you assign per row below) and " +
-            "appends it to this motif's roleNoteConfigs. Leave unassigned to only create RiffAssets, as before. " +
-            "Within-role append order matters for ByVoice roles (voice 0 = first appended) — adjust the Order column if filename order doesn't match your intended voice order.",
-            MessageType.Info);
-
-        GUILayout.Space(10);
-        GUI.enabled = _batchFolder != null;
+        GUI.enabled = _folder != null;
         if (GUILayout.Button("Scan Folder"))
         {
-            try { ScanBatchFolder(); }
-            catch (Exception ex) { Debug.LogError($"[MIDI→RIFF Batch] Scan failed: {ex}"); }
+            try { Scan(); }
+            catch (Exception ex) { Debug.LogError($"[MIDI→RIFF] Scan failed: {ex}"); }
         }
         GUI.enabled = true;
 
-        if (!_batchScanned || _batchClips.Count == 0)
+        if (!_scanned || _clips.Count == 0)
             return;
 
-        // Applies the reference-derived octave shift as a starting default for every clip ONLY when
-        // the reference selection actually changes — not every GUI frame, which would otherwise
-        // silently clobber any per-row/per-folder manual overrides set below on every repaint.
-        if (_batchReferenceIndex != _lastAppliedReferenceIndex)
+        GUILayout.Space(6);
+        _sourceKeyPc = EditorGUILayout.Popup(new GUIContent("Source Key",
+            "The key the clips were written in. Each riff's authoredRootMidi = this tonic, nearest its first note."),
+            _sourceKeyPc, NoteNames);
+        if (_targetMotif != null && _targetMotif.stepsPerLoop > 0)
+            EditorGUILayout.LabelField("Loop", $"{LoopSteps} steps ({LoopSteps / (float)StepsPerBar:0.##} bars) from {_targetMotif.name}");
+        else
         {
-            int shift = ComputeGlobalOctaveShift();
-            foreach (var e in _batchClips)
-                e.octaveShift = e.existingOctaveShift ?? shift;
-            foreach (var folder in _batchFolderOctaveShiftPickers.Keys.ToList())
-                _batchFolderOctaveShiftPickers[folder] = shift;
-            _lastAppliedReferenceIndex = _batchReferenceIndex;
+            _clipBars = Mathf.Max(1, EditorGUILayout.IntField("Clip Length (bars)", _clipBars));
+            EditorGUILayout.LabelField($"→ {LoopSteps} steps. Set a target motif to use its loop length instead.", EditorStyles.miniLabel);
         }
+        int overrun = _clips.Count(c => c.Importable && c.lastOnsetStep >= LoopSteps);
+        if (overrun > 0)
+            EditorGUILayout.HelpBox($"{overrun} clip(s) have notes starting past the {LoopSteps}-step loop (⚠ below) — those notes will be dropped.", MessageType.Warning);
 
-        GUILayout.Space(8);
-        string refLabel = (_batchReferenceIndex >= 0 && _batchReferenceIndex < _batchClips.Count)
-            ? _batchClips[_batchReferenceIndex].riffId
-            : "none selected";
-        EditorGUILayout.LabelField($"Found {_batchClips.Count} clip(s) — root reference: {refLabel}", EditorStyles.boldLabel);
-        EditorGUILayout.HelpBox(
-            "The root reference only sets a starting octaveShift default for every clip. The correct register for a role " +
-            "relative to the shared chord root (e.g. Lead sitting an octave above the bass) is a musical choice the raw MIDI " +
-            "data can't tell us — tune octaveShift per subfolder or per row below by ear.",
-            MessageType.Info);
-        if (_batchReferenceIndex < 0)
-            EditorGUILayout.HelpBox("Select a Root reference clip below to compute the starting octave shift (defaults to 0 until one is chosen).", MessageType.Warning);
+        GUILayout.Space(6);
+        DrawFolderPickers();
+        DrawClipRows();
 
-        if (_batchTargetMotif != null)
+        GUILayout.Space(6);
+        int importable = _clips.Count(c => c.Importable);
+        int withRole = _targetMotif != null ? _clips.Count(c => c.Importable && c.roleProfile != null) : 0;
+        string label = _targetMotif != null
+            ? $"Import → {importable} RiffAsset(s), wire {withRole} into {_targetMotif.name}"
+            : $"Import → {importable} RiffAsset(s)";
+        GUI.enabled = importable > 0;
+        if (GUILayout.Button(label))
         {
-            if (_batchFolderRolePickers.Count > 1) // a flat (single-folder) scan gets no benefit over "Apply to all rows" below
-            {
-                EditorGUILayout.LabelField("Set role + octave shift per subfolder (applies immediately):", EditorStyles.boldLabel);
-                foreach (var folder in _batchFolderRolePickers.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList())
-                {
-                    int count = _batchClips.Count(e => e.subfolder == folder);
-                    using (new EditorGUILayout.HorizontalScope())
-                    {
-                        EditorGUILayout.LabelField($"{folder} ({count})", GUILayout.Width(160));
-                        var picked = (MusicalRoleProfile)EditorGUILayout.ObjectField(_batchFolderRolePickers[folder], typeof(MusicalRoleProfile), false, GUILayout.Width(160));
-                        if (picked != _batchFolderRolePickers[folder])
-                        {
-                            _batchFolderRolePickers[folder] = picked;
-                            foreach (var e in _batchClips.Where(e => e.subfolder == folder))
-                                e.roleProfile = picked;
-                        }
-                        if (RoleMismatchesFolder(folder, picked))
-                            EditorGUILayout.LabelField($"⚠ role={picked.role} ≠ '{folder}'", GUILayout.Width(150));
+            try { Import(); }
+            catch (Exception ex) { Debug.LogError($"[MIDI→RIFF] Import failed: {ex}"); }
+        }
+        GUI.enabled = true;
+    }
 
-                        GUILayout.Space(10);
-                        EditorGUILayout.LabelField("octave shift", GUILayout.Width(75));
-                        int newShift = EditorGUILayout.IntField(_batchFolderOctaveShiftPickers[folder], GUILayout.Width(40));
-                        if (newShift != _batchFolderOctaveShiftPickers[folder])
-                        {
-                            _batchFolderOctaveShiftPickers[folder] = newShift;
-                            foreach (var e in _batchClips.Where(e => e.subfolder == folder))
-                                e.octaveShift = newShift;
-                        }
-                    }
-                }
-                GUILayout.Space(4);
-            }
-
+    private void DrawFolderPickers()
+    {
+        EditorGUILayout.LabelField($"Found {_clips.Count} clip(s). Per subfolder:", EditorStyles.boldLabel);
+        foreach (var folder in _folderRole.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList())
+        {
             using (new EditorGUILayout.HorizontalScope())
             {
-                _batchBulkRoleProfile = (MusicalRoleProfile)EditorGUILayout.ObjectField("Bulk-set role:", _batchBulkRoleProfile, typeof(MusicalRoleProfile), false);
-                if (GUILayout.Button("Apply to all rows", GUILayout.Width(140)))
-                    foreach (var e in _batchClips)
-                        e.roleProfile = _batchBulkRoleProfile;
+                EditorGUILayout.LabelField($"{folder} ({_clips.Count(e => e.subfolder == folder)})", GUILayout.Width(160));
+
+                if (_targetMotif != null)
+                {
+                    var picked = (MusicalRoleProfile)EditorGUILayout.ObjectField(_folderRole[folder], typeof(MusicalRoleProfile), false, GUILayout.Width(160));
+                    if (picked != _folderRole[folder])
+                    {
+                        _folderRole[folder] = picked;
+                        foreach (var e in _clips.Where(e => e.subfolder == folder))
+                            e.roleProfile = picked;
+                    }
+                    if (RoleMismatchesFolder(folder, picked))
+                        EditorGUILayout.LabelField($"⚠ role={picked.role} ≠ '{folder}'", GUILayout.Width(150));
+                }
+
+                EditorGUILayout.LabelField("octave shift", GUILayout.Width(75));
+                int shift = EditorGUILayout.IntField(_folderOctave[folder], GUILayout.Width(40));
+                if (shift != _folderOctave[folder])
+                {
+                    _folderOctave[folder] = shift;
+                    foreach (var e in _clips.Where(e => e.subfolder == folder))
+                        e.octaveShift = shift;
+                }
             }
         }
+    }
 
-        _batchScroll = EditorGUILayout.BeginScrollView(_batchScroll, GUILayout.MaxHeight(260));
-        for (int i = 0; i < _batchClips.Count; i++)
+    private void DrawClipRows()
+    {
+        _scroll = EditorGUILayout.BeginScrollView(_scroll, GUILayout.MaxHeight(260));
+        foreach (var e in _clips)
         {
-            var e = _batchClips[i];
             using (new EditorGUILayout.HorizontalScope("box"))
             {
-                bool canBeReference = e.parseOk && e.detectedFirstNoteMidi >= 0;
-                GUI.enabled = canBeReference;
-                bool isReference = _batchReferenceIndex == i;
-                bool toggled = EditorGUILayout.ToggleLeft("Root", isReference, GUILayout.Width(50));
-                if (toggled && !isReference) _batchReferenceIndex = i;
-                else if (!toggled && isReference) _batchReferenceIndex = -1;
-                GUI.enabled = true;
-
                 EditorGUILayout.LabelField($"{e.subfolder}/{Path.GetFileName(e.midiAssetPath)}", GUILayout.Width(180));
                 e.riffId = EditorGUILayout.TextField(e.riffId, GUILayout.Width(120));
 
                 if (!e.parseOk)
-                    EditorGUILayout.LabelField("parse failed — see console", GUILayout.Width(220));
-                else if (e.detectedFirstNoteMidi < 0)
-                    EditorGUILayout.LabelField("no notes found", GUILayout.Width(220));
+                    EditorGUILayout.LabelField("parse failed — see console", GUILayout.Width(190));
+                else if (e.rootMidi < 0)
+                    EditorGUILayout.LabelField("no notes found", GUILayout.Width(190));
                 else
                 {
-                    string matchLabel = e.pitchClassMatch ? " (pitch class match)" : "";
-                    EditorGUILayout.LabelField(
-                        $"root={e.detectedFirstNoteMidi} ({NoteNames[((e.detectedFirstNoteMidi % 12) + 12) % 12]}){matchLabel}",
-                        GUILayout.Width(190));
-
+                    int authored = TonicNear(e.rootMidi, _sourceKeyPc);
+                    string offKey = e.rootMidi != authored ? $" ← starts {NoteNames[e.rootMidi % 12]}" : "";
+                    EditorGUILayout.LabelField($"root={authored} ({NoteNames[_sourceKeyPc]}){offKey}", GUILayout.Width(150));
+                    string len = $"{(e.lastOnsetStep + 1) / (float)StepsPerBar:0.##} bars" + (e.lastOnsetStep >= LoopSteps ? " ⚠" : "");
+                    EditorGUILayout.LabelField(len, GUILayout.Width(70));
                     EditorGUILayout.LabelField("oct", GUILayout.Width(24));
                     e.octaveShift = EditorGUILayout.IntField(e.octaveShift, GUILayout.Width(30));
                 }
 
-                if (_batchTargetMotif != null)
+                if (_targetMotif != null)
                 {
                     e.roleProfile = (MusicalRoleProfile)EditorGUILayout.ObjectField(e.roleProfile, typeof(MusicalRoleProfile), false, GUILayout.Width(130));
-                    EditorGUILayout.LabelField("order", GUILayout.Width(35));
-                    e.order = EditorGUILayout.IntField(e.order, GUILayout.Width(30));
                     if (RoleMismatchesFolder(e.subfolder, e.roleProfile))
-                        EditorGUILayout.LabelField($"⚠ role={e.roleProfile.role} ≠ folder '{e.subfolder}'", GUILayout.Width(160));
+                        EditorGUILayout.LabelField($"⚠ role={e.roleProfile.role}", GUILayout.Width(110));
                 }
             }
         }
         EditorGUILayout.EndScrollView();
-
-        GUILayout.Space(6);
-        int importable = _batchClips.Count(c => c.parseOk && c.detectedFirstNoteMidi >= 0);
-        int configurable = _batchTargetMotif != null ? _batchClips.Count(c => c.parseOk && c.detectedFirstNoteMidi >= 0 && c.roleProfile != null) : 0;
-        string buttonLabel = _batchTargetMotif != null
-            ? $"Import Batch → Create {importable} RiffAsset(s), wire {configurable} into {_batchTargetMotif.name}"
-            : $"Import Batch → Create {importable} RiffAsset(s)";
-        GUI.enabled = importable > 0 && gridError == null;
-        if (GUILayout.Button(buttonLabel))
-        {
-            try { ImportBatch(); }
-            catch (Exception ex) { Debug.LogError($"[MIDI→RIFF Batch] Import failed: {ex}"); }
-        }
-        GUI.enabled = true;
     }
 
-    private void ScanBatchFolder()
-    {
-        _batchClips.Clear();
-        _batchScanned = false;
+    // ============================================================================================
+    // Scan
+    // ============================================================================================
 
-        string folderPath = AssetDatabase.GetAssetPath(_batchFolder);
+    private void Scan()
+    {
+        _clips.Clear();
+        _folderRole.Clear();
+        _folderOctave.Clear();
+        _scanned = false;
+
+        string folderPath = AssetDatabase.GetAssetPath(_folder);
         if (string.IsNullOrEmpty(folderPath) || !AssetDatabase.IsValidFolder(folderPath))
         {
-            Debug.LogError("[MIDI→RIFF Batch] Select a valid project folder first.");
+            Debug.LogError("[MIDI→RIFF] Select a valid project folder first.");
             return;
         }
 
-        string fullFolder = Path.GetFullPath(folderPath);
-        // Recursive: clips are commonly staged in per-role subfolders (Bass/, Groove/, Harmony/, ...).
-        // OrdinalIgnoreCase sort on the full path naturally groups results by subfolder (path-prefix
-        // sort), keeping each role's clips contiguous for the default within-role Order value below.
-        var midiFiles = Directory.GetFiles(fullFolder, "*.mid", SearchOption.AllDirectories)
+        // Recursive: clips are commonly staged in per-role subfolders. Full-path sort keeps each
+        // subfolder contiguous, and filename order within it is the ByVoice voice order.
+        var midiFiles = Directory.GetFiles(Path.GetFullPath(folderPath), "*.mid", SearchOption.AllDirectories)
             .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
             .ToList();
-
         if (midiFiles.Count == 0)
         {
-            Debug.LogWarning($"[MIDI→RIFF Batch] No .mid files found in {folderPath} or its subfolders.");
+            Debug.LogWarning($"[MIDI→RIFF] No .mid files found in {folderPath} or its subfolders.");
             return;
         }
 
+        var allRoleProfiles = AssetDatabase.FindAssets("t:MusicalRoleProfile")
+            .Select(g => AssetDatabase.LoadAssetAtPath<MusicalRoleProfile>(AssetDatabase.GUIDToAssetPath(g)))
+            .Where(p => p != null)
+            .ToList();
+
         string dataPath = Application.dataPath.Replace("\\", "/");
-        int targetPitchClass = ((_motifRootMidi % 12) + 12) % 12;
+        int maxBars = 1;
 
         foreach (var fullPath in midiFiles)
         {
-            string normalized = fullPath.Replace("\\", "/");
-            string assetPath = "Assets" + normalized.Substring(dataPath.Length);
-
-            var entry = new BatchClipEntry
+            string assetPath = "Assets" + fullPath.Replace("\\", "/").Substring(dataPath.Length);
+            var entry = new ClipEntry
             {
                 midiAssetPath = assetPath,
                 riffId = Path.GetFileNameWithoutExtension(assetPath),
                 subfolder = Path.GetFileName(Path.GetDirectoryName(assetPath)) ?? "",
-                order = _batchClips.Count // default to scan/filename order; edit per-row if that doesn't match intended voice order
             };
 
-            if (TryLoadMidiEvents(assetPath, out var rawEvents, out _))
+            if (TryLoadMidiNotes(assetPath, out var notes, out int ppq))
             {
                 entry.parseOk = true;
-                int? firstNote = DetectFirstNoteMidi(rawEvents, _batchChannelFilter);
-                if (firstNote.HasValue)
+                if (notes.Count > 0)
                 {
-                    entry.detectedFirstNoteMidi = firstNote.Value;
-                    int pitchClass = ((firstNote.Value % 12) + 12) % 12;
-                    // Diagnostic only — sharing a pitch class with the target does NOT mean a clip
-                    // belongs in the target's exact octave (e.g. a chord-tone voice legitimately
-                    // sits an octave above the bass root). Never used to derive a shift automatically;
-                    // see _batchReferenceIndex / ComputeGlobalOctaveShift.
-                    entry.pitchClassMatch = pitchClass == targetPitchClass;
+                    // Earliest onset; ties → lowest pitch (the likely root of a chord voicing).
+                    entry.rootMidi = notes.OrderBy(n => n.onTick).ThenBy(n => n.note).First().note;
+                    long lastOnTick = notes.Max(n => n.onTick);
+                    entry.lastOnsetStep = Mathf.RoundToInt(lastOnTick / (ppq * 4f / StepsPerBar));
+                    maxBars = Mathf.Max(maxBars, entry.lastOnsetStep / StepsPerBar + 1);
                 }
             }
 
-            var existing = AssetDatabase.LoadAssetAtPath<RiffAsset>(RiffAssetPathFor(assetPath, entry.riffId));
-            if (existing != null) // Riff is a struct — never null
-                entry.existingOctaveShift = existing.riff.octaveShift;
+            var existingRiff = AssetDatabase.LoadAssetAtPath<RiffAsset>(RiffAssetPathFor(assetPath, entry.riffId));
+            if (existingRiff != null)
+            {
+                entry.octaveShift = existingRiff.riff.octaveShift;
+                entry.roleProfile = FindConfigReferencing(existingRiff)?.roleProfile;
+            }
+            if (entry.roleProfile == null)
+                entry.roleProfile = UniqueRoleProfileForFolder(entry.subfolder, allRoleProfiles);
 
-            _batchClips.Add(entry);
+            _clips.Add(entry);
         }
 
-        // Default the reference selection to the first pitch-class match as a starting suggestion —
-        // the user confirms or reassigns it by hand in the table below. This only seeds an initial
-        // octaveShift default for every clip (applied once — see DrawBatchTab's change-detection);
-        // it is a starting point for per-role tuning, not a final answer, since the "right" register
-        // for a role relative to the chord root is a musical choice, not something the raw MIDI data
-        // alone can tell us.
-        _batchReferenceIndex = _batchClips.FindIndex(e => e.pitchClassMatch);
-        _lastAppliedReferenceIndex = int.MinValue;
-        if (_batchReferenceIndex < 0)
-            Debug.LogWarning($"[MIDI→RIFF Batch] No clip's first note matched the target pitch class ({NoteNames[targetPitchClass]}). Select a Root reference clip manually before importing, or the octave shift will default to 0.");
+        _clipBars = Mathf.NextPowerOfTwo(maxBars);
 
-        _batchFolderRolePickers.Clear();
-        _batchFolderOctaveShiftPickers.Clear();
-        foreach (var folder in _batchClips.Select(e => e.subfolder).Distinct())
+        // Most common first-note pitch class; ties → the lowest-sounding clip's (usually the bass).
+        var rooted = _clips.Where(c => c.Importable).ToList();
+        if (rooted.Count > 0)
+            _sourceKeyPc = rooted
+                .GroupBy(c => c.rootMidi % 12)
+                .OrderByDescending(g => g.Count())
+                .ThenBy(g => g.Min(c => c.rootMidi))
+                .First().Key;
+
+        // Folder pickers show the shared value when every clip in the folder agrees, else blank/0.
+        foreach (var group in _clips.GroupBy(e => e.subfolder))
         {
-            _batchFolderRolePickers[folder] = null;
-            _batchFolderOctaveShiftPickers[folder] = 0;
+            var roles = group.Select(e => e.roleProfile).Distinct().ToList();
+            var shifts = group.Select(e => e.octaveShift).Distinct().ToList();
+            _folderRole[group.Key] = roles.Count == 1 ? roles[0] : null;
+            _folderOctave[group.Key] = shifts.Count == 1 ? shifts[0] : 0;
         }
 
-        _batchScanned = true;
+        _scanned = true;
     }
 
-    /// <summary>
-    /// The octave shift is derived from exactly one user-designated reference clip (typically the
-    /// bass/anchor voice), not a vote across every clip sharing the target's pitch class — different
-    /// voices can legitimately sit an octave or more apart while sharing a letter name.
-    /// </summary>
-    private int ComputeGlobalOctaveShift()
+    /// <summary>The MIDI note of pitch class <paramref name="pc"/> nearest <paramref name="midi"/> (ties go down).</summary>
+    private static int TonicNear(int midi, int pc)
     {
-        if (_batchReferenceIndex < 0 || _batchReferenceIndex >= _batchClips.Count) return 0;
-        var refEntry = _batchClips[_batchReferenceIndex];
-        if (!refEntry.parseOk || refEntry.detectedFirstNoteMidi < 0) return 0;
-        return Mathf.RoundToInt((_motifRootMidi - refEntry.detectedFirstNoteMidi) / 12f);
+        int up = ((pc - midi) % 12 + 12) % 12; // 0..11 semitones up to the next pc
+        return Mathf.Clamp(midi + (up > 5 ? up - 12 : up), 0, 127);
+    }
+
+    private static MusicalRoleProfile UniqueRoleProfileForFolder(string folder, List<MusicalRoleProfile> profiles)
+    {
+        if (string.IsNullOrEmpty(folder)) return null;
+        var matches = profiles.Where(p => p.role != MusicalRole.None && !RoleMismatchesFolder(folder, p)).ToList();
+        return matches.Count == 1 ? matches[0] : null;
     }
 
     /// <summary>
-    /// Cheap sanity check, not a guarantee: flags when an assigned profile's role enum name doesn't
-    /// appear in the source folder name (e.g. folder "Bass" given a profile whose role is Groove) —
-    /// catches the common mistake of dragging the wrong MusicalRoleProfile asset, or a freshly-created
-    /// profile that was never given a role and is silently sitting at the enum's first value (Bass).
-    /// A clean pass here is not proof the assignment is right; it only means the two names don't clash.
+    /// Cheap sanity check: flags when a profile's role name doesn't appear in the folder name
+    /// (e.g. folder "Bass" given a Groove profile, or a new profile left at the enum default).
     /// </summary>
     private static bool RoleMismatchesFolder(string folder, MusicalRoleProfile profile)
     {
@@ -476,93 +317,64 @@ public class MidiToRiffImporterWindow : EditorWindow
         return folder.IndexOf(profile.role.ToString(), StringComparison.OrdinalIgnoreCase) < 0;
     }
 
-    private void ImportBatch()
+    // ============================================================================================
+    // Import
+    // ============================================================================================
+
+    private void Import()
     {
-        string gridError = BatchGridError();
-        if (gridError != null) throw new InvalidOperationException(gridError);
-
-        int created = 0;
-        int wired = 0;
-        int reusedConfigs = 0;
-        var offBinRiffs = new List<string>();
+        int created = 0, wired = 0, reused = 0;
         var createdAssets = new List<UnityEngine.Object>();
-        // Grouped by role so within-role order (Order column) can be applied before appending —
-        // this is what determines voice index for ByVoice roles, not scan/creation order overall.
-        var newConfigsByRole = new Dictionary<MusicalRoleProfile, List<(int order, RoleMotifNoteSetConfig cfg)>>();
+        // Grouped by role, in scan (filename) order — that order is the ByVoice voice index.
+        var newConfigsByRole = new Dictionary<MusicalRoleProfile, List<RoleMotifNoteSetConfig>>();
 
-        foreach (var e in _batchClips)
+        foreach (var e in _clips)
         {
-            if (!e.parseOk || e.detectedFirstNoteMidi < 0) continue;
+            if (!e.Importable) continue;
 
-            var riff = BuildRiff(
-                e.midiAssetPath, e.riffId, e.detectedFirstNoteMidi, e.octaveShift, _batchStepsPerBar,
-                _batchChannelFilter, _batchClampToBar, _batchClampDurToNextOnset, _batchDedupe, _batchVerboseLog,
-                fixedLoopSteps: _batchLoopSteps,
-                ticksPerQuarterUsed: out _);
+            // Re-parse rather than cache: the .mid may have been re-exported since Scan.
+            if (!TryLoadMidiNotes(e.midiAssetPath, out var notes, out int ppq))
+                throw new InvalidOperationException($"Could not load MIDI from '{e.midiAssetPath}'. See console.");
 
+            var riff = BuildRiff(notes, ppq, e.riffId, TonicNear(e.rootMidi, _sourceKeyPc), e.octaveShift, LoopSteps);
             var riffAsset = CreateRiffAsset(e.midiAssetPath, e.riffId, riff);
             createdAssets.Add(riffAsset);
             created++;
-            if (riff.loopSteps != DefaultBinSteps) offBinRiffs.Add($"{e.riffId}({riff.loopSteps})");
 
-            Debug.Log($"[MIDI→RIFF Batch] Wrote {AssetDatabase.GetAssetPath(riffAsset)} authoredRootMidi={riff.authoredRootMidi} octaveShift={riff.octaveShift} events={riff.events?.Count ?? 0} loopSteps={riff.loopSteps} stepsPerBar={riff.stepsPerBar}");
+            Debug.Log($"[MIDI→RIFF] Wrote {AssetDatabase.GetAssetPath(riffAsset)} authoredRootMidi={riff.authoredRootMidi} octaveShift={riff.octaveShift} events={riff.events.Count} loopSteps={riff.loopSteps} stepsPerBar={riff.stepsPerBar}");
 
-            // Re-import: a config already pointing at this (in-place-updated) riff stays as-is —
-            // creating/appending another would duplicate the voice in the motif.
-            if (_batchTargetMotif != null && e.roleProfile != null && FindConfigReferencing(riffAsset) != null)
-            {
-                reusedConfigs++;
-                continue;
-            }
+            if (_targetMotif == null || e.roleProfile == null) continue;
 
-            if (_batchTargetMotif != null && e.roleProfile != null)
-            {
-                var cfg = CreateRoleMotifNoteSetConfig(riffAsset, e.riffId, e.roleProfile);
-                createdAssets.Add(cfg);
-                wired++;
+            // A config already pointing at this (in-place-updated) riff stays as-is — appending
+            // another would duplicate the voice in the motif.
+            if (FindConfigReferencing(riffAsset) != null) { reused++; continue; }
 
-                if (!newConfigsByRole.TryGetValue(e.roleProfile, out var list))
-                {
-                    list = new List<(int order, RoleMotifNoteSetConfig cfg)>();
-                    newConfigsByRole[e.roleProfile] = list;
-                }
-                list.Add((e.order, cfg));
-            }
+            var cfg = CreateRoleMotifNoteSetConfig(riffAsset, e.riffId, e.roleProfile);
+            createdAssets.Add(cfg);
+            wired++;
+            if (!newConfigsByRole.TryGetValue(e.roleProfile, out var list))
+                newConfigsByRole[e.roleProfile] = list = new List<RoleMotifNoteSetConfig>();
+            list.Add(cfg);
         }
 
-        if (_batchTargetMotif != null)
+        if (_targetMotif != null && newConfigsByRole.Count > 0)
         {
+            Undo.RecordObject(_targetMotif, "Wire imported riffs");
             foreach (var kv in newConfigsByRole)
             {
-                foreach (var (_, cfg) in kv.Value.OrderBy(t => t.order))
-                    _batchTargetMotif.roleNoteConfigs.Add(cfg);
-
-                Debug.Log($"[MIDI→RIFF Batch] Appended {kv.Value.Count} config(s) for role '{kv.Key.role}' ({kv.Key.name}) to {_batchTargetMotif.name}, in Order-column sequence.");
+                _targetMotif.roleNoteConfigs.AddRange(kv.Value);
+                Debug.Log($"[MIDI→RIFF] Appended {kv.Value.Count} config(s) for role '{kv.Key.role}' ({kv.Key.name}) to {_targetMotif.name}.");
             }
-            EditorUtility.SetDirty(_batchTargetMotif);
+            EditorUtility.SetDirty(_targetMotif);
         }
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-
         if (createdAssets.Count > 0)
             Selection.objects = createdAssets.ToArray();
 
-        string wiredMsg = _batchTargetMotif != null ? $", wired {wired} new config(s) into {_batchTargetMotif.name}, kept {reusedConfigs} existing" : "";
-        Debug.Log($"[MIDI→RIFF Batch] Done. Wrote {created}/{_batchClips.Count} RiffAsset(s){wiredMsg}.");
-        if (offBinRiffs.Count > 0)
-            Debug.LogWarning($"[MIDI→RIFF Batch] {offBinRiffs.Count} riff(s) have loopSteps ≠ bin size ({DefaultBinSteps}); steps past the bin fold onto earlier steps at spawn time and lose their pitch: {string.Join(", ", offBinRiffs)}");
-    }
-
-    private string BatchGridError()
-    {
-        if (_batchClipBars <= 0) return "Clip Length must be ≥ 1 bar.";
-        if (_batchLoopSteps % _batchClipBars != 0)
-            return $"Loop Steps ({_batchLoopSteps}) must divide evenly by Clip Length ({_batchClipBars} bars).";
-        int spb = _batchStepsPerBar;
-        if (spb < 4 || spb % 4 != 0)
-            return $"Derived Steps/Bar ({spb}) must be a multiple of 4 (runtime duration math assumes whole steps per beat).";
-        return null;
+        string wiredMsg = _targetMotif != null ? $", wired {wired} new config(s) into {_targetMotif.name}, kept {reused} existing" : "";
+        Debug.Log($"[MIDI→RIFF] Done. Wrote {created}/{_clips.Count} RiffAsset(s){wiredMsg}.");
     }
 
     private static string RiffAssetPathFor(string sourceMidiAssetPath, string riffId)
@@ -574,8 +386,8 @@ public class MidiToRiffImporterWindow : EditorWindow
     /// <summary>Any RoleMotifNoteSetConfig in the target motif, or in the riff's own folder, whose riff is this asset.</summary>
     private RoleMotifNoteSetConfig FindConfigReferencing(RiffAsset riffAsset)
     {
-        if (_batchTargetMotif != null && _batchTargetMotif.roleNoteConfigs != null)
-            foreach (var c in _batchTargetMotif.roleNoteConfigs)
+        if (_targetMotif != null && _targetMotif.roleNoteConfigs != null)
+            foreach (var c in _targetMotif.roleNoteConfigs)
                 if (c != null && c.riff == riffAsset) return c;
 
         string dir = Path.GetDirectoryName(AssetDatabase.GetAssetPath(riffAsset))?.Replace("\\", "/");
@@ -596,83 +408,8 @@ public class MidiToRiffImporterWindow : EditorWindow
         cfg.roleProfile = roleProfile;
 
         string dir = Path.GetDirectoryName(AssetDatabase.GetAssetPath(riffAsset))?.Replace("\\", "/") ?? "Assets";
-        string outPath = AssetDatabase.GenerateUniqueAssetPath($"{dir}/{riffId}-NoteSetConfig.asset");
-        AssetDatabase.CreateAsset(cfg, outPath);
+        AssetDatabase.CreateAsset(cfg, AssetDatabase.GenerateUniqueAssetPath($"{dir}/{riffId}-NoteSetConfig.asset"));
         return cfg;
-    }
-
-    // ============================================================================================
-    // Shared build/create logic (used by both tabs)
-    // ============================================================================================
-
-    private static Riff BuildRiff(
-        string midiAssetPath, string riffId, int authoredRootMidi, int octaveShift, int stepsPerBar,
-        int channelFilter, bool clampToBar, bool clampDurToNextOnset, bool dedupeSameStepSameNote,
-        bool verboseLog, int fixedLoopSteps, out int ticksPerQuarterUsed)
-    {
-        if (stepsPerBar <= 0)
-            throw new InvalidOperationException("Steps/Bar must be > 0 (e.g., 16).");
-
-        if (!TryLoadMidiEvents(midiAssetPath, out var rawEvents, out int ticksPerQuarter))
-            throw new InvalidOperationException($"Could not load MIDI events from '{midiAssetPath}'. See console log for details.");
-
-        if (ticksPerQuarter <= 0) ticksPerQuarter = 480; // safe fallback; many files use 480
-        ticksPerQuarterUsed = ticksPerQuarter;
-
-        // Assumes 4/4 throughout this pipeline (NoteSetFactory does the same): ticksPerBar = PPQ * 4.
-        float ticksPerStepF = (ticksPerQuarter * 4f) / stepsPerBar;
-
-        var notes = ExtractNotePairs(rawEvents, ticksPerStepF, channelFilter, stepsPerBar, clampToBar, verboseLog);
-
-        int loopSteps = stepsPerBar;
-        if (!clampToBar && notes != null && notes.Count > 0)
-        {
-            int maxEndExclusive = 0;
-            for (int i = 0; i < notes.Count; i++)
-            {
-                var n = notes[i];
-                int endExclusive = n.step + Mathf.Max(1, n.durSteps);
-                if (endExclusive > maxEndExclusive) maxEndExclusive = endExclusive;
-            }
-
-            int bars = Mathf.CeilToInt(maxEndExclusive / (float)stepsPerBar);
-            loopSteps = Mathf.Max(stepsPerBar, bars * stepsPerBar);
-        }
-
-        // Fixed clip length: the authored loop is exactly fixedLoopSteps, regardless of where the
-        // last note ends (DAW exports trim trailing silence, so the file can't tell us).
-        if (fixedLoopSteps > 0 && !clampToBar && notes != null)
-        {
-            loopSteps = fixedLoopSteps;
-            int dropped = notes.RemoveAll(n => n.step >= loopSteps);
-            if (dropped > 0)
-                Debug.LogWarning($"[MIDI→RIFF] '{riffId}': dropped {dropped} note(s) starting at/after step {loopSteps} — clip is longer than the set Clip Length.");
-            for (int i = 0; i < notes.Count; i++)
-            {
-                var n = notes[i];
-                n.durSteps = Mathf.Clamp(n.durSteps, 1, loopSteps - n.step);
-                notes[i] = n;
-            }
-        }
-
-        if (clampDurToNextOnset)
-            ClampDurationsToNextOnset(notes, loopSteps);
-
-        if (dedupeSameStepSameNote)
-            notes = DedupeSameStepSameNote(notes);
-
-        return new Riff
-        {
-            id = riffId,
-            authoredRootMidi = authoredRootMidi,
-            loopSteps = loopSteps,
-            stepsPerBar = stepsPerBar,
-            events = notes
-                .OrderBy(n => n.step)
-                .ThenBy(n => n.midiNote)
-                .ToList(),
-            octaveShift = octaveShift
-        };
     }
 
     private static RiffAsset CreateRiffAsset(string sourceMidiAssetPath, string riffId, Riff riff)
@@ -691,57 +428,90 @@ public class MidiToRiffImporterWindow : EditorWindow
 
         var asset = ScriptableObject.CreateInstance<RiffAsset>();
         asset.riff = riff;
-
         AssetDatabase.CreateAsset(asset, outPath);
         return asset;
     }
 
-    /// <summary>
-    /// Earliest NoteOn in the clip (by tick; ties broken to the lowest pitch — the likely bass/root
-    /// note of a chord voicing). This is real MIDI byte data, unaffected by whatever octave-label
-    /// convention a DAW's piano roll UI happens to use.
-    /// </summary>
-    private static int? DetectFirstNoteMidi(List<MidiEvt> rawEvents, int channelFilter)
+    // ============================================================================================
+    // Notes → Riff (quantize onto the one-bin grid)
+    // ============================================================================================
+
+    private static Riff BuildRiff(List<MidiNote> notes, int ticksPerQuarter, string riffId, int authoredRootMidi, int octaveShift, int loopSteps)
     {
-        int? bestNote = null;
-        long bestTick = long.MaxValue;
+        // 4/4 throughout this pipeline (NoteSetFactory assumes the same): ticksPerBar = PPQ * 4.
+        float ticksPerStep = ticksPerQuarter * 4f / StepsPerBar;
 
-        foreach (var e in rawEvents)
+        var events = new List<RiffNoteEvent>(notes.Count);
+        int dropped = 0;
+        foreach (var n in notes)
         {
-            if (!e.isNoteOn) continue;
-            if (channelFilter >= 0 && e.channel != channelFilter) continue;
-
-            if (e.tick < bestTick || (e.tick == bestTick && (bestNote == null || e.note < bestNote)))
+            int step = Mathf.Max(0, Mathf.RoundToInt(n.onTick / ticksPerStep));
+            if (step >= loopSteps) { dropped++; continue; }
+            int dur = Mathf.Max(1, Mathf.RoundToInt((n.offTick - n.onTick) / ticksPerStep));
+            events.Add(new RiffNoteEvent
             {
-                bestTick = e.tick;
-                bestNote = e.note;
-            }
+                step = step,
+                midiNote = n.note,
+                durSteps = Mathf.Min(dur, loopSteps - step),
+                velocity01 = Mathf.Clamp01(n.velocity / 127f),
+            });
+        }
+        if (dropped > 0)
+            Debug.LogWarning($"[MIDI→RIFF] '{riffId}': dropped {dropped} note(s) starting at/after step {loopSteps} — clip is longer than the loop.");
+
+        // Same step + same pitch (stacked duplicate): keep the loudest, at the longest duration.
+        events = events
+            .GroupBy(e => (e.step, e.midiNote))
+            .Select(g =>
+            {
+                var best = g.OrderByDescending(x => x.velocity01).First();
+                best.durSteps = g.Max(x => x.durSteps);
+                return best;
+            })
+            .OrderBy(e => e.step)
+            .ThenBy(e => e.midiNote)
+            .ToList();
+
+        // A note can't sustain past the next onset of the same pitch.
+        for (int i = 0; i < events.Count; i++)
+        {
+            int next = events.FindIndex(i + 1, x => x.midiNote == events[i].midiNote);
+            if (next < 0) continue;
+            var e = events[i];
+            e.durSteps = Mathf.Clamp(e.durSteps, 1, events[next].step - e.step);
+            events[i] = e;
         }
 
-        return bestNote;
+        return new Riff
+        {
+            id = riffId,
+            authoredRootMidi = authoredRootMidi,
+            loopSteps = loopSteps,
+            stepsPerBar = StepsPerBar,
+            events = events,
+            octaveShift = octaveShift,
+        };
     }
 
-    // --------------------------------------------------------------------------------------------
-    // MIDI loading (Standard MIDI File parser) — no external dependency
-    // --------------------------------------------------------------------------------------------
+    // ============================================================================================
+    // Standard MIDI File parser — no external dependency. Returns paired notes directly.
+    // ============================================================================================
 
-    private struct MidiEvt
+    private struct MidiNote
     {
-        public long tick;     // absolute tick in file
-        public int note;      // 0..127
-        public int velocity;  // 0..127
-        public int channel;   // 0..15
-        public bool isNoteOn; // true for NoteOn with vel>0, false for NoteOff or NoteOn vel=0
+        public long onTick;
+        public long offTick;
+        public int note;     // 0..127
+        public int velocity; // 0..127 (NoteOn velocity)
     }
 
-    private static bool TryLoadMidiEvents(string midiAssetPath, out List<MidiEvt> events, out int ticksPerQuarter)
+    private static bool TryLoadMidiNotes(string midiAssetPath, out List<MidiNote> notes, out int ticksPerQuarter)
     {
-        events = new List<MidiEvt>();
-        ticksPerQuarter = -1;
+        notes = new List<MidiNote>();
+        ticksPerQuarter = 480;
 
         try
         {
-            // AssetDatabase path → absolute filesystem path
             string fullPath = Path.GetFullPath(midiAssetPath);
             if (!File.Exists(fullPath))
             {
@@ -750,52 +520,44 @@ public class MidiToRiffImporterWindow : EditorWindow
             }
 
             byte[] data = File.ReadAllBytes(fullPath);
-            if (data == null || data.Length < 14)
+            if (data.Length < 14)
             {
-                Debug.LogError("[MIDI→RIFF] File too small to be a MIDI file.");
+                Debug.LogError($"[MIDI→RIFF] '{midiAssetPath}' is too small to be a MIDI file.");
                 return false;
             }
 
             var reader = new SmfReader(data);
 
-            // Header
             if (!reader.TryReadChunkId(out string hdrId) || hdrId != "MThd")
             {
-                Debug.LogError("[MIDI→RIFF] Missing MThd header.");
+                Debug.LogError($"[MIDI→RIFF] '{midiAssetPath}': missing MThd header.");
                 return false;
             }
 
             uint hdrLen = reader.ReadU32BE();
             if (hdrLen < 6)
             {
-                Debug.LogError($"[MIDI→RIFF] Invalid header length: {hdrLen}");
+                Debug.LogError($"[MIDI→RIFF] '{midiAssetPath}': invalid header length {hdrLen}.");
                 return false;
             }
 
-            ushort format = reader.ReadU16BE();
+            reader.ReadU16BE(); // format — tracks are merged either way
             ushort nTracks = reader.ReadU16BE();
             ushort division = reader.ReadU16BE();
+            if (hdrLen > 6) reader.Skip((int)hdrLen - 6);
 
-            // Skip any extra header bytes beyond 6
-            int extra = (int)hdrLen - 6;
-            if (extra > 0) reader.Skip(extra);
-
-            // Division: if high bit set, it's SMPTE timecode — not supported here.
             if ((division & 0x8000) != 0)
             {
-                Debug.LogError("[MIDI→RIFF] SMPTE time division MIDI not supported by this importer.");
+                Debug.LogError($"[MIDI→RIFF] '{midiAssetPath}': SMPTE time division is not supported.");
                 return false;
             }
+            if (division > 0) ticksPerQuarter = division;
 
-            ticksPerQuarter = division;
-            if (ticksPerQuarter <= 0) ticksPerQuarter = 480;
-
-            // Tracks
             for (int t = 0; t < nTracks; t++)
             {
                 if (!reader.TryReadChunkId(out string trkId) || trkId != "MTrk")
                 {
-                    Debug.LogError($"[MIDI→RIFF] Missing MTrk chunk at track {t}.");
+                    Debug.LogError($"[MIDI→RIFF] '{midiAssetPath}': missing MTrk chunk at track {t}.");
                     return false;
                 }
 
@@ -804,27 +566,17 @@ public class MidiToRiffImporterWindow : EditorWindow
 
                 long absTick = 0;
                 int runningStatus = -1;
-
-                // Active note-ons (channel,note) → stack of (tick, vel)
-                // (Supports overlapping same note)
+                // (channel, note) → stack of open NoteOns (supports overlapping same note).
                 var active = new Dictionary<(int ch, int note), Stack<(long tick, int vel)>>();
 
                 while (reader.Pos < trackEnd)
                 {
-                    long delta = reader.ReadVarLen();
-                    absTick += delta;
+                    absTick += reader.ReadVarLen();
 
                     int status = reader.PeekU8();
-
                     if (status < 0x80)
                     {
-                        // Running status: reuse prior status byte
-                        if (runningStatus < 0)
-                        {
-                            // Malformed stream, try to recover by skipping byte
-                            reader.ReadU8();
-                            continue;
-                        }
+                        if (runningStatus < 0) { reader.ReadU8(); continue; } // malformed; skip byte
                         status = runningStatus;
                     }
                     else
@@ -833,139 +585,65 @@ public class MidiToRiffImporterWindow : EditorWindow
                         runningStatus = status;
                     }
 
-                    // Meta event
-                    if (status == 0xFF)
+                    if (status == 0xFF) // meta
                     {
-                        int metaType = reader.ReadU8();
-                        long len = reader.ReadVarLen();
-                        reader.Skip((int)len);
-
-                        // Running status is undefined across meta events in some interpretations,
-                        // but most parsers keep it; we'll keep it.
+                        reader.ReadU8();
+                        reader.Skip((int)reader.ReadVarLen());
                         continue;
                     }
-
-                    // SysEx
-                    if (status == 0xF0 || status == 0xF7)
+                    if (status == 0xF0 || status == 0xF7) // sysex
                     {
-                        long len = reader.ReadVarLen();
-                        reader.Skip((int)len);
+                        reader.Skip((int)reader.ReadVarLen());
                         continue;
                     }
 
                     int cmd = status & 0xF0;
-                    int chn = status & 0x0F;
-
+                    int ch = status & 0x0F;
                     switch (cmd)
                     {
-                        case 0x80: // Note Off: key, vel
+                        case 0x80:
+                        case 0x90:
                         {
                             int note = reader.ReadU8();
-                            int vel  = reader.ReadU8(); // unused
-                            HandleNoteOff(active, events, absTick, chn, note);
+                            int vel = reader.ReadU8();
+                            var key = (ch, note);
+                            if (cmd == 0x90 && vel > 0)
+                            {
+                                if (!active.TryGetValue(key, out var st))
+                                    active[key] = st = new Stack<(long tick, int vel)>();
+                                st.Push((absTick, vel));
+                            }
+                            else if (active.TryGetValue(key, out var open) && open.Count > 0)
+                            {
+                                var (onTick, onVel) = open.Pop();
+                                notes.Add(new MidiNote { onTick = onTick, offTick = Math.Max(onTick + 1, absTick), note = note, velocity = onVel });
+                            }
                             break;
                         }
-                        case 0x90: // Note On: key, vel (vel=0 => NoteOff)
-                        {
-                            int note = reader.ReadU8();
-                            int vel  = reader.ReadU8();
-                            if (vel == 0)
-                                HandleNoteOff(active, events, absTick, chn, note);
-                            else
-                                HandleNoteOn(active, absTick, chn, note, vel);
-                            break;
-                        }
-                        case 0xA0: // Poly aftertouch: key, pressure
-                        case 0xB0: // CC: controller, value
-                        case 0xE0: // Pitch bend: lsb, msb
-                        {
-                            reader.Skip(2);
-                            break;
-                        }
-                        case 0xC0: // Program change: program
-                        case 0xD0: // Channel pressure: pressure
-                        {
-                            reader.Skip(1);
-                            break;
-                        }
-                        default:
-                        {
-                            // Unknown/unsupported status. Best effort: bail out of this track chunk.
-                            // Prevent infinite loop by skipping one byte.
-                            reader.Skip(1);
-                            break;
-                        }
+                        case 0xA0: case 0xB0: case 0xE0: reader.Skip(2); break;
+                        case 0xC0: case 0xD0: reader.Skip(1); break;
+                        default: reader.Skip(1); break;
                     }
                 }
 
-                // Seek to end of track chunk if we overshot
-                if (reader.Pos != trackEnd)
-                    reader.Pos = trackEnd;
+                // NoteOns never released: close them at the track's end rather than dropping them.
+                foreach (var kv in active)
+                    foreach (var (onTick, onVel) in kv.Value)
+                        notes.Add(new MidiNote { onTick = onTick, offTick = Math.Max(onTick + 1, absTick), note = kv.Key.note, velocity = onVel });
+
+                reader.Pos = trackEnd;
             }
 
-            // Sort by tick so downstream pairing/quantization is deterministic
-            events.Sort((a, b) => a.tick.CompareTo(b.tick));
+            notes.Sort((a, b) => a.onTick != b.onTick ? a.onTick.CompareTo(b.onTick) : a.note.CompareTo(b.note));
             return true;
         }
         catch (Exception ex)
         {
-            Debug.LogError($"[MIDI→RIFF] SMF parse error: {ex}");
+            Debug.LogError($"[MIDI→RIFF] SMF parse error in '{midiAssetPath}': {ex}");
             return false;
         }
     }
 
-    private static void HandleNoteOn(
-        Dictionary<(int ch, int note), Stack<(long tick, int vel)>> active,
-        long tick,
-        int ch,
-        int note,
-        int vel)
-    {
-        var key = (ch, note);
-        if (!active.TryGetValue(key, out var st))
-        {
-            st = new Stack<(long tick, int vel)>();
-            active[key] = st;
-        }
-        st.Push((tick, vel));
-    }
-
-    private static void HandleNoteOff(
-        Dictionary<(int ch, int note), Stack<(long tick, int vel)>> active,
-        List<MidiEvt> outEvents,
-        long offTick,
-        int ch,
-        int note)
-    {
-        var key = (ch, note);
-        if (!active.TryGetValue(key, out var st) || st.Count == 0)
-            return;
-
-        var (onTick, onVel) = st.Pop();
-
-        // Emit a NoteOn + NoteOff pair as two MidiEvts so ExtractNotePairs() continues to work
-        outEvents.Add(new MidiEvt
-        {
-            tick = onTick,
-            note = note,
-            velocity = onVel,
-            channel = ch,
-            isNoteOn = true
-        });
-
-        outEvents.Add(new MidiEvt
-        {
-            tick = offTick,
-            note = note,
-            velocity = 0,
-            channel = ch,
-            isNoteOn = false
-        });
-    }
-
-    // --------------------------------------------------------------------------------------------
-    // Minimal SMF binary reader
-    // --------------------------------------------------------------------------------------------
 
     private sealed class SmfReader
     {
@@ -1031,167 +709,5 @@ public class MidiToRiffImporterWindow : EditorWindow
             }
             return value;
         }
-    }
-
-    // --------------------------------------------------------------------------------------------
-    // Note pairing + quantization
-    // --------------------------------------------------------------------------------------------
-
-    private static List<RiffNoteEvent> ExtractNotePairs(
-        List<MidiEvt> events,
-        float ticksPerStep,
-        int channelFilter,
-        int stepsPerBar,
-        bool clampToBar,
-        bool verbose)
-    {
-        // Sort by tick for deterministic pairing.
-        events.Sort((a, b) => a.tick.CompareTo(b.tick));
-
-        // Active notes keyed by (channel,note) -> stack of start ticks (supports overlapping same note).
-        var active = new Dictionary<(int ch, int note), Stack<(long tick, int vel)>>();
-
-        var output = new List<RiffNoteEvent>();
-
-        int StepFromTick(long tick)
-        {
-            // Quantize to nearest *absolute* step index.
-            // If clampToBar==true, collapse into a single bar [0..stepsPerBar-1].
-            int s = Mathf.RoundToInt((float)tick / ticksPerStep);
-
-            if (clampToBar)
-                return Mathf.Clamp(s, 0, stepsPerBar - 1);
-
-            // Multi-bar import: KEEP absolute step index (0..N).
-            return Mathf.Max(0, s);
-        }
-
-        int StepsFromDurTicks(long durTicks)
-        {
-            // Duration in steps (no longer capped to 1 bar).
-            int ds = Mathf.RoundToInt((float)durTicks / ticksPerStep);
-            return Mathf.Max(1, ds);
-        }
-
-        // If importing only 1 bar, ignore any note whose ONSET is beyond bar length.
-        // Bar length in ticks = stepsPerBar * ticksPerStep.
-        long barLenTicks = (long)Mathf.RoundToInt(stepsPerBar * ticksPerStep);
-
-        foreach (var e in events)
-        {
-            if (channelFilter >= 0 && e.channel != channelFilter) continue;
-
-            var key = (e.channel, e.note);
-
-            if (e.isNoteOn)
-            {
-                if (!active.TryGetValue(key, out var st))
-                {
-                    st = new Stack<(long tick, int vel)>();
-                    active[key] = st;
-                }
-                st.Push((e.tick, e.velocity));
-            }
-            else
-            {
-                // NoteOff: match to most recent NoteOn
-                if (!active.TryGetValue(key, out var st) || st.Count == 0)
-                    continue;
-
-                var (onTick, onVel) = st.Pop();
-
-                if (clampToBar && onTick >= barLenTicks)
-                    continue; // onset outside the first bar
-
-                long durTicks = Math.Max(1, e.tick - onTick);
-
-                int step = StepFromTick(onTick);
-                int durSteps = StepsFromDurTicks(durTicks);
-
-                // If clamping to bar, also clamp duration so it can't exceed remaining bar space.
-                if (clampToBar)
-                {
-                    int maxDur = Mathf.Max(1, stepsPerBar - step);
-                    durSteps = Mathf.Clamp(durSteps, 1, maxDur);
-                }
-
-                output.Add(new RiffNoteEvent
-                {
-                    step = step,
-                    midiNote = e.note,
-                    durSteps = durSteps,
-                    velocity01 = Mathf.Clamp01(onVel / 127f)
-                });
-
-                if (verbose)
-                    Debug.Log($"[MIDI→RIFF] note={e.note} ch={e.channel} onTick={onTick} offTick={e.tick} step={step} durSteps={durSteps} vel={onVel}");
-            }
-        }
-
-        return output;
-    }
-
-    private static void ClampDurationsToNextOnset(List<RiffNoteEvent> notes, int loopSteps)
-    {
-        if (notes == null || notes.Count == 0) return;
-        if (loopSteps <= 0) return;
-
-        // Build per-pitch lists of indices (stable, unambiguous).
-        var byPitch = new Dictionary<int, List<int>>();
-        for (int i = 0; i < notes.Count; i++)
-        {
-            int pitch = notes[i].midiNote;
-            if (!byPitch.TryGetValue(pitch, out var list))
-            {
-                list = new List<int>();
-                byPitch[pitch] = list;
-            }
-            list.Add(i);
-        }
-
-        foreach (var kv in byPitch)
-        {
-            var idxs = kv.Value;
-
-            // Sort indices by the note's step (stable tie-break by index).
-            idxs.Sort((a, b) =>
-            {
-                int sa = notes[a].step;
-                int sb = notes[b].step;
-                int c = sa.CompareTo(sb);
-                return (c != 0) ? c : a.CompareTo(b);
-            });
-
-            for (int i = 0; i < idxs.Count; i++)
-            {
-                int idx = idxs[i];
-                var n = notes[idx];
-
-                int nextStep = (i < idxs.Count - 1) ? notes[idxs[i + 1]].step : loopSteps; // end of loop
-                int remaining = Mathf.Max(1, loopSteps - n.step);
-                int maxDur = Mathf.Clamp(nextStep - n.step, 1, remaining);
-
-                if (n.durSteps > maxDur)
-                {
-                    n.durSteps = maxDur;
-                    notes[idx] = n;
-                }
-            }
-        }
-    }
-
-    private static List<RiffNoteEvent> DedupeSameStepSameNote(List<RiffNoteEvent> notes)
-    {
-        // If a MIDI chord has stacked duplicate on same pitch (rare), keep loudest.
-        return notes
-            .GroupBy(n => (n.step, n.midiNote))
-            .Select(g =>
-            {
-                var best = g.OrderByDescending(x => x.velocity01).First();
-                // If multiple, take the longest duration among those near loudest
-                best.durSteps = g.Max(x => x.durSteps);
-                return best;
-            })
-            .ToList();
     }
 }

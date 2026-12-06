@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 644406ac13b5548d3940aef1183c6592, type: 3}
+  m_Name: The View
+  m_EditorClassIdentifier: Assembly-CSharp::MotifProfile
+  motifId: The View
+  displayName: The View
+  keyRootMidi: 60
+  entryDrumLoops:
+  - {fileID: 8300000, guid: e908dc6fffea74e59ab82d6377ca3893, type: 3}
+  intensityClipTags:
+  - clip: {fileID: 8300000, guid: 1c5a85196830d44ba99540eb03bf5925, type: 3}
+    depth01: 0
+    breadth01: 0
+    pressure01: 0
+    maxConsecutiveLoopSeconds: 2
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: b24bab77edc2c4896b1c2de515d20eec, type: 3}
+    depth01: 0.023
+    breadth01: 0.018
+    pressure01: 0.015
+    maxConsecutiveLoopSeconds: 2
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: 5a4cbbb647e9641bb8755d40eb97058a, type: 3}
+    depth01: 0.123
+    breadth01: 0.133
+    pressure01: 0.079
+    maxConsecutiveLoopSeconds: 4
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: c8463e0747d9b43d4bcd4df9366d74ea, type: 3}
+    depth01: 0.123
+    breadth01: 0.133
+    pressure01: 0.079
+    maxConsecutiveLoopSeconds: 4
+    requiresFullCoverage: 1
+  drumVolumeMultiplier: 0.42
+  entryLoopCount: 2
+  resetFirstCarryOnStart: 0
+  bridgeSamples: []
+  bridgeSampleVolume: 1
+  quantizeBridgeSampleToBeat: 1
+  bpm: 140
+  stepsPerLoop: 64
+  phraseLengthLoopsOverride: 0
+  nodesPerStar: 4
+  starBehavior: {fileID: 11400000, guid: 9dd08ed983d384107aaff4f28fa8803d, type: 2}
+  mazePattern: {fileID: 11400000, guid: d4c15f35cf9d4763994c4029ad40a20a, type: 2}
+  roleGeoConfigs: []
+  territoryStrategy: 2
+  fillerPlacement: 2
+  genericFillRatio01: 0
+  chordProgression: {fileID: 11400000, guid: 2f438f24aa0564daebbd3562c9c2fa0d, type: 2}
+  alternateChordProgressionProfile: {fileID: 11400000, guid: 5406d8891b5c641b3b1e738eba3930bf,
+    type: 2}
+  roleNoteConfigs:
+  - {fileID: 11400000, guid: 8523d41b8fda546a5876987d4ffd4893, type: 2}
+  - {fileID: 11400000, guid: 3431734b793e7445a97c35be27be4e99, type: 2}
+  - {fileID: 11400000, guid: 0b9a1f856d34a4c4ea9d2e8f97cbbd7e, type: 2}
+  beatIntroCount: 0
+  driveBeatsFromDensity: 1
+  spawnVehicleTrap: 0
+  trapShape: 0
+  trapRadius: 3
+  trapRole: 4
+  trappedNoteShare01: -1
+  trapNudgeRadiusCells: 3

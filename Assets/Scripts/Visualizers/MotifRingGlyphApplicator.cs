@@ -27,7 +27,8 @@ using UnityEngine.Audio;
 //  fade-out), RecordRings.cs (snapshot rendering, playing-bin highlight, selection
 //  backdrop, firework), Wave.cs (carousel note-pulse mode), SpinOff.cs (roll-off exit
 //  animation), RingBuilder.cs (mesh/GameObject construction), Animation.cs (draw-in,
-//  travel-dot, contour-tween and shake coroutines).
+//  travel-dot, contour-tween and shake coroutines), Dock.cs (trapped record, beat-synced
+//  lunges), Beat.cs (docked record's beat glow/throb), Knock.cs, RingCompleteFlare.cs, Still.cs.
 // =========================================================================
 public partial class MotifRingGlyphApplicator : MonoBehaviour
 {
@@ -255,6 +256,8 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
         if (_ringCollider != null && _ringCollider.enabled
             && Mathf.Abs(transform.lossyScale.x) < 1e-3f)
             _ringCollider.enabled = false;
+        TickRecordBeat(); // docked record throb/glow (Beat.cs); before line widths so they follow it
+        TickRingScatter(); // hit rings tipped out of plane (Scatter.cs); after every Z writer this frame
         SyncGameplayLineWidths();
     }
 
@@ -265,9 +268,13 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
     // shrink with the stack. The docked record is scaled far down, so unscaled lines came out as
     // wide as the rings themselves (filled circles). Keep each in-game contour at its local width
     // × the stack's scale, so it scales with the record (including the spin-off's scale-out).
+    // Zoomed in, the lines would thicken with the record on screen (and glow over far more of it);
+    // config.closeUpLineWidthCompensation takes back part of that.
     private void SyncGameplayLineWidths()
     {
         float s = Mathf.Abs(transform.lossyScale.x);
+        float comp = config != null ? Mathf.Clamp01(config.closeUpLineWidthCompensation) : 0f;
+        s *= Mathf.Lerp(1f, CameraViewFactor(), comp);
         if (Mathf.Approximately(s, _lineWidthScale) && _gameplayRings.Count == _lineWidthRingCount) return;
         _lineWidthScale     = s;
         _lineWidthRingCount = _gameplayRings.Count;
@@ -305,22 +312,27 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
 
     private float _fixedFit;
     private float _freeScale;
+    private float _freeMinOuter;   // free layout: outer edge never drawn smaller than this (world units)
 
     public void SetFixedFit(float worldRadius)
     {
-        _fixedFit  = Mathf.Max(0f, worldRadius);
-        _freeScale = 0f;
+        _fixedFit     = Mathf.Max(0f, worldRadius);
+        _freeScale    = 0f;
+        _freeMinOuter = 0f;
     }
 
     /// <summary>
     /// Free layout (carousel's selected glyph): no fixed-fit, so the config's innerRadius,
     /// ringThickness, ringSpacing and interBinSpacing are literal local units and the stack's size
     /// follows from its ring count. <paramref name="scale"/> multiplies the whole glyph.
+    /// <paramref name="minOuterWorldRadius"/> (0 = off) scales a glyph with few rings up so its
+    /// outer edge reaches at least that world radius; larger stacks keep <paramref name="scale"/>.
     /// </summary>
-    public void SetFreeLayout(float scale)
+    public void SetFreeLayout(float scale, float minOuterWorldRadius = 0f)
     {
-        _fixedFit  = 0f;
-        _freeScale = Mathf.Max(0f, scale);
+        _fixedFit     = 0f;
+        _freeScale    = Mathf.Max(0f, scale);
+        _freeMinOuter = Mathf.Max(0f, minOuterWorldRadius);
     }
 
     // Inner radii in a unit stack (outer edge of the last ring = 1) and the shared ring thickness.
@@ -412,7 +424,13 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
 
         if (_freeScale > 0f)
         {
-            transform.localScale = Vector3.one * _freeScale;
+            float scale = _freeScale;
+            if (_freeMinOuter > 0f)
+            {
+                float outerRadius = actualOuterRadiusOverride ?? (RingInnerRadius(ringCount - 1) + config.ringThickness);
+                if (outerRadius > 0f) scale = Mathf.Max(scale, _freeMinOuter / outerRadius);
+            }
+            transform.localScale = Vector3.one * scale;
             _fitScale            = transform.localScale;
         }
     }

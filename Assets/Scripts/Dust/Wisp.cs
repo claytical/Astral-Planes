@@ -429,11 +429,27 @@ public class Wisp : MonoBehaviour
         Consume(vehicle);
     }
 
+    private static void RefillAllLivingVehicles(Vehicle grabber)
+    {
+        var vehicles = GameFlowManager.Instance != null ? GameFlowManager.Instance.GetVehicles() : null;
+        bool grabberDone = false;
+        if (vehicles != null)
+            foreach (var v in vehicles)
+            {
+                if (v == null || v.IsDead) continue;
+                v.RecoverEnergy(v.capacity);
+                if (v == grabber) grabberDone = true;
+            }
+        if (!grabberDone && grabber != null && !grabber.IsDead) grabber.RecoverEnergy(grabber.capacity);
+    }
+
     private void Consume(Vehicle vehicle)
     {
         _consumed = true;
         if (_loopDrum != null) _loopDrum.OnLoopBoundary -= OnCarriedLoopBoundary;
-        vehicle.RecoverEnergy(vehicle.capacity);
+        // Refill every living ship, not just the grabber, so in multiplayer nobody carries a near-empty
+        // tank into the next motif (ENERGY_AUDIT.md F6/R3).
+        RefillAllLivingVehicles(vehicle);
         _rb.linearVelocity = Vector2.zero;
         PlayBridgeSample();
         BeginMazePulse();

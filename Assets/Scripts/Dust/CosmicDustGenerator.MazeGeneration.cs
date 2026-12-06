@@ -167,6 +167,7 @@ public partial class CosmicDustGenerator
         _gridState.RegrowingCount   = 0;
         _mazePatternCells = null;
         _carveAccumulator.Clear();
+        _roleYieldSpent.Clear();
         _pendingRegrowSource.Clear();
         _pendingRegrowDelay.Clear();
         ResetRoleRegrowth(); // motif begins: every role regrows normally

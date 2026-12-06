@@ -109,15 +109,22 @@ public sealed class BridgeCoordinator
             System.Action caption = null;
             if (!endMatchAfterSpin)
             {
-                var motif = _gameFlow.phaseTransitionManager != null ? _gameFlow.phaseTransitionManager.currentMotif : null;
+                var ptm = _gameFlow.phaseTransitionManager;
+                var motif = ptm != null ? ptm.currentMotif : null;
                 string motifName = motif == null ? null
                     : (!string.IsNullOrEmpty(motif.displayName) ? motif.displayName : motif.motifId);
+                // Captured now: the phase may advance before the shrink starts.
+                string phaseName = ptm != null ? ptm.CurrentPhaseName : null;
+                if (string.IsNullOrEmpty(phaseName) && ptm != null) phaseName = ptm.CurrentPhaseId;
                 if (!string.IsNullOrEmpty(motifName))
                 {
+                    string captionText = string.IsNullOrEmpty(phaseName)
+                        ? SceneFlowCoordinator.LibraryCaptionHeader + "\n" + motifName
+                        : string.Format(SceneFlowCoordinator.LibraryCaptionFormat, phaseName, motifName);
                     caption = () =>
                     {
                         rings.OnRecordShrinkStarted -= caption;
-                        _gameFlow.SceneFlow?.ShowCaption(string.Format(SceneFlowCoordinator.LibraryCaptionFormat, motifName));
+                        _gameFlow.SceneFlow?.ShowCaption(captionText);
                     };
                     rings.OnRecordShrinkStarted += caption;
                 }

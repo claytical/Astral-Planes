@@ -65,6 +65,9 @@ public sealed class ArrivalFlightParams
 
     [Tooltip("Seconds for the colour to bloom back to full saturation after the note lands.")]
     [Min(0f)] public float landColorBloomSeconds = 0.3f;
+
+    [Tooltip("Keep note landing cells off the porous border wall (left/right columns, top row). Without it, every step-0 note lands in the left wall and each riff's highest pitch in the top wall, trapping 15–50% of notes by accident (TRAPPED_NOTES_AUDIT.md). Trapping on purpose is MotifProfile.trappedNoteShare01.")]
+    public bool landingAvoidsBorder = true;
 }
 
 [Serializable]

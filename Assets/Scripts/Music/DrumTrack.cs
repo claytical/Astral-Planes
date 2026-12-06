@@ -355,7 +355,9 @@ public partial class DrumTrack : MonoBehaviour
 
         if (!_trackController || _trackController.tracks == null || _trackController.tracks.Length == 0)
         {
-            Debug.LogError("[Spawn] No instrument tracks available.");
+            var m = _phaseTransitionManager != null ? _phaseTransitionManager.currentMotif : null;
+            Debug.LogError($"[Spawn] No instrument tracks available (motif '{(m ? m.motifId : "null")}' has " +
+                           $"{(m != null && m.roleNoteConfigs != null ? m.roleNoteConfigs.Count : 0)} roleNoteConfigs).");
             return;
         }
 

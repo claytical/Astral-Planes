@@ -84,7 +84,9 @@ public partial class DrumTrack
     // matching the determinism guarantee this pool needs (same as GetConfigForRoleAtBin).
     // excludeClip lets a caller drop the currently-overstaying clip (see IntensityClipTag.
     // maxConsecutiveLoopSeconds) out of the search so a different tag can take over.
-    private AudioClip ResolveNearestIntensityClip(float depth01, float breadth01, float pressure01, AudioClip excludeClip = null)
+    // requiresFullCoverage tags (double-time tier) are skipped unless allowCoverageGated.
+    private AudioClip ResolveNearestIntensityClip(float depth01, float breadth01, float pressure01,
+                                                  AudioClip excludeClip = null, bool allowCoverageGated = false)
     {
         if (_intensityTags == null || _intensityTags.Count == 0) return null;
 
@@ -95,6 +97,7 @@ public partial class DrumTrack
             var t = _intensityTags[i];
             if (t.clip == null) continue;
             if (excludeClip != null && t.clip == excludeClip) continue;
+            if (t.requiresFullCoverage && !allowCoverageGated) continue;
             float dd = depth01 - t.depth01;
             float db = breadth01 - t.breadth01;
             float dp = pressure01 - t.pressure01;
@@ -162,7 +165,8 @@ public partial class DrumTrack
         if (handoff)
         {
             // Seamless motif change: no entry window, keep the carry latch, and cross to the
-            // incoming motif's intensity clip nearest the one playing now.
+            // incoming motif's intensity clip nearest the one playing now. The incoming motif's
+            // bins start empty, so coverage-gated (double-time) tags aren't eligible yet.
             _carryLatched = wasLatched;
             _entryLoopsRemaining = 0;
             _lastDepth01 = _handoffDepth01;

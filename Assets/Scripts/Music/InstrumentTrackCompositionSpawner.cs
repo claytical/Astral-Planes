@@ -27,6 +27,17 @@ public sealed class InstrumentTrackCompositionSpawner
         public int burstId;
     }
 
+    private enum TrapIntent { None, Want, Avoid }
+
+    // [TRAP] telemetry: per-burst landing stats, logged once the burst's last note launches.
+    private sealed class TrapBurstStats
+    {
+        public int notes, trapped, border, depthSum;
+        public float costSum;
+        public string roles = "";
+    }
+    private readonly Dictionary<int, TrapBurstStats> _trapStatsByBurst = new();
+
     private readonly List<PendingCompositionLaunch> _pendingCompositionLaunches = new();
     private bool _compositionStepListenerActive;
     private ParticleSystem _compositionSpawnEffect;
@@ -304,7 +315,7 @@ public sealed class InstrumentTrackCompositionSpawner
 
         // --- Step-sequenced spawning (the only spawn path) ---
         EnqueueCompositionSpawns(noteSet, localSteps, targetBin, binSize, maxToSpawn,
-            originWorld, spawnJitterRadius, burstId);
+            originWorld, spawnJitterRadius, burstId, placementMode, trapSearchRadiusCells);
     }
 
     // Spawns a collectable for each preceding empty bin so they don't stay silent after ascension.
@@ -339,7 +350,9 @@ public sealed class InstrumentTrackCompositionSpawner
     /// <summary>
     /// Deterministic destination: absStep maps to the X column (0 = left edge, finalStep = right edge),
     /// pitch maps to the Y row across the NoteSet's note range (lowest = bottom, highest = top).
-    /// Dust does not block — landing in dust is the intentional trapped-spawn case.
+    /// Dust does not block — landing in dust is the intentional trapped-spawn case. The landing
+    /// inset keeps it off the border wall, and the trap intent (MotifProfile.trappedNoteShare01)
+    /// may nudge it into or out of dust within a few cells.
     /// </summary>
     private bool TryResolveSpawnDestinationCell(
         DrumTrack drumTrack,
@@ -348,6 +361,9 @@ public sealed class InstrumentTrackCompositionSpawner
         int finalStep,
         int note,
         NoteSet noteSet,
+        TrapIntent trapIntent,
+        int trapRadiusCells,
+        bool avoidBorder,
         out Vector2Int chosenCell)
     {
         chosenCell = default;
@@ -359,13 +375,20 @@ public sealed class InstrumentTrackCompositionSpawner
         float cellWorld = Mathf.Max(0.001f, drumTrack.GetCellWorldSize());
         Vector2 halfExtents = Vector2.one * (cellWorld * 0.45f);
 
+        // Landing inset: map into the interior so step 0 doesn't land in the left border wall
+        // and a riff's top pitch doesn't land in the top border wall (TRAPPED_NOTES_AUDIT.md).
+        // The bottom row has no border wall, so it stays in range.
+        bool inset = avoidBorder && w >= 4 && h >= 3;
+        int xMin = inset ? 1 : 0, xMax = inset ? w - 2 : w - 1;
+        int yMin = 0,             yMax = inset ? h - 2 : h - 1;
+
         float xNorm = finalStep > 0 ? Mathf.Clamp01((float)absStep / finalStep) : 0f;
-        int cx = Mathf.Clamp(Mathf.RoundToInt(xNorm * (w - 1)), 0, w - 1);
+        int cx = Mathf.Clamp(xMin + Mathf.RoundToInt(xNorm * (xMax - xMin)), 0, w - 1);
 
         float yNorm = 0.5f;
         if (noteSet != null && noteSet.TryGetNoteRange(out int minNote, out int maxNote) && maxNote > minNote)
             yNorm = Mathf.InverseLerp(minNote, maxNote, note);
-        int cy = Mathf.Clamp(Mathf.RoundToInt(yNorm * (h - 1)), 0, h - 1);
+        int cy = Mathf.Clamp(yMin + Mathf.RoundToInt(yNorm * (yMax - yMin)), 0, h - 1);
 
         var spawnBlockedMask = _getSpawnBlockedMask();
 
@@ -388,7 +411,12 @@ public sealed class InstrumentTrackCompositionSpawner
         // one search.
         bool IsReachable(Vector2Int gp) => dustGen == null || dustGen.IsCellReachableForShips(gp);
 
+        // With the inset on, a border dust cell is only a last resort (behind every interior cell).
+        bool IsAvoidedBorder(Vector2Int gp) =>
+            inset && (gp.x == 0 || gp.x == w - 1 || gp.y == h - 1) && dustGen != null && dustGen.HasDustAt(gp);
+
         Vector2Int? fallback = null;
+        Vector2Int? borderFallback = null;
 
         // Scan outward from the exact cell; every same-column candidate beats any
         // one-column-away candidate so repeated notes stack vertically before drifting sideways.
@@ -407,11 +435,46 @@ public sealed class InstrumentTrackCompositionSpawner
                         var gp = new Vector2Int(x, y);
                         if (IsHardBlocked(gp)) continue;
                         if (!IsReachable(gp)) { fallback ??= gp; continue; }
-                        chosenCell = gp;
+                        if (IsAvoidedBorder(gp)) { borderFallback ??= gp; continue; }
+                        chosenCell = ApplyTrapIntent(gp);
                         return true;
                     }
                 }
             }
+        }
+
+        if (borderFallback.HasValue)
+        {
+            chosenCell = borderFallback.Value;
+            return true;
+        }
+
+        // Trap-share nudge: move the musical cell to the nearest cell (within trapRadiusCells)
+        // that is buried in dust (Want) or open (Avoid), keeping every placement rule above.
+        // No match in range → the musical cell stands.
+        Vector2Int ApplyTrapIntent(Vector2Int musical)
+        {
+            if (trapIntent == TrapIntent.None || dustGen == null) return musical;
+            bool want = trapIntent == TrapIntent.Want;
+            bool IsBuried(Vector2Int gp) => dustGen.HasDustAt(gp) && !dustGen.IsBlockAt(gp);
+            if (IsBuried(musical) == want) return musical;
+
+            int r = Mathf.Max(1, trapRadiusCells);
+            Vector2Int best = musical;
+            int bestD2 = int.MaxValue;
+            for (int dx = -r; dx <= r; dx++)
+            for (int dy = -r; dy <= r; dy++)
+            {
+                int d2 = dx * dx + dy * dy;
+                if (d2 == 0 || d2 > r * r || d2 >= bestD2) continue;
+                var gp = new Vector2Int(musical.x + dx, musical.y + dy);
+                if (gp.x < 0 || gp.x >= w || gp.y < 0 || gp.y >= h) continue;
+                if (IsBuried(gp) != want) continue;
+                if (IsHardBlocked(gp) || IsAvoidedBorder(gp) || !IsReachable(gp)) continue;
+                best = gp;
+                bestD2 = d2;
+            }
+            return best;
         }
 
         // Nothing reachable anywhere: take the nearest open cell and open a ship-wide doorway
@@ -441,7 +504,9 @@ public sealed class InstrumentTrackCompositionSpawner
         int maxToSpawn,
         Vector3? originWorld,
         float spawnJitterRadius,
-        int burstId)
+        int burstId,
+        InstrumentTrack.BurstPlacementMode placementMode = InstrumentTrack.BurstPlacementMode.Free,
+        int trapSearchRadiusCells = 0)
     {
         string name = _getName();
         var gfm = GameFlowManager.Instance;
@@ -462,6 +527,21 @@ public sealed class InstrumentTrackCompositionSpawner
         var usedAbsSteps = new HashSet<int>();
         int queued = 0;
 
+        // Trap share (MotifProfile.trappedNoteShare01; the TrappedInDustNearOrigin placement
+        // mode forces 1). Error diffusion with a random start spreads the buried notes evenly
+        // through the burst while still hitting the share exactly over many notes.
+        var motif = gfm != null && gfm.phaseTransitionManager != null ? gfm.phaseTransitionManager.currentMotif : null;
+        float trapShare = motif != null ? motif.trappedNoteShare01 : -1f;
+        int trapRadius = motif != null ? motif.trapNudgeRadiusCells : 3;
+        if (placementMode == InstrumentTrack.BurstPlacementMode.TrappedInDustNearOrigin)
+        {
+            trapShare = 1f;
+            if (trapSearchRadiusCells > 0) trapRadius = trapSearchRadiusCells;
+        }
+        float trapAccum = UnityEngine.Random.value;
+        var prefabNote = _getCollectablePrefab() is GameObject pf && pf != null ? pf.GetComponent<Collectable>() : null;
+        bool avoidBorder = prefabNote == null || prefabNote.Tuning == null || prefabNote.Tuning.arrivalFlight.landingAvoidsBorder;
+
         foreach (int step in localSteps)
         {
             if (maxToSpawn > 0 && queued >= maxToSpawn) break;
@@ -480,8 +560,17 @@ public sealed class InstrumentTrackCompositionSpawner
 
             int finalStep = (targetBin + 1) * binSize;
 
+            var intent = TrapIntent.None;
+            if (trapShare >= 0f)
+            {
+                trapAccum += Mathf.Clamp01(trapShare);
+                if (trapAccum >= 1f) { trapAccum -= 1f; intent = TrapIntent.Want; }
+                else intent = TrapIntent.Avoid;
+            }
+
             Vector2Int cell;
-            if (!TryResolveSpawnDestinationCell(drumTrack, usedCells, absStep, finalStep, note, noteSet, out cell)) continue;
+            if (!TryResolveSpawnDestinationCell(drumTrack, usedCells, absStep, finalStep, note, noteSet,
+                    intent, trapRadius, avoidBorder, out cell)) continue;
             usedCells.Add(cell);
 
             Vector3 targetWorld = drumTrack.GridToWorldPosition(cell);
@@ -574,6 +663,8 @@ public sealed class InstrumentTrackCompositionSpawner
 
             _pendingCompositionLaunches.RemoveAt(i);
 
+            LogTrapLanding(launch);
+
             var nv = controller?.noteVisualizer;
 
             // Instantiate collectable at the DiscoveryTrackNode origin.
@@ -632,12 +723,58 @@ public sealed class InstrumentTrackCompositionSpawner
     }
 
     /// <summary>
+    /// [TRAP] telemetry (TRAPPED_NOTES_AUDIT.md). Measured at launch, against the dust as it
+    /// stands before the flight carves its tunnel: a note whose landing cell is dust ends up
+    /// sealed in a one-cell pocket once that tunnel regrows. Per-note lines are verbose-only;
+    /// one summary line per burst is always logged.
+    /// </summary>
+    private void LogTrapLanding(PendingCompositionLaunch launch)
+    {
+        var dustGen = GameFlowManager.Instance != null ? GameFlowManager.Instance.dustGenerator : null;
+        if (dustGen == null) return;
+
+        if (!_trapStatsByBurst.TryGetValue(launch.burstId, out var stats))
+            _trapStatsByBurst[launch.burstId] = stats = new TrapBurstStats();
+
+        var cell = launch.targetCell;
+        bool border = dustGen.IsBorderCell(cell);
+        bool trapped = dustGen.TryMeasureTrap(cell, 12, out int depth, out float cost);
+        var role = trapped ? dustGen.GetCellTerritoryRole(cell) : MusicalRole.None;
+
+        stats.notes++;
+        if (trapped)
+        {
+            stats.trapped++;
+            stats.depthSum += depth;
+            stats.costSum += cost;
+            if (border) stats.border++;
+            stats.roles += (stats.roles.Length > 0 ? "," : "") + (role == MusicalRole.None ? "Filler" : role.ToString());
+        }
+
+        if (GameFlowManager.VerboseLogging) Debug.Log(
+            $"[TRAP] track={_getName()} burstId={launch.burstId} step={launch.absStep} cell={cell} " +
+            $"trapped={trapped} border={border} role={(trapped ? role.ToString() : "-")} depth={depth} cost={cost:0.0}");
+
+        for (int i = 0; i < _pendingCompositionLaunches.Count; i++)
+            if (_pendingCompositionLaunches[i].burstId == launch.burstId) return; // more to come
+
+        _trapStatsByBurst.Remove(launch.burstId);
+        var motif = GameFlowManager.Instance.phaseTransitionManager != null ? GameFlowManager.Instance.phaseTransitionManager.currentMotif : null;
+        Debug.Log(
+            $"[TRAP] burst motif={(motif != null ? motif.motifId : "?")} track={_getName()} burstId={launch.burstId} " +
+            $"notes={stats.notes} trapped={stats.trapped} border={stats.border} " +
+            $"avgDepth={(stats.trapped > 0 ? (float)stats.depthSum / stats.trapped : 0f):0.0} " +
+            $"carveCost={stats.costSum:0.0} roles=[{stats.roles}]");
+    }
+
+    /// <summary>
     /// Clears any queued launches and unsubscribes the step listener. Called when in-flight
     /// collectables are force-despawned (e.g. scene/track reset).
     /// </summary>
     public void ClearPendingLaunches()
     {
         _pendingCompositionLaunches.Clear();
+        _trapStatsByBurst.Clear();
         var drumTrack = _getDrumTrack();
         if (_compositionStepListenerActive && drumTrack != null)
         {

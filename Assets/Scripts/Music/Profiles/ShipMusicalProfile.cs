@@ -63,7 +63,7 @@ public class ShipMusicalProfile : ScriptableObject
     [Header("Fuel Tradeoffs")]
     [Tooltip("Fuel tank size; the ship starts each session full. Shared fuel rules (low-fuel tell, void refuel) live on VehicleConfig.")]
     public float capacity = 10f;              // tank size (Vehicle energyLevel starts here)
-    [Range(0.25f, 2f)] public float burnRate = 1.0f; // fuel units/sec at full trigger pressure
+    [Range(5f, 100f), Tooltip("Fuel units per second while boosting at full trigger.")] public float burnRate = 50f;
     [Tooltip("Seconds of continuously holding boost before fuel drain (both the flat burnRate cost and " +
              "cosmic-dust resistance drain) reaches full strength. 0 = disabled (default): full cost from " +
              "the first frame of boost. While ramping, the flat drain starts at 25% of burnRate and climbs " +

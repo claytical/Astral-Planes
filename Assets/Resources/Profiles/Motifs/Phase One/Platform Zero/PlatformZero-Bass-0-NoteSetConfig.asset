@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PlatformZero-Bass-0-NoteSetConfig
   m_EditorClassIdentifier: Assembly-CSharp::RoleMotifNoteSetConfig
   id: PlatformZero-Bass-0
-  roleProfile: {fileID: 11400000, guid: 6ffff740db144459387528ee1b1b902b, type: 2}
+  roleProfile: {fileID: 11400000, guid: 14718208b2c924b9bb3218ae771a4d7d, type: 2}
   riff: {fileID: 11400000, guid: 58ad96a2b8a924481a4e83211e3b0afe, type: 2}
   mineNodeExpireAfterLoops: 3
   ascendLoops: 0

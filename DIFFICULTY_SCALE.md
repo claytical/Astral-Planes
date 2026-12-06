@@ -14,6 +14,8 @@
 - All 12 motifs use `territoryStrategy: BudgetedConnected`, so territories are connected growths, not Voronoi fragments.
 - Nothing here has been playtested.
 
+> **2026-12-04 naming note.** "Platform Zero" in this doc is the 175 bpm Somnambulist Station motif, since renamed `Somnambulist Station/Platform Zero Remix.asset`. The motif now called Platform Zero is a separate, smaller Phase One motif that isn't scored here. Fuel cost per motif is in `ENERGY_AUDIT.md`.
+
 ---
 
 ## 1. The scale
@@ -27,6 +29,8 @@
 | **5** | Maelstrom | ≥ 4.0 | Parallax Garden |
 
 > **2026-12-01 re-score (est.).** Platform Zero's motif filler went from 0.57 to **0**, so the Boulevards floor of 10% applies and the walls stop being a sieve. Lead now grows one large territory first. Its Nav goes 1.0 → **1.5** and its Terr 2.0 → **2.5**, so the composite goes 1.81 → **2.08**. That moves it into **tier 2 and leaves tier 1 empty**. It is still the lowest-scoring motif. Every motif also became slightly harsher on failure: a failed attempt now wilts the role's flowers (PUZZLE_DESIGN_GUIDE.md §6). This is not scored yet.
+
+> **2026-12-03: trapped notes.** `TRAPPED_NOTES_AUDIT.md` counts how many notes each motif buries in dust. These traps are the main carving cost, and the axes below don't score them directly. Until today, 15–53 % of every motif's notes landed in the border wall by accident (step 0 → left column, top pitch → top row). That is now off by default (`landingAvoidsBorder`), so every motif got somewhat easier, and Phase One Platform Zero has no traps left. `MotifProfile.trappedNoteShare01` is the new per-motif dial. The Pressure and Work scores have not been re-scored for this.
 
 **Composite** = 0.30 × Navigation + 0.25 × Territory + 0.25 × Work + 0.20 × Pressure. Each axis runs from 1 to 5.
 
@@ -78,6 +82,12 @@ It weighs four things:
 | Rings – Spiral Gates | 3.5 | Rings 2 thick, each with one 4-wide gate twisted 35°, forcing a spiral route. |
 | Boxes – Plus Plazas | 4.0 | A solid field with 4 plus-shaped 9×9 plazas; 50% connector chance. |
 | Boxes – Round Clearings | 4.5 | A solid field with 6 round 7×7 clearings and **no connectors**. Almost all movement is carving. |
+
+> **Trap check (2026-12-03, TRAPPED_NOTES_AUDIT.md §7).** These Navigation scores measure how much the walls block movement. They are not a measure of buried notes. Two of them understate how often notes get trapped:
+> - **Strokes – Starburst (1.5):** its spokes seal off about a third of the open space into wedges, so it lands mid-high, at 0.90 cells per note.
+> - **Lanes – Wavy Currents (2.0):** its waves pinch off pockets that catch 14 % of notes.
+>
+> For comparison, Lanes – Diamond Lattice and Lanes – Dashed Strafes are the gentlest shipping mazes, and Boxes – Round Clearings is the harshest (2.1 cells per note).
 
 ### 3.2 Territory: role shapes (judged, 1–5)
 This axis measures how hard it is to find, carve and live with each role's dust. It weighs three things:
@@ -183,6 +193,7 @@ The composite hides shape, and the axes tell you *what kind* of hard a motif is:
 | Territory | Make the soft role note-heaviest; Rings wedges | Pin a hard role to Continent via `roleGeoConfigs` (as in Parallax Garden) |
 | Work | ↓ `nodesPerStar`, ↓ notes per bin, ↓ Groove/Bass resistance | The reverse |
 | Pressure | ↑ `mineNodeExpireAfterLoops`; Drifting Star; lower bpm or `tempoSpeedExponent` | Quick Star; higher bpm; `spawnVehicleTrap` |
+| Trapped notes | ↓ `trappedNoteShare01` (0 = none) | ↑ `trappedNoteShare01`; thicker or solid mazes (TRAPPED_NOTES_AUDIT.md) |
 
 **Filling tier 4:** Funhouse Stumble or Deja Vu Disco with `nodesPerStar` 10 would land at about 3.5–3.6. So would Silhouette Ballroom with a Fast Star and `nodesPerStar` 8.
 

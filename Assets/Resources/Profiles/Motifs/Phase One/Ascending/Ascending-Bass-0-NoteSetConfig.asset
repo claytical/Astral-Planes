@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Ascending-Bass-0-NoteSetConfig
   m_EditorClassIdentifier: Assembly-CSharp::RoleMotifNoteSetConfig
   id: Ascending-Bass-0
-  roleProfile: {fileID: 11400000, guid: 6ffff740db144459387528ee1b1b902b, type: 2}
+  roleProfile: {fileID: 11400000, guid: 14718208b2c924b9bb3218ae771a4d7d, type: 2}
   riff: {fileID: 11400000, guid: 99a1cc4c46bf54499b9ea698e6da917c, type: 2}
   mineNodeExpireAfterLoops: 3
   ascendLoops: 0

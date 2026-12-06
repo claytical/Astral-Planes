@@ -275,6 +275,17 @@ public class RingGlyphConfig : ScriptableObject
     [Tooltip("Phase 3: duration (seconds) for the ring to scale from its current size to zero after the tilt.")]
     public float scaleDownDuration = 0.5f;
 
+    [Tooltip("How far (grid cells) the record rises toward its vanishing point while it tilts back and shrinks — " +
+             "it flies off into the distance. Clamped a cell inside the play area. 0 = shrink in place.")]
+    public float horizonRiseCells = 6f;
+
+    [Tooltip("Collect close-up: how far up the held frame (share of its half-height) the record rises before it vanishes.")]
+    [Range(0f, 1f)] public float horizonFrameFraction = 0.6f;
+
+    [Tooltip("Progress of the rise over the tilt + shrink (0→1). Ease-in = it accelerates away.")]
+    public AnimationCurve horizonEase = new AnimationCurve(
+        new Keyframe(0f, 0f, 0f, 0f), new Keyframe(1f, 1f, 2.2f, 2.2f));
+
     [Header("Ring Collision Feedback")]
     [Tooltip("Seconds the ring shakes for after successfully breaking a pending tether.")]
     public float breakShakeDuration = 0.35f;
@@ -352,7 +363,8 @@ public class RingGlyphConfig : ScriptableObject
              "so each role reads clearly even when its profile colour is dark.")]
     public bool nextUpMaximizeBrightness = true;
 
-    [Tooltip("Seconds per strain pulse of the next-up placeholder ring (it swells outward, as if trying to get out, then settles).")]
+    [Tooltip("Seconds per strain pulse of the next-up placeholder ring (it swells outward, as if trying to get out, then settles). " +
+             "Only used before the drums start: once they run, the strain swells on the beat.")]
     public float nextUpStrainPeriod = 1.2f;
 
     [Tooltip("Peak scale of the next-up placeholder ring's strain pulse (1 = none).")]
@@ -387,7 +399,7 @@ public class RingGlyphConfig : ScriptableObject
     [Range(0f, 1f)] public float knockRollGrip = 0.5f;
 
     [Tooltip("Peak 3D rock (X/Y tilt, degrees) from a full-speed shove.")]
-    public float knockTumbleDegrees = 35f;
+    public float knockTumbleDegrees = 12f;
 
     [Tooltip("Rock frequency (Hz).")]
     public float knockTumbleFrequency = 1.6f;
@@ -404,6 +416,76 @@ public class RingGlyphConfig : ScriptableObject
     [Tooltip("Impacts with dust faster than this (cells/s) flash the struck cell.")]
     public float knockImpactFlashSpeedCells = 1.5f;
 
+    [Header("Record Hit Scatter (collect close-up: rings break out of the plane, then collect themselves)")]
+    [Tooltip("Out-of-plane tilt (degrees) of the outermost ring from the gentlest hit.")]
+    public float ringScatterMinDeg = 60f;
+
+    [Tooltip("Out-of-plane tilt (degrees) of the outermost ring from a full-speed hit (90 = edge-on).")]
+    public float ringScatterMaxDeg = 85f;
+
+    [Tooltip("Innermost ring's share of the tilt (outer rings swing the full amount).")]
+    [Range(0f, 1f)] public float ringScatterInnerScale = 0.7f;
+
+    [Tooltip("How far (degrees) each ring's tip axis fans off the push direction, alternating ring by ring.")]
+    public float ringScatterAxisSpreadDeg = 60f;
+
+    [Tooltip("Seconds for the rings to fling out to full tilt after the hit.")]
+    public float ringScatterBurstSeconds = 0.3f;
+
+    [Tooltip("Slowest a loose ring's tilt axis precesses round (degrees per second).")]
+    public float ringPrecessMin = 120f;
+
+    [Tooltip("Fastest a loose ring's tilt axis precesses round (degrees per second).")]
+    public float ringPrecessMax = 260f;
+
+    [Tooltip("Beats the rings tumble loose before they start collecting (the tumble ends on a beat).")]
+    public float collectTumbleBeats = 4f;
+
+    [Tooltip("Beats each ring takes to settle flat. Rings land innermost-first on 8ths; the last lands on a beat.")]
+    public float ringCollectBeats = 1.5f;
+
+    [Tooltip("Beats the whole record holds, pulsing, before it escapes.")]
+    public float wholeHoldBeats = 1f;
+
+    [Tooltip("Extra wobble from a wall bounce while the rings are loose, as a share of ringScatterMaxDeg × hit strength.")]
+    public float ringScatterBounceScale = 0.4f;
+
+    [Tooltip("Zoomed-in record: share of the zoom's line thickening taken back (0 = lines thicken with the zoom, " +
+             "1 = lines keep their normal on-screen width).")]
+    [Range(0f, 1f)] public float closeUpLineWidthCompensation = 0.7f;
+
+    [Tooltip("Zoomed-in record: beat glow and pulse brightening scale at full zoom (1 = as in play).")]
+    [Range(0f, 1f)] public float closeUpGlowScale = 0.4f;
+
+    [Tooltip("Zoomed-in record: opacity of sparks and note-marker particles at full zoom (1 = as authored).")]
+    [Range(0f, 1f)] public float closeUpParticleAlpha = 0.5f;
+
+    [Header("Record Note Seed / Bloom (collect close-up)")]
+    [Tooltip("Size of the flying star-seed, as a fraction of the current view's half-height (constant on screen).")]
+    [Range(0.005f, 0.15f)] public float seedScreenSize = 0.035f;
+    [Tooltip("How fast the seed's rays turn and twinkle.")]
+    [Range(0f, 10f)] public float seedTwinkleSpeed = 3f;
+    [Tooltip("How far the seed's colour is lifted from the role colour toward white.")]
+    [Range(0f, 1f)] public float seedWhiteLift = 0.45f;
+    [Tooltip("Petals that open from the dent when a replayed note lands.")]
+    [Range(1, 8)] public int bloomPetals = 3;
+    [Tooltip("Petal length, × the ring's outer radius.")]
+    [Range(0.02f, 1f)] public float bloomPetalLength = 0.22f;
+    [Tooltip("Half the angular width of each petal, in degrees.")]
+    [Range(5f, 80f)] public float bloomPetalHalfWidthDeg = 26f;
+    [Tooltip("Seconds for the petals to open.")]
+    [Range(0.05f, 1f)] public float bloomOpenSeconds = 0.18f;
+    [Tooltip("Seconds for the opened petals to fade and drift outward.")]
+    [Range(0.05f, 2f)] public float bloomFadeSeconds = 0.45f;
+    [Tooltip("How far the contour swells outward around the dent before springing in, × outer radius.")]
+    [Range(0f, 0.3f)] public float bloomSwellFraction = 0.06f;
+    [Tooltip("Angular spread of the contour swell around the dent, in degrees.")]
+    [Range(1f, 180f)] public float bloomSwellSpreadDeg = 35f;
+    [Tooltip("Petals in the last note's bloom (the final ring's closing flower).")]
+    [Range(1, 12)] public int finalBloomPetals = 5;
+    [Tooltip("Size of the last note's bloom, × a normal bloom.")]
+    [Range(0.5f, 3f)] public float finalBloomScale = 1.5f;
+
     [Header("Record Dock (trapped drift)")]
     [Tooltip("Speed of the docked record's slow wander inside its chamber.")]
     public float dockDriftWanderSpeed = 0.35f;
@@ -411,11 +493,53 @@ public class RingGlyphConfig : ScriptableObject
     [Tooltip("Fraction of the free room in the chamber the slow wander uses (lunges use all of it).")]
     [Range(0f, 1f)] public float dockDriftWanderShare = 0.45f;
 
-    [Tooltip("Seconds between the trapped record's lunges at its shell (random in this range).")]
-    public Vector2 dockLungeIntervalRange = new Vector2(2.5f, 5f);
-
-    [Tooltip("Seconds one lunge takes: a quick push to the shell, then a spring back.")]
+    [Tooltip("Longest one lunge takes (seconds): a quick push to the shell, then a spring back. Lunges are " +
+             "beat-synced, so at fast tempos or every-beat cadence they are shortened to fit between beats.")]
     public float dockLungeSeconds = 0.7f;
+
+    [Header("Record Beat (trapped record, synced to the drums)")]
+    [Tooltip("Beats between lunges when the drums are calm (intensity 0, entry loop). The record always " +
+             "hits its shell exactly on a beat.")]
+    [Min(1)] public int dockLungeBeatsCalm = 2;
+
+    [Tooltip("Drum intensity (audible clip's pressure tag, 0..1) at and above which the record lunges every beat.")]
+    [Range(0f, 1f)] public float dockLungeEveryBeatIntensity = 0.35f;
+
+    [Tooltip("A ship within this many chamber radii of the record makes it lunge toward that ship on every beat.")]
+    public float dockLungePlayerRadius = 4f;
+
+    [Tooltip("Between lunges, the share of the free room the record leans toward a nearby ship (presses against that side).")]
+    [Range(0f, 1f)] public float dockLeanTowardPlayerShare = 0.5f;
+
+    [Tooltip("Seconds to smooth the drum intensity the record reacts to, so clip swaps ease in.")]
+    public float recordBeatIntensitySmoothSeconds = 0.4f;
+
+    [Tooltip("Peak brightness boost on each beat (0..1) at drum intensity 0. The ring colours are pushed toward full brightness.")]
+    [Range(0f, 1f)] public float recordBeatGlowCalm = 0.35f;
+
+    [Tooltip("Peak brightness boost on each beat at drum intensity 1.")]
+    [Range(0f, 1f)] public float recordBeatGlowIntense = 0.9f;
+
+    [Tooltip("While glowing, faint rings (placeholders) are lifted toward this opacity so they visibly light up.")]
+    [Range(0f, 1f)] public float recordBeatGlowAlphaFloor = 0.85f;
+
+    [Tooltip("Peak scale of the whole record's throb on each beat at drum intensity 0 (1 = none).")]
+    public float recordBeatThrobCalm = 1.02f;
+
+    [Tooltip("Peak throb scale at drum intensity 1.")]
+    public float recordBeatThrobIntense = 1.06f;
+
+    [Tooltip("Strength of beats 2-4 relative to the bar's downbeat.")]
+    [Range(0f, 1f)] public float recordBeatOffbeatShare = 0.6f;
+
+    [Tooltip("Share of a beat the glow/throb takes to decay after each hit.")]
+    [Range(0.1f, 1f)] public float recordBeatDecayShare = 0.6f;
+
+    [Tooltip("At or above this drum intensity a half-strength pulse is added on the 8th between beats.")]
+    [Range(0f, 1f)] public float recordBeatEighthsThreshold = 0.7f;
+
+    [Tooltip("Verbose [RECORD:BEAT] log per lunge (beat, cadence, intensity, aimed at a ship).")]
+    public bool logRecordBeat = false;
 
     [Tooltip("Seconds the finished record stays shown full-size before it shrinks to its dock spot.")]
     public float dockHoldDuration = 1.0f;

@@ -109,12 +109,15 @@ public class ControlSandboxDirector : MonoBehaviour
         if (ctd != null) ctd.EndSandboxPanel();
 
         // No interstitial road any more: the motif grows in right here once Run() returns.
-        // Top everyone up now (nobody starts the first motif on fumes from charging practice), close on a wrap-up line, and clear whatever lesson dust is left so
-        // the maze's ClearMaze doesn't pop it.
+        // Top everyone up now (nobody starts the first motif on fumes from charging practice),
+        // clear whatever lesson dust is left (so the maze's ClearMaze doesn't pop it), and close
+        // on the wrap-up line. Run() returns only once that line has faded, so the motif grows
+        // into a quiet screen and the narrated tutorial starts fresh.
         foreach (var p in _players)
             if (p && p.plane != null) p.plane.RecoverEnergy(p.plane.capacity);
-        StartCoroutine(WrapUpNarration());
-        yield return DissolveAllPatches();
+        var dissolve = StartCoroutine(DissolveAllPatches());
+        yield return WrapUpNarration();
+        yield return dissolve;
     }
 
     // ---------------------------------------------------------------------------------------

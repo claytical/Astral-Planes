@@ -35,7 +35,7 @@ MonoBehaviour:
   followUpDamageFloor: 10
   damageCeiling: 120
   capacity: 50
-  burnRate: 0.25
+  burnRate: 12.5
   boostSpoolUpSeconds: 0
   plowHalfWidthCells: 1
   vehicleKeepClearRadiusCells: 0

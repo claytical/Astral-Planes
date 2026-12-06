@@ -25,7 +25,8 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
         public MidiStreamPlayer stream;
         public int loopMultiplier;
         public int minVel127, maxVel127;
-        public float gainTrim;
+        public MusicalRoleProfile profile; // volumeMultiplier read live so balance-panel edits reach carried loops
+        public float GainTrim => profile != null ? profile.volumeMultiplier : 1f;
         // absolute step within the old loop → notes on it
         public readonly Dictionary<int, List<(int note, int duration, float velocity)>> byStep = new();
     }
@@ -77,7 +78,7 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
                 loopMultiplier = Mathf.Max(1, t.loopMultiplier),
                 minVel127 = prof?.minVelocity ?? 60,
                 maxVel127 = prof?.maxVelocity ?? 127,
-                gainTrim = prof?.volumeMultiplier ?? 1f,
+                profile = prof,
             };
             foreach (var n in notes)
             {
@@ -96,7 +97,7 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
             cv.voice.Bind(cv.stream, drums, null, prof?.midiPreset ?? 0);
             cv.voice.SetVolume(1f);
             cv.voice.SetMixerGroup(AudioMixConfig.Instance?.GetGroup(cv.role));
-            cv.voice.SetGainTrim(cv.gainTrim);
+            cv.voice.SetGainTrim(cv.GainTrim);
 
             _leaderBins = Mathf.Max(_leaderBins, cv.loopMultiplier);
             _voices.Add(cv);
@@ -132,7 +133,7 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
                 float t = Mathf.InverseLerp(1f, 127f, velocity);
                 int vel127 = Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(cv.minVel127, cv.maxVel127, t)), 1, 127);
                 if (cv.stream == null || cv.stream.MPTK_Channels == null) continue;
-                cv.voice.SetGainTrim(cv.gainTrim);
+                cv.voice.SetGainTrim(cv.GainTrim);
                 cv.voice.PlayNoteTicks(note, duration, vel127);
             }
         }

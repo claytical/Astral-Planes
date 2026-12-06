@@ -232,18 +232,37 @@ public class RingPreviewPlayer : MonoBehaviour
         _drumLoopIndex = 0;
         if (motif == null) return;
 
-        if (motif.entryDrumLoops != null)
-            foreach (var c in motif.entryDrumLoops)
-                if (c != null && !_drumLoops.Contains(c)) _drumLoops.Add(c);
-        if (motif.intensityClipTags != null)
-            foreach (var t in motif.intensityClipTags)
-                if (t.clip != null && !_drumLoops.Contains(t.clip)) _drumLoops.Add(t.clip);
+        CollectDrumLoops(motif, _drumLoops);
 
         // Drum clips import with preloadAudioData off (compressed). PlayScheduled on an undecoded
         // clip starts late by the decode time, so decode them all up front — same as DrumTrack.PreloadClip.
         foreach (var c in _drumLoops)
             if (c.loadState == AudioDataLoadState.Unloaded) c.LoadAudioData();
     }
+
+    // A motif's drum loops in DrumLoops order: entryDrumLoops then intensityClipTags, de-duplicated.
+    private static void CollectDrumLoops(MotifProfile motif, List<AudioClip> into)
+    {
+        if (motif == null) return;
+        if (motif.entryDrumLoops != null)
+            foreach (var c in motif.entryDrumLoops)
+                if (c != null && !into.Contains(c)) into.Add(c);
+        if (motif.intensityClipTags != null)
+            foreach (var t in motif.intensityClipTags)
+                if (t.clip != null && !into.Contains(t.clip)) into.Add(t.clip);
+    }
+
+    /// <summary>Starts decoding a motif's drum clips ahead of a queued switch to it, so the new
+    /// loop can be scheduled sample-accurately on the boundary.</summary>
+    public void PreloadDrums(MotifProfile motif)
+    {
+        _scratchClips.Clear();
+        CollectDrumLoops(motif, _scratchClips);
+        foreach (var c in _scratchClips)
+            if (c.loadState == AudioDataLoadState.Unloaded) c.LoadAudioData();
+        _scratchClips.Clear();
+    }
+    private readonly List<AudioClip> _scratchClips = new();
 
     // Loop waiting for its clip to finish decoding before it can be scheduled sample-accurately.
     private int _pendingDrumIndex = -1;
@@ -308,6 +327,170 @@ public class RingPreviewPlayer : MonoBehaviour
 
         var plan = RingPlaybackPlan.Build(snap, phaseLibrary);
         if (plan == null) return;
+
+        ApplyPlan(plan);
+        PrimeChannels();
+
+        // Small lead so the drum deck can be PlayScheduled sample-accurately on step 0;
+        // Update() waits while elapsed < 0.
+        _loopStartDsp    = AudioSettings.dspTime + kScheduleLeadSec;
+        _lastStep        = -1;
+        _currentBinIndex = -1;
+        _playing         = true;
+
+        if (_drumsEnabled) ScheduleDrumLoop(_drumLoopIndex);
+    }
+
+    // ── Continuous switch (carousel auto-advance) ────────────────────────────────
+    // Like the live game's same-tempo motif handoff: the next ring's step 0 lands exactly on a loop
+    // boundary of the one playing, sounding notes ring out instead of being cut, and the drums carry
+    // straight on — onto the incoming motif's intensity clip nearest the one playing now.
+
+    private RingPlaybackPlan _pendingPlan;
+    private double    _pendingStartDsp;
+    private AudioClip _pendingDrumClip;
+    private bool      _pendingDrumScheduled;
+
+    /// <summary>True between QueueContinuous and the boundary it switches on.</summary>
+    public bool HasPendingSwitch => _pendingPlan != null;
+
+    /// <summary>
+    /// Queues <paramref name="snap"/> to take over at <paramref name="atDsp"/> (a loop boundary of the
+    /// current playback) without a restart. False — nothing queued — when nothing is playing or the
+    /// rings don't share a step grid (different tempo / steps per bin); the caller then uses Play.
+    /// </summary>
+    public bool QueueContinuous(MotifSnapshot snap, double atDsp)
+    {
+        if (!_playing || _stepTable == null) return false;
+        var plan = RingPlaybackPlan.Build(snap, phaseLibrary);
+        if (plan == null) return false;
+        if (plan.StepsPerLoop != _stepsPerLoop) return false;
+        if (Mathf.Abs(plan.StepDurationSec - _stepDurationSec) > _stepDurationSec * 0.001f) return false;
+
+        _pendingPlan          = plan;
+        _pendingStartDsp      = atDsp;
+        _pendingDrumClip      = _drumsEnabled ? ResolveContinuationClip(plan.Motif) : null;
+        _pendingDrumScheduled = false;
+        TrySchedulePendingDrum();
+        return true;
+    }
+
+    private void ClearPending()
+    {
+        _pendingPlan          = null;
+        _pendingDrumClip      = null;
+        _pendingDrumScheduled = false;
+    }
+
+    private AudioClip CurrentDrumClip =>
+        _drumActive != null && _drumActive.isPlaying ? _drumActive.clip
+        : (_drumLoopIndex >= 0 && _drumLoopIndex < _drumLoops.Count ? _drumLoops[_drumLoopIndex] : null);
+
+    // Same rule as DrumTrack's continuous handoff: the playing clip's (depth, breadth, pressure) tag
+    // in the outgoing motif picks the incoming motif's nearest tagged clip. A clip both motifs share
+    // just keeps rolling; an untagged (entry) clip falls back to what a fresh preview would pick.
+    private AudioClip ResolveContinuationClip(MotifProfile next)
+    {
+        if (next == null) return null;
+        var cur = CurrentDrumClip;
+
+        _scratchClips.Clear();
+        CollectDrumLoops(next, _scratchClips);
+        if (_scratchClips.Count == 0) return null;
+        if (cur != null && _scratchClips.Contains(cur)) return cur;
+
+        if (cur != null && _motif != null && _motif.intensityClipTags != null && next.intensityClipTags != null)
+        {
+            foreach (var tag in _motif.intensityClipTags)
+            {
+                if (tag.clip != cur) continue;
+                AudioClip best = null;
+                float bestDist = float.MaxValue;
+                foreach (var t in next.intensityClipTags)
+                {
+                    if (t.clip == null) continue;
+                    float dd = tag.depth01 - t.depth01, db = tag.breadth01 - t.breadth01, dp = tag.pressure01 - t.pressure01;
+                    float dist = dd * dd + db * db + dp * dp;
+                    if (dist < bestDist) { bestDist = dist; best = t.clip; }
+                }
+                if (best != null) return best;
+                break;
+            }
+        }
+
+        if (PreferHighIntensity)
+        {
+            var tagged = new List<AudioClip>();
+            if (next.intensityClipTags != null)
+                foreach (var t in next.intensityClipTags)
+                    if (t.clip != null) tagged.Add(t.clip);
+            if (tagged.Count == 0) return _scratchClips[_scratchClips.Count - 1];
+            int take = (tagged.Count + 1) / 2;
+            return tagged[tagged.Count - take + Random.Range(0, take)];
+        }
+        return _scratchClips[0];
+    }
+
+    // Puts the incoming clip on the idle deck to start exactly on the boundary (cutting the active
+    // deck there) once it has decoded. Too late for that → CommitPendingSwitch lands it on the grid.
+    private void TrySchedulePendingDrum()
+    {
+        if (_pendingDrumScheduled || _pendingDrumClip == null || !_drumsEnabled || _drumIdle == null) return;
+
+        var clip = _pendingDrumClip;
+        if (clip == CurrentDrumClip && _drumActive != null && _drumActive.isPlaying)
+        {
+            _pendingDrumScheduled = true; // same loop on the same grid: keep it rolling
+            return;
+        }
+        if (clip.loadState != AudioDataLoadState.Loaded)
+        {
+            if (clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
+            return;
+        }
+        if (AudioSettings.dspTime + kScheduleLeadSec > _pendingStartDsp) return;
+
+        _drumIdle.Stop();
+        _drumIdle.clip = clip;
+        _drumIdle.loop = true;
+        _drumIdle.PlayScheduled(_pendingStartDsp);
+        if (_drumActive != null && _drumActive.isPlaying) _drumActive.SetScheduledEndTime(_pendingStartDsp);
+        (_drumActive, _drumIdle) = (_drumIdle, _drumActive);
+        _pendingDrumScheduled = true;
+    }
+
+    // At the boundary: finish the outgoing loop's last steps, then swap in the queued ring on the
+    // same clock without NoteOffs, so the handoff is seamless.
+    private void CommitPendingSwitch()
+    {
+        if (_stepTable != null && _lastStep >= 0)
+            for (int s = _lastStep + 1; s < _totalSteps; s++) FireStep(s);
+
+        var plan       = _pendingPlan;
+        var drumClip   = _pendingDrumClip;
+        bool drumReady = _pendingDrumScheduled;
+        double at      = _pendingStartDsp;
+        ClearPending();
+
+        ApplyPlan(plan);
+        PrimeChannels();
+        _loopStartDsp    = at;
+        _lastStep        = -1;
+        _approachPrimed  = false;
+        _currentBinIndex = -1;
+        _playing         = true;
+
+        if (drumClip != null)
+        {
+            int i = _drumLoops.IndexOf(drumClip);
+            if (i >= 0) _drumLoopIndex = i;
+            if (!drumReady && _drumsEnabled) ScheduleDrumLoop(_drumLoopIndex);
+        }
+    }
+
+    // Loads a plan's timing, roles, presets and drum loops (no clock or transport changes).
+    private void ApplyPlan(RingPlaybackPlan plan)
+    {
         var motif = plan.Motif;
 
         _stepDurationSec = plan.StepDurationSec;
@@ -327,29 +510,20 @@ public class RingPreviewPlayer : MonoBehaviour
 
         _activeRoles.Clear();
         _activeRoles.AddRange(plan.ActiveRoles);
-
-        PrimeChannels();
-
-        // Small lead so the drum deck can be PlayScheduled sample-accurately on step 0;
-        // Update() waits while elapsed < 0.
-        _loopStartDsp    = AudioSettings.dspTime + kScheduleLeadSec;
-        _lastStep        = -1;
-        _currentBinIndex = -1;
-        _playing         = true;
-
-        if (_drumsEnabled) ScheduleDrumLoop(_drumLoopIndex);
     }
 
     /// <summary>Stops scheduling new notes but leaves sounding ones to finish their own duration and
     /// release (unlike Stop, which sends NoteOff to everything). Used by RingAudioExporter for the tail.</summary>
     public void StopFiring()
     {
+        ClearPending();
         _playing = false;
         StopDrums();
     }
 
     public void Stop()
     {
+        ClearPending();
         _playing        = false;
         _approachPrimed = false;
         _lastStep       = -1;
@@ -403,6 +577,11 @@ public class RingPreviewPlayer : MonoBehaviour
     private void Update()
     {
         TickPendingDrumLoop();
+        if (_pendingPlan != null)
+        {
+            TrySchedulePendingDrum();
+            if (_playing && AudioSettings.dspTime >= _pendingStartDsp) CommitPendingSwitch();
+        }
         if (!_playing || _allPlayers.Count == 0 || _stepTable == null) return;
 
         double elapsed = AudioSettings.dspTime - _loopStartDsp;

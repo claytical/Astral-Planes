@@ -121,7 +121,7 @@ public partial class Collectable
         }
 
         float force = vehicle.GetForceAsMidiVelocity();
-        vehicle.CollectEnergy(amount);
+        vehicle.CollectEnergy(vehicle.NoteFuelFor(this)); // role-scaled (VehicleConfig → Role Energy)
         int stepToReportBase =
             (matchedStep >= 0) ? matchedStep :
             (intendedStep >= 0) ? (((intendedStep % baseSteps) + baseSteps) % baseSteps) :

@@ -152,7 +152,7 @@ public class PlayerSelect : MonoBehaviour
                       * (profile.plowHalfWidthCells * 2 + 1)
                       * (1f + profile.carveResistanceBypass01)
                       / 15f;
-            fuel    = (profile.capacity / profile.burnRate) / 700f;
+            fuel    = (profile.capacity / profile.burnRate) / 14f; // = seconds of full boost / 14 (burnRate is per second)
 
             if (modelNameLabel != null)
                 modelNameLabel.text = profile.shipName;

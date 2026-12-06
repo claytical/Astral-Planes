@@ -77,14 +77,17 @@ public partial class DrumTrack
     }
 
     // Highest pressure01 wins; ties go to the larger depth+breadth (the "fullest" heavy clip).
+    // Coverage-gated (double-time) tags only compete while full role coverage holds.
     private AudioClip ResolveBassDropClip()
     {
+        bool fullCoverage = _trackController != null && _trackController.HasFullRoleCoverage();
         AudioClip best = null;
         float bestP = float.MinValue, bestDB = float.MinValue;
         for (int i = 0; i < _intensityTags.Count; i++)
         {
             var t = _intensityTags[i];
             if (t.clip == null) continue;
+            if (t.requiresFullCoverage && !fullCoverage) continue;
             float db = t.depth01 + t.breadth01;
             if (t.pressure01 > bestP || (Mathf.Approximately(t.pressure01, bestP) && db > bestDB))
             {

@@ -92,6 +92,13 @@ public class PhaseLibraryCarousel : MonoBehaviour
     [SerializeField] private string trackSelectionScene = "TrackSelection";
     [SerializeField] private float inputCooldown = 0.2f;
 
+    [Tooltip("Seconds with no carousel input before the ring starts turning through the phase's " +
+             "completed motifs on its own. 0 disables auto-advance.")]
+    [SerializeField, Min(0f)] private float idleBeforeAutoplaySec = 10f;
+
+    [Tooltip("Full ring loops each motif plays during auto-advance before the ring turns to the next completed motif.")]
+    [SerializeField, Min(1)] private int autoplayLoopsPerMotif = 2;
+
     [Tooltip("Alpha applied to non-center (unselected) carousel slots.")]
     [Range(0f, 1f)]
     [SerializeField] private float unselectedAlpha = 0.25f;
@@ -119,6 +126,11 @@ public class PhaseLibraryCarousel : MonoBehaviour
              "ringThickness, ringSpacing and interBinSpacing as literal units (no fixed fit), so it can be " +
              "much larger than its neighbours.")]
     [SerializeField, Min(0.01f)] private float selectedGlyphScale = 1f;
+
+    [Tooltip("Smallest the selected glyph may be, as a multiple of an unselected glyph's radius. " +
+             "Motifs with few rings (e.g. Platform Zero) scale up to this; bigger stacks keep " +
+             "selectedGlyphScale. 0 disables.")]
+    [SerializeField, Min(0f)] private float selectedMinFill = 1.2f;
 
     [Tooltip("Authoritative motif list: phase 0 = tutorial (1 motif), later phases = orbits of any size.")]
     [SerializeField] private PhaseLibrary phaseLibrary;
@@ -164,6 +176,23 @@ public class PhaseLibraryCarousel : MonoBehaviour
     private bool  _confirming;
     private float _nextInputTime;
 
+    // Idle auto-advance: after idleBeforeAutoplaySec without input the ring turns through the
+    // phase's completed motifs, autoplayLoopsPerMotif loops each, until the player presses anything.
+    private float _lastInputTime;
+    private bool  _autoplaying;
+    private float _autoplayMotifStart; // wall-clock fallback when the preview isn't playing
+    private bool  _autoFirst;          // first turn of a run: lands on the next loop boundary, not after N loops
+    private double _autoBoundaryDsp;   // loop boundary the next auto turn lands on (0 = not planned)
+    private int   _autoNextMotif = -1;
+    private bool  _autoTurnPending;    // committed: audio queued, slide starts so it lands on the boundary
+    private bool  _autoAudioQueued;    // the preview took the seamless switch (else TurnRing restarts it)
+
+    // Audio is queued this long before the slide starts, so the incoming drum loop can be scheduled.
+    private const double kAutoQueueLeadSec = 0.25;
+    // The slide lands this far ahead of the boundary, so the new ring is centred before its first
+    // note / bin highlight fires (old-ring events never fall in this gap: its last step is earlier).
+    private const double kAutoSettleMarginSec = 0.05;
+
     // Main's title menu (MainMenu) keeps the carousel hidden until CONTINUE / VERSUS engages it;
     // Back (East / Escape) hands control back through _onBack. Every other scene (the PhaseLibrary
     // design scene) starts engaged.
@@ -201,7 +230,7 @@ public class PhaseLibraryCarousel : MonoBehaviour
 #if UNITY_EDITOR
         revealAll = showAllPhasesForDesign;
 #endif
-        _graph = new MotifMazeGraph(phaseLibrary, IsCompleted, revealAll);
+        _graph = new MotifMazeGraph(phaseLibrary, IsCompleted, revealAll, IsPlayableMotif);
         PickStartNode();
         _graph.Remember(_phase, _motif);
         _hasEntries = (revealAll || rings.Count > 0) && _graph.Exists(_phase, _motif);
@@ -212,6 +241,7 @@ public class PhaseLibraryCarousel : MonoBehaviour
 
         if (_hasEntries && _engaged)
         {
+            ResetIdle();
             BuildInitialScene();
             UpdatePreviewForCenter();
         }
@@ -299,6 +329,15 @@ public class PhaseLibraryCarousel : MonoBehaviour
 
     // The ring saved for this exact slot. Slots may share a motifId (duplicate / placeholder
     // entries), so when more than one candidate matches the id the snapshot's MotifIndex decides.
+    private bool IsPlayableMotif(int phaseIndex, int motifIndex)
+    {
+        var phases = phaseLibrary != null ? phaseLibrary.phases : null;
+        if (phases == null || phaseIndex < 0 || phaseIndex >= phases.Count) return false;
+        var motifs = phases[phaseIndex]?.motifs;
+        if (motifs == null || motifIndex < 0 || motifIndex >= motifs.Count) return false;
+        return motifs[motifIndex] != null && motifs[motifIndex].IsPlayable;
+    }
+
     private MotifSnapshot FindSnapshot(int phaseIndex, int motifIndex)
     {
         var phase = phaseLibrary.phases[phaseIndex];
@@ -726,7 +765,7 @@ public class PhaseLibraryCarousel : MonoBehaviour
         if (cfg != null) slot.config = cfg;
 
         // Unselected glyphs share one radius (SetFixedFit); the selected one lays out from its config.
-        if (isCenter) slot.SetFreeLayout(selectedGlyphScale);
+        if (isCenter) slot.SetFreeLayout(selectedGlyphScale, _grid.R * selectedMinFill);
         else          slot.SetFixedFit(_grid.R);
         if (entry.IsLocked)
             slot.ApplyLockedPreview(entry.Profile.nodesPerStar, alpha);
@@ -757,6 +796,7 @@ public class PhaseLibraryCarousel : MonoBehaviour
         _engagedFrame = Time.frameCount;
         _onBack = onBack;
         _nextInputTime = Time.unscaledTime + inputCooldown;
+        ResetIdle();
         if (selectionLabel != null) selectionLabel.gameObject.SetActive(true);
         BuildInitialScene();
         UpdatePreviewForCenter();
@@ -766,6 +806,9 @@ public class PhaseLibraryCarousel : MonoBehaviour
     private void Disengage()
     {
         _engaged = false;
+        _autoplaying = false;
+        _autoTurnPending = false;
+        _autoBoundaryDsp = 0;
         if (previewPlayer != null) previewPlayer.Stop();
         if (selectionLabel != null) selectionLabel.gameObject.SetActive(false);
         if (orbitLines != null) orbitLines.Clear();
@@ -828,13 +871,24 @@ public class PhaseLibraryCarousel : MonoBehaviour
             return;
         }
 
-        if (_sliding || _confirming) return; // ignore all input mid-slide/confirm so Confirm() never reads a stale node
+        bool backPad = gp != null && PadSemantics.BackButton(gp).wasPressedThisFrame;
+        bool backKey = kb != null && kb.escapeKey.wasPressedThisFrame;
+
+        // Any carousel input is the player intervening: stop auto-advance and restart the idle wait.
+        // Checked before the slide guard so a press during an auto-turn still cancels the next one.
+        if (right || left || up || down || confirm || backPad || backKey) ResetIdle();
+
+        // Ignore all input mid-slide/confirm so Confirm() never reads a stale node — and while an auto
+        // turn is committed (its audio is already queued for the boundary), so it can't half-happen.
+        if (_sliding || _confirming || _autoTurnPending)
+        {
+            TickAutoplay();
+            return;
+        }
 
         // Back to the title menu (only when the menu engaged us).
         if (_onBack != null)
         {
-            bool backPad = gp != null && PadSemantics.BackButton(gp).wasPressedThisFrame;
-            bool backKey = kb != null && kb.escapeKey.wasPressedThisFrame;
             if (backPad || backKey)
             {
                 if (backKey) MenuNav.ClaimEscape(); // the Escape tap must not also open the Quit prompt
@@ -854,6 +908,106 @@ public class PhaseLibraryCarousel : MonoBehaviour
                 Navigate(dir.Value);
             }
         }
+
+        TickAutoplay();
+    }
+
+    // ── Idle auto-advance ──────────────────────────────────────────────────────
+
+    // A committed auto turn (_autoTurnPending) still lands: its audio is already queued.
+    private void ResetIdle()
+    {
+        _lastInputTime = Time.unscaledTime;
+        _autoplaying   = false;
+        if (!_autoTurnPending) _autoBoundaryDsp = 0;
+    }
+
+    // Starts auto-advance once the player has been idle long enough. Every turn is timed like the live
+    // game's motif handoff: the next ring's step 0 lands on a loop boundary of the one playing (the
+    // next boundary for the first turn, then after autoplayLoopsPerMotif loops), the drums carry on
+    // onto the nearest-intensity clip, and the ring's slide is started so it finishes on that boundary.
+    private void TickAutoplay()
+    {
+        if (idleBeforeAutoplaySec <= 0f) return;
+        if (_sliding || _confirming || !_hasEntries || _phase == 0 || _groups.Count == 0) return;
+
+        double now = AudioSettings.dspTime;
+
+        if (_autoTurnPending)
+        {
+            if (now < _autoBoundaryDsp - slideDuration - kAutoSettleMarginSec) return;
+            _autoTurnPending = false;
+            _autoBoundaryDsp = 0;
+            _autoplayMotifStart = Time.unscaledTime;
+            StartCoroutine(TurnRing(_phase, _autoNextMotif, previewQueued: _autoAudioQueued));
+            return;
+        }
+
+        // The slide has landed but the queued switch hasn't sounded yet: the old clock is still live.
+        if (previewPlayer != null && previewPlayer.HasPendingSwitch) return;
+        if (AudioBalanceDebugPanel.IsOpen) return; // don't spin away while the mix is being tuned
+
+        if (!_autoplaying)
+        {
+            if (Time.unscaledTime - _lastInputTime < idleBeforeAutoplaySec) return;
+            _autoplaying = true;
+            _autoFirst = true;
+            _autoBoundaryDsp = 0;
+        }
+
+        bool timed = previewPlayer != null && previewPlayer.IsPlaying && previewPlayer.LoopLengthSec > 0f;
+        if (!timed)
+        {
+            // Nothing sounding (a locked preview centred): no clock to sync to, so turn on wall time.
+            if (!_autoFirst && Time.unscaledTime - _autoplayMotifStart < idleBeforeAutoplaySec) return;
+            _autoFirst = false;
+            _autoplayMotifStart = Time.unscaledTime;
+            if (TryGetNextCompleted(out int next)) StartCoroutine(TurnRing(_phase, next));
+            return;
+        }
+
+        double slideLead  = slideDuration + kAutoSettleMarginSec;
+        double commitLead = slideLead + kAutoQueueLeadSec;
+
+        // Plan the landing boundary (or re-plan one whose commit window was missed, e.g. mix panel open).
+        if (_autoBoundaryDsp <= 0 || now > _autoBoundaryDsp - slideLead)
+        {
+            if (!TryGetNextCompleted(out _autoNextMotif)) { _autoBoundaryDsp = 0; return; }
+            _autoBoundaryDsp = NextLoopBoundary(now + commitLead, _autoFirst ? 0 : autoplayLoopsPerMotif);
+            previewPlayer.PreloadDrums(phaseLibrary.phases[_phase].motifs[_autoNextMotif]);
+        }
+
+        if (now < _autoBoundaryDsp - commitLead) return;
+
+        _autoFirst = false;
+        _autoAudioQueued = previewPlayer.QueueContinuous(GetEntry(_phase, _autoNextMotif).Snapshot, _autoBoundaryDsp);
+        _autoTurnPending = true;
+    }
+
+    // The first loop boundary of the current preview at or after `earliest`, and at least `minLoops`
+    // loops after its step 0.
+    private double NextLoopBoundary(double earliest, int minLoops)
+    {
+        double start = previewPlayer.LoopStartDsp;
+        double len   = previewPlayer.LoopLengthSec;
+        double n     = System.Math.Max(minLoops, System.Math.Ceiling((earliest - start) / len));
+        return start + n * len;
+    }
+
+    // The next motif round the current ring (rightward, wrapping) that has a saved ring. Unlike
+    // MotifMazeGraph.TryGetNeighbor this skips open-but-unplayed motifs, which have nothing to play.
+    private bool TryGetNextCompleted(out int motif)
+    {
+        motif = _motif;
+        int count = _graph.MotifCount(_phase);
+        for (int i = 1; i < count; i++)
+        {
+            int k = (_motif + i) % count;
+            if (!IsCompleted(_phase, k)) continue;
+            motif = k;
+            return true;
+        }
+        return false;
     }
 
     // ── Navigation ─────────────────────────────────────────────────────────────
@@ -868,7 +1022,9 @@ public class PhaseLibraryCarousel : MonoBehaviour
             : ShiftPhase(dir == MazeArm.Up ? 1 : -1, p, m));
     }
 
-    private IEnumerator TurnRing(int targetPhase, int targetMotif)
+    // previewQueued: the preview already holds this motif as a seamless switch on the next loop
+    // boundary (auto-advance), so it must not be restarted when the turn lands.
+    private IEnumerator TurnRing(int targetPhase, int targetMotif, bool previewQueued = false)
     {
         _sliding = true;
         var cur = _groups[0];
@@ -878,7 +1034,7 @@ public class PhaseLibraryCarousel : MonoBehaviour
 
         Settle(cur, targetPhase, targetMotif);
         _sliding = false;
-        UpdatePreviewForCenter();
+        if (!previewQueued) UpdatePreviewForCenter();
     }
 
     // The whole scene glides by one phase spacing: the destination orbit (built in full and carried in
@@ -976,6 +1132,13 @@ public class PhaseLibraryCarousel : MonoBehaviour
     private void Confirm()
     {
         if (_confirming) return;
+        // A motif with no roleNoteConfigs has no tracks and never spawns a Star — starting it would
+        // strand the player, so the press does nothing (same rule as PathChoiceCoordinator.IsPlayableSlot).
+        if (!IsPlayableMotif(_phase, _motif))
+        {
+            Debug.LogWarning($"[Carousel] motif {_phase}/{_motif} has no roleNoteConfigs; can't start it.");
+            return;
+        }
         _confirming = true;
         StartCoroutine(ConfirmRoutine());
     }

@@ -28,6 +28,8 @@ public partial class Collectable : MonoBehaviour
     [Header("Tuning")]
     [Tooltip("Non-role-varying tuning knobs shared by every spawned Collectable. Per-role movement tuning stays on MusicalRoleProfile.")]
     [SerializeField] private CollectableTuning tuning;
+    /// <summary>The shared tuning asset (read by the note spawner off the prefab).</summary>
+    public CollectableTuning Tuning => tuning;
 
     private void EnsureTuning()
     {

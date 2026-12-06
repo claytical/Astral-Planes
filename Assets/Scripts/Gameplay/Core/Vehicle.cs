@@ -11,6 +11,7 @@ public partial class Vehicle : MonoBehaviour
     private readonly int _id = System.Threading.Interlocked.Increment(ref _nextId);
 
     private bool  _isDead;
+    public bool IsDead => _isDead;
     private bool  _isActivePlow;
     private float _plowVelocityDrain;
     // Current tick's dust resistance (0=light, 1=max), from either plow-chip carving (DoPlowTick)
@@ -359,7 +360,7 @@ public partial class Vehicle : MonoBehaviour
 
         if (boosting && energyLevel > 0f)
         {
-            float flatBoostCost = _burnRateMultiplier * profile.burnRate;
+            float flatBoostCost = _burnRateMultiplier * profile.burnRate * dt; // burnRate is fuel/sec
             if (profile.boostSpoolUpSeconds > 0f)
             {
                 float spoolUp01 = Mathf.Clamp01(_boostHeldSeconds / profile.boostSpoolUpSeconds);

@@ -113,7 +113,13 @@ public sealed class CameraZoomDirector : MonoBehaviour
     private Vector3 _homePos;
     private float   _homeHalfH;
 
-    private struct Focus { public int Id; public Vector2 Anchor; public float Scale; public GameObject Spotlight; public bool Centered; }
+    private struct Focus
+    {
+        public int Id; public Vector2 Anchor; public float Scale; public GameObject Spotlight; public bool Centered;
+        // Tracked shot (HoldTracked): the caller moves it every frame (Retarget); the camera eases its
+        // own position, size and dim toward it, with no pinned point.
+        public bool Tracked; public float Dim; public float Smooth; public float PosSmooth;
+    }
     private readonly List<Focus> _focus = new List<Focus>(4);
     private int _nextId = 1;
 
@@ -132,6 +138,14 @@ public sealed class CameraZoomDirector : MonoBehaviour
     public float   HomeHalfHeight => _homeHalfH;
 
     private float _targetScale = 1f;
+    private bool  _cutHomePending;  // snap home next LateUpdate
+
+    // Tracked-shot state: live while a tracked focus is held, and while easing home from one.
+    private bool    _tracking;
+    private Vector3 _trackPos;
+    private Vector3 _trackPosVel;
+    private float   _trackDim;
+    private float   _trackDimVel;
 
     /// <summary>True once the camera has arrived at its current target framing (zoomed in or home).</summary>
     public bool IsSettled => Mathf.Abs(_scale - _targetScale) < 0.01f && Mathf.Abs(_scaleVel) < 0.05f;
@@ -206,10 +220,68 @@ public sealed class CameraZoomDirector : MonoBehaviour
         return id;
     }
 
-    public void Release(int id)
+    /// <summary>
+    /// A shot the caller steers every frame (<see cref="Retarget"/>): the camera eases its position
+    /// toward <paramref name="center"/>, its size toward <paramref name="halfHeight"/> and the dim
+    /// toward <paramref name="dim"/> (0 = nothing hidden, 1 = everything but the spotlight black),
+    /// each over about <paramref name="smooth"/> seconds — the position over <paramref name="posSmooth"/>,
+    /// so it can keep up with a moving subject while the zoom stays slow. For the collected record's close-up.
+    /// </summary>
+    public int HoldTracked(Vector2 center, float halfHeight, GameObject spotlight, float dim, float smooth, float posSmooth)
+    {
+        EnsureHome();
+        int id = _nextId++;
+        _focus.Add(new Focus
+        {
+            Id = id, Anchor = center, Scale = HalfToScale(halfHeight), Spotlight = spotlight,
+            Centered = true, Tracked = true, Dim = Mathf.Clamp01(dim), Smooth = Mathf.Max(0.02f, smooth),
+            PosSmooth = Mathf.Max(0.02f, posSmooth),
+        });
+        _cutHomePending = false;
+        ZoomActive = true;
+        return id;
+    }
+
+    /// <summary>Moves a tracked shot's target framing; the camera eases toward it.</summary>
+    public void Retarget(int id, Vector2 center, float halfHeight, float dim, float smooth, float posSmooth)
     {
         for (int i = _focus.Count - 1; i >= 0; i--)
-            if (_focus[i].Id == id) { _focus.RemoveAt(i); return; }
+        {
+            if (_focus[i].Id != id) continue;
+            var f = _focus[i];
+            f.Anchor = center;
+            f.Scale  = HalfToScale(halfHeight);
+            f.Dim    = Mathf.Clamp01(dim);
+            f.Smooth = Mathf.Max(0.02f, smooth);
+            f.PosSmooth = Mathf.Max(0.02f, posSmooth);
+            _focus[i] = f;
+            return;
+        }
+    }
+
+    private float HalfToScale(float halfHeight)
+        => _homeHalfH > 0f ? Mathf.Clamp(halfHeight / _homeHalfH, 0.05f, 1f) : 1f;
+
+    /// <summary>The home view's aspect (width / height).</summary>
+    public float Aspect => _cam != null ? _cam.aspect : 16f / 9f;
+
+    /// <summary>The centre of the current camera view (world).</summary>
+    public Vector2 ViewCenter => _cam != null ? (Vector2)_cam.transform.position : (Vector2)_homePos;
+
+    /// <summary>Half the current view height (world units).</summary>
+    public float ViewHalfHeight => _cam != null ? _cam.orthographicSize : _homeHalfH;
+
+    public void Release(int id) => Release(id, false);
+
+    /// <summary>
+    /// Pops a focus. <paramref name="cut"/>: if that leaves nothing held, snap straight home
+    /// (dim off the same frame) instead of easing.
+    /// </summary>
+    public void Release(int id, bool cut)
+    {
+        for (int i = _focus.Count - 1; i >= 0; i--)
+            if (_focus[i].Id == id) { _focus.RemoveAt(i); break; }
+        if (cut && _focus.Count == 0) _cutHomePending = true;
     }
 
     /// <summary>Drops every focus (bridge, game over, new session); the camera eases home.</summary>
@@ -233,6 +305,15 @@ public sealed class CameraZoomDirector : MonoBehaviour
     {
         if (!_hasHome || _cam == null) return;
 
+        if (_focus.Count > 0 && _focus[_focus.Count - 1].Tracked && !_tracking)
+        {
+            // Enter tracked mode from wherever the camera is now.
+            _tracking    = true;
+            _trackPos    = _cam.transform.position;
+            _trackPosVel = Vector3.zero;
+        }
+        if (_tracking) { TickTracked(); return; }
+
         float target = 1f;
         if (_focus.Count > 0)
         {
@@ -249,7 +330,9 @@ public sealed class CameraZoomDirector : MonoBehaviour
         }
 
         _targetScale = target;
-        _scale = Mathf.SmoothDamp(_scale, target, ref _scaleVel, smoothTime);
+        if (_cutHomePending && _focus.Count == 0) { _scale = 1f; _scaleVel = 0f; }
+        else _scale = Mathf.SmoothDamp(_scale, target, ref _scaleVel, smoothTime);
+        _cutHomePending = false;
         if (_focus.Count == 0 && _scale > 0.9995f) { _scale = 1f; _scaleVel = 0f; }
 
         float span = 1f - _deepestScale;
@@ -266,6 +349,49 @@ public sealed class CameraZoomDirector : MonoBehaviour
         CameraAway = _scale < 0.9995f;
         ZoomActive = CameraAway || _focus.Count > 0;
         ApplyDim(dimStrength * Mathf.SmoothStep(0f, 1f, k / Mathf.Max(0.1f, dimFullAt)));
+    }
+
+    // Tracked shot: position, size and dim each ease toward the top focus (or home, once released).
+    // A cut home snaps and hands back to the normal mode.
+    private void TickTracked()
+    {
+        bool    held   = _focus.Count > 0;
+        var     f      = held ? _focus[_focus.Count - 1] : default;
+        Vector3 goal   = held ? new Vector3(f.Anchor.x, f.Anchor.y, _homePos.z) : _homePos;
+        float   goalS  = held ? f.Scale : 1f;
+        float   goalD  = held ? (f.Tracked ? f.Dim : dimStrength) : 0f;
+        float   smooth = held && f.Tracked ? f.Smooth : smoothTime;
+        float   posSm  = held && f.Tracked ? f.PosSmooth : smoothTime;
+
+        if (!held && _cutHomePending)
+        {
+            _trackPos = _homePos; _trackPosVel = Vector3.zero;
+            _scale = 1f; _scaleVel = 0f;
+            _trackDim = 0f; _trackDimVel = 0f;
+        }
+        else
+        {
+            if (held) SetSpotlight(f.Spotlight);
+            _trackPos = Vector3.SmoothDamp(_trackPos, goal, ref _trackPosVel, posSm);
+            _scale    = Mathf.SmoothDamp(_scale, goalS, ref _scaleVel, smooth);
+            _trackDim = Mathf.SmoothDamp(_trackDim, goalD, ref _trackDimVel, smooth);
+        }
+        _cutHomePending = false;
+        _targetScale    = goalS;
+
+        bool home = !held && _scale > 0.9995f && (_trackPos - _homePos).sqrMagnitude < 1e-6f && _trackDim < 0.002f;
+        if (home)
+        {
+            _tracking = false;
+            _trackPos = _homePos; _scale = 1f; _scaleVel = 0f; _trackDim = 0f;
+            _anchor = _homePos; _centered = false; _deepestScale = 1f;
+        }
+
+        _cam.transform.position = new Vector3(_trackPos.x, _trackPos.y, _homePos.z);
+        _cam.orthographicSize   = _homeHalfH * _scale;
+        CameraAway = !home;
+        ZoomActive = CameraAway || held;
+        ApplyDim(dimStrength * Mathf.Clamp01(_trackDim));
     }
 
     private void ApplyDim(float alpha)

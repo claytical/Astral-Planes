@@ -52,6 +52,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | A level: BPM, key, drums, maze, chords, riffs, trap | `Resources/Profiles/Motifs/**/<Motif>.asset` (MotifProfile) |
 | Per-role riff, discovery-node expiry, ascend loops for a motif | RoleMotifNoteSetConfig assets referenced by the motif |
 | Drum grid sizing, carve→intensity, bass drop, clip swapping | `Resources/Config/DrumTrackConfig.asset` |
+| Double-time drum tier (only when every allocated bin holds every instrument) | MotifProfile → Intensity Clip Tags → `requiresFullCoverage` on an authored double-time clip (same BPM/length) |
 | Mix bus per role, drum level | `Resources/Config/AudioMixConfig.asset` (layered with `MotifProfile.drumVolumeMultiplier` and `MusicalRoleProfile.volumeMultiplier`) |
 | Ascension default, loop multiplier | `Resources/Config/InstrumentTrackConfig.asset` |
 | Pickup ticks, cohort window | `Resources/Config/InstrumentTrackControllerConfig.asset` |

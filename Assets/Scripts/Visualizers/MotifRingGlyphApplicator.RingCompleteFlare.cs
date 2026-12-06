@@ -47,6 +47,7 @@ public partial class MotifRingGlyphApplicator
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
             var psRenderer = ps.GetComponent<ParticleSystemRenderer>();
             if (psRenderer != null) psRenderer.sortingOrder = TravelDotSortingOrder;
+            MatchParticlesToZoom(go);
         }
     }
 
@@ -59,6 +60,7 @@ public partial class MotifRingGlyphApplicator
         Color restStart  = ring.Contour != null ? ring.Contour.startColor : Color.clear;
         Color restEnd    = ring.Contour != null ? ring.Contour.endColor   : Color.clear;
         Color bright     = FullBrightness(ring.BaseColor);
+        float flashScale = CloseUpGlowScale(); // a zoomed-in record flashes less
 
         int   count = Mathf.Max(1, config.ringCompletePulseCount);
         float dur   = Mathf.Max(0.05f, config.ringCompletePulseDuration);
@@ -74,8 +76,8 @@ public partial class MotifRingGlyphApplicator
             tr.localScale = new Vector3(restScale.x * s, restScale.y * s, restScale.z);
             if (ring.Contour != null)
             {
-                ring.Contour.startColor = LerpRgbKeepAlpha(restStart, bright, swell);
-                ring.Contour.endColor   = LerpRgbKeepAlpha(restEnd,   bright, swell);
+                ring.Contour.startColor = LerpRgbKeepAlpha(restStart, bright, swell * flashScale);
+                ring.Contour.endColor   = LerpRgbKeepAlpha(restEnd,   bright, swell * flashScale);
             }
             yield return null;
         }

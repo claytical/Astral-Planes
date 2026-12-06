@@ -270,6 +270,33 @@ public partial class DrumTrack
         Debug.LogWarning($"[DRUM] Watchdog restart: clip={_activeDrum.clip.name} dsp={restart:F3}");
     }
 
+    /// <summary>Drums are audibly running on a valid loop (false during maze growth before play starts).</summary>
+    public bool IsTransportRunning => HasValidClipLen && leaderStartDspTime > 0.0;
+
+    /// <summary>
+    /// Continuous beat position (quarter notes since the leader start; the fraction is the phase
+    /// within the beat) and one beat's length in seconds. Steps are 16ths, so a beat is 4 steps.
+    /// False until the transport runs. Read from DSP time, so it stays locked to what is heard.
+    /// </summary>
+    public bool TryGetBeatClock(out double beatPos, out float beatSec)
+    {
+        beatPos = 0.0;
+        beatSec = 0f;
+        if (!IsTransportRunning) return false;
+
+        float effLen = EffectiveLoopLengthSec;
+        int steps = Mathf.Max(1, GetLeaderSteps());
+        if (effLen <= kMinLen) return false;
+        float stepSec = effLen / steps;
+        if (stepSec <= 0f || float.IsInfinity(stepSec)) return false;
+
+        beatSec = stepSec * 4f;
+        double elapsed = AudioSettings.dspTime - leaderStartDspTime;
+        if (elapsed < 0.0) elapsed = 0.0;
+        beatPos = elapsed / beatSec;
+        return true;
+    }
+
     public bool TryGetNextBaseStepDsp(out double nextStepDsp, out float stepDurationSec, int stepOffset = 1)
     {
         nextStepDsp = 0;

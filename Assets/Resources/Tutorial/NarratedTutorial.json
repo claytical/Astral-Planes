@@ -1,16 +1,19 @@
 {
   "holdSeconds": 3,
   "minLineSeconds": 2.5,
+  "introSettleSeconds": 3,
   "stages": [
     {
       "id": "01_welcome",
       "gateName": "CarveComplete",
       "cueLineIndex": -1,
-      "spotlightLine": 0,
-      "spotlightEndLine": 1,
+      "spotlightLine": 1,
+      "spotlightBeatSeconds": 2.5,
       "lines": [
-        "There's a piece of music trapped here that wants to be made.",
-        "Charge through the dust to stir up some musical potential."
+        "A piece of music is trapped here.",
+        "Charge through the dust to stir up some inspiration.",
+        "Keep an eye on your burn rate.",
+        "Sometimes you only need a little bit to spark something."
       ]
     },
     {
@@ -26,7 +29,7 @@
       "gateName": "StarArmed",
       "cueLineIndex": -1,
       "lines": [
-        "Discoveries feed on musical potential until an idea takes shape."
+        "See those tentacles? Keep carving. They're hungry."
       ]
     },
     {
@@ -34,7 +37,7 @@
       "gateName": "StarPoked",
       "cueLineIndex": -1,
       "lines": [
-        "An idea! Catch it!"
+        "There's an idea! Catch it!"
       ]
     },
     {
@@ -50,7 +53,7 @@
       "gateName": "NoteCaught",
       "cueLineIndex": -1,
       "lines": [
-        "Hear that idea? Get one of its notes."
+        "Can you hear it?"
       ]
     },
     {
@@ -58,8 +61,8 @@
       "gateName": "NotePlaced",
       "cueLineIndex": 1,
       "lines": [
-        "Listen. Hear the note that went quiet?",
-        "Use {button} to place it on any open white spot in the loop."
+        "Hear it go quiet?",
+        "Use {button} to place it on any white spot in the loop."
       ],
       "cueLineIndexAuto": -1,
       "linesAuto": [
@@ -71,13 +74,15 @@
       "gateName": "RingCompleted",
       "cueLineIndex": 2,
       "lines": [
-        "Now it's part of the groove!",
-        "Fill the ring with notes to complete it.",
-        "Miss the timing? That's how bombs are made!"
+        "We're making music!",
+        "Fill the ring with an arrangement.",
+        "Miss the timing? You get a bomb instead.",
+        "That's a lot of dust you won't have to carve.",
+        "Keep your distance. The blast can damage your vessel, too."
       ],
       "cueLineIndexAuto": -1,
       "linesAuto": [
-        "Now it's part of the music!",
+        "We're making music!",
         "Keep collecting notes to complete the ring."
       ]
     },
@@ -98,7 +103,7 @@
       "gateName": "RecordAccessible",
       "cueLineIndex": -1,
       "lines": [
-        "That's every note. You completed the record!",
+        "That's every note.",
         "The final ring will be recorded as the playhead passes through."
       ]
     },
@@ -107,7 +112,7 @@
       "gateName": "RecordCollected",
       "cueLineIndex": -1,
       "lines": [
-        "Your record is ready. Go collect it!"
+        "Your first record is ready. Go collect it!"
       ]
     }
   ],

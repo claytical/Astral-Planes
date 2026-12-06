@@ -27,7 +27,7 @@ MonoBehaviour:
   impactSpeedCap: 32
   hitVelocityMultiplier: 1
   capacity: 75
-  burnRate: 0.25
+  burnRate: 12.5
   plowHalfWidthCells: 1
   vehicleKeepClearRadiusCells: 1
   plowDepthCells: 1

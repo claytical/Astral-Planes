@@ -34,8 +34,9 @@ public partial class MotifRingGlyphApplicator
             _gameplayHideCoroutine = null;
         }
         transform.localScale = _fitScale.sqrMagnitude > 0.0001f ? _fitScale : Vector3.one;
-        // Restored stack is flat and solid again until the tilt phase drops collision.
-        EnableRingColliderAndPhase();
+        // Restored stack is flat and solid again until the tilt phase drops collision — except a
+        // collected record, whose close-up already made it non-solid (the ships are frozen, unseen).
+        if (!skipLoopWait) EnableRingColliderAndPhase();
 
         // Motif completion can land anywhere in the currently-playing pass. Wait for the pass
         // to actually finish (all bins played) before doing anything else. This has to happen
@@ -83,7 +84,7 @@ public partial class MotifRingGlyphApplicator
         // (unseen) through the interstitial maze until a path is chosen and BeginNewMotif clears it.
         var gfmForViz = GameFlowManager.Instance;
         var viz = gfmForViz != null ? gfmForViz.noteViz : null;
-        if (viz != null)
+        if (viz != null && !_markersSentEarly) // the collect close-up already sent them in
             viz.SendLoopMarkersWithRecord(
                 transform, spinDuration,
                 spinDuration + rollDuration + (config != null ? config.scaleDownDuration : 0.5f));
@@ -96,8 +97,8 @@ public partial class MotifRingGlyphApplicator
         yield return RunSpinRollScale(
             _gameplayRings.Concat(_remainingRings).ToArray(), spinDuration, rollDuration);
 
-        // Spin/tilt/shrink never move the record (a shove has already come to rest), so this is
-        // exactly where it vanished.
+        // The exit rises toward the horizon before it vanishes (clamped inside the play area), so
+        // this is where it dwindled away — the interstitial wisp spawns here.
         _lastRecordVanishWorldPos = transform.position;
 
         DestroyList(_gameplayRings);
@@ -105,6 +106,8 @@ public partial class MotifRingGlyphApplicator
         _gameplayFadingOut       = false;
         _superNodeMode           = false;
         _docked                  = false;
+        _markersSentEarly        = false;
+        _ringRecords.Clear();
         _pendingDeformationCount = 0;
         transform.localScale     = Vector3.zero;
         transform.rotation       = Quaternion.identity;
@@ -112,7 +115,9 @@ public partial class MotifRingGlyphApplicator
 
     // Shared 3-phase exit animation: spin the parent 360° clockwise over spinDuration
     // (rings spin independently), tilt the X axis to config.tiltXDegrees over rollDuration,
-    // then scale the parent to zero over config.scaleDownDuration. Callers own pre-wait,
+    // then scale the parent to zero over config.scaleDownDuration. Through the tilt and shrink the
+    // record also rises toward a vanishing point (config.horizonRiseCells, eased by horizonEase),
+    // so it reads as flying off into the distance. Callers own pre-wait,
     // flag setup, ring-list selection, and post-call teardown/scale-reset.
     private IEnumerator RunSpinRollScale(RingEntry[] rings, float spinDuration, float rollDuration)
     {
@@ -120,8 +125,15 @@ public partial class MotifRingGlyphApplicator
         float   scaleDur      = config != null ? config.scaleDownDuration : 0.5f;
         float   speedBase     = config != null ? config.rotSpeedMax       : 300f;
         Vector3 originalScale = transform.localScale;
+        // The hit's ring scatter (Scatter.cs) has landed before the escape; if something cut it
+        // short, snap the rings flat so the exit leaves as one record.
+        ClearScatter();
         // Start from wherever the record rests (a shoved record lands turned; Knock.cs).
         float   startZ        = transform.eulerAngles.z;
+        Vector3 risePos0      = transform.position;
+        Vector3 risePos1      = HorizonTarget(risePos0);
+        float   riseDur       = Mathf.Max(0.01f, rollDuration + scaleDur);
+        float   riseElapsed   = 0f;
 
         // Capture each ring's current Z rotation and assign staggered exit speeds.
         // Alternating direction + index spread creates the "deformed but in-sync" wobble.
@@ -158,6 +170,8 @@ public partial class MotifRingGlyphApplicator
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / rollDuration);
             transform.localEulerAngles = new Vector3(Mathf.Lerp(0f, tiltDeg, t), 0f, startZ);
+            riseElapsed += Time.deltaTime;
+            StepHorizonRise(risePos0, risePos1, riseElapsed / riseDur);
             AdvanceRingZRots(rings, ringZRots, ringSpeeds);
             yield return null;
         }
@@ -170,9 +184,52 @@ public partial class MotifRingGlyphApplicator
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / scaleDur);
             transform.localScale = Vector3.Lerp(originalScale, Vector3.zero, t);
+            riseElapsed += Time.deltaTime;
+            StepHorizonRise(risePos0, risePos1, riseElapsed / riseDur);
             AdvanceRingZRots(rings, ringZRots, ringSpeeds);
             yield return null;
         }
+    }
+
+    // The vanishing point: straight up the screen by horizonRiseCells, kept a cell inside the
+    // play area so the vanish point (and the wisp that spawns there) stays reachable.
+    private Vector3 HorizonTarget(Vector3 from)
+    {
+        var   drum = GameFlowManager.Instance != null ? GameFlowManager.Instance.activeDrumTrack : null;
+        float cell = KnockCellSize();
+        Vector3 to;
+        if (_exitHorizon.HasValue)
+        {
+            // Collect close-up: rise toward the top of the held frame.
+            to = new Vector3(_exitHorizon.Value.x, _exitHorizon.Value.y, from.z);
+            _exitHorizon = null;
+        }
+        else
+        {
+            float rise = config != null ? Mathf.Max(0f, config.horizonRiseCells) : 6f;
+            if (rise <= 0f) return from;
+            to = from + Vector3.up * rise * cell;
+        }
+        if (drum != null && drum.TryGetPlayAreaWorld(out var area))
+        {
+            float top    = area.top - cell;
+            float bottom = area.bottom + cell;
+            if (top > bottom) to.y = Mathf.Clamp(to.y, Mathf.Min(from.y, top), top);
+            else              to.y = from.y;
+        }
+        return to;
+    }
+
+    private void StepHorizonRise(Vector3 from, Vector3 to, float u01)
+    {
+        u01 = Mathf.Clamp01(u01);
+        float k = config != null && config.horizonEase != null && config.horizonEase.length > 0
+            ? config.horizonEase.Evaluate(u01) : u01 * u01;
+        Vector3 p = Vector3.LerpUnclamped(from, to, k);
+        transform.position = new Vector3(p.x, p.y, from.z);
+        // Keep the dock state on the record so a refit or the tutorial zoom follows it up.
+        _dockWorldPos    = new Vector3(p.x, p.y, _dockWorldPos.z);
+        _dockDriftOffset = Vector3.zero;
     }
 
     private void AdvanceRingZRots(RingEntry[] rings, float[] zRots, float[] speeds)

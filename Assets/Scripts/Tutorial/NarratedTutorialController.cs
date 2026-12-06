@@ -439,14 +439,18 @@ public class NarratedTutorialController : MonoBehaviour
             // so the lines play through instead of being dropped when the gate latches early.
             bool finishLines = HasAutoVariant(st);
 
-            // Record spotlight: end it once its line range is over; zoom in (and wait for the camera
-            // to arrive) before the line that starts it.
+            // Record spotlight. Range mode: end it once its line range is over; zoom in (and wait
+            // for the camera to arrive) before the line that starts it. Beat mode
+            // (spotlightBeatSeconds > 0): before that line, zoom in, hold, zoom back out, and only
+            // then show it; the previous line stays up as the caption.
+            bool beat = st.spotlightBeatSeconds > 0f;
             if (_spotlightId != 0 && (_spotlightStage != _stage || line < st.spotlightLine ||
                                       (st.spotlightEndLine >= 0 && line >= st.spotlightEndLine)))
                 EndSpotlight();
             if (line == st.spotlightLine && _spotlightId == 0 && _spotlightStage != _stage)
             {
-                yield return BeginSpotlight();
+                if (beat) yield return SpotlightBeat(st.spotlightBeatSeconds);
+                else      yield return BeginSpotlight();
                 if (Superseded())
                 {
                     // Moved on while the camera travelled: drop the zoom and re-evaluate.
@@ -630,6 +634,22 @@ public class NarratedTutorialController : MonoBehaviour
         yield return null;
         yield return null;
         for (float t = 0f; t < SpotlightSettleTimeout && !gfm.IsSpotlightSettled && !Superseded(); t += Time.unscaledDeltaTime)
+            yield return null;
+    }
+
+    // Standalone zoom beat: in on the record, hold, back out, and wait (capped) for the camera to
+    // get home so the next line lands on the normal view. Ends early if the player moves on.
+    IEnumerator SpotlightBeat(float hold)
+    {
+        yield return BeginSpotlight();
+        if (_spotlightId != 0)
+            for (float t = 0f; t < hold && !Superseded() && !ConsumeSkip(); t += Time.unscaledDeltaTime)
+                yield return null;
+        EndSpotlight();
+        var gfm = GameFlowManager.Instance;
+        if (gfm == null) yield break;
+        yield return null; // let the release start easing before testing for home
+        for (float t = 0f; t < SpotlightSettleTimeout && !gfm.IsCameraHome && !Superseded(); t += Time.unscaledDeltaTime)
             yield return null;
     }
 

@@ -112,6 +112,37 @@ public class VehicleConfig : ScriptableObject
     [Min(0f), Tooltip("Fuel recovered per second while a vehicle is inside a gravity void (flat units, same scale as ship capacity 50–175). 0 disables void refuel.")]
     public float voidEnergyRecoveryPerSecond = 5f;
 
+    [Header("Role Energy (harder dust = richer)")]
+    [Tooltip("Role-based fuel economy (ENERGY_AUDIT.md §7). Every value scales with the role's carveResistance01 (h), " +
+             "which players already read from the dust core's grain. Off = flat note fuel (Collectable.amount), no carve cost, no fresh-dust yield.")]
+    public bool roleEnergyEnabled = true;
+    [Min(0f), Tooltip("Fuel a caught note pays at h = 0 (softest role). Role-less notes fall back to Collectable.amount.")]
+    public float noteFuelMin = 5f;
+    [Min(0f), Tooltip("Fuel a caught note pays at h = 1 (hardest role). Bass ≈ 13.6, Rhythm ≈ 6.1 with the defaults.")]
+    public float noteFuelMax = 16f;
+    [Min(0f), Tooltip("Fuel cost of each chip application on a cell, × effective resistance (h × (1 − ship bypass)). " +
+             "Ships that need fewer ticks (bigger plowChipAmount) or have bypass pay less — this is where ship stats enter.")]
+    public float carveFuelPerResistTick = 0.4f;
+    [Min(0f), Tooltip("Fuel returned the FIRST time a role cell is carved after the maze grows, at h = 0. Regrown cells and filler yield nothing.")]
+    public float freshDustYieldMin = 0.1f;
+    [Min(0f), Tooltip("Fresh-dust yield at h = 1.")]
+    public float freshDustYieldMax = 0.6f;
+
+    /// <summary>Fuel a caught note of this role pays (flat fallback when off or role-less).</summary>
+    public float NoteFuel(MusicalRoleProfile role, float fallback)
+    {
+        if (!roleEnergyEnabled || role == null || role.role == MusicalRole.None) return fallback;
+        return Mathf.Lerp(noteFuelMin, noteFuelMax, Mathf.Clamp01(role.carveResistance01));
+    }
+
+    /// <summary>Fuel cost of one chip application at this effective resistance.</summary>
+    public float CarveTickFuelCost(float effectiveResistance01) =>
+        roleEnergyEnabled ? carveFuelPerResistTick * Mathf.Clamp01(effectiveResistance01) : 0f;
+
+    /// <summary>Fuel returned by the first carve of a role cell of hardness h.</summary>
+    public float FreshDustYield(float hardness01) =>
+        roleEnergyEnabled ? Mathf.Lerp(freshDustYieldMin, freshDustYieldMax, Mathf.Clamp01(hardness01)) : 0f;
+
     [Header("Vehicle Resonance")]
     [Tooltip("Tint the ship toward the carried note's track color while a valid placement window exists.")]
     public bool useVehiclePlacementResonance = true;

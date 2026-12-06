@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RiffAsset
   riff:
     id: Discovery-Guitar-1
-    authoredRootMidi: 55
+    authoredRootMidi: 52
     loopSteps: 32
     events:
     - step: 0

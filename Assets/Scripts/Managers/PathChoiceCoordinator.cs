@@ -102,6 +102,22 @@ public sealed class PathChoiceCoordinator
             if (forward.Count > 1) mazeExits.Add(new MotifMazeGraph.Exit(MazeArm.Left, ptm.CurrentPhaseIndex, forward[1]));
         }
 
+        // A phase with no recorded ring starts at its start: retarget Up/Down from the graph's
+        // position-mapped motif to that phase's first playable one (same rule as the carousel,
+        // MotifMazeGraph.ResolveMotif — this graph treats every motif as completed, so it can't).
+        for (int i = 0; i < mazeExits.Count; i++)
+        {
+            var e = mazeExits[i];
+            if ((e.Dir != MazeArm.Up && e.Dir != MazeArm.Down) || IsPhaseVisited(e.Phase)) continue;
+            int count = ptm.PeekMotifCount(e.Phase);
+            for (int m = 0; m < count; m++)
+            {
+                if (!IsPlayableSlot(ptm, e.Phase, m)) continue;
+                mazeExits[i] = new MotifMazeGraph.Exit(e.Dir, e.Phase, m);
+                break;
+            }
+        }
+
         if (mazeExits.Count == 0)
         {
             yield return _gameFlow.StartCoroutine(_sceneFlow.StartNextMotifInPhase());
@@ -286,6 +302,19 @@ public sealed class PathChoiceCoordinator
         _lockedStubs.Clear();
     }
 
+    // Library slots that can actually be played: a motif with no roleNoteConfigs has no tracks and
+    // never spawns a Star, so it's treated like an empty slot (never offered, never blocks the phase).
+    private readonly HashSet<string> _warnedUnplayable = new HashSet<string>();
+    private bool IsPlayableSlot(PhaseTransitionManager ptm, int phase, int motifIndex)
+    {
+        var m = ptm.PeekMotif(phase, motifIndex);
+        if (m == null) return false;
+        if (m.IsPlayable) return true;
+        if (_warnedUnplayable.Add(m.motifId))
+            Debug.LogWarning($"[PATH] skipping unplayable motif '{m.motifId}' (no roleNoteConfigs)");
+        return false;
+    }
+
     private void CountRecordedInPhase(PhaseTransitionManager ptm, out int recorded, out int total)
     {
         recorded = 0; total = 0;
@@ -293,7 +322,7 @@ public sealed class PathChoiceCoordinator
         int count = ptm.PeekMotifCount(phase);
         for (int i = 0; i < count; i++)
         {
-            if (ptm.PeekMotif(phase, i) == null) continue; // empty library slot
+            if (!IsPlayableSlot(ptm, phase, i)) continue; // empty library slot
             total++;
             if (IsPlayed(phase, i)) recorded++;
         }
@@ -484,7 +513,7 @@ public sealed class PathChoiceCoordinator
         for (int k = 1; k < count && picks.Count < max; k++)
         {
             int j = (cur + k) % count;
-            if (ptm.PeekMotif(phase, j) == null) continue; // empty library slot
+            if (!IsPlayableSlot(ptm, phase, j)) continue; // empty library slot
             bool wrapped = j < cur;
             if (wrapped && IsPlayed(phase, j)) continue;
             picks.Add(j);
@@ -498,7 +527,7 @@ public sealed class PathChoiceCoordinator
         int count = ptm.PeekMotifCount(phase);
         for (int i = 0; i < count; i++)
         {
-            if (ptm.PeekMotif(phase, i) == null) continue;   // empty library slot
+            if (!IsPlayableSlot(ptm, phase, i)) continue;   // empty library slot
             if (!IsPlayed(phase, i)) return false;
         }
         return true;

@@ -23,15 +23,16 @@ using UnityEngine;
 //
 //  Motif complete (OnMotifHarvestComplete, from StarPool's bridge gate): RecordReady. Spotlight,
 //  the final ring lands, pull back, the shell explodes outward, and the record is collectable.
-//  A ship touching it (TryCollectRecord) shoves it: it slides, spins and rocks off the maze dust
-//  and screen edges to a rest point (MotifRingGlyphApplicator.Knock.cs). Once it rests, the ring
-//  spotlight returns, the bridge starts, and the record's spin / tilt / scale-out exit plays under
-//  it from there; the camera pulls back once the interstitial maze has grown around the players
-//  (ReleaseRecordExitZoom).
+//  A ship touching it (TryCollectRecord) shoves it (MotifRingGlyphApplicator.Knock.cs) and the
+//  camera CUTS to a close-up of the record, everything else black, the ships frozen. Its rings
+//  fling out of the plane, tumble, and collect themselves on the beat (Scatter.cs); the whole
+//  record pulses for a beat; then the bridge starts and it escapes (spin / tilt / rise-and-shrink
+//  toward the top of the frame). The camera CUTS back once the interstitial maze has grown
+//  around the players (ReleaseRecordExitZoom).
 //
-//  The camera zoom is presentation only; gameplay reads GameplayFrame. All of these zooms (and
-//  the dim that hides everything but the record) play only during the narrated tutorial
-//  (RecordZoomsEnabled); in normal play the camera stays home and the same beats play unzoomed.
+//  The camera zoom is presentation only; gameplay reads GameplayFrame. The collect close-up plays
+//  in all co-op/solo play; the intro and ring-completion zooms (and their dim) play only during the
+//  narrated tutorial (RecordZoomsEnabled).
 //
 //  Competitive modes skip all of this: the intro fades and the motif bridges immediately, as
 //  before — those players compete over notes and stars, not over reaching the next motif.
@@ -76,6 +77,23 @@ public partial class GameFlowManager
     [Header("Record Camera")]
     [Tooltip("Zoomed-in framing: half the view height, as a multiple of the record's radius.")]
     [SerializeField] private float recordZoomFraming = 2.6f;
+    [Tooltip("Collect close-up: the record's radius as a share of the held frame's half-height (the rest is black " +
+             "room for the wobble and the escape).")]
+    [SerializeField, Range(0.2f, 1f)] private float recordCollectFill = 0.55f;
+    [Tooltip("Collect close-up, shot 1: the camera eases in on the ship and the record together. It pushes in on " +
+             "the record once their gap reaches this many record radii (within the min/max seconds below).")]
+    [SerializeField] private float recordCollectPushGapRadii = 2f;
+    [Tooltip("Shortest time the ship and the record share the frame after the hit (seconds).")]
+    [SerializeField] private float recordCollectTwoShotMinSeconds = 0.6f;
+    [Tooltip("Longest time the ship and the record share the frame after the hit (seconds).")]
+    [SerializeField] private float recordCollectTwoShotMaxSeconds = 1.6f;
+    [Tooltip("Seconds the camera takes to ease in on the ship + record after the hit.")]
+    [SerializeField] private float recordCollectTwoShotSmooth = 0.35f;
+    [Tooltip("Collect close-up, shot 2 (rings spiralling out): the frame as a multiple of the final close-up's. " +
+             "The camera closes in from this to the close-up while the record collects itself.")]
+    [SerializeField] private float recordCollectSpiralFraming = 1.6f;
+    [Tooltip("Seconds the push-in on the record takes (zoom and the dim that hides everything else).")]
+    [SerializeField] private float recordCollectPushSmooth = 0.7f;
     [Tooltip("Seconds the camera takes to settle on the record before the intro hold starts.")]
     [SerializeField] private float recordZoomSettleSeconds = 0.9f;
     [Tooltip("Seconds the camera stays on the record after a ring's notes have all landed.")]
@@ -85,8 +103,8 @@ public partial class GameFlowManager
 
     private bool CanUseRecordRecovery => SessionState == null || !SessionState.IsCompetitive;
 
-    // Record camera zooms (and the dim that hides everything else) play only during the narrated
-    // tutorial; in normal play the camera stays home.
+    // Intro and ring-completion zooms (and the dim that hides everything else) play only during the
+    // narrated tutorial; in normal play the camera stays home. The collect close-up is not gated.
     private static bool RecordZoomsEnabled => NarratedTutorialController.IsRunning;
 
     // ── Motif start ──────────────────────────────────────────────────────────
@@ -281,18 +299,6 @@ public partial class GameFlowManager
         float r = Mathf.Max(0.5f, _dockRadiusWorld) * 1.15f;
         var bounds = new Bounds(new Vector3(center.x, center.y, 0f), new Vector3(2f * r, 2f * r, 1f));
         return zoom.Hold(center, RecordZoomHalfHeight(), bounds, rings != null ? rings.gameObject : null);
-    }
-
-    // The collected record's exit: pan it to the middle of the screen and zoom until it fills the
-    // view the way the original full-screen record did (RefreshPlayAreaFit: the outer ring spans
-    // 1 − 2·fitPaddingFraction of the view height), so it spins, tilts and floats off big and centred.
-    private int HoldRecordCentered(CameraZoomDirector zoom, MotifRingGlyphApplicator rings)
-    {
-        if (zoom == null || rings == null) return 0;
-        float pad  = rings.config != null ? Mathf.Clamp(rings.config.fitPaddingFraction, 0f, 0.4f) : 0.05f;
-        float r    = Mathf.Max(0.25f, rings.DockWorldRadius);
-        float half = r / Mathf.Max(0.2f, 1f - 2f * pad);
-        return zoom.HoldCentered(rings.DockWorldPosition, half, rings.gameObject);
     }
 
     /// <summary>
@@ -559,11 +565,11 @@ public partial class GameFlowManager
         TutorialEvents.RaiseRecordCollected();
 
         var rings = GetMotifRingGlyphApplicator();
-        RecordExitZoomActive = true; // "collected record is exiting", zoom or not (BridgeCoordinator)
-        _recordExitZoomId    = 0;    // tutorial zoom is taken once the record has come to rest
+        RecordExitZoomActive = true; // "collected record is exiting" (BridgeCoordinator)
+        _recordExitZoomId    = 0;
 
-        // The hit shoves the record: it slides, spins and rocks to a rest point in the maze
-        // (MotifRingGlyphApplicator.Knock.cs), and the exit plays from there.
+        // The hit shoves the record: it slides, spins and rocks (MotifRingGlyphApplicator.Knock.cs),
+        // and its rings fling out of the plane, tumble and collect themselves on the beat (Scatter.cs).
         if (rings != null && vehicle != null)
         {
             Vector2 shipVel = vehicle.rb != null ? vehicle.rb.linearVelocity : Vector2.zero;
@@ -571,34 +577,95 @@ public partial class GameFlowManager
             rings.Knock(vehicle.transform.position, speed, shipVel);
         }
 
+        // Collect close-up (all co-op/solo play, not just the tutorial; RecordExitRoutine films it).
+        // The controls go now; the ships coast on their momentum while still in frame.
+        FreezePlayersForCloseUp(true);
+
         if (_recordExitRoutine != null) StopCoroutine(_recordExitRoutine);
-        _recordExitRoutine = StartCoroutine(RecordExitRoutine(rings));
+        _recordExitRoutine = StartCoroutine(RecordExitRoutine(rings, vehicle));
         return true;
     }
 
-    private IEnumerator RecordExitRoutine(MotifRingGlyphApplicator rings)
+    private IEnumerator RecordExitRoutine(MotifRingGlyphApplicator rings, Vehicle ship)
     {
-        // Let the shoved record come to rest first: the maze stays solid (the bridge's dust fade
-        // hasn't started) so it has walls to bounce off.
-        if (rings != null && rings.IsKnockActive)
+        if (rings == null) { BeginMotifBridge("RecordCollected"); yield break; }
+        var   zoom      = CameraZoomDirector.GetOrCreate();
+        float recR      = Mathf.Max(0.25f, rings.DockWorldRadius);
+        float closeHalf = recR / Mathf.Max(0.2f, recordCollectFill);
+        float twoSm     = Mathf.Max(0.05f, recordCollectTwoShotSmooth);
+        float pushSm    = Mathf.Max(0.05f, recordCollectPushSmooth);
+
+        // Shot 1 — the hit: ease in on the ship and the record together (nothing dimmed), the frame
+        // following both, until the shove has opened a gap between them.
+        if (zoom != null)
         {
-            float knockCap = (rings.config != null ? rings.config.knockMaxSeconds : 3f) + 0.5f;
-            for (float w = 0f; rings != null && rings.IsKnockActive && w < knockCap; w += Time.deltaTime)
-                yield return null;
+            TwoShotFraming(zoom, rings, ship, recR, closeHalf, out var c0, out float h0);
+            _recordExitZoomId = zoom.HoldTracked(c0, h0, rings.gameObject, 0f, twoSm, twoSm * 0.7f);
         }
-
-        // Tutorial only: centre and zoom on the exit at the rest point. Normal play: it spins off
-        // where it landed.
-        if (rings != null && RecordZoomsEnabled && RecordExitZoomActive)
-            _recordExitZoomId = HoldRecordCentered(CameraZoomDirector.GetOrCreate(), rings);
-
-        // Start the spin as soon as the pan and zoom have landed (the record big and centred).
-        var zoom = CameraZoomDirector.GetOrCreate();
-        float cap = recordZoomSettleSeconds + 0.5f;
-        for (float t = 0f; t < cap; t += Time.deltaTime)
+        float minT = Mathf.Max(0f, recordCollectTwoShotMinSeconds);
+        float maxT = Mathf.Max(minT, recordCollectTwoShotMaxSeconds);
+        for (float t = 0f; t < maxT && rings != null; t += Time.deltaTime)
         {
+            if (zoom != null && _recordExitZoomId != 0)
+            {
+                TwoShotFraming(zoom, rings, ship, recR, closeHalf, out var c, out float h);
+                zoom.Retarget(_recordExitZoomId, c, h, 0f, twoSm, twoSm * 0.7f);
+            }
+            if (t >= minT && ShipGap(rings, ship, recR) >= recordCollectPushGapRadii * recR) break;
             yield return null;
-            if (t >= 0.3f && (zoom == null || zoom.IsSettled)) break;
+        }
+        if (rings == null) { BeginMotifBridge("RecordCollected"); yield break; }
+
+        // Shot 2 — the record spirals out into the third dimension: push in to a medium framing
+        // as the ships fade into the dark. Pulled back enough to see the whole flight, the
+        // timeline's committed notes replay into the record in step order, each flying from its
+        // spot on the timeline to its own ring and digging its dent back in (NoteReplay.cs); the
+        // last lands in the final ring. The rings only start collecting once every note is in.
+        if (rings.RingCollider != null) rings.RingCollider.enabled = false; // ships leave the scene
+        {
+            float beatSec = Mathf.Max(0.05f, rings.ScatterBeatSeconds);
+            float window  = Mathf.Max(1f, (rings.config != null ? rings.config.collectTumbleBeats : 4f) * beatSec);
+            var   markers = noteViz != null ? noteViz.TakeLoopMarkersForReplay() : null;
+            float landAt  = rings.ReplayNotesIntoRecord(markers, pushSm * 0.8f, window);
+            rings.RescheduleScatterCollectAt(Mathf.Max(pushSm * 1.5f, landAt - Time.time + 0.25f * beatSec));
+        }
+        float spiralHalf = closeHalf * Mathf.Max(1f, recordCollectSpiralFraming);
+        float pushStart  = Time.time;
+        bool  stopped    = false;
+        for (float w = 0f; rings != null && rings.IsScatterActive && Time.time < rings.ScatterCollectStartTime && w < 20f;
+             w += Time.deltaTime)
+        {
+            if (zoom != null && _recordExitZoomId != 0)
+                zoom.Retarget(_recordExitZoomId, rings.transform.position, spiralHalf, 1f, pushSm, 0.12f);
+            // Once the dim has hidden them, stop the ships where they are.
+            if (!stopped && Time.time - pushStart > pushSm * 1.5f) { StopVehicles(); stopped = true; }
+            yield return null;
+        }
+        if (!stopped) StopVehicles();
+        if (rings == null) { BeginMotifBridge("RecordCollected"); yield break; }
+
+        // Shot 3 — the record collects itself: it comes to rest and the camera closes in on it
+        // slowly while the rings settle flat, landing on the beat.
+        rings.EndKnockNow();
+        Vector2 restC     = rings.transform.position;
+        float   settleFor = Mathf.Max(0.3f, rings.ScatterWholeTime - Time.time);
+        if (zoom != null && _recordExitZoomId != 0)
+            zoom.Retarget(_recordExitZoomId, restC, closeHalf, 1f, settleFor * 0.4f, 0.35f);
+        for (float w = 0f; rings != null && rings.IsScatterActive && w < settleFor + 2f; w += Time.deltaTime)
+            yield return null;
+        if (rings == null) { BeginMotifBridge("RecordCollected"); yield break; }
+
+        // Part 4 — in full focus, whole: its last moment as a record.
+        rings.PlayWholePulse();
+        float beat = rings.ScatterBeatSeconds;
+        float hold = Mathf.Max(0f, (rings.config != null ? rings.config.wholeHoldBeats : 1f) * beat);
+        if (hold > 0f) yield return new WaitForSeconds(hold);
+
+        // Part 5 — the escape rises toward the top of the held frame and dwindles away (SpinOff.cs).
+        if (zoom != null && _recordExitZoomId != 0)
+        {
+            float frac = rings.config != null ? rings.config.horizonFrameFraction : 0.6f;
+            rings.SetExitHorizon(new Vector3(restC.x, restC.y + closeHalf * frac, rings.transform.position.z));
         }
         BeginMotifBridge("RecordCollected");
 
@@ -622,9 +689,65 @@ public partial class GameFlowManager
         RecordExitZoomActive = false;
         if (_recordExitRoutine != null) { StopCoroutine(_recordExitRoutine); _recordExitRoutine = null; }
         var zoom = CameraZoomDirector.Current;
-        if (zoom != null && _recordExitZoomId != 0) zoom.Release(_recordExitZoomId);
+        // Cut (not ease) back to the game.
+        if (zoom != null && _recordExitZoomId != 0) zoom.Release(_recordExitZoomId, cut: true);
         _recordExitZoomId = 0;
+        FreezePlayersForCloseUp(false);
         Debug.Log($"[VAULT] Record exit zoom released ({reason}).");
+    }
+
+    private bool _closeUpLockedInput;
+
+    // Frame the ship and the record together: centred between them, wide enough for both (with
+    // margin) and never tighter than a bit wider than the close-up.
+    private static void TwoShotFraming(CameraZoomDirector zoom, MotifRingGlyphApplicator rings, Vehicle ship,
+                                       float recR, float closeHalf, out Vector2 center, out float half)
+    {
+        Vector2 rp = rings.transform.position;
+        if (ship == null || !ship.isActiveAndEnabled)
+        {
+            center = rp;
+            half   = closeHalf * 1.6f;
+            return;
+        }
+        Vector2 sp = ship.transform.position;
+        float   r  = Mathf.Max(recR, ship.GetColliderBoundingRadiusWorld());
+        center = (rp + sp) * 0.5f;
+        float needY = Mathf.Abs(rp.y - sp.y) * 0.5f + r;
+        float needX = (Mathf.Abs(rp.x - sp.x) * 0.5f + r) / Mathf.Max(0.1f, zoom.Aspect);
+        half = Mathf.Max(closeHalf * 1.6f, Mathf.Max(needX, needY) * 1.3f);
+    }
+
+    // Gap between the ship's hull and the record's edge (world units); large if there's no ship.
+    private static float ShipGap(MotifRingGlyphApplicator rings, Vehicle ship, float recR)
+    {
+        if (ship == null || !ship.isActiveAndEnabled) return float.MaxValue;
+        return Vector2.Distance(ship.transform.position, rings.transform.position)
+               - recR - ship.GetColliderBoundingRadiusWorld();
+    }
+
+    private void StopVehicles()
+    {
+        var vehicles = GetVehicles();
+        if (vehicles == null) return;
+        foreach (var v in vehicles)
+        {
+            if (v == null || v.rb == null) continue;
+            v.rb.linearVelocity  = Vector2.zero;
+            v.rb.angularVelocity = 0f;
+        }
+    }
+
+    // The ships can't be steered during the collect close-up (they coast through the opening shot,
+    // then StopVehicles parks them once the dim hides them) until the camera cuts back. Only undoes
+    // a lock it made itself.
+    private void FreezePlayersForCloseUp(bool freeze)
+    {
+        if (freeze == _closeUpLockedInput) return;
+        _closeUpLockedInput = freeze;
+        if (SessionState != null)
+            foreach (var lp in SessionState.Players)
+                if (lp != null) lp.SetInputLocked(freeze);
     }
 
     /// <summary>
@@ -653,6 +776,7 @@ public partial class GameFlowManager
             if (_recordExitRoutine != null) { StopCoroutine(_recordExitRoutine); _recordExitRoutine = null; }
             _recordExitZoomId = 0;
             if (zoom != null) zoom.ReleaseAll();
+            FreezePlayersForCloseUp(false);
         }
         _ringFocusId = 0;
     }

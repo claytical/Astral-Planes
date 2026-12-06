@@ -5,6 +5,9 @@ using UnityEngine;
 
 public class NoteSetFactory : MonoBehaviour
 {
+    // One off-grid warning per riff asset per session (the factory runs per bin).
+    private static readonly HashSet<RiffAsset> s_offGridRiffsWarned = new HashSet<RiffAsset>();
+
 
 
     public NoteSet GenerateForBin(InstrumentTrack track, MotifProfile motif, int binIndex, int entropy = 0)
@@ -143,6 +146,12 @@ public class NoteSetFactory : MonoBehaviour
         Debug.LogWarning(
             $"[NoteSetFactory] Riff '{cfg.riff.name}' has no recorded stepsPerBar (imported before this field existed) — " +
             $"assuming 16. Re-import via MIDI→Riff Importer to record the real value and avoid duration drift.");
+    else if ((riff.stepsPerBar != 16 || riff.loopSteps != drumSteps) && s_offGridRiffsWarned.Add(cfg.riff))
+        // Runtime steps are 16th notes and riff steps are used as-is, so any other grid plays at the
+        // wrong speed (e.g. a 4-bar clip at 8 steps/bar fills only the first half of a 64-step bin).
+        Debug.LogWarning(
+            $"[NoteSetFactory] Riff '{cfg.riff.name}' is off the runtime grid: stepsPerBar={riff.stepsPerBar} (want 16), " +
+            $"loopSteps={riff.loopSteps} (motif bin is {drumSteps}). Re-import via MIDI → Riff Importer with this motif as Target Motif.");
     int stepsPerBar = riff.stepsPerBar > 0 ? riff.stepsPerBar : 16;
     const int beatsPerBar = 4;
     const int ticksPerQuarter = 480;

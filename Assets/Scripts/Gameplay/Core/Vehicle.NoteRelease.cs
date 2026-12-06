@@ -224,7 +224,7 @@ public partial class Vehicle
     if (!p.track.controller.TryGetRawPlayheadAbsStep(out double rawAbs, out int floorAbs, out int totalSteps))
     {
         DiscardPendingNote(p);
-        CollectEnergy(p.collectable.amount * .25f);
+        CollectEnergy(NoteFuelFor(p.collectable) * .25f);
 //sacrifice note to gain small amount of energy instead of specific failure
         //        viz?.BlastManualReleaseCueFailure(transform, p.track, p.authoredAbsStep);
         return false;
@@ -245,7 +245,7 @@ public partial class Vehicle
         ResolvePlaybackNote(p, floorAbs, out int midiNoStep, out int durNoStep);
         p.track.PlayOneShotMidi(midiNoStep, p.velocity127, durNoStep);
         DiscardPendingNote(p);
-        if (p.collectable != null) CollectEnergy(p.collectable.amount * .25f);
+        if (p.collectable != null) CollectEnergy(NoteFuelFor(p.collectable) * .25f);
 
         //        viz?.BlastManualReleaseCueFailure(transform, p.track, p.authoredAbsStep);
         CollectionSoundManager.Instance?.PlayReleaseFailure();
@@ -296,7 +296,7 @@ public partial class Vehicle
         p.track.PlayOneShotMidi(midiToPlay, p.velocity127, durToPlay);
         DiscardPendingNote(p);
         viz?.ClearManualReleaseCue(transform);
-        if (p.collectable != null) CollectEnergy(p.collectable.amount * .25f);
+        if (p.collectable != null) CollectEnergy(NoteFuelFor(p.collectable) * .25f);
         return false;
     }
 

@@ -10,11 +10,11 @@ using UnityEngine;
 //  • Motif complete (DockForCollection): placeholders drop, the last ring finishes deforming, and
 //    the record becomes collectable. If it never docked at motif start, it is shown full-size,
 //    then shrinks and moves to a dock spot here instead.
-//  • Trapped (DockDriftRoutine): while sealed in its vault the record wanders inside its chamber and
-//    every few seconds lunges at the shell (OnDockBump → GameFlowManager flashes the shell there).
-//    The drift stops once the record is collectable, and during any exit. While the camera zooms
-//    (CameraZoomDirector.ZoomActive: intro, ring and ready spotlights) the record glides back to the
-//    chamber centre and holds still, so it sits exactly where the zoom is anchored.
+//  • Trapped (DockDriftRoutine): while sealed in its vault the record is locked to the drums. It
+//    lunges at the shell ON the beat (OnDockBump → GameFlowManager flashes the shell there), more
+//    often as the drums get more intense, and every beat straight at a nearby ship. Beat glow and
+//    throb: Beat.cs. The drift stops once the record is collectable, and during any exit. Camera
+//    zooms don't stop it (the spotlight frames the whole chamber); the wander just centres.
 // While docked: no auto-hide, no play-area refit. Ship contact breaks/plucks tethers as before
 // during play, and collects the record once RecordReady (Vehicle.Damage.cs). Collecting shoves it
 // (Knock.cs): it slides, spins and rocks to a rest point, which becomes the dock position. The
@@ -114,21 +114,11 @@ public partial class MotifRingGlyphApplicator
             _dockDriftOffset = Vector3.zero;
     }
 
+    // Things that own the record's transform themselves. A camera zoom is NOT one: the spotlight
+    // frames the whole chamber (GameFlowManager.HoldOnRecord), so the record keeps lunging on the
+    // beat under it — the tutorial's "It wants to be made" zoom shows it straining to get out.
     private bool DriftSuspended => _dockMoving || _gameplayFadingOut || _spinOffPending || _shakeCoroutine != null
-                                   || _knockActive || CameraZoomDirector.ZoomActive;
-
-    private const float kDriftSettleSeconds = 0.3f;
-
-    // Suspended for a camera zoom: glide the record back to the chamber centre and hold it there.
-    // (The other suspensions own the transform themselves, so they leave the offset alone.)
-    private void SettleDriftForZoom()
-    {
-        if (_dockMoving || _gameplayFadingOut || _spinOffPending || _shakeCoroutine != null || _knockActive) return;
-        if (_dockDriftOffset.sqrMagnitude < 0.000001f) { _dockDriftOffset = Vector3.zero; return; }
-        float k = 1f - Mathf.Exp(-Time.deltaTime * (4.6f / kDriftSettleSeconds)); // ~99% in kDriftSettleSeconds
-        _dockDriftOffset = Vector3.Lerp(_dockDriftOffset, Vector3.zero, k);
-        ApplyDriftPosition();
-    }
+                                   || _knockActive;
 
     private void ApplyDriftPosition()
     {
@@ -136,65 +126,90 @@ public partial class MotifRingGlyphApplicator
                                          transform.position.z);
     }
 
-    // Slow Perlin wander inside the free room, broken every few seconds by a lunge at the shell:
-    // a quick push all the way to the wall (raising OnDockBump there) and a softer spring back.
+    // Where the record rests between lunges: a slow Perlin wander (none during a zoom, so it stays on
+    // the zoom's anchor), leaning toward a nearby ship so it presses against that side of the shell.
+    private Vector2 DriftHome(float room, bool zoom, bool near, Vector2 playerDir, float seedX, float seedY, float wanderT)
+    {
+        Vector2 wander = zoom ? Vector2.zero
+            : new Vector2(Mathf.PerlinNoise(seedX, wanderT) - 0.5f,
+                          Mathf.PerlinNoise(seedY, wanderT) - 0.5f) * (2f * room * config.dockDriftWanderShare);
+        if (!near) return wander;
+        return playerDir * (room * config.dockLeanTowardPlayerShare) + wander * 0.25f;
+    }
+
+    // Trapped and locked to the drums (see Beat.cs). Between lunges the record drifts home
+    // (DriftHome). Lunges hit the shell exactly ON a beat (OnDockBump → the shell flashes there):
+    // every dockLungeBeatsCalm beats when the drums are calm, every beat when they're intense or a
+    // ship is near — then straight at that ship. No drums yet (maze growth) → no lunges, only drift.
     private IEnumerator DockDriftRoutine()
     {
         float seedX = Random.value * 100f, seedY = Random.value * 100f;
         float wanderT = 0f;
-        float nextLunge = Time.time + Random.Range(config.dockLungeIntervalRange.x, config.dockLungeIntervalRange.y);
+        double lastLungeBeat = double.NegativeInfinity;
 
         while (_docked)
         {
-            float room = Mathf.Max(0f, _dockChamberRadius - _dockWorldRadius);
-            if (DriftSuspended)
-            {
-                SettleDriftForZoom();
-                // Next lunge only after a calm stretch once the camera is back.
-                nextLunge = Mathf.Max(nextLunge, Time.time + config.dockLungeIntervalRange.x);
-                yield return null;
-                continue;
-            }
+            if (DriftSuspended) { yield return null; continue; }
 
+            float   room = Mathf.Max(0f, _dockChamberRadius - _dockWorldRadius);
+            bool    zoom = CameraZoomDirector.ZoomActive;
+            bool    near = TryGetNearbyPlayerDir(out Vector2 playerDir);
             wanderT += Time.deltaTime * Mathf.Max(0.01f, config.dockDriftWanderSpeed);
-            Vector2 wander = new Vector2(Mathf.PerlinNoise(seedX, wanderT) - 0.5f,
-                                         Mathf.PerlinNoise(seedY, wanderT) - 0.5f) * (2f * room * config.dockDriftWanderShare);
+            Vector2 home = DriftHome(room, zoom, near, playerDir, seedX, seedY, wanderT);
 
-            if (Time.time >= nextLunge && room > 0.001f)
+            if (room > 0.001f && TryGetRecordBeat(out double beatPos, out float beatSec))
             {
-                Vector2 dir   = Random.insideUnitCircle.normalized;
-                if (dir.sqrMagnitude < 0.01f) dir = Vector2.right;
-                Vector2 start = _dockDriftOffset;
-                Vector2 hit   = dir * room;
-                float   total = Mathf.Max(0.1f, config.dockLungeSeconds);
-                float   push  = total * 0.3f, back = total * 0.7f;
+                int    cadence  = LungeCadenceBeats(near);
+                double next     = System.Math.Ceiling(beatPos);
+                while (((long)next) % cadence != 0) next += 1.0; // cadence stays on the bar grid
+                float  interval = cadence * beatSec;
+                float  push     = Mathf.Min(0.3f * config.dockLungeSeconds, 0.3f * interval);
+                float  toBeat   = (float)((next - beatPos) * beatSec);
 
-                for (float t = 0f; t < push && _docked; t += Time.deltaTime)
+                if (next > lastLungeBeat && toBeat <= push)
                 {
-                    if (DriftSuspended) break;
-                    float k = t / push;
-                    _dockDriftOffset = Vector2.Lerp(start, hit, k * k); // accelerate into the wall
-                    ApplyDriftPosition();
-                    yield return null;
+                    lastLungeBeat = next;
+                    Vector2 dir = near ? playerDir : Random.insideUnitCircle.normalized;
+                    if (dir.sqrMagnitude < 0.01f) dir = Vector2.right;
+                    Vector2 start = _dockDriftOffset;
+                    Vector2 hit   = dir * room;
+
+                    // Push: driven by the beat clock, so the impact lands on the beat.
+                    bool landed = false;
+                    while (_docked && !DriftSuspended && TryGetRecordBeat(out double bp, out float bs))
+                    {
+                        float remain = (float)((next - bp) * bs);
+                        if (remain <= 0f) { landed = true; break; }
+                        float k = 1f - Mathf.Clamp01(remain / Mathf.Max(0.01f, push));
+                        _dockDriftOffset = Vector2.Lerp(start, hit, k * k); // accelerate into the wall
+                        ApplyDriftPosition();
+                        yield return null;
+                    }
+                    if (landed && !DriftSuspended)
+                    {
+                        _dockDriftOffset = hit;
+                        ApplyDriftPosition();
+                        OnDockBump?.Invoke(dir);
+                        if (config.logRecordBeat)
+                            Debug.Log($"[RECORD:BEAT] lunge beat={(long)next} cadence={cadence} intensity={_beatIntensity01:F2} " +
+                                      $"towardShip={near} zoom={zoom} beatSec={beatSec:F3}");
+                    }
+
+                    // Spring back, done before the next lunge's push begins.
+                    float back = Mathf.Clamp(interval - 2f * push - 0.02f, 0.05f, 0.7f * config.dockLungeSeconds);
+                    Vector2 from = _dockDriftOffset;
+                    for (float t = 0f; t < back && _docked; t += Time.deltaTime)
+                    {
+                        if (DriftSuspended) break;
+                        _dockDriftOffset = Vector2.Lerp(from, home, Mathf.SmoothStep(0f, 1f, t / back));
+                        ApplyDriftPosition();
+                        yield return null;
+                    }
+                    continue;
                 }
-                if (!DriftSuspended)
-                {
-                    _dockDriftOffset = hit;
-                    ApplyDriftPosition();
-                    OnDockBump?.Invoke(dir);
-                }
-                for (float t = 0f; t < back && _docked; t += Time.deltaTime)
-                {
-                    if (DriftSuspended) break;
-                    _dockDriftOffset = Vector2.Lerp(hit, wander, Mathf.SmoothStep(0f, 1f, t / back));
-                    ApplyDriftPosition();
-                    yield return null;
-                }
-                nextLunge = Time.time + Random.Range(config.dockLungeIntervalRange.x, config.dockLungeIntervalRange.y);
-                continue;
             }
 
-            _dockDriftOffset = Vector2.Lerp(_dockDriftOffset, wander, 1f - Mathf.Exp(-4f * Time.deltaTime));
+            _dockDriftOffset = Vector2.Lerp(_dockDriftOffset, home, 1f - Mathf.Exp(-4f * Time.deltaTime));
             ApplyDriftPosition();
             yield return null;
         }

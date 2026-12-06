@@ -60,7 +60,7 @@ public partial class CosmicDust
         // Progress shares ChipDustByVehicle's per-cell accumulator with the plow.
         int chipAmount = vehicle.profile != null ? Mathf.Max(1, vehicle.profile.plowChipAmount) : 1;
         TriggerCarveEmissionSpike();
-        gen.ChipDustByVehicle(gp, chipAmount, _timings.clearFadeOutSeconds, bypass, vehicle.profile);
+        vehicle.ApplyCarveFuel(gen.ChipDustByVehicle(gp, chipAmount, _timings.clearFadeOutSeconds, bypass, vehicle.profile, vehicle.Config));
         TriggerChargeTintPulse();
     }
 

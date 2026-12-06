@@ -5,7 +5,9 @@ using UnityEngine;
 // A ship collecting the finished record shoves it (GameFlowManager.TryCollectRecord → Knock). The
 // record slides with the ship's momentum, spins on Z and rocks in 3D (a damped X/Y tumble that
 // settles flat), bounces off solid maze dust and the play-area edges, and slows to a rest point.
-// Only then does the motif bridge start and the usual spin → tilt → shrink exit play from there
+// Each ring also flings out of the plane, tumbles and collects itself on the beat (Scatter.cs),
+// filmed in close-up (GameFlowManager.RecordRecovery.cs).
+// Only then does the motif bridge start and the spin → tilt → rise-and-shrink exit play from there
 // (RunSpinRollScale starts from the rest Z angle). Hits while it slides shove it again
 // (Vehicle.Damage.cs). Kinematic: no Rigidbody2D. Like the trapped drift, it moves the static
 // ring collider by transform, and dust collision reads the grid (DrumTrack.HasDustAt), not colliders.
@@ -85,7 +87,12 @@ public partial class MotifRingGlyphApplicator
         _knockSpinZ += torque * baseSpin + (Random.value < 0.5f ? -1f : 1f) * 0.25f * baseSpin;
 
         // 3D rock: tip about the axis perpendicular to the push (the leading edge dips).
-        KickTumble(dir, speedCells / Mathf.Max(0.01f, config.knockMaxSpeedCells));
+        float strength01 = speedCells / Mathf.Max(0.01f, config.knockMaxSpeedCells);
+        KickTumble(dir, strength01);
+
+        // The hit breaks the record apart: every ring flings out of the plane, tumbles, then
+        // collects itself on the beat (Scatter.cs). A re-hit only rattles the loose rings.
+        BeginHitScatter(dir, strength01);
 
         if (!_knockActive)
         {
@@ -94,6 +101,28 @@ public partial class MotifRingGlyphApplicator
             _knockRoutine = StartCoroutine(KnockRoutine());
         }
     }
+
+    /// <summary>
+    /// Brings a still-sliding record to rest now (the close-up is ready to move on); the tilt
+    /// settles flat over the knock's usual short settle.
+    /// </summary>
+    public void EndKnockNow()
+    {
+        if (!_knockActive) return;
+        _knockVel       = Vector2.zero;
+        _knockSpinZ     = 0f;
+        _knockTumbleVel = Vector2.zero;
+        _knockTumble    = Vector2.zero;
+        if (_knockRoutine != null) { StopCoroutine(_knockRoutine); _knockRoutine = null; }
+        transform.rotation = Quaternion.Euler(0f, 0f, _knockZAngle);
+        _knockActive = false;
+    }
+
+    // Exit's vanishing point for the collect close-up (set just before the escape; SpinOff.cs).
+    private Vector3? _exitHorizon;
+
+    /// <summary>Where the record's escape rises to (world). Cleared once the exit has used it.</summary>
+    public void SetExitHorizon(Vector3 world) => _exitHorizon = world;
 
     private float KnockCellSize()
     {
@@ -217,7 +246,10 @@ public partial class MotifRingGlyphApplicator
         _knockSpinZ = Mathf.Lerp(_knockSpinZ, rollSpin, Mathf.Clamp01(config.knockRollGrip));
 
         float cell = KnockCellSize();
-        KickTumble(-n, 0.6f * -vn / Mathf.Max(0.0001f, config.knockMaxSpeedCells * cell));
+        float hit01 = -vn / Mathf.Max(0.0001f, config.knockMaxSpeedCells * cell);
+        KickTumble(-n, 0.6f * hit01);
+        // A wall bounce rattles the loose rings (no effect once they are collecting).
+        RattleRings(-n, hit01);
     }
 
     // Deepest overlap of the record's circle with solid dust (or a Cosmic Block) or the play-area

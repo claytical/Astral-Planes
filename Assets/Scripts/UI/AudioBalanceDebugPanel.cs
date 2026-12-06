@@ -3,7 +3,12 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Dev-only mix balancing panel for the PhaseLibraryCarousel (toggle with D by default).
+/// Dev-only mix balancing panel (toggle with D by default). Two modes:
+///   - Preview: on the PhaseLibraryCarousel prefab, while the carousel preview is playing.
+///   - Live: an auto-created DontDestroyOnLoad instance (Editor / dev builds) that lists the
+///     InstrumentTracks currently in play and their active profiles. It stands down while a
+///     scene-placed (carousel) panel is active, so D never opens two panels.
+/// Preview mode details:
 /// While open, the carousel preview plays the selected motif's drum loop under its MIDI, routed
 /// through the same AudioMixConfig buses and per-role gain trim as the live game, so you can:
 ///   - step through the motif's drum loops (entryDrumLoops + intensityClipTags),
@@ -20,13 +25,53 @@ public class AudioBalanceDebugPanel : MonoBehaviour
     [Tooltip("Panel width in reference pixels (scaled to a 1080p-tall screen).")]
     [SerializeField] private float panelWidth = 420f;
 
+    /// <summary>Upper bound of the role volumeMultiplier slider (4× ≈ +12 dB).</summary>
+    private const float RoleGainMax = 4f;
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+    private static readonly List<AudioBalanceDebugPanel> s_instances = new();
+    private bool _isGlobal; // the auto-created live-gameplay instance
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void CreateGlobalInstance()
+    {
+        var go = new GameObject("AudioBalanceDebugPanel (live)");
+        DontDestroyOnLoad(go);
+        go.SetActive(false);
+        var panel = go.AddComponent<AudioBalanceDebugPanel>();
+        panel._isGlobal = true;
+        go.SetActive(true);
+    }
+
+    private void OnEnable() => s_instances.Add(this);
+
+    /// <summary>The global instance defers to any active scene-placed panel (the carousel's).</summary>
+    private bool DeferToScenePanel()
+    {
+        if (!_isGlobal) return false;
+        foreach (var p in s_instances)
+            if (p != null && p != this && !p._isGlobal && p.isActiveAndEnabled) return true;
+        return false;
+    }
+
     private bool _open;
+
+    /// <summary>True while any enabled panel is open (the carousel pauses its idle auto-advance).</summary>
+    public static bool IsOpen
+    {
+        get
+        {
+            foreach (var p in s_instances)
+                if (p != null && p._open) return true;
+            return false;
+        }
+    }
     private Vector2 _scroll;
     private readonly HashSet<Object> _dirty = new();
 
     private void Awake()
     {
+        if (_isGlobal) return; // live mode only; never grabs a carousel preview player
         if (previewPlayer == null) previewPlayer = GetComponent<RingPreviewPlayer>();
         if (previewPlayer == null) previewPlayer = FindAnyObjectByType<RingPreviewPlayer>();
     }
@@ -34,6 +79,11 @@ public class AudioBalanceDebugPanel : MonoBehaviour
     private void Update()
     {
         var kb = Keyboard.current;
+        if (DeferToScenePanel())
+        {
+            if (_open) SetOpen(false);
+            return;
+        }
         if (kb != null && kb[toggleKey].wasPressedThisFrame) SetOpen(!_open);
     }
 
@@ -46,7 +96,11 @@ public class AudioBalanceDebugPanel : MonoBehaviour
         if (!open) Flush();
     }
 
-    private void OnDisable() => Flush();
+    private void OnDisable()
+    {
+        s_instances.Remove(this);
+        Flush();
+    }
     private void OnApplicationQuit() => Flush();
 
     private void MarkDirty(Object o)
@@ -79,7 +133,9 @@ public class AudioBalanceDebugPanel : MonoBehaviour
 
         if (previewPlayer == null)
         {
-            GUILayout.Label("No RingPreviewPlayer found.");
+            DrawLiveTracks();
+            GUILayout.Space(8f);
+            DrawFooter();
             End();
             return;
         }
@@ -94,11 +150,56 @@ public class AudioBalanceDebugPanel : MonoBehaviour
         GUILayout.Space(8f);
         DrawRoles();
         GUILayout.Space(8f);
-
-        GUILayout.Label(_dirty.Count > 0 ? $"{_dirty.Count} unsaved asset(s) — saved on close." : "All edits saved.");
-        if (GUILayout.Button("Save now")) Flush();
+        DrawFooter();
 
         End();
+    }
+
+    private void DrawFooter()
+    {
+        GUILayout.Label(_dirty.Count > 0 ? $"{_dirty.Count} unsaved asset(s) — saved on close." : "All edits saved.");
+        if (GUILayout.Button("Save now")) Flush();
+    }
+
+    // Live gameplay: one slider per distinct active profile (voices of a role usually share one).
+    // InstrumentTrack reads volumeMultiplier every note, so edits are heard on the next note.
+    private readonly List<MusicalRoleProfile> _liveProfiles = new();
+    private readonly List<string> _liveLabels = new();
+
+    private void DrawLiveTracks()
+    {
+        GUILayout.Label("<b>Live tracks (volumeMultiplier)</b>", Rich());
+
+        var itc = FindAnyObjectByType<InstrumentTrackController>();
+        if (itc == null || itc.tracks == null || itc.tracks.Length == 0)
+        {
+            GUILayout.Label("No InstrumentTracks in play.");
+            return;
+        }
+
+        _liveProfiles.Clear();
+        _liveLabels.Clear();
+        foreach (var t in itc.tracks)
+        {
+            if (t == null) continue;
+            var prof = t.ActiveProfile ?? MusicalRoleProfileLibrary.GetProfile(t.assignedRole);
+            if (prof == null) continue;
+            int i = _liveProfiles.IndexOf(prof);
+            if (i < 0) { _liveProfiles.Add(prof); _liveLabels.Add($"{t.assignedRole} — {prof.name}"); }
+        }
+
+        for (int i = 0; i < _liveProfiles.Count; i++)
+        {
+            var prof = _liveProfiles[i];
+            float v = Slider(_liveLabels[i], prof.volumeMultiplier, 0f, RoleGainMax, showDb: true);
+            if (!Mathf.Approximately(v, prof.volumeMultiplier))
+            {
+                prof.volumeMultiplier = v;
+                MarkDirty(prof);
+            }
+        }
+
+        GUILayout.Label("Bigger moves: the role's ProceduralMixer bus fader.");
     }
 
     private void End()
@@ -177,7 +278,7 @@ public class AudioBalanceDebugPanel : MonoBehaviour
                 continue;
             }
 
-            float v = Slider($"{role} — {prof.name}", prof.volumeMultiplier, 0f, 2f);
+            float v = Slider($"{role} — {prof.name}", prof.volumeMultiplier, 0f, RoleGainMax, showDb: true);
             if (!Mathf.Approximately(v, prof.volumeMultiplier))
             {
                 prof.volumeMultiplier = v;
@@ -186,18 +287,23 @@ public class AudioBalanceDebugPanel : MonoBehaviour
         }
     }
 
-    private static float Slider(string label, float value, float min, float max)
+    private static float Slider(string label, float value, float min, float max, bool showDb = false)
     {
         GUILayout.Label(label);
         GUILayout.BeginHorizontal();
         float v = GUILayout.HorizontalSlider(value, min, max, GUILayout.ExpandWidth(true));
         GUILayout.Label(value.ToString("F3"), GUILayout.Width(52f));
+        if (showDb) GUILayout.Label(ToDb(value), GUILayout.Width(72f));
         GUILayout.EndHorizontal();
         // Untouched: return the exact stored value (so drawing never rewrites e.g. 0.883).
         // Dragged: round to 0.01 so the asset doesn't get a long float.
         if (Mathf.Approximately(v, value)) return value;
         return Mathf.Round(v * 100f) / 100f;
     }
+
+    // Linear amplitude gain → dB, e.g. 1.0 → +0.0 dB, 2.0 → +6.0 dB, 0.8 → -1.9 dB.
+    private static string ToDb(float gain) =>
+        gain <= 0.0001f ? "-inf dB" : $"{20f * Mathf.Log10(gain):+0.0;-0.0} dB";
 
     private static GUIStyle _rich;
     private static GUIStyle Rich()

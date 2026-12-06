@@ -39,14 +39,19 @@ public sealed class MotifMazeGraph
 {
     private readonly PhaseLibrary _library;
     private readonly Func<int, int, bool> _isCompleted;
+    private readonly Func<int, int, bool> _isPlayable;
     private readonly bool _revealAll;
     private readonly Dictionary<int, int> _remembered = new Dictionary<int, int>();
 
-    public MotifMazeGraph(PhaseLibrary library, Func<int, int, bool> isCompleted, bool revealAll = false)
+    /// <param name="isPlayable">Optional: whether a motif can actually be played (has roles). Used
+    /// only to pick the landing motif of an unvisited phase; null treats every motif as playable.</param>
+    public MotifMazeGraph(PhaseLibrary library, Func<int, int, bool> isCompleted, bool revealAll = false,
+                          Func<int, int, bool> isPlayable = null)
     {
         _library     = library;
         _isCompleted = isCompleted;
         _revealAll   = revealAll;
+        _isPlayable  = isPlayable;
     }
 
     public readonly struct Exit
@@ -86,11 +91,28 @@ public sealed class MotifMazeGraph
     /// phase lands there instead of at the position mapped from the phase being left.</summary>
     public void Remember(int phase, int motif) => _remembered[phase] = motif;
 
-    // The motif to land on in toPhase: the remembered position while it is still open, else the mapped one.
+    // The motif to land on in toPhase: the remembered position while it is still open; for a phase
+    // with nothing completed yet, its first open + playable motif (a new phase starts at the start);
+    // otherwise the position mapped from the phase being left.
     private int ResolveMotif(int fromPhase, int motif, int toPhase)
     {
         if (_remembered.TryGetValue(toPhase, out int r) && IsVisible(toPhase, r)) return r;
+        if (toPhase >= 1 && !AnyCompleted(toPhase))
+        {
+            int count = MotifCount(toPhase);
+            for (int m = 0; m < count; m++)
+                if (IsVisible(toPhase, m) && (_isPlayable == null || _isPlayable(toPhase, m)))
+                    return m;
+        }
         return MapMotif(fromPhase, motif, toPhase);
+    }
+
+    private bool AnyCompleted(int phase)
+    {
+        int count = MotifCount(phase);
+        for (int m = 0; m < count; m++)
+            if (Exists(phase, m) && _isCompleted(phase, m)) return true;
+        return false;
     }
 
     /// <summary>The tutorial counts as done once its ring is saved, or any ring beyond it is (those

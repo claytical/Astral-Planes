@@ -532,8 +532,11 @@ public sealed class SceneFlowCoordinator
         return StartBanner(introGo);
     }
 
-    /// <summary>"{0}" is the motif's name. Shown as the collected record shrinks away.</summary>
-    public const string LibraryCaptionFormat = "{0} added to record library";
+    /// <summary>Header line of the caption shown as the collected record shrinks away.</summary>
+    public const string LibraryCaptionHeader = "Discography Updated";
+
+    /// <summary>"{0}" is the phase name, "{1}" the motif name. Shown as the collected record shrinks away.</summary>
+    public const string LibraryCaptionFormat = LibraryCaptionHeader + "\n{0}: {1}";
 
     /// <summary>
     /// Shows <paramref name="text"/> in the top-right "Feedback Message" panel (progress messages),

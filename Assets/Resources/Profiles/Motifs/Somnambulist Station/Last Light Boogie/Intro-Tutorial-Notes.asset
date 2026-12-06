@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Intro-Tutorial-Notes
   m_EditorClassIdentifier: Assembly-CSharp::RoleMotifNoteSetConfig
   id: intro-0
-  roleProfile: {fileID: 11400000, guid: 4b7412093e3954bb1a95c5894c451796, type: 2}
+  roleProfile: {fileID: 11400000, guid: d8626576df6c7407aa19ec493aa9b10e, type: 2}
   riff: {fileID: 11400000, guid: 9f4b44f70331b48f1a80dea98440ac3a, type: 2}
   mineNodeExpireAfterLoops: 2
   ascendLoops: 8

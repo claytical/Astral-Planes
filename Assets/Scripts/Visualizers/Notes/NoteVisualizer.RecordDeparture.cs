@@ -21,28 +21,7 @@ public partial class NoteVisualizer
     /// </summary>
     public void SendLoopMarkersWithRecord(Transform record, float convergeSeconds, float totalSeconds)
     {
-        ascensionDirector?.ClearAllTasks();
-
-        var markers = new HashSet<Transform>();
-        if (noteMarkers != null)
-            foreach (var kv in noteMarkers)
-                if (kv.Value != null) markers.Add(kv.Value);
-
-        if (trackRows != null)
-        {
-            foreach (var row in trackRows)
-            {
-                if (!row) continue;
-                var tags = row.GetComponentsInChildren<MarkerTag>(includeInactive: true);
-                foreach (var tag in tags)
-                    if (tag != null) markers.Add(tag.transform);
-            }
-        }
-
-        noteMarkers?.Clear();
-        _stepBurst.Clear();
-        _ghostNoteSteps.Clear();
-        _loopMarkersDetached = true;
+        var markers = DetachLoopMarkers(out _);
 
         if (record == null || !isActiveAndEnabled)
         {
@@ -76,6 +55,52 @@ public partial class NoteVisualizer
         StopFollowRecordRoutine(destroyMarkers: true); // a previous departure still in flight
         _departingMarkers = list;
         _followRecordRoutine = StartCoroutine(FollowRecordRoutine(record, list, convergeSeconds, totalSeconds));
+    }
+
+    /// <summary>
+    /// Collect close-up: hands the committed notes' markers, keyed by (track, step), to the record so
+    /// each can fly to its own ring (MotifRingGlyphApplicator.NoteReplay.cs). Markers with no note
+    /// (ghost / tag-only) are destroyed. Marker creation stays off until the next motif, as with
+    /// SendLoopMarkersWithRecord.
+    /// </summary>
+    public Dictionary<(InstrumentTrack, int), Transform> TakeLoopMarkersForReplay()
+    {
+        StopFollowRecordRoutine(destroyMarkers: true);
+        var all = DetachLoopMarkers(out var keyed);
+        var kept = new HashSet<Transform>(keyed.Values);
+        foreach (var m in all)
+            if (m != null && !kept.Contains(m)) SafeDestroy(m.gameObject);
+        return keyed;
+    }
+
+    // Takes every marker off the timeline: ascension tasks cleared, the registry emptied and marker
+    // creation suspended until the next motif. Returns every marker; `keyed` holds the note ones.
+    private HashSet<Transform> DetachLoopMarkers(out Dictionary<(InstrumentTrack, int), Transform> keyed)
+    {
+        ascensionDirector?.ClearAllTasks();
+
+        keyed = new Dictionary<(InstrumentTrack, int), Transform>();
+        var markers = new HashSet<Transform>();
+        if (noteMarkers != null)
+            foreach (var kv in noteMarkers)
+                if (kv.Value != null) { markers.Add(kv.Value); keyed[kv.Key] = kv.Value; }
+
+        if (trackRows != null)
+        {
+            foreach (var row in trackRows)
+            {
+                if (!row) continue;
+                var tags = row.GetComponentsInChildren<MarkerTag>(includeInactive: true);
+                foreach (var tag in tags)
+                    if (tag != null) markers.Add(tag.transform);
+            }
+        }
+
+        noteMarkers?.Clear();
+        _stepBurst.Clear();
+        _ghostNoteSteps.Clear();
+        _loopMarkersDetached = true;
+        return markers;
     }
 
     private IEnumerator FollowRecordRoutine(Transform record, List<Transform> markers, float convergeSeconds, float totalSeconds)

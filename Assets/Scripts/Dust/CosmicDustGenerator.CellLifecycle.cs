@@ -93,34 +93,49 @@ public partial class CosmicDustGenerator
     // suppress those colliders, or the vehicle slides into a cell it can never carve out of.
     public bool CanVehicleChip(Vector2Int cell) => IsInBounds(cell) && !IsUnbreakable(cell);
 
-    public void ChipDustByVehicle(Vector2Int cell, int energyAmount, float fadeSeconds, float resistanceBypass01 = 0f, ShipMusicalProfile shipProfile = null)
+    // Role cells already carved once since the maze grew: they no longer pay fresh-dust fuel
+    // (stops carve→regrow farming; regrown bud/flower cells are spent). Cleared in ClearMaze.
+    private readonly HashSet<Vector2Int> _roleYieldSpent = new();
+
+    /// <summary>
+    /// One chip application by a vehicle. Returns the fuel delta for the vehicle (ENERGY_AUDIT.md §7):
+    /// −carve cost (× effective resistance) every application, + fresh-dust yield when a never-carved
+    /// role cell breaks. 0 when energyCfg is null or role energy is off. Callers apply it to the ship.
+    /// </summary>
+    public float ChipDustByVehicle(Vector2Int cell, int energyAmount, float fadeSeconds, float resistanceBypass01 = 0f,
+        ShipMusicalProfile shipProfile = null, VehicleConfig energyCfg = null)
     {
-        if (!IsInBounds(cell)) return;
-        if (IsUnbreakable(cell)) return; // bypass-proof (interstitial wall / Cosmic Block): no ship carveResistanceBypass01 can defeat this
-        if (!TryGetCellState(cell, out var st) || st != DustCellState.Solid) return;
+        if (!IsInBounds(cell)) return 0f;
+        if (IsUnbreakable(cell)) return 0f; // bypass-proof (interstitial wall / Cosmic Block): no ship carveResistanceBypass01 can defeat this
+        if (!TryGetCellState(cell, out var st) || st != DustCellState.Solid) return 0f;
 
         var cellGo = _gridState.CellGo?[cell.x, cell.y];
-        if (cellGo == null) return;
-        if (!cellGo.TryGetComponent<CosmicDust>(out var dust) || dust == null) return;
+        if (cellGo == null) return 0f;
+        if (!cellGo.TryGetComponent<CosmicDust>(out var dust) || dust == null) return 0f;
 
         var resistProfile = ResolveResistanceProfile(cell, dust.Role, "ChipByVehicle");
         float effectiveResistance = resistProfile.carveResistance01 * (1f - Mathf.Clamp01(resistanceBypass01));
         float resistMul = 1f - effectiveResistance;
+        float fuelDelta = energyCfg != null ? -energyCfg.CarveTickFuelCost(effectiveResistance) : 0f;
 
         _carveAccumulator.TryGetValue(cell, out float acc);
         acc += energyAmount * resistMul;
         int effectiveChip = Mathf.FloorToInt(acc);
         _carveAccumulator[cell] = acc - effectiveChip;
-        if (effectiveChip <= 0) return;
+        if (effectiveChip <= 0) return fuelDelta;
 
         int removed = dust.ChipEnergy(effectiveChip);
-        if (removed <= 0) return;
+        if (removed <= 0) return fuelDelta;
 
         if (dust.currentEnergyUnits <= 0)
         {
             _carveAccumulator.Remove(cell);
+            // Read the role before FinalizeVehicleCarve promotes/restores the imprint.
+            if (energyCfg != null && GetProspectiveRegrowRole(cell) != MusicalRole.None && _roleYieldSpent.Add(cell))
+                fuelDelta += energyCfg.FreshDustYield(resistProfile.carveResistance01);
             FinalizeVehicleCarve(cell, fadeSeconds, shipProfile);
         }
+        return fuelDelta;
     }
 
     private void FinalizeVehicleCarve(Vector2Int cell, float fadeSeconds, ShipMusicalProfile shipProfile = null)

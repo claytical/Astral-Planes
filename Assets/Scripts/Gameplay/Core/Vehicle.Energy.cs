@@ -30,6 +30,21 @@ public partial class Vehicle
         }
     }
 
+    /// <summary>Applies a role-energy carve delta (ENERGY_AUDIT.md §7): negative drains, positive refuels.</summary>
+    public void ApplyCarveFuel(float delta)
+    {
+        if (delta < 0f) ConsumeEnergy(-delta);
+        else if (delta > 0f) RecoverEnergy(delta);
+    }
+
+    /// <summary>Fuel this collectable pays when caught: by its track's role hardness, else its flat amount.</summary>
+    public float NoteFuelFor(Collectable c)
+    {
+        if (c == null) return 0f;
+        var role = c.assignedInstrumentTrack != null ? c.assignedInstrumentTrack.ActiveProfile : null;
+        return vehicleConfig != null ? vehicleConfig.NoteFuel(role, c.amount) : c.amount;
+    }
+
     public void DrainEnergy(float amount, string source = "Unknown")
 {
     if (amount <= 0f) return;

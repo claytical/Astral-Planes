@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 644406ac13b5548d3940aef1183c6592, type: 3}
+  m_Name: Curiosities
+  m_EditorClassIdentifier: Assembly-CSharp::MotifProfile
+  motifId: Curiosities
+  displayName: Curiosities
+  keyRootMidi: 60
+  entryDrumLoops:
+  - {fileID: 8300000, guid: e908dc6fffea74e59ab82d6377ca3893, type: 3}
+  intensityClipTags:
+  - clip: {fileID: 8300000, guid: 1c5a85196830d44ba99540eb03bf5925, type: 3}
+    depth01: 0
+    breadth01: 0
+    pressure01: 0
+    maxConsecutiveLoopSeconds: 2
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: b24bab77edc2c4896b1c2de515d20eec, type: 3}
+    depth01: 0.023
+    breadth01: 0.018
+    pressure01: 0.015
+    maxConsecutiveLoopSeconds: 2
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: 5a4cbbb647e9641bb8755d40eb97058a, type: 3}
+    depth01: 0.123
+    breadth01: 0.133
+    pressure01: 0.079
+    maxConsecutiveLoopSeconds: 4
+    requiresFullCoverage: 0
+  drumVolumeMultiplier: 0.751
+  entryLoopCount: 2
+  resetFirstCarryOnStart: 0
+  bridgeSamples: []
+  bridgeSampleVolume: 1
+  quantizeBridgeSampleToBeat: 1
+  bpm: 140
+  stepsPerLoop: 64
+  phraseLengthLoopsOverride: 0
+  nodesPerStar: 3
+  starBehavior: {fileID: 11400000, guid: 9dd08ed983d384107aaff4f28fa8803d, type: 2}
+  mazePattern: {fileID: 11400000, guid: d4c15f35cf9d4763994c4029ad40a20a, type: 2}
+  roleGeoConfigs: []
+  territoryStrategy: 2
+  fillerPlacement: 2
+  genericFillRatio01: 0
+  chordProgression: {fileID: 11400000, guid: 6b3f14ce0d8f5443aa08fb83a1197d6b, type: 2}
+  alternateChordProgressionProfile: {fileID: 11400000, guid: 2dbd76c1bfa6c49569e90a5939007775,
+    type: 2}
+  roleNoteConfigs:
+  - {fileID: 11400000, guid: 3c52e0517dd3f41ebb86ecc2e3ca201a, type: 2}
+  - {fileID: 11400000, guid: f13ad022403fd471596319631668f84d, type: 2}
+  - {fileID: 11400000, guid: 2d7e5cb5bbd024f09a681bb0e11c4bde, type: 2}
+  - {fileID: 11400000, guid: a5edb285dcd0740b7b9487b604651a35, type: 2}
+  - {fileID: 11400000, guid: 6b587e18fea604ddfb32b5399d35ba0c, type: 2}
+  - {fileID: 11400000, guid: 2100a9fdc2a4843a9b81ef1e575fe70c, type: 2}
+  - {fileID: 11400000, guid: 5542fc77abd30447d9a2dbfa0f57824b, type: 2}
+  - {fileID: 11400000, guid: 1bdfe6a704762401bbecbdf111acfaf3, type: 2}
+  beatIntroCount: 0
+  driveBeatsFromDensity: 1
+  spawnVehicleTrap: 0
+  trapShape: 0
+  trapRadius: 3
+  trapRole: 4
+  trappedNoteShare01: -1
+  trapNudgeRadiusCells: 3

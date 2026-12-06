@@ -24,6 +24,24 @@ public partial class InstrumentTrackController
         return allocated > 0 ? Mathf.Clamp01(filled / (float)allocated) : 0f;
     }
 
+    // Full role coverage: every bin up to the highest one any track has allocated is filled by
+    // EVERY track (one track per motif voice). Unlike GetBinCompletionFraction, a track that
+    // hasn't allocated a bin counts as missing there. Gates IntensityClipTag.requiresFullCoverage.
+    public bool HasFullRoleCoverage()
+    {
+        if (tracks == null || tracks.Length == 0) return false;
+
+        int hi = -1;
+        foreach (var t in tracks)
+            if (t != null) hi = Mathf.Max(hi, t.GetHighestAllocatedBin());
+        if (hi < 0) return false;
+
+        for (int b = 0; b <= hi; b++)
+            foreach (var t in tracks)
+                if (t != null && !t.IsBinFilled(b)) return false;
+        return true;
+    }
+
     public InstrumentTrack FindTrackForRole(MusicalRole role)
     {
         if (tracks == null) return null;

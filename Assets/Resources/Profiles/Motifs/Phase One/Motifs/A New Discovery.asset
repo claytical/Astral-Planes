@@ -16,44 +16,33 @@ MonoBehaviour:
   displayName: A New Discovery
   keyRootMidi: 60
   entryDrumLoops:
-  - {fileID: 8300000, guid: 570e2f63000214f79997e96e6f00c285, type: 3}
+  - {fileID: 8300000, guid: a548478eda7f64927966ea01a6e3ebde, type: 3}
   intensityClipTags:
-  - clip: {fileID: 8300000, guid: 78ca64325515a426298aab1d3815ef35, type: 3}
+  - clip: {fileID: 8300000, guid: 921406a0cc12b48d397b85a8a7820a64, type: 3}
     depth01: 0
     breadth01: 0
     pressure01: 0
     maxConsecutiveLoopSeconds: 8
-  - clip: {fileID: 8300000, guid: a220f3557eb6f49129db4b4b6a2bbdc5, type: 3}
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: e4d9674fdffa349878c33490bc06c57c, type: 3}
     depth01: 0.069
     breadth01: 0.056
     pressure01: 0
     maxConsecutiveLoopSeconds: 2
-  - clip: {fileID: 8300000, guid: 0e46db87fac4046aca4af7df936e6c08, type: 3}
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: 4848d655c03a84462a96b3cff69d9a1d, type: 3}
     depth01: 0.087
     breadth01: 0.085
     pressure01: 0
     maxConsecutiveLoopSeconds: 2
-  - clip: {fileID: 8300000, guid: 9cde7b62065c94f3dba3bbe7cac357ef, type: 3}
-    depth01: 0.069
-    breadth01: 0.116
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: 3259573c619bf40a0b51d603ec5459d4, type: 3}
+    depth01: 0.087
+    breadth01: 0.085
     pressure01: 0
-    maxConsecutiveLoopSeconds: 4
-  - clip: {fileID: 8300000, guid: c5500a6859d394d1a85c95379e2ccb4a, type: 3}
-    depth01: 0.196
-    breadth01: 0.193
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 4
-  - clip: {fileID: 8300000, guid: 30bcb9c519bee41fb92754046031aa02, type: 3}
-    depth01: 0.196
-    breadth01: 0.193
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 4
-  - clip: {fileID: 8300000, guid: 30bcb9c519bee41fb92754046031aa02, type: 3}
-    depth01: 0.196
-    breadth01: 0.193
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 4
-  drumVolumeMultiplier: 1
+    maxConsecutiveLoopSeconds: 2
+    requiresFullCoverage: 0
+  drumVolumeMultiplier: 0.469
   entryLoopCount: 4
   resetFirstCarryOnStart: 0
   bridgeSamples: []
@@ -62,7 +51,7 @@ MonoBehaviour:
   bpm: 137
   stepsPerLoop: 32
   phraseLengthLoopsOverride: 0
-  nodesPerStar: 4
+  nodesPerStar: 3
   starBehavior: {fileID: 11400000, guid: 40e4098fb94c1460aaf328cc0cbf8f8d, type: 2}
   mazePattern: {fileID: 11400000, guid: d23ee3030cd43479f8a91be852bb64f4, type: 2}
   roleGeoConfigs: []
@@ -79,9 +68,14 @@ MonoBehaviour:
   - {fileID: 11400000, guid: ba197a442ac4b41b89d9c46e5d190dc0, type: 2}
   - {fileID: 11400000, guid: 5373d6f5592374a63957c5d58c4dae82, type: 2}
   - {fileID: 11400000, guid: 895afc23cd10042de9fa8d24552c11dd, type: 2}
+  - {fileID: 11400000, guid: 216e1a55581da4ceabb09f365b80fffd, type: 2}
+  - {fileID: 11400000, guid: 012264efb7af642c8be3f4e5fbf79c33, type: 2}
+  - {fileID: 11400000, guid: b50576ed3032348e19f78251c425ad44, type: 2}
   beatIntroCount: 0
   driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3
   trapRole: 4
+  trappedNoteShare01: -1
+  trapNudgeRadiusCells: 3

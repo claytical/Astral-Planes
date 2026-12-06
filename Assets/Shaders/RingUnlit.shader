@@ -25,6 +25,11 @@ Shader "Astral Planes/RingUnlit"
         // rgb instead. Defaults (Add, off) leave every existing material unchanged.
         [Enum(UnityEngine.Rendering.BlendOp)] _BlendOp ("Blend Op", Float) = 0          // Add
         [Toggle] _PremultiplyOut ("Premultiply Output (use with Max)", Float) = 0
+        // Beat glow (the trapped in-game record lighting up on each drum beat): 0..1 pushes the colour
+        // to full brightness and lifts alpha toward _BeatGlowAlphaFloor. Set per renderer via a
+        // property block (MotifRingGlyphApplicator.Beat.cs). Default 0 leaves every material unchanged.
+        [HideInInspector] _BeatGlow ("Beat Glow", Range(0, 1)) = 0
+        [HideInInspector] _BeatGlowAlphaFloor ("Beat Glow Alpha Floor", Range(0, 1)) = 0
     }
 
     SubShader
@@ -63,6 +68,8 @@ Shader "Astral Planes/RingUnlit"
                 float  _TipFade;
                 float  _BlendOp;
                 float  _PremultiplyOut;
+                float  _BeatGlow;
+                float  _BeatGlowAlphaFloor;
             CBUFFER_END
 
             struct Attributes
@@ -97,6 +104,13 @@ Shader "Astral Planes/RingUnlit"
             half4 frag(Varyings IN) : SV_Target
             {
                 half4 col = IN.color;
+                if (_BeatGlow > 0.0001)
+                {
+                    // Same hue, value pushed to 1 (a grey placeholder goes white).
+                    half peak = max(max(col.r, col.g), max(col.b, 0.001));
+                    col.rgb = lerp(col.rgb, col.rgb / peak, _BeatGlow);
+                    col.a   = lerp(col.a, max(col.a, _BeatGlowAlphaFloor), _BeatGlow);
+                }
                 if (_Radial > 0.5)
                 {
                     half r = saturate(1.0 - length(IN.uv * 2.0 - 1.0));

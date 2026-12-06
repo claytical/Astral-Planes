@@ -36,14 +36,13 @@ MonoBehaviour:
   midiPreset: 17
   lowestNote: 21
   highestNote: 96
-  outputMixerGroup: {fileID: -7502792225068152454, guid: 07985bf4f6d469340930e958ef313c14,
-    type: 2}
-  volumeMultiplier: 0.4
+  volumeMultiplier: 0.37
   minVelocity: 54
   maxVelocity: 91
-  regrowthDelay: 2
   bombBlastRadiusMul: 2
   bombPermanentClearRatio01: 0.326
   configSelectionMode: 2
   chordVoiceColors: []
   sameRootAcrossBins: 0
+  overrideDrumIntensity: 0
+  drumCarveWeight: 1
