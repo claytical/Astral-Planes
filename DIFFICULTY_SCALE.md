@@ -164,6 +164,35 @@ The tempo link shifts difficulty: a slow motif is now gentler at catch time, and
 
 ---
 
+### 3.5 Trap difficulty (measured, tiers 1–5; reported separately, not in the composite)
+This axis measures the cost of retrieving notes buried in dust or sealed in pockets. Work (§3.3) measures harvest effort; this is a different cost.
+- Source: `TRAPPED_NOTES_AUDIT.md` §8 and the generated `TRAP_DIFFICULTY_TABLES.md`.
+- Units: filler units for the real hull.
+- Tier = **Load** (cost per note), or **Severity** (p90 single-trap cost) for motifs with fewer than 8 notes or a single bin.
+
+| Motif | Trap tier | Cost/note | p90 trap |
+|---|---|---|---|
+| Platform Zero Remix | 1 | 0.40 | 5.8 |
+| Last Light Boogie | 1 | 0.37 | 9.1 |
+| Switchyard | 1 | 0.67 | 8.9 |
+| Assembly Line Shuffle | 1 | 0.73 | 6.7 |
+| Phantom Strut | 2 | 1.95 | 5.1 |
+| Midnight Junction | 2 | 2.58 | 9.3 |
+| Rooftop Hop | 3 | 4.99 | 15.1 |
+| Deja Vu Disco (`Opalite`) | 3 | 4.75 | 14.6 |
+| Machine Room | 4 | 6.71 | 18.9 |
+| Funhouse Stumble | 4 | 10.67 | 26.8 |
+| Parallax Garden | 5 | 14.34 | 41.9 |
+| Silhouette Ballroom | 5 | 17.95 | 42.6 |
+
+**Overlap with the other axes.**
+- Trap tier tracks Navigation only for solid fields (Boxes).
+- It diverges where walls cut space more than they fill it: Rooftop Hop is Nav 1.5 but Trap 3.
+- It also diverges where walls are thin but numerous: Midnight Junction is Nav 3.0 but Trap 2.
+- Hard-role bulk (Territory) drives its weighted cost: Bass is 53–97 % of Phase One's trap cost.
+
+Don't weight it into the composite until play data (the `[TRAP:CATCH]` energy logs) shows how much it overlaps Work and Territory.
+
 ## 4. Reading the profiles
 
 The composite hides shape, and the axes tell you *what kind* of hard a motif is:

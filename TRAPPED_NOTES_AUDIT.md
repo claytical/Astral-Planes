@@ -136,6 +136,8 @@ It is logged at launch (`InstrumentTrackCompositionSpawner.LogTrapLanding`) agai
 
 ## 7. Maze pattern tiers (2026-12-03)
 
+> **Superseded by §8 (2026-12-06).** These figures came from a scratch Python port on a 40 × 18 grid with the Star at the centre. §8 measures the real generators in the editor. Keep this section for the method notes only.
+
 **The question:** if note placement stays the same as Phase One, how do the other maze patterns rank for trapped notes by default?
 
 **Method.** **Mazes.** I ported every generator in `Dust/CosmicDustMazePatterns.cs` to scratch Python:
@@ -221,3 +223,107 @@ I ran all 45 maze assets, 60 seeds each, on a 40 × 18 grid at **neutral busynes
 4. **Strokes cuts the map up more than it fills it.** Its wall share is low, but spokes and ribbons wall off 20–40% of the open space, so notes land in sealed pockets. Starburst was judged "open field" in DIFFICULTY_SCALE; by this measure it is not.
 5. **Boxes is the hard family.** Notes land in a solid field, 2.5–6.8 cells deep. Windows, Big Windows and Intro Windows are the extreme, at 4–5 cells per note. **The tutorial's Boulder Scatter is already high tier.**
 6. **Busyness shifts everything.** These scores are at the default 0.5. Busier motifs get thinner tunnels, more strokes, tighter rings and fewer, smaller boxes, so they get harder. Sparse motifs get easier, which is why Phase One's real trap rates (15–31%) sit a bit below this table's Tunnels numbers.
+
+
+---
+
+## 8. Trap difficulty tiers (calibrated 2026-12-06)
+
+**Source.** `Tools/Astral Planes/Report Motif Trap Difficulty` writes `TRAP_DIFFICULTY_TABLES.md` (regenerate it; don't hand-edit). For each motif, 30 seeds at 16:9 (40 × 18) and 21:9 (53 × 18):
+- the real maze (`MazeTopologyService`) at the motif's busyness;
+- real territories (`TerritoryPlanner`, extracted from the generator for this);
+- a random Star cell with its hole;
+- each voice's role-profile resistance;
+- notes placed by `MusicalLandingMapper` plus the spawner's scan.
+
+**How a trap is measured** (`ExtractionCostField`, which the runtime `[TRAP]` probe also uses):
+- **The ship is a 2 × 2 footprint.** It is ceil(hull diameter / cell): a 0.35-radius hull on a ~0.44 cell.
+  - The search moves the footprint, not single cells. Each slide costs the dust in the newly covered row or column, at 1/(1 − resistance) per cell.
+  - Gaps narrower than the hull, and diagonal pinches, therefore cost real carving.
+- **Main open area** = the largest open region plus the Star's.
+  - Free = covered by it, or touching it.
+  - Sealed pocket = open, but anywhere else.
+  - Buried = in dust.
+
+**Two layers:**
+- **Layer A (geometric)** = carves per note at cell level, ignoring hardness and hull width. It is in the same units as §7 and the spec's provisional bands (0.30 / 0.60 / 1.10 / 2.50).
+- **Layer B (extraction)** = weighted cost for the real hull. A Bass cell costs about 4.5. A 2-wide plow nosing into a 1-thick Bass wall costs about 9.
+
+**Not modelled.** Carving already done, Cosmic Blocks, the vault, ship holes, and the arrival tunnel. So these are fresh-maze numbers: right for comparing motifs, pessimistic for late harvests.
+
+### 8.1 Maze baselines (Layer A, standardized landings, busyness 0.5)
+Family identity survives:
+
+| Band | Mazes (cells per note) |
+|---|---|
+| ≤ 0.30 | Lanes 0.08, Steep Rain 0.12, Boulevards 0.14, 6 Lanes 0.16, 4x4 0.18, Dashed Strafes 0.18, Long Hallways 0.20, Diamond Lattice 0.20, CA Rock Islands 0.21, Braided Loops 0.23, CA Winding Walls 0.24 |
+| 0.30–0.60 | Swirling Hooks 0.32, Braided Loops Existing 0.37, CA Caverns 0.40, Drunken Strokes 0.46 |
+| 0.60–1.10 | Four Doors 0.62, Tunnels Chambers 0.67, Sparse CA 0.73, CA Open Arena 0.80, Cellular Automata 0.86, Gentle Chambers 0.86 |
+| 1.10–2.50 | Starburst 1.27, Wavy Currents 1.27, Long Ribbons 1.31, Dungeon Rooms 1.61, Widening Orbits 1.70, Lightning Cracks 1.77, Pinhole Warren 1.79, Nested Boxes 1.98, Boulder Scatter 2.31 |
+| > 2.50 | Fat Ribbons 2.68, Plus Plazas 2.84, Bullseye Arena 2.87, Spiral Gates 3.07, Roomy Chokepoints 3.53, Brick Courses 4.62, Mirrored Temple 4.84, Round Clearings 5.89, Boxes Diamond Lattice 8.24, Chokepoints 9.33, Windows family 9.6–10.8 |
+
+Differences from §7:
+- **Lanes** is even gentler. Thin walls are only one cell deep.
+- **Chokepoints, Windows and Mirrored Temple** are much harsher. Their real walls are thicker than the scratch port's.
+- **Pinhole Warren** is lower, at 1.79.
+
+**Seed-dependent mazes.** The p10–p90 range spans two or more tiers for:
+- Strokes, Cellular Automata, Nested Boxes, Spiral Gates, Roomy Chokepoints and Gentle Chambers.
+
+For these, the Star position and stroke layout decide a lot. The **stable** ones are:
+- Tunnels (all but Gentle Chambers), Lanes (all but Diamond Lattice and Wavy Currents), Brick Courses, Boxes – Diamond Lattice, Chokepoints and the Windows family.
+
+### 8.2 The trap tier bands (Layer B, provisional)
+Each tier has two numbers:
+
+| Tier | **Load**: cost per note | **Severity**: p90 cost of one trapped note |
+|---|---|---|
+| 1 Drift | ≤ 1 | ≤ 5 (one soft-dust bite) |
+| 2 Current | 1–3 | 5–10 (≈ one Bass bite, 9) |
+| 3 Undertow | 3–6 | 10–20 |
+| 4 Riptide | 6–12 | 20–35 |
+| 5 Maelstrom | > 12 | > 35 |
+
+**How the bands were chosen.**
+- They are natural breaks in the shipping motifs at 16:9. Each tier is roughly double the one before.
+- All five tiers are populated.
+- They are expressed in filler units, not energy. Energy calibration waits for the `[TRAP:CATCH]` logs (Stage 5).
+
+**Which axis decides.**
+- A motif's **trap tier** is its **Load** tier.
+- For **low-note motifs** (fewer than 8 expected notes, or a single bin) it is the **Severity** tier instead. With 4 notes, a trap share is noise, and one trap is the whole experience.
+- The report shows both, and flags motifs where they differ by two or more tiers.
+
+### 8.3 Shipping motifs (16:9, natural placement)
+
+| Tier | Motifs (cost per note; p90 trap) |
+|---|---|
+| 1 Drift | Platform Zero Remix 0.40; 5.8 · Last Light Boogie 0.37; 9.1 · Switchyard 0.67; 8.9 · Assembly Line Shuffle 0.73; 6.7 |
+| 2 Current | Arrival 1.26; 13.4 · Space 1.50; 27.3 ⚠ · Adventure Awaits 1.56; 9.1 · A New Discovery 1.56; 9.1 · Ascending 1.76; 9.1 · Phantom Strut 1.95; 5.1 · Midnight Junction 2.58; 9.3 |
+| 3 Undertow | Opalite 4.75; 14.6 · Rooftop Hop 4.99; 15.1 · *Tutorial Motif 2.86; 11.0 (severity)* |
+| 4 Riptide | Machine Room 6.71; 18.9 · Grand Entrance 8.07 · The View 8.15 · Curiosities 9.40 · Reminisce 9.53 · Funhouse Stumble 10.67 · Picking Up 10.69 (p90 25–30) · *Platform Zero 2.16; 27.3 (severity)* |
+| 5 Maelstrom | Parallax Garden 14.34; 41.9 · Silhouette Ballroom 17.95; 42.6 |
+
+### 8.4 Findings
+1. **Hardness matters as much as geometry.** Weighted cost runs 2–8× the geometric carves, mostly through Bass.
+   - In Phase One, Bass carries 53–97% of all trap cost.
+   - Halving Bass resistance would move most of Phase One down a tier, with no change to the music or the maze.
+2. **Phase One opens hardest per trap.** Platform Zero's rare trap (about 0.6 per playthrough) sits in the thick Bass ridge of Boulevards: 2.8 carves, median 16.6, p90 27.3. That is Riptide severity. If the opener should teach carving gently, give it a low tier target (Stage 4); that steers the trap into softer, shallower cells.
+3. **Phase One is flat by load, at tier 2 throughout.** The ramp exists only in totals: 9 → 11 → 12 → 26 → 29 → 38. The guided tier targets in Stage 4 are how to put highs and lows into it.
+4. **New World is uniform.** All five motifs share Nested Boxes and land at tier 4, so the phase has no mechanical contrast. It is the clearest case for per-motif targets.
+5. **Space is lopsided:** tier 2 by load, tier 4 by severity. Gentle Chambers' thick Bass walls produce rare but very expensive traps.
+6. **Ultrawide is harsher.** At 21:9, most motifs cost 10–60% more per note, sometimes a tier up (Phantom Strut 1.95 → 2.85; New World 8–11 → 11–15). Guided placement measures the live grid, so a tier target would correct for this automatically.
+7. **The trap tier is not the Navigation score.** Boxes agree: Silhouette Ballroom is Nav 4.5 and Trap 5. Other mazes don't:
+   - Rooftop Hop: Nav 1.5, Trap 3 (Starburst wedges);
+   - Midnight Junction: Nav 3.0, Trap 2 (thin lattice walls);
+   - Assembly Line Shuffle: Nav 2.5, Trap 1.
+
+   Keep the trap tier a separately reported axis (DIFFICULTY_SCALE.md §3.5).
+
+### 8.5 Open questions for playtest
+- **Can a ship grab a note in a one-cell pocket that borders open space without carving?**
+  - The landing cell itself stays open (`IsRegrowBlocked`), so the note may be touchable from the corridor.
+  - The model assumes not, which matches the spec's "a buried note needs carving".
+  - If play says otherwise, 1-thick walls stop trapping, and most of Phase One's traps disappear.
+  - The `[TRAP:SETTLE]` / `[TRAP:CATCH]` logs (Stage 5) will answer this.
+- **Is the 2 × 2 hull right for every ship?** The runtime uses the widest live hull. The editor assumes the default 0.35 radius.

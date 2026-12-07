@@ -66,6 +66,20 @@ public static class MotifTrapDifficultyReport
     private const float SpikeAbsolute = 12f;           // …and at least this many filler units
     private const float ExcessiveDisplacementCells = 2f;
 
+    // Layer B trap tiers, provisional calibration 2026-12-06 (TRAPPED_NOTES_AUDIT.md §8), filler units
+    // for the real hull. LOAD = mean weighted cost per note; SEVERITY = p90 single trapped-note cost.
+    // Natural breaks in the shipping motifs at 16:9; roughly doubling per tier. A Bass cell bite
+    // (2 cells × 4.5) ≈ 9 is the Current/Undertow severity edge. Moves to TrapDifficultyTable in Stage 4.
+    private static readonly string[] TierNames = { "1 Drift", "2 Current", "3 Undertow", "4 Riptide", "5 Maelstrom" };
+    private static readonly float[] LoadBandMax = { 1f, 3f, 6f, 12f };      // cost per note
+    private static readonly float[] SeverityBandMax = { 5f, 10f, 20f, 35f }; // p90 trapped cost
+
+    private static int BandTier(float v, float[] maxes)
+    {
+        for (int i = 0; i < maxes.Length; i++) if (v <= maxes[i]) return i;
+        return maxes.Length;
+    }
+
     // ───────────────────────────── Data ─────────────────────────────
     private struct BurstNote { public int step; public int midi; }
 
@@ -693,6 +707,31 @@ public static class MotifTrapDifficultyReport
                     S.Average(s => s.achMinPerNote), S.Average(s => s.achMaxPerNote), r.nudgeRadius));
             }
             sb.AppendLine();
+
+            // Trap tiers (Layer B). Low-note motifs are judged by severity (single-trap cost),
+            // everything else by load (cost per note); both are shown.
+            sb.AppendLine($"### Trap tiers — {label}");
+            sb.AppendLine();
+            sb.AppendLine("Provisional bands, in filler units for the real hull:");
+            sb.AppendLine("- **Load** (cost per note): Drift ≤ 1 < Current ≤ 3 < Undertow ≤ 6 < Riptide ≤ 12 < Maelstrom.");
+            sb.AppendLine("- **Severity** (p90 cost of one trapped note): ≤ 5 / ≤ 10 / ≤ 20 / ≤ 35 / above.");
+            sb.AppendLine($"- **Trap tier** = Load tier, or Severity tier when the motif has fewer than {LowNoteCount} expected notes or one bin.");
+            sb.AppendLine();
+            sb.AppendLine("| Phase | Motif | Cost/note | Load tier | p90 trap | Severity tier | **Trap tier** | Δ |");
+            sb.AppendLine("|---|---|---|---|---|---|---|---|");
+            foreach (var r in rows)
+            {
+                if (r.error != null || r.seeds.Count == 0) continue;
+                float cpn = r.seeds.Average(x => x.costPerNote);
+                float p90 = P90Trapped(r);
+                int lt = BandTier(cpn, LoadBandMax), st = BandTier(p90, SeverityBandMax);
+                bool low = r.expectedNotes < LowNoteCount || r.bins <= 1;
+                int tt = low ? st : lt;
+                string delta = Mathf.Abs(st - lt) >= 2 ? "⚠ load/severity differ by 2+" : "";
+                sb.AppendLine(string.Format(inv, "| {0} | {1} | {2:0.00} | {3} | {4:0.0} | {5} | **{6}**{7} | {8} |",
+                    r.phase, r.motif, cpn, TierNames[lt], p90, TierNames[st], TierNames[tt], low ? " (severity)" : "", delta));
+            }
+            sb.AppendLine();
         }
 
         // 2. Per-motif detail (16:9)
@@ -769,6 +808,13 @@ public static class MotifTrapDifficultyReport
     }
 
     // ───────────────────────────── Helpers ─────────────────────────────
+    private static float P90Trapped(MotifReport r)
+    {
+        var c = r.pooled.Where(p => p.kind == ExtractionKind.Buried || p.kind == ExtractionKind.SealedPocket)
+                        .Select(p => p.cost).ToList();
+        return c.Count > 0 ? Pct(c, 0.9f) : 0f;
+    }
+
     private static int TierIndex(float geoPerNote)
     {
         for (int i = 0; i < GeoTiers.Length; i++) if (geoPerNote <= GeoTiers[i].max) return i;
