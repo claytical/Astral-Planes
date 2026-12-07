@@ -8,6 +8,8 @@ This pass looks at **complexity**: duplicated logic, systems that overlap, god c
 
 **Scope chosen (12-07):** all of tier 1, plus legacy territory removal (T2-10). Everything else in tiers 2 and 3 is OPEN.
 
+**Second pass (12-07, low-risk tier 2 batch):** T2-4, T2-5 and T2-11 are FIXED, T2-6 is PARTIAL, and T2-2 and T2-9 were SKIPPED (reasons in their rows).
+
 **Result (12-07):** 7 commits on `complexity-audit`. 115 files changed, about 1,690 lines removed and 710 added. Both `Assembly-CSharp` and `Assembly-CSharp-Editor` compile with msbuild. Nothing is playtested yet.
 
 **Corrections made while implementing:** three items in the scan were wrong. Each one is noted in its row: A7 (one of the two events has a subscriber), A11 (the field was still read; now pinned) and C5 (most of the "near copies" are not disks).
@@ -15,6 +17,7 @@ This pass looks at **complexity**: duplicated logic, systems that overlap, god c
 **New files without `.meta` files yet:**
 - `Utilities/MathUtil.cs`, `ColorExt.cs`, `Tween.cs`, `LineRendererFactory.cs`, `SaveIO.cs`
 - `Music/BurstRequest.cs`
+- `Music/InstrumentTrack.SpawnHost.cs`, `Dust/CosmicDustGenerator.ReservationHost.cs` (second pass)
 
 Unity creates the `.meta` files the first time the project opens. Commit them then. They were added by hand to the gitignored `Assembly-CSharp.csproj` so msbuild could compile.
 
@@ -99,16 +102,16 @@ Line numbers drift, so methods are named and can be found with grep. Sizes are r
 | # | Item | Proposal | Size | Status |
 |---|---|---|---|---|
 | T2-1 | GameFlowManager as a service locator | Static null-safe `Run` facade (`Run.Drums`, `Run.Dust`, `Run.Phases`, `Run.Tracks`, `Run.Vehicles`, `Run.Session`). Move `TryFillTracksBundleIfMissing` / `HaveAllCoreRefs` into `Run.ResolveAll()`. GameFlowManager then only handles flow, and its public scene-reference fields become private. | ~300 sites, staged | OPEN |
-| T2-2 | Logging gate | `Log.Verbose(tag, msg)` with `[Conditional]`, and the flag lives outside GameFlowManager | 282 sites | OPEN |
+| T2-2 | Logging gate | **Won't do as proposed.** The 282 `if (GameFlowManager.VerboseLogging) Debug.Log($"…")` sites check the flag *before* building the string (CODE_HEALTH_AUDIT §A). A `Log.Verbose(msg)` helper would build every string even with logging off, and `[Conditional]` would turn a runtime Inspector toggle into a compile-time define. | — | SKIPPED |
 | T2-3 | Transport math (13 anchor copies, ~10 step derivations: ITC.Transport, DrumTrack.Transport, InstrumentTrack.Lifecycle/BinState, GravityVoid, NoteVisualizer.Playhead, CarryoverLoopPlayer, RingPreviewPlayer, BridgeCoordinator, DiscoveryTrackNode.Drifting) | A `TransportClock` on DrumTrack (`AnchorDsp`, `StepSec`, `LeaderLoopSec`, `StepAt(dsp)`, `DspOfStep(n)`, `SecondsToNextBoundary`). Migrate one caller at a time behind an old-vs-new `[CLOCK]` compare log. | ~250 | OPEN |
-| T2-4 | Loop-boundary waits hand-rolled 3 times (ChordProgression, GameplayRings, SpinOff) | `DrumTrack.WaitForNextLoopBoundary(abort)` with a built-in `finally`. The ChordProgression copy leaks its handler when the coroutine is stopped. | ~40 | OPEN |
-| T2-5 | Delegate-built helpers: CompositionSpawner (35 delegates), LoopCollapseController (13), CosmicDustGenerator sub-controllers (6–11 each) | `ISpawnHost` / `ICollapseHost`, modelled on `IExpansionHost`; `IDustGridHost` | ~200 | OPEN |
-| T2-6 | About 10 hand-rolled grid searches (WispExitPathfinder ×2, StarSpawnReachabilityWeighter, PhaseStarGridPathfinder, StarPool.Spawning ×2, Interstitial flood + 0-1 BFS, RecordDock, RoleTerritory, TrapProbe), 5 copies of the 4-direction table, and 7 8-neighbour loops in RecordDock | A `GridSearch` helper (`Dirs4`, `Dirs8`, `Bfs`, `TracePath`). StarPool and Interstitial use `DustReachability`. | ~250 | OPEN |
+| T2-4 | Loop-boundary waits hand-rolled 3 times | `DrumTrack.WaitForNextLoopBoundary(abort)` with a built-in `finally` replaces ChordProgression ×2 (that copy leaked its handler when stopped) and the GameplayRings hide wait. SpinOff waits on a DSP timestamp, which is a different contract, so it stays. | ~40 | FIXED |
+| T2-5 | Delegate-built helpers | `ISpawnHost` (InstrumentTrack.SpawnHost.cs) replaces CompositionSpawner's 35 delegates. `ICollapseHost` replaces LoopCollapseController's 13. `ITrackLoopHost` holds the members shared with `IExpansionHost`. `IDustReservationHost` / `IVehicleReservationHost` (CosmicDustGenerator.ReservationHost.cs) replace the reservation controllers' 6 and 9. The other generator collaborators (registry, resistance, density, collider suppression) each take a different small set, so they keep their delegates. | ~200 | FIXED |
+| T2-6 | About 10 hand-rolled grid searches | `DustGridMath.Dirs4` replaces 8 identical direction tables. StarPool's reachability step uses `DustReachability` (clearance 0, with a new exact `IsReached`). **The rest stay:** Wisp stops when the target is discovered, the Star pathfinder probes non-passable targets and reuses cached buffers, and others use dequeue budgets or distance caps. A generic callback BFS would change those results or add closures on a tuned path. Interstitial's 0-1 BFS picks the *first-popped* goal, and DustReachability would break ties differently, which changes carved mazes. | ~60 | PARTIAL |
 | T2-7 | SceneFlowCoordinator (1307 lines, 6 jobs) | Static `BoundaryEdge` geometry next to `BoundaryWrap`. Entry staging moves to `PathChoiceCoordinator`. An `IntroBannerPresenter` takes the intro/caption/banner UI. One `EnterMotif` replaces the twin StartNext/StartChosen paths. | ~800 moved | OPEN |
 | T2-8 | Hold-to-confirm (5 copies) and narration (Narrated vs Sandbox) | `HoldGesture` + `HoldPromptPresenter`; a shared `NarrationRunner` | ~270 | OPEN |
-| T2-9 | 12 singleton boilerplates | `PersistentSingleton<T>` / `RuntimeHost.Get<T>()` | ~60 | OPEN |
+| T2-9 | 12 singleton boilerplates | **Won't do.** They aren't the same pattern. Some call Destroy(this) and others Destroy(gameObject); some are DontDestroyOnLoad and some aren't; Hangar hands planeSelection to the survivor; ControlTutorialDirector hooks sceneLoaded; and the runtime-created ones use a prefab, a Canvas or hideFlags. A base class would need hooks for each, to save about 4 lines per class. | — | SKIPPED |
 | T2-10 | Legacy territory strategy | See below | ~560 | FIXED |
-| T2-11 | Folder layout | Helpers/ holds only ControlTutorialHighlight (move it to Tutorial/) and 3 anchors (move them to Scene/). `GameFlowManager.BridgeVisuals` goes to Managers/. LocalPlayer goes to Gameplay/ or Input/. Use `git mv` so the `.meta` files move too. | — | OPEN |
+| T2-11 | Folder layout | Helpers/ is removed. ControlTutorialHighlight moved to Tutorial/, HideParentTextForChild to UI/, and the anchors to Managers/ (no new folder). `GameFlowManager.BridgeVisuals` moved to Managers/ and LocalPlayer to Input/. Moved with their `.meta` files, so GUIDs are unchanged. | — | FIXED |
 | T2-12 | Run-start intent spread over `StartIntent`, `PhaseLibraryStartConfig`, `RunControlSandbox` and `SandboxActive` | One `RunStartRequest` that is consumed once | ~60 | OPEN |
 | T2-13 | "May dust grow here?" asked 5 ways (BulkSpawn, MazeGeneration ×2, RoleSupply, Seeds) | One `IsReservedOpen(cell)` | ~40 | OPEN |
 | T2-14 | Maze generation entry points (`GenerateMazeForPhaseWithPaths`, `GenerateInterstitialMaze`) | A shared "prepare holes + context" step | ~60 | OPEN |
@@ -167,3 +170,6 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 - [ ] Bursts: DiscoveryTrackNode burst, expansion-staged burst, maxed-loop density burst and backfill all spawn as before (D5).
 - [ ] Ring visuals: contour lines, note bloom petals, travel dots, SuperNode ring and Star tentacles all render and sort as before (C4).
 - [ ] Settings and ring saves still write (C6).
+- [ ] SuperNode completion and gameplay-ring hide still wait for the loop boundary (T2-4).
+- [ ] Loop expand and collapse, and dust keep-clear around ships and travel corridors (T2-5).
+- [ ] Stars still spawn in reachable, roomy pockets (T2-6).
