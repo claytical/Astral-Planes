@@ -61,6 +61,15 @@ public partial class Collectable
     /// Grid cell a ship must reach to collect this note: its landing cell while in arrival
     /// flight, else where it is now. False once it has been collected/carried or is a bomb.
     /// </summary>
+    /// <summary>Destination cell while the arrival flight is still in the air (not yet an occupant).</summary>
+    public bool TryGetArrivalTargetCell(out Vector2Int cell)
+    {
+        cell = default;
+        if (!_inSpawnArrival || !_arrivalTargetCell.HasValue) return false;
+        cell = _arrivalTargetCell.Value;
+        return true;
+    }
+
     public bool TryGetReachCell(out Vector2Int cell)
     {
         cell = default;

@@ -515,7 +515,12 @@ public sealed class InstrumentTrackCompositionSpawner
             return;
         }
 
+        // Cells already promised to other notes: every track's queued (not yet launched) targets,
+        // this track's earlier bursts included, and notes still in their arrival flight. Landed
+        // notes are caught by Collectable.IsCellFreeStatic; without this, two tracks bursting
+        // close together could pick the same destination cell.
         var usedCells = new HashSet<Vector2Int>();
+        CollectReservedLandingCells(usedCells);
         var usedAbsSteps = new HashSet<int>();
         int queued = 0;
 
@@ -617,6 +622,24 @@ public sealed class InstrumentTrackCompositionSpawner
         SpawnOriginEffectIfNeeded(originWorld ?? _getHostPosition());
 
         if (GameFlowManager.VerboseLogging) Debug.Log($"[TRK:COMP] QUEUED track={name} burstId={burstId} count={queued} targetBin={targetBin}");
+    }
+
+    private readonly List<Vector2Int> _reservedScratch = new List<Vector2Int>(32);
+
+    private void CollectReservedLandingCells(HashSet<Vector2Int> into)
+    {
+        var tracks = _getController()?.tracks;
+        if (tracks == null) return;
+        foreach (var t in tracks)
+        {
+            if (t == null) continue;
+            t.GetPendingSpawnCells(_reservedScratch);
+            for (int i = 0; i < _reservedScratch.Count; i++) into.Add(_reservedScratch[i]);
+            if (t.spawnedCollectables == null) continue;
+            foreach (var go in t.spawnedCollectables)
+                if (go != null && go.TryGetComponent<Collectable>(out var c) && c.TryGetArrivalTargetCell(out var cell))
+                    into.Add(cell);
+        }
     }
 
     // Instantiates the composition-burst origin VFX at the given position, unless one is
