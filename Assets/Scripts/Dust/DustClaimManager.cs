@@ -29,6 +29,16 @@ public sealed class DustClaimManager : MonoBehaviour
         return _claims.TryGetValue(cell, out var list) && list.Count > 0;
     }
     
+    /// <summary>Diagnostics: "owner/type" of each live claim on the cell, comma-separated ("" when none).</summary>
+    public string DescribeClaims(Vector2Int cell)
+    {
+        CleanupExpired(cell);
+        if (!_claims.TryGetValue(cell, out var list) || list.Count == 0) return "";
+        var parts = new List<string>(list.Count);
+        foreach (var c in list) parts.Add($"{c.owner}/{c.type}");
+        return string.Join(",", parts);
+    }
+
     public void ClaimCell(string owner, Vector2Int cell, DustClaimType type, float seconds = -1f, bool refresh = true)
     {
         if (string.IsNullOrEmpty(owner)) owner = "Unknown";

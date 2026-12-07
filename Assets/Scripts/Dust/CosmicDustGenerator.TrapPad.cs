@@ -63,7 +63,7 @@ public partial class CosmicDustGenerator
         if (TryGetCellState(gp, out var st) && st == DustCellState.Regrowing) return "regrowing";
         if (_permanentClearCells.Contains(gp)) return "permClear";
         if (_imprints != null && _imprints.ContainsKey(gp)) return "mazeCell";
-        if (dustClaims != null && dustClaims.IsBlocked(gp)) return "claim";
+        if (dustClaims != null && dustClaims.IsBlocked(gp)) return $"claim({dustClaims.DescribeClaims(gp)})";
         if (_regrow.IsVoidGrowing(gp) || HasCellFlag(gp, CellFlags.VoidGrow)) return "growing";
         if (Collectable.IsSealedExitCell(gp)) return "trapExit";
         if (IsKeepClearCell(gp)) return "keepClear";
