@@ -394,6 +394,20 @@ Each tier has two numbers:
 - `fallback=n/notes`;
 - `target=` / `achieved=`: the run so far.
 
+**Authored tiers (Stage 6, 2026-12-07).** Phase One ramps with its Phase Library order.
+
+| # | Motif | Natural | Tier | Expected (16:9 report) |
+|---|---|---|---|---|
+| 1 | Platform Zero | 2 by load, 4 by severity | 1 Drift | 0.48 per note; grades 2 by severity, the floor its Bass ridge allows |
+| 2 | Ascending | 2 | 1 Drift | 0.49 per note |
+| 3 | Arrival | 2 | 2 Current | 2.01 |
+| 4 | Space | 2 | 2 Current | 1.94 (Space reaches T3 at most at 16:9) |
+| 5 | Adventure Awaits | 2 | 3 Undertow | 4.45 |
+| 6 | A New Discovery | 2 | 4 Riptide | 7.59 |
+
+- Six motifs over four reachable tiers, so two pairs share a tier. T5 grades 4 everywhere in Phase One.
+- No other phase has a tier set.
+
 ### 8.6 Telemetry (Stage 5)
 All of it is observation only: nothing changes placement, dust or energy.
 
