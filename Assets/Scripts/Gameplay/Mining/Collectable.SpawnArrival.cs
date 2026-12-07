@@ -13,6 +13,7 @@ public partial class Collectable
     public bool SealInDustOnLanding { get; set; }
     private bool _sealedInDust;
     private Vector2Int _sealedCell;
+    private float _sealedSince;
 
     /// <summary>True while the note sits sealed inside its landing cell's dust.</summary>
     public bool IsSealedInDust => _sealedInDust;
@@ -229,6 +230,17 @@ public partial class Collectable
         _sealedInDust = SealInDustOnLanding && drums != null && arrivalDustGen != null
                         && arrivalDustGen.HasDustAt(landCell) && !arrivalDustGen.IsBlockAt(landCell);
         _sealedCell = landCell;
+        _sealedSince = Time.time;
+        if (SealInDustOnLanding)
+        {
+            // [TRAP:SEAL] diagnostics (always on): did an intended trap actually seal?
+            string trk = track != null ? track.name : "?";
+            if (_sealedInDust)
+                Debug.Log($"[TRAP:SEAL] sealed track={trk} cell={landCell} target={(_arrivalTargetCell.HasValue ? _arrivalTargetCell.Value.ToString() : "-")}");
+            else
+                Debug.Log($"[TRAP:SEAL] lost track={trk} cell={landCell} target={(_arrivalTargetCell.HasValue ? _arrivalTargetCell.Value.ToString() : "-")} " +
+                          $"dustAtLanding={(arrivalDustGen != null && arrivalDustGen.HasDustAt(landCell))} block={(arrivalDustGen != null && arrivalDustGen.IsBlockAt(landCell))}");
+        }
         if (_rb != null)
         {
             _rb.position = end2;
@@ -266,13 +278,14 @@ public partial class Collectable
         if (dustGen == null) return;
         TickEscapeCheck(dustGen, dt);
         if (dustGen.HasDustAt(_sealedCell)) return;
-        ReleaseSeal();
+        ReleaseSeal("carved");
     }
 
-    private void ReleaseSeal()
+    private void ReleaseSeal(string reason)
     {
         if (!_sealedInDust) return;
         _sealedInDust = false;
+        Debug.Log($"[TRAP:SEAL] released cell={_sealedCell} after={Time.time - _sealedSince:0.0}s reason={reason}");
         if (_rb != null && _rb.bodyType == RigidbodyType2D.Kinematic && !_isBomb)
             _rb.bodyType = RigidbodyType2D.Dynamic;
     }
