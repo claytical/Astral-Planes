@@ -273,14 +273,7 @@ public class ModalMenu : MonoBehaviour
 
     IEnumerator FadeTo(float target)
     {
-        float from = group.alpha, t = 0f;
-        while (t < fadeSeconds)
-        {
-            t += Time.unscaledDeltaTime;
-            group.alpha = Mathf.Lerp(from, target, Mathf.Clamp01(t / fadeSeconds));
-            yield return null;
-        }
-        group.alpha = target;
+        yield return Tween.Alpha(group, target, fadeSeconds);
         _fade = null;
         if (target <= 0f && !_shown) gameObject.SetActive(false);
     }

@@ -33,17 +33,8 @@ public static class RingSessionStore
         snap.SaveVersion = CurrentSaveVersion;
         snap.SavedAtUtcTicks = DateTime.UtcNow.Ticks;
         string path = FilePath(snap.PhaseIndex, snap.MotifIndex);
-        WriteAtomic(path, JsonUtility.ToJson(snap, true));
+        SaveIO.WriteAtomic(path, JsonUtility.ToJson(snap, true));
         if (GameFlowManager.VerboseLogging) Debug.Log($"[RingSessionStore] Saved → {path}");
-    }
-
-    // Write to a sibling .tmp, then swap it in, so the cloud-synced ring_*.json is never partial.
-    private static void WriteAtomic(string path, string contents)
-    {
-        string tmp = path + ".tmp";
-        File.WriteAllText(tmp, contents);
-        if (File.Exists(path)) File.Replace(tmp, path, null);
-        else File.Move(tmp, path);
     }
 
     public static List<MotifSnapshot> LoadAllRingsFromDisk()
@@ -132,7 +123,7 @@ public static class RingSessionStore
                     if (!string.IsNullOrEmpty(resolvedId))
                     {
                         snap.PhaseId = resolvedId;
-                        WriteAtomic(file, JsonUtility.ToJson(snap, true));
+                        SaveIO.WriteAtomic(file, JsonUtility.ToJson(snap, true));
                         if (GameFlowManager.VerboseLogging)
                             Debug.Log($"[RingSessionStore] Migrated {file}: backfilled PhaseId={resolvedId}");
                     }

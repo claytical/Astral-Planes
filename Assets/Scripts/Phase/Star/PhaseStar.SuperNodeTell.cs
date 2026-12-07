@@ -102,16 +102,12 @@ public partial class PhaseStar
         var col = GetComponent<Collider2D>();
         if (col != null) radius = Mathf.Max(radius, Mathf.Max(col.bounds.extents.x, col.bounds.extents.y) * kSuperRingRadiusMul);
 
-        var go = new GameObject("SuperNode Ring");
-        go.transform.SetParent(transform, false);
-        _superRing = go.AddComponent<LineRenderer>();
-        _superRing.useWorldSpace = false;
+        if (_superRingMaterial == null) _superRingMaterial = new Material(SharedMaterials.SpriteDefault);
+        _superRing = LineRendererFactory.Create(transform, "SuperNode Ring", useWorldSpace: false,
+            _superRingMaterial, Mathf.Max(0, _baseSortingOrder - 1)); // behind the diamonds
         _superRing.loop = true;
         _superRing.positionCount = kSuperRingSegments;
         _superRing.widthMultiplier = kSuperRingWidth;
-        if (_superRingMaterial == null) _superRingMaterial = new Material(SharedMaterials.SpriteDefault);
-        _superRing.sharedMaterial = _superRingMaterial;
-        _superRing.sortingOrder = Mathf.Max(0, _baseSortingOrder - 1); // behind the diamonds
         for (int i = 0; i < kSuperRingSegments; i++)
         {
             float a = i / (float)kSuperRingSegments * Mathf.PI * 2f;

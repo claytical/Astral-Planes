@@ -42,7 +42,7 @@ public class TutorialHighlightRing : MonoBehaviour
         ring._sr = go.AddComponent<SpriteRenderer>();
         ring._sr.sprite = GetSprite();
         ring._sr.sortingOrder = 500;
-        ring._sr.color = new Color(color.r, color.g, color.b, 0f);
+        ring._sr.color = color.WithAlpha(0f);
         go.transform.position = ring.TargetCenter(out float r);
         go.transform.localScale = Vector3.one * 0.1f;
         Active.Add(ring);
@@ -74,7 +74,7 @@ public class TutorialHighlightRing : MonoBehaviour
         float afterHold = _t - _expand - _hold;
         if (afterHold > 0f) alpha = 1f - Mathf.Clamp01(afterHold / _fade);
         else alpha = Mathf.Lerp(0f, 1f, Mathf.Clamp01(expandT * 3f));  // quick fade-in while growing
-        _sr.color = new Color(_color.r, _color.g, _color.b, _color.a * alpha);
+        _sr.color = _color.WithAlpha(_color.a * alpha);
 
         if (afterHold >= _fade) Destroy(gameObject);
     }

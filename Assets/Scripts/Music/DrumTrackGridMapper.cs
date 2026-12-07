@@ -312,8 +312,8 @@ public sealed class DrumTrackGridMapper
         var dust = _dust();
         if (dust != null && dust.toroidal)
         {
-            ix = ((ix % w) + w) % w;
-            iy = ((iy % h) + h) % h;
+            ix = MathUtil.PosMod(ix, w);
+            iy = MathUtil.PosMod(iy, h);
         }
         else
         {

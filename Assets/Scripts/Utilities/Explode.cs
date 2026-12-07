@@ -145,7 +145,7 @@ public class Explode : MonoBehaviour
 
     private static Color CombineOverridePreserveAlpha(Color authored, Color tint)
     {
-        return new Color(tint.r, tint.g, tint.b, authored.a * tint.a);
+        return tint.WithAlpha(authored.a * tint.a);
     }
 
     private static Gradient TintGradient(Gradient g, Color tint, bool multiply)

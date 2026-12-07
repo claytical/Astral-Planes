@@ -200,17 +200,9 @@ public sealed class SceneFlowCoordinator
         EnsureScreenFadeOverlay();
         if (toBlack) _screenFadeOverlay.gameObject.SetActive(true);
 
-        float from = toBlack ? 0f : 1f;
-        float to = toBlack ? 1f : 0f;
-        float elapsed = 0f;
-        while (elapsed < duration)
-        {
-            // Unscaled: a paused/slowed timeScale must never strand the screen half-black.
-            elapsed += Time.unscaledDeltaTime;
-            _screenFadeOverlay.alpha = Mathf.Lerp(from, to, Mathf.Clamp01(elapsed / duration));
-            yield return null;
-        }
-        _screenFadeOverlay.alpha = to;
+        // Unscaled (Tween default): a paused/slowed timeScale must never strand the screen half-black.
+        _screenFadeOverlay.alpha = toBlack ? 0f : 1f;
+        yield return Tween.Alpha(_screenFadeOverlay, toBlack ? 1f : 0f, duration);
         if (!toBlack) _screenFadeOverlay.gameObject.SetActive(false);
     }
 
@@ -573,28 +565,13 @@ public sealed class SceneFlowCoordinator
         panel.SetActive(true);
         cg.alpha = 0f;
 
-        float elapsed = 0f;
-        while (elapsed < IntroFadeInDuration)
-        {
-            if (!panel) yield break;
-            elapsed += Time.deltaTime;
-            cg.alpha = Mathf.Clamp01(elapsed / IntroFadeInDuration);
-            yield return null;
-        }
-        cg.alpha = 1f;
+        yield return Tween.Alpha(cg, 1f, IntroFadeInDuration, unscaled: false);
+        if (!panel) yield break;
 
         yield return new WaitForSeconds(IntroHoldDuration);
 
-        elapsed = 0f;
-        while (elapsed < IntroFadeOutDuration)
-        {
-            if (!panel) yield break;
-            elapsed += Time.deltaTime;
-            cg.alpha = 1f - Mathf.Clamp01(elapsed / IntroFadeOutDuration);
-            yield return null;
-        }
+        yield return Tween.Alpha(cg, 0f, IntroFadeOutDuration, unscaled: false);
         if (!panel) yield break;
-        cg.alpha = 0f;
         panel.SetActive(false);
         _feedbackRoutine = null;
     }
@@ -647,28 +624,13 @@ public sealed class SceneFlowCoordinator
         introGo.SetActive(true);
         cg.alpha = 0f;
 
-        float elapsed = 0f;
-        while (elapsed < IntroFadeInDuration)
-        {
-            if (!introGo) yield break;
-            elapsed += Time.deltaTime;
-            cg.alpha = Mathf.Clamp01(elapsed / IntroFadeInDuration);
-            yield return null;
-        }
-        cg.alpha = 1f;
+        yield return Tween.Alpha(cg, 1f, IntroFadeInDuration, unscaled: false);
+        if (!introGo) yield break;
 
         yield return new WaitForSeconds(IntroHoldDuration);
 
-        elapsed = 0f;
-        while (elapsed < IntroFadeOutDuration)
-        {
-            if (!introGo) yield break;
-            elapsed += Time.deltaTime;
-            cg.alpha = 1f - Mathf.Clamp01(elapsed / IntroFadeOutDuration);
-            yield return null;
-        }
+        yield return Tween.Alpha(cg, 0f, IntroFadeOutDuration, unscaled: false);
         if (!introGo) yield break;
-        cg.alpha = 0f;
         introGo.SetActive(false);
 
         RestoreBannerHidden();

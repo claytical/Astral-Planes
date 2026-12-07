@@ -153,7 +153,7 @@ public class RingPreviewPlayer : MonoBehaviour
     public void SetDrumLoop(int index)
     {
         if (_drumLoops.Count == 0) return;
-        _drumLoopIndex = ((index % _drumLoops.Count) + _drumLoops.Count) % _drumLoops.Count;
+        _drumLoopIndex = MathUtil.PosMod(index, _drumLoops.Count);
         if (_drumsEnabled && _playing) ScheduleDrumLoop(_drumLoopIndex);
     }
 

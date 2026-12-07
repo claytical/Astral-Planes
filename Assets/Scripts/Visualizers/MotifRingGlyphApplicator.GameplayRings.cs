@@ -135,7 +135,7 @@ public partial class MotifRingGlyphApplicator
 
         // Same placement math as DeformBinRingCoroutine's tugLocal.
         binSteps = Mathf.Max(1, binSteps);
-        int   localStep = ((stepAbs % binSteps) + binSteps) % binSteps;
+        int   localStep = MathUtil.PosMod(stepAbs, binSteps);
         float outerR    = RingInnerRadius(ringIdx) + config.ringThickness;
         float tugR      = outerR * (1f - config.tugDepthFraction);
         float angle     = localStep / (float)binSteps * Mathf.PI * 2f
@@ -697,7 +697,7 @@ public partial class MotifRingGlyphApplicator
             // Ring-complete ripple passing through (RingCompleteFlare.cs).
             var   rgb   = Color.Lerp(baseColor, _nextUpFlareColor, _nextUpFlareK);
             float alpha = Mathf.Lerp(config.nextUpRingAlpha, config.ringCompleteFlareAlpha, _nextUpFlareK);
-            SetFillColor(ring.Fill, new Color(rgb.r, rgb.g, rgb.b, alpha), ScratchMpb);
+            SetFillColor(ring.Fill, rgb.WithAlpha(alpha), ScratchMpb);
         }
     }
 
@@ -792,10 +792,10 @@ public partial class MotifRingGlyphApplicator
     private void FadeEntry(RingEntry ring, Color rgb, float fillAlpha, float contourAlpha)
     {
         if (ring.Fill != null)
-            SetFillColor(ring.Fill, new Color(rgb.r, rgb.g, rgb.b, fillAlpha), ScratchMpb);
+            SetFillColor(ring.Fill, rgb.WithAlpha(fillAlpha), ScratchMpb);
         if (ring.Contour != null)
         {
-            var lc = new Color(rgb.r, rgb.g, rgb.b, contourAlpha);
+            var lc = rgb.WithAlpha(contourAlpha);
             ring.Contour.startColor = lc;
             ring.Contour.endColor   = lc;
         }
@@ -805,11 +805,11 @@ public partial class MotifRingGlyphApplicator
     {
         if (_placedBgDisc != null)
             SetFillColor(_placedBgDisc,
-                new Color(config.backgroundDiscColor.r, config.backgroundDiscColor.g, config.backgroundDiscColor.b, config.placedBackgroundAlpha * k),
+                config.backgroundDiscColor.WithAlpha(config.placedBackgroundAlpha * k),
                 _placedBgMpb);
         if (_fullBgDisc != null)
             SetFillColor(_fullBgDisc,
-                new Color(config.backgroundDiscColor.r, config.backgroundDiscColor.g, config.backgroundDiscColor.b, config.fullBackgroundAlpha * k),
+                config.backgroundDiscColor.WithAlpha(config.fullBackgroundAlpha * k),
                 _fullBgMpb);
     }
 }

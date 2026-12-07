@@ -104,9 +104,9 @@ public partial class InstrumentTrack
         if (collectable.intendedStep >= 0)
             authoredAbs = collectable.intendedStep;
         else if (collectable.intendedBin >= 0 && reportedBaseStep >= 0)
-            authoredAbs = collectable.intendedBin * binSize + (((reportedBaseStep % binSize) + binSize) % binSize);
+            authoredAbs = collectable.intendedBin * binSize + (MathUtil.PosMod(reportedBaseStep, binSize));
 
-        int authoredLocal = (authoredAbs >= 0) ? (((authoredAbs % binSize) + binSize) % binSize) : (((reportedBaseStep % binSize) + binSize) % binSize);
+        int authoredLocal = (authoredAbs >= 0) ? (MathUtil.PosMod(authoredAbs, binSize)) : (MathUtil.PosMod(reportedBaseStep, binSize));
 
         int collectedMidi = collectable.GetNote();
 
@@ -158,7 +158,7 @@ public partial class InstrumentTrack
     public int ResolveTemplateDuration(int atStep, int fallbackTicks)
     {
         int binSize   = Mathf.Max(1, BinSize());
-        int localStep = ((atStep % binSize) + binSize) % binSize;
+        int localStep = MathUtil.PosMod(atStep, binSize);
         var noteSet   = GetNoteSetForBin(BinIndexForStep(atStep));
         if (noteSet != null && noteSet.TryGetTemplateTimingAtStep(localStep, out int authoredDur, out _))
             return authoredDur;
@@ -468,7 +468,7 @@ public partial class InstrumentTrack
             return AudioSettings.dspTime + 0.05;
 
         int leaderSteps = Mathf.Max(1, drumTrack.GetLeaderSteps());
-        int targetLeaderStep = ((finalTargetStep % leaderSteps) + leaderSteps) % leaderSteps;
+        int targetLeaderStep = MathUtil.PosMod(finalTargetStep, leaderSteps);
 
         double effLen = System.Math.Max(0.0001, drumTrack.GetLoopLengthInSeconds());
         double stepDur = effLen / leaderSteps;
@@ -503,7 +503,7 @@ public partial class InstrumentTrack
         {
             Debug.LogWarning($"[COLLECT:FALLBACK] {name} using reportedStep={reportedStep} because intendedStep was missing. burstId={collectable.burstId}");
             int binSize = Mathf.Max(1, BinSize());
-            int local = ((reportedStep % binSize) + binSize) % binSize;
+            int local = MathUtil.PosMod(reportedStep, binSize);
             int bin = collectable.intendedBin;
             if (bin < 0)
             {

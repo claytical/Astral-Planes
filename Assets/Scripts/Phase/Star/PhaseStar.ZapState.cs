@@ -176,13 +176,13 @@ public partial class PhaseStar
         {
             int voiceIdx = fallbackTrack?.voiceIndex ?? 0;
             var c = roleProfile.GetColorForVoice(voiceIdx);
-            return new Color(c.r, c.g, c.b, 1f);
+            return c.WithAlpha(1f);
         }
 
         if (fallbackTrack != null)
         {
             var c = fallbackTrack.DisplayColor;
-            return new Color(c.r, c.g, c.b, 1f);
+            return c.WithAlpha(1f);
         }
 
         return Color.white;

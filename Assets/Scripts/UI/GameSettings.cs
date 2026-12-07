@@ -42,7 +42,7 @@ public static class GameSettings
     private static string Dir => Application.persistentDataPath;
     private static string FilePath => Dir + "/settings.json";
     private static string LegacyControlPath => Dir + "/control_prefs.json";
-    private static string LegacyConsentPath => Dir + "/GreaterMazeTelemetry/publish_consent.json";
+    private static string LegacyConsentPath => SaveIO.TelemetryDir + "publish_consent.json";
 
     private static SettingsFile _file;
     private static bool _dirty;
@@ -219,13 +219,10 @@ public static class GameSettings
     private static bool Save(SettingsFile f)
     {
         f.version = CurrentVersion;
-        string tmp = FilePath + ".tmp";
         try
         {
             if (!Directory.Exists(Dir)) Directory.CreateDirectory(Dir);
-            File.WriteAllText(tmp, JsonUtility.ToJson(f, true));
-            if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null);
-            else File.Move(tmp, FilePath);
+            SaveIO.WriteAtomic(FilePath, JsonUtility.ToJson(f, true));
             return true;
         }
         catch (Exception e)

@@ -392,10 +392,10 @@ public partial class MotifRingGlyphApplicator
         foreach (var e in _recordRings)
         {
             Color c = e.BaseColor;
-            if (e.Fill != null) SetFillColor(e.Fill, new Color(c.r, c.g, c.b, fillA * alphaScale), ScratchMpb);
+            if (e.Fill != null) SetFillColor(e.Fill, c.WithAlpha(fillA * alphaScale), ScratchMpb);
             if (e.Contour != null)
             {
-                var lc = new Color(c.r, c.g, c.b, contourA * alphaScale);
+                var lc = c.WithAlpha(contourA * alphaScale);
                 e.Contour.startColor = lc;
                 e.Contour.endColor   = lc;
             }

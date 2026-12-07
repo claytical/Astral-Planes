@@ -46,7 +46,7 @@ public partial class MotifRingGlyphApplicator
         // which visually intrude outward past their own band — still read as on top.
         mr.sortingOrder      = fillSortingOrderOverride ?? FillSortingOrder;
 
-        SetFillColor(mr, new Color(color.r, color.g, color.b, fillAlphaOverride ?? config.ringAlpha), ScratchMpb);
+        SetFillColor(mr, color.WithAlpha(fillAlphaOverride ?? config.ringAlpha), ScratchMpb);
 
         // Placeholder rings (locked preview / remaining progress) never draw a contour, so skip
         // generating its ~257 points and the LineRenderer.
@@ -68,16 +68,13 @@ public partial class MotifRingGlyphApplicator
         }
 
         // ── Contour ───────────────────────────────────────────────────────────
-        var contourGo = new GameObject("Contour");
-        contourGo.transform.SetParent(root.transform, worldPositionStays: false);
-
         var poly = MotifRingGlyphGenerator.GenerateSingleRingAtRadius(
             role, binIndex, color, notes, totalSteps, outerR, config, ringOrdinal);
         var pts = poly?.Points ?? new List<Vector2>();
 
-        var lr = contourGo.AddComponent<LineRenderer>();
-        if (lineMaterial != null) lr.sharedMaterial = lineMaterial;
-        lr.useWorldSpace     = false;
+        // Topmost — the visible "groove" lines sit above the Fill and the backdrop discs.
+        var lr = LineRendererFactory.Create(root.transform, "Contour", useWorldSpace: false,
+            lineMaterial, contourSortingOrderOverride ?? ContourSortingOrder);
         lr.loop              = false;
         // RingUnlit's edge softness reads V across the strip's width, so the UV layout must stay Stretch/View.
         lr.textureMode       = LineTextureMode.Stretch;
@@ -93,14 +90,10 @@ public partial class MotifRingGlyphApplicator
         // were tried and both looked worse. RingOrdinal/RingOrdinalAngleJitter below is what keeps
         // this seam's minor kink from lining up across a whole ring stack into something visible.
         lr.numCornerVertices = 4;
-        var contourColor     = new Color(color.r, color.g, color.b, contourAlphaOverride ?? config.contourAlpha);
+        var contourColor     = color.WithAlpha(contourAlphaOverride ?? config.contourAlpha);
         lr.startColor        = contourColor;
         lr.endColor          = contourColor;
         lr.positionCount     = 0;
-        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        lr.receiveShadows    = false;
-        // Topmost — the visible "groove" lines sit above the Fill and the backdrop discs.
-        lr.sortingOrder      = contourSortingOrderOverride ?? ContourSortingOrder;
 
         return new RingEntry
         {
@@ -173,13 +166,13 @@ public partial class MotifRingGlyphApplicator
         float placedR = placedCount > 0 ? RingInnerRadius(placedCount - 1) + config.ringThickness : 0f;
         ReplaceDiscMesh(_placedBgDisc, BuildDiscMesh(placedR, segs));
         SetFillColor(_placedBgDisc,
-            new Color(config.backgroundDiscColor.r, config.backgroundDiscColor.g, config.backgroundDiscColor.b, config.placedBackgroundAlpha),
+            config.backgroundDiscColor.WithAlpha(config.placedBackgroundAlpha),
             _placedBgMpb);
 
         float fullR = totalCount > 0 ? RingInnerRadius(totalCount - 1) + config.ringThickness : 0f;
         ReplaceDiscMesh(_fullBgDisc, BuildDiscMesh(fullR, segs));
         SetFillColor(_fullBgDisc,
-            new Color(config.backgroundDiscColor.r, config.backgroundDiscColor.g, config.backgroundDiscColor.b, config.fullBackgroundAlpha),
+            config.backgroundDiscColor.WithAlpha(config.fullBackgroundAlpha),
             _fullBgMpb);
     }
 

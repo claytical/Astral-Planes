@@ -44,7 +44,7 @@ public class VisualNoteMarker : MonoBehaviour
         if (ps == null) return;
 
         var main = ps.main;
-        main.startColor = new Color(color.r, color.g, color.b, 1f);
+        main.startColor = color.WithAlpha(1f);
 
         var trails = ps.trails;
         if (trails.enabled)
@@ -146,7 +146,7 @@ public class VisualNoteMarker : MonoBehaviour
         if (capturedParticles != null)
         {
             var capMain = capturedParticles.main;
-            capMain.startColor = new Color(color.r, color.g, color.b, 1f);
+            capMain.startColor = color.WithAlpha(1f);
 
             if (!capturedParticles.isPlaying)
                 capturedParticles.Play(true);
@@ -164,7 +164,7 @@ public class VisualNoteMarker : MonoBehaviour
         if (capturedParticles != null)
         {
             var main = capturedParticles.main;
-            main.startColor = new Color(color.r, color.g, color.b, 1f);
+            main.startColor = color.WithAlpha(1f);
             capturedParticles.Clear();
             if (!capturedParticles.isPlaying) capturedParticles.Play(true);
         }
@@ -182,7 +182,7 @@ public class VisualNoteMarker : MonoBehaviour
         float duration = 2f;
         float elapsed = 0f;
 
-        Color startColor = new Color(targetColor.r, targetColor.g, targetColor.b, 0f);
+        Color startColor = targetColor.WithAlpha(0f);
         targetColor.a = .5f;
         _spriteRenderer.color = startColor;
 

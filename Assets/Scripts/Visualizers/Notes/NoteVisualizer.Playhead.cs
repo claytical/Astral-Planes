@@ -145,7 +145,7 @@ public partial class NoteVisualizer
         if (leaderT < 0f) leaderT += fullVisualLoopDuration;
 
         currentStep = Mathf.FloorToInt(leaderT / stepDuration);
-        currentStep = ((currentStep % drumTotalSteps) + drumTotalSteps) % drumTotalSteps;
+        currentStep = MathUtil.PosMod(currentStep, drumTotalSteps);
 
         shimmer = false;
         maxVelocity = 0f;

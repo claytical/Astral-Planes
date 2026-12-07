@@ -129,7 +129,7 @@ public sealed class GravityVoidController
 
         var c = (ownerTrack.ActiveProfile ?? MusicalRoleProfileLibrary.GetProfile(ownerTrack.assignedRole))?.GetBaseColor() ?? ownerTrack.DisplayColor;
         _gravityVoidDustImprintTint = c;
-        _gravityVoidParticleTint    = new Color(c.r, c.g, c.b, 1f);
+        _gravityVoidParticleTint    = c.WithAlpha(1f);
 
         // Spawn if needed, otherwise update visuals/position (must not destroy/recreate).
         SpawnOrUpdateGravityVoid(_gravityVoidCenterWorld, _gravityVoidParticleTint);

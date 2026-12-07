@@ -498,19 +498,11 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
 
     private LineRenderer CreateTentacleLine(MusicalRole role, Tentacle tentacle)
     {
-        var go = new GameObject($"Tentacle_{role}");
-        go.transform.SetParent(transform, worldPositionStays: false);
-        go.transform.localPosition = Vector3.zero;
-
-        var lr = go.AddComponent<LineRenderer>();
-        lr.useWorldSpace      = true;
+        var lr = LineRendererFactory.Create(transform, $"Tentacle_{role}", useWorldSpace: true,
+            tentacleMaterial != null ? tentacleMaterial : SharedMaterials.SpriteDefault);
+        var go = lr.gameObject;
         lr.positionCount      = 2;
         lr.widthMultiplier    = tentacleWidth;
-        lr.shadowCastingMode  = ShadowCastingMode.Off;
-        lr.receiveShadows     = false;
-        lr.sharedMaterial = tentacleMaterial != null
-            ? tentacleMaterial
-            : SharedMaterials.SpriteDefault;
 
         lr.numCornerVertices = 5;
         lr.numCapVertices    = 5;
@@ -538,7 +530,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
 
             Color rc = GetRoleColor(role);
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(rc.r, rc.g, rc.b, shimmerAlpha),
+                rc.WithAlpha(shimmerAlpha),
                 Color.white
             );
 

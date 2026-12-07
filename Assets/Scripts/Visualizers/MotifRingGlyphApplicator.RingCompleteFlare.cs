@@ -76,8 +76,8 @@ public partial class MotifRingGlyphApplicator
             tr.localScale = new Vector3(restScale.x * s, restScale.y * s, restScale.z);
             if (ring.Contour != null)
             {
-                ring.Contour.startColor = LerpRgbKeepAlpha(restStart, bright, swell * flashScale);
-                ring.Contour.endColor   = LerpRgbKeepAlpha(restEnd,   bright, swell * flashScale);
+                ring.Contour.startColor = ColorExt.LerpRgbKeepAlpha(restStart, bright, swell * flashScale);
+                ring.Contour.endColor   = ColorExt.LerpRgbKeepAlpha(restEnd,   bright, swell * flashScale);
             }
             yield return null;
         }
@@ -91,12 +91,6 @@ public partial class MotifRingGlyphApplicator
         }
     }
 
-    private static Color LerpRgbKeepAlpha(Color from, Color to, float k)
-    {
-        var c = Color.Lerp(from, to, k);
-        c.a = from.a;
-        return c;
-    }
 
     // Brightness wave moving outward ring by ring. Reads the live _remainingRings list every frame,
     // so a SetRemainingProgressRings rebuild mid-ripple just carries on with the new entries.
@@ -108,8 +102,8 @@ public partial class MotifRingGlyphApplicator
         float fall = Mathf.Max(0.01f, config.ringCompleteRippleFall);
 
         Color baseCol   = config.remainingRingColor;
-        Color restFill  = new Color(baseCol.r, baseCol.g, baseCol.b, config.remainingRingAlpha);
-        Color flareFill = new Color(flareColor.r, flareColor.g, flareColor.b, config.ringCompleteFlareAlpha);
+        Color restFill  = baseCol.WithAlpha(config.remainingRingAlpha);
+        Color flareFill = flareColor.WithAlpha(config.ringCompleteFlareAlpha);
 
         for (float t = 0f; ; t += Time.deltaTime)
         {

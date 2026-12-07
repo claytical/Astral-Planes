@@ -9,7 +9,7 @@ using UnityEngine;
 // window where a separate manifest/sidecar could disagree with the data files it describes.
 public static class TelemetryUploadQueue
 {
-    private static string RootDirectory => Application.persistentDataPath + "/GreaterMazeTelemetry/";
+    private static string RootDirectory => SaveIO.TelemetryDir;
     private static string SentDirectory => RootDirectory + "Sent/";
 
     public static IEnumerable<string> PendingFiles()

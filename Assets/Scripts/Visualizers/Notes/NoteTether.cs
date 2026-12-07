@@ -533,7 +533,7 @@ public class NoteTether : MonoBehaviour
             var main = _shimmerPS.main;
             // colored sparks with occasional white pops
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(c.r, c.g, c.b, shimmerAlpha),
+                c.WithAlpha(shimmerAlpha),
                 Color.white
             );
         }
@@ -661,7 +661,7 @@ public class NoteTether : MonoBehaviour
                 position = pos + (Vector3)(Random.insideUnitCircle * 0.025f),
                 startLifetime = shimmerLifetime * Random.Range(0.8f, 1.2f),
                 startSize = shimmerSize * Random.Range(0.8f, 1.3f),
-                startColor = new Color(baseColor.r, baseColor.g, baseColor.b, shimmerAlpha * Random.Range(0.6f, 1f))
+                startColor = baseColor.WithAlpha(shimmerAlpha * Random.Range(0.6f, 1f))
             };
             _shimmerPS.Emit(ep, 1);
         }

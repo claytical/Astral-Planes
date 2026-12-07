@@ -311,12 +311,6 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
             c.hasOriginCell = false;
         }
     }
-    private static int WrapIndex(int i, int n)
-    {
-        if (n <= 0) return 0;
-        int m = i % n;
-        return (m < 0) ? (m + n) : m;
-    }
 
     private int GetDspStepIndexInBar(double dspNow, double barStartDsp, float clipLen, int drumSteps)
     {
@@ -376,7 +370,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
             return;
         }
 
-        int globalBin = WrapIndex(playheadBin, Mathf.Max(1, leaderBins));
+        int globalBin = MathUtil.PosMod(playheadBin, Mathf.Max(1, leaderBins));
 
         // Silence if leader is ahead of this track's allocated extent,
         // or if the bin has no committed notes yet.

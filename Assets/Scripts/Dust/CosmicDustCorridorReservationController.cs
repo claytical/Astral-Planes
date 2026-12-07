@@ -59,7 +59,7 @@ public sealed class CosmicDustCorridorReservationController
         for (int i = 0; i < fromCells.Count; i++)
             for (int j = 0; j < toCells.Count; j++)
                 foreach (var p in BresenhamLine(fromCells[i], toCells[j]))
-                    DilateInto(next, p, r, w, h);
+                    DustGridMath.FillDisk(next, p, r, w, h);
 
         // The record vault's chamber and shell are never part of a lane. A straight lane through
         // the sealed shell can't be travelled anyway, and a claim on a shell cell used to stop the
@@ -98,17 +98,6 @@ public sealed class CosmicDustCorridorReservationController
         _currentCorridorCells.Clear();
     }
 
-    private static void DilateInto(HashSet<Vector2Int> result, Vector2Int center, int r, int w, int h)
-    {
-        for (int dx = -r; dx <= r; dx++)
-        for (int dy = -r; dy <= r; dy++)
-        {
-            if (dx * dx + dy * dy > r * r) continue;
-            int x = center.x + dx, y = center.y + dy;
-            if ((uint)x >= (uint)w || (uint)y >= (uint)h) continue;
-            result.Add(new Vector2Int(x, y));
-        }
-    }
 
     // Standard integer Bresenham line between two grid cells (inclusive of both endpoints).
     private static IEnumerable<Vector2Int> BresenhamLine(Vector2Int a, Vector2Int b)

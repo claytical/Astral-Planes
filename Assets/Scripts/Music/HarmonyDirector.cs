@@ -251,7 +251,7 @@ public class HarmonyDirector : MonoBehaviour
     private static HashSet<int> PitchClasses(Chord c)
     {
         var pcs = new HashSet<int>();
-        int root = ((c.rootNote % 12) + 12) % 12;
+        int root = MathUtil.PosMod(c.rootNote, 12);
         if (c.intervals == null || c.intervals.Count == 0) { pcs.Add(root); return pcs; }
         foreach (int iv in c.intervals) pcs.Add(((root + iv) % 12 + 12) % 12);
         return pcs;
@@ -269,7 +269,7 @@ public class HarmonyDirector : MonoBehaviour
         if (profile == null || profile.chordSequence == null || profile.chordSequence.Count == 0)
             return false;
 
-        int i = ((index % profile.chordSequence.Count) + profile.chordSequence.Count) % profile.chordSequence.Count;
+        int i = MathUtil.PosMod(index, profile.chordSequence.Count);
         chord = profile.chordSequence[i];
         chord.rootNote += _keyRekeyDelta;
         return true;

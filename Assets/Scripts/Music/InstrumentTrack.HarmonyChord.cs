@@ -105,7 +105,7 @@ public partial class InstrumentTrack
         if (_gfm == null) _gfm = GameFlowManager.Instance;
         int offset = _gfm?.harmony != null ? _gfm.harmony.ProgressionOffset : 0;
 
-        return (((bin + offset) % regionCount) + regionCount) % regionCount;
+        return MathUtil.PosMod(bin + offset, regionCount);
     }
 
     private static List<int> BuildChordTones(Chord chord, int lowestNote, int highestNote)
@@ -288,7 +288,7 @@ public partial class InstrumentTrack
     {
         int binSize   = Mathf.Max(1, BinSize());
         int binIdx    = BinIndexForStep(absStep);
-        int localStep = ((absStep % binSize) + binSize) % binSize;
+        int localStep = MathUtil.PosMod(absStep, binSize);
 
         int authoredRoot = int.MinValue;
         if (_binNoteSets != null && binIdx >= 0 && binIdx < _binNoteSets.Length && _binNoteSets[binIdx] != null)

@@ -477,7 +477,7 @@ public static class MotifTrapDifficultyReport
 
         int w = grid.x, h = grid.y;
         Func<Vector2Int, Vector2Int> wrap = dust != null && dust.toroidal
-            ? c => new Vector2Int(((c.x % w) + w) % w, ((c.y % h) + h) % h)
+            ? c => new Vector2Int(MathUtil.PosMod(c.x, w), MathUtil.PosMod(c.y, h))
             : (Func<Vector2Int, Vector2Int>)null;
         var planner = new TerritoryPlanner(dust, density, motif.roleGeoConfigs, motif.mazePattern.patternType,
             fillRatio, Resolve, wrap, motif.name);

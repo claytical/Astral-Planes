@@ -82,7 +82,7 @@ public partial class Vehicle
 
                 var  aDrum        = a.note.track.drumTrack;
                 int  aBinSize     = aDrum != null ? Mathf.Max(1, aDrum.totalSteps) : 1;
-                int  aTargetLocal = ((a.targetAbsStep % aBinSize) + aBinSize) % aBinSize;
+                int  aTargetLocal = MathUtil.PosMod(a.targetAbsStep, aBinSize);
                 bool aMatchesAuthored = (a.note.authoredAbsStep < 0) || (a.targetAbsStep == a.note.authoredAbsStep);
                 isAuthoritative = aMatchesAuthored || (aTargetLocal == a.note.authoredLocalStep);
             }
@@ -121,7 +121,7 @@ public partial class Vehicle
                     inTimingWindow = fwdDsp <= windowDsp;
                     atExactStep = fwdSteps <= 0.025;
 
-                    int nextLocal = ((nextStep % pBinSize) + pBinSize) % pBinSize;
+                    int nextLocal = MathUtil.PosMod(nextStep, pBinSize);
                     bool pMatchesAuthored = (p.authoredAbsStep >= 0) && (nextStep == p.authoredAbsStep);
                     isAuthoritative = pMatchesAuthored || (nextLocal == p.authoredLocalStep);
                 }

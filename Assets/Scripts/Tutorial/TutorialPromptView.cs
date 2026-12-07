@@ -171,14 +171,8 @@ public class TutorialPromptView : MonoBehaviour
 
     IEnumerator FadeTo(float a, float seconds)
     {
-        float from = GetAlpha(), t = 0f;
+        float from = GetAlpha();
         if (seconds <= 0f || Mathf.Approximately(from, a)) { SetAlpha(a); yield break; }
-        while (t < seconds)
-        {
-            t += Time.unscaledDeltaTime;
-            SetAlpha(Mathf.Lerp(from, a, t / seconds));
-            yield return null;
-        }
-        SetAlpha(a);
+        yield return Tween.Run(seconds, k => SetAlpha(Mathf.Lerp(from, a, k)));
     }
 }

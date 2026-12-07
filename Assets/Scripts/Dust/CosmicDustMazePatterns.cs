@@ -670,21 +670,19 @@ public static class CosmicDustMazePatterns
         return growth;
     }
 
-    private static int PosMod(int v, int m) => ((v % m) + m) % m;
-
     // One lane family: lines of constant a*x + b*y (+ phase, + optional sideways wobble),
     // `thickness` cells wide every `step`, optionally broken every gapPeriod along the lane.
     private static bool IsLaneCell(int x, int y, int a, int b, int step, int phase, int thickness,
                                    int gapPeriod, int gapLength, float waveAmplitude, float waveLength)
     {
         int along = b * x - a * y; // coordinate along the lane direction
-        if (gapPeriod > 0 && gapLength > 0 && PosMod(along, gapPeriod) < gapLength) return false;
+        if (gapPeriod > 0 && gapLength > 0 && MathUtil.PosMod(along, gapPeriod) < gapLength) return false;
 
         int v = a * x + b * y + phase;
         if (waveAmplitude > 0f)
             v += Mathf.RoundToInt(waveAmplitude * Mathf.Sin(2f * Mathf.PI * along / Mathf.Max(2f, waveLength)));
 
-        return PosMod(v, step) < thickness;
+        return MathUtil.PosMod(v, step) < thickness;
     }
 
     /// <summary>

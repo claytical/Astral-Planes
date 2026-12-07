@@ -143,7 +143,7 @@ public partial class MotifRingGlyphApplicator
         if (ring.Root == null) { if (marker != null) Destroy(marker.gameObject); yield break; }
 
         var   root      = ring.Root.transform;
-        int   localStep = ((note.Step % rec.BinSteps) + rec.BinSteps) % rec.BinSteps;
+        int   localStep = MathUtil.PosMod(note.Step, rec.BinSteps);
         float angle     = localStep / (float)rec.BinSteps * Mathf.PI * 2f
                           + config.ringStartAngleOffset + MotifRingGlyphGenerator.RingOrdinalAngleJitter(ring.RingOrdinal);
         var   dir       = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);

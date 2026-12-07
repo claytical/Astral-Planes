@@ -126,7 +126,7 @@ public partial class Collectable
         vehicle.CollectEnergy(vehicle.NoteFuelFor(this)); // role-scaled (VehicleConfig → Role Energy)
         int stepToReportBase =
             (matchedStep >= 0) ? matchedStep :
-            (intendedStep >= 0) ? (((intendedStep % baseSteps) + baseSteps) % baseSteps) :
+            (intendedStep >= 0) ? (MathUtil.PosMod(intendedStep, baseSteps)) :
             0;
         assignedInstrumentTrack.controller?.PlayQuantizedCollectNote(
             vehicle, assignedInstrumentTrack, stepToReportBase, assignedNote, noteDurationTicks, force);
