@@ -171,7 +171,7 @@ Under BudgetedConnected, budgeting and shape are separate steps:
 
 Code:
 - `Assets/Scripts/Dust/RoleTerritory.cs`: enums, `TerritoryMap`, `HexGrid`, `MinHeap`, `TerritoryMetrics`.
-- `CosmicDustGenerator.TerritoryConnected.cs`: the strategy itself.
+- `Dust/TerritoryPlanner.cs` (since 2026-12-06; was `CosmicDustGenerator.TerritoryConnected.cs` / `MazeGeneration.cs`): the strategy itself, pure so editor tools can run it. `CosmicDustGenerator.TerritoryConnected.cs` keeps strategy resolution and the `[MAZE:TERRITORY]` logs.
 - `CosmicDustGenerator.MazeGeneration.cs`: dispatch, plus the legacy path, which now writes a `TerritoryMap`.
 
 Every strategy fills a map. `ApplyTerritoryMap` is the only writer of hidden imprints, so blocks, regrow and stars are unchanged.

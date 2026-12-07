@@ -430,7 +430,7 @@ Paths are relative to `Assets/Scripts/`.
 | Geo feature resolution | `Dust/CosmicDustGenerator.MazeGeneration.cs:27-96` |
 | Role imprint pipeline | same file `:246-340` (filler `:453-479`, exact-count `:352-405`, Voronoi `:588-942`, Ridge `:746-767`) |
 | Density weights, largest-bin note count | `Dust/MotifNoteDensityAnalyzer.cs` (`AvgNoteCountByVoice`, `MaxNoteCountByVoice`) |
-| Territory budgets, harvest floor, growth order, filler | `Dust/CosmicDustGenerator.TerritoryConnected.cs` (`ComputeTerritoryBudgets`, `ApplyHarvestFloors`, `GrowConnectedTerritories`, `PickFillerOutsideCores`, `LogHarvestSupply`) |
+| Territory budgets, harvest floor, growth order, filler | `Dust/TerritoryPlanner.cs` (`ComputeTerritoryBudgets`, `ApplyHarvestFloors`, `GrowConnectedTerritories`, `PickFillerOutsideCores`); `LogHarvestSupply` stays in `Dust/CosmicDustGenerator.TerritoryConnected.cs` |
 | Role and config selection | `Music/Motif/MotifProfile.cs:168-336` |
 | Plow and carve | `Gameplay/Core/Vehicle.Plow.cs:150-228`, `Dust/CosmicDust.Collision.cs:44-63` |
 | Chip, reveal, regrow delay | `Dust/CosmicDustGenerator.CellLifecycle.cs:96-177, 300-317` |
