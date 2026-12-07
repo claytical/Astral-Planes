@@ -16,8 +16,9 @@ using UnityEngine;
 //     squares, plus any region holding a seed (the Star). Same rule in the editor
 //     report and the runtime [TRAP] probe, so predictions and play logs compare.
 //     Free = open cells covered by the main area, or touching it (a ship can reach
-//     into a one-cell notch it borders).
-//  2. Multi-source Dijkstra from the Free cells. Entering
+//     into a one-cell notch it borders). Only covered cells seed step 2, so space
+//     beyond a one-cell gap still pays to widen the gap.
+//  2. Multi-source Dijkstra from the main-area cells. Entering
 //       • a dust cell costs its carve weight (one carve);
 //       • an open cell no N×N open square covers (a gap narrower than the ship)
 //         costs the cheapest way to widen it: the least dust weight over the N×N
@@ -56,7 +57,7 @@ public readonly struct ExtractionSample
 public sealed class ExtractionCostField
 {
     private int _w, _h, _n;
-    private bool[] _hard, _dust, _free, _roomy;
+    private bool[] _hard, _dust, _free, _roomy, _mainCovered;
     private float[] _cellCost, _enterCost, _cost;
     private int[] _depth;
 
@@ -111,6 +112,7 @@ public sealed class ExtractionCostField
             _depth[i] = 0;
             _free[i] = false;
             _roomy[i] = false;
+            _mainCovered[i] = false;
         }
 
         BuildSquares();
@@ -124,10 +126,11 @@ public sealed class ExtractionCostField
             _enterCost[i] = _roomy[i] ? 0f : WidenCost(i % _w, i / _w);
         }
 
-        // Dijkstra from the Free cells.
+        // Dijkstra from the cells the ship actually fits in (main-area squares). Notch cells that
+        // are Free only by touch are NOT sources: what lies past a one-cell gap still pays to widen it.
         _heapCount = 0;
         for (int i = 0; i < cells; i++)
-            if (_free[i]) { _cost[i] = 0f; _depth[i] = 0; HeapPush(0f, i); }
+            if (_mainCovered[i]) { _cost[i] = 0f; _depth[i] = 0; HeapPush(0f, i); }
 
         while (_heapCount > 0)
         {
@@ -254,7 +257,11 @@ public sealed class ExtractionCostField
             int ax = s % _aw, ay = s / _aw;
             for (int dy = 0; dy < _n; dy++)
             for (int dx = 0; dx < _n; dx++)
-                _free[(ay + dy) * _w + ax + dx] = true;
+            {
+                int i = (ay + dy) * _w + ax + dx;
+                _free[i] = true;
+                _mainCovered[i] = true;
+            }
         }
         // …and so are open cells touching them (a notch the ship can reach into).
         // Collected first and applied after, so it reaches exactly one cell out (no cascade).
@@ -302,6 +309,7 @@ public sealed class ExtractionCostField
     {
         if (_hard != null && _hard.Length == cells) return;
         _hard = new bool[cells]; _dust = new bool[cells]; _free = new bool[cells]; _roomy = new bool[cells];
+        _mainCovered = new bool[cells];
         _cellCost = new float[cells]; _enterCost = new float[cells]; _cost = new float[cells];
         _depth = new int[cells];
         _heapCost = new float[Mathf.Max(16, cells * 2)];
