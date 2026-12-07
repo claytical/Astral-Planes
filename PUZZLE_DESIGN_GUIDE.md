@@ -22,6 +22,12 @@
 - A **failed attempt** now costs the role its flowers (§6).
 - Notes no longer carve dust while they move (§6).
 
+**Third pass, 2026-12-07** (trap-difficulty branch; compiled, mostly not playtested):
+- **Carving has a feel and a price per ship.** Carve pressure = hardness × ship stats drives slow-down, an entry bite and fuel per broken cell. Notes pay fuel by role hardness (§4).
+- **Trapped notes are a designed layer.** Each motif can set a trap tier (1–5). Intentional traps are **sealed** in dust: boxed in, crusted, bright, and uncatchable until dug out (new §6b).
+- Notes keep their landing cell open; landing cells are unique across tracks; note speed follows tempo (§6).
+- Territory assignment lives in the pure `TerritoryPlanner` (appendix).
+
 Older counts that depend on the filler ratio or Voronoi territories are marked where they changed.
 
 **Confidence.** Every number below was read from the asset YAML or the code on 2026-11-25. Items marked **(est.)** are derived, not observed. Confirm them in a playtest with `[MAZE:DIAG]` and `[VAULT] Planned`.
@@ -32,11 +38,11 @@ Older counts that depend on the filler ratio or Voronoi territories are marked w
 
 The motif grows a maze of dust. The **pattern** decides where the walls are. Each wall cell secretly belongs to one of the motif's **roles** (Bass, Harmony, …) or is grey **filler**, and it shows that role only as a darkened, latent tint.
 
-1. The player boosts to **carve** dust. Carving reveals the cell's role. How hard a cell is to carve shows *before* contact as the grain of its core (§4).
+1. The player boosts to **carve** dust. Carving reveals the cell's role. How hard a cell is to carve shows *before* contact as the grain of its core, and *during* contact as the ship slowing down and paying fuel (§4).
 2. A carved cell holds a small dim **seed** in its role's colour, then regrows 3 s later with a **flower bud**.
 3. Each role has a **Star** that can only eat **bloomed cells of its own role**. Its tendrils show how many more it needs: one per note it will release.
 4. A fed Star ejects a **discovery node**.
-5. Catching the node releases the notes, and carrying them home fills one **bin** of that role's ring.
+5. Catching the node releases the notes, and carrying them home fills one **bin** of that role's ring. Where a note lands is set by the music; some land **trapped** in dust and must be dug out first (§6b).
 6. **Every harvest walls the role just harvested**: when its ring lands on the record, that role's dust hardens into impassable **Cosmic Blocks** and the previous wall reverts, so the maze changes shape every harvest. While the notes are still being caught, the coming wall is already visibly swelling (§6).
 7. When the motif's shared **harvest budget** (`nodesPerStar`) is spent, the record's sealed **vault** explodes.
 8. The player collects the record and picks an **exit**.
@@ -45,13 +51,14 @@ The puzzle is a routing and scheduling problem:
 - **which** role to feed next,
 - **where** its dust is,
 - **how** to get there through walls you can cut,
+- **what it costs** to dig out the notes it releases,
 - and what the maze will look like **after** that role walls off.
 
 ---
 
 ## 1. Platform Zero at a glance
 
-`Assets/Resources/Profiles/Motifs/Somnambulist Station/Platform Zero.asset`
+`Assets/Resources/Profiles/Motifs/Phase One/Motifs/Platform Zero.asset`
 
 | Field | Value | Puzzle effect |
 |---|---|---|
@@ -67,6 +74,7 @@ The puzzle is a routing and scheduling problem:
 | `intensityClipTags` | 6 clips on the diagonal (0, .2 … 1) | Carving moves one ladder of intensity (§7). |
 | `entryLoopCount` | 1 | The drums wait one loop and then for the first carry. |
 | `spawnVehicleTrap` | off | — |
+| `trapDifficultyTier` | **1** (Drift) | Guided trap placement asks for a light dig load, but notes land in the Bass ridge with nothing softer within 3 cells, so it still grades **T3 by severity** (§6b). |
 | `roleNoteConfigs` | 5 configs, 4 roles (below) | Defines the roles, their order, and how many notes each harvest needs. |
 
 **Roles, in list order.** List order matters only on Tunnels (§3).
@@ -201,7 +209,29 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 | Harmony | 0.475 | 1.9× |
 | Bass | 0.78 | **4.5×** |
 
-- **Fuel.** Boosting burns the ship's `burnRate` fuel per second (12.5–40; per-second since 2026-12-04, it was charged per physics tick before). On top of that, every dust cell touching the hull drains `energyDrainPerSecond × lerp(1, 0.1, drainResistance) × lerp(1, 5, resistance)` per second. Hard dust costs time and fuel. **Role energy (12-04): harder dust is richer.** Each chip on a role cell costs fuel by its hardness (heavy-chip and bypass ships pay less), the first carve of a never-carved role cell refunds a little, and caught notes pay 6–14 fuel by role hardness (Bass most, Rhythm least). Per-motif fuel budgets and the ship × role table: `ENERGY_AUDIT.md` §7.
+- **Carve pressure (2026-12-07; compiled, not playtested).** How hard a cell is *for this ship* is one number:
+
+  ```
+  pressure = hardness × (1 − ship bypass) / plowChipAmount^0.75     (hardness = carve resistance)
+  ```
+
+  | Ship (chip / bypass) | Rhythm .1 | Lead .25 | Harmony .475 | Groove .7 | Bass .78 |
+  |---|---|---|---|---|---|
+  | Tumble, Squiggle, Sandwave (1 / 0) | .10 | .25 | .48 | .70 | .78 |
+  | Zip, Swoop (2 / 0) | .06 | .15 | .28 | .42 | .46 |
+  | Howler, Cruz (3 / 0) | .04 | .11 | .21 | .31 | .34 |
+  | Chonky (2 / .8) | .01 | .03 | .06 | .08 | .09 |
+
+  Pressure is felt three ways:
+  1. **Pushback.** Boosting through dust caps speed at `max × (1 − 0.6 × pressure)`: Tumble in Bass runs at about half speed, Chonky barely slows. Entering harder dust adds a one-time **bite** (velocity × (1 − 0.3 × pressure)).
+  2. **Fuel per broken cell.** `carveFuelPerCell (1.0) × pressure`, charged once when the cell breaks (not per chip).
+  3. **Hull drain.** Each dust cell touching the hull drains `energyDrainPerSecond × lerp(1, 0.1, drainResistance) × lerp(1, 5, pressure)` per second.
+
+  Knobs: `DefaultVehicleConfig` → **Carve Pressure** (`chipPressureExponent`, `carvePushbackMax`, `carveBiteSpeedLoss`, `carveBiteThreshold`) and role energy (`carveFuelPerCell`). With pushback and bite at 0, movement is as before. Calibrate with `logEnergyBreakdown` (`[ENERGY]`, once per second while boosting). Details: `ENERGY_AUDIT.md` §8.
+- **Fuel.** Boosting burns the ship's `burnRate` fuel per second (12.5–40; per second since 2026-12-04). **Role energy (12-04): harder dust is richer.**
+  - Breaking a never-carved role cell refunds **fresh-dust yield** `lerp(0.1, 0.6, hardness)`, once per cell. Regrown bud and flower cells and filler pay nothing, so there is no carve-regrow farming. Untouched territory is a resource.
+  - Caught notes pay `lerp(5, 16, hardness)` fuel by role (Rhythm ≈ 6, Bass ≈ 14). Failed-release refunds are 25% of that.
+  - Net: notes pay about 10× what carving costs, and chip-heavy or bypass ships profit on fresh hard dust. Per-motif fuel budgets and the ship × role table: `ENERGY_AUDIT.md` §7; **Tools/Astral Planes/Report Motif Energy Budget**.
 - **Hardness grain (2026-12-01).** Carve resistance is shown on its own axis, the grain of each cell's dense **core** layer: hard dust (Bass) is packed and fine, soft dust (Rhythm, filler) is loose and see-through. Colour and brightness are untouched, because they mean star readiness. It shows on uncarved territory too, since resistance resolves from the hidden role. When not boosting, the ship's scouting preview briefly packs the grain of the cells ahead, harder cells more (it used to brighten them, which read as "ripe"). Knobs: `CosmicDustGeneratorConfig` → Core / Haze (`hardnessGrainEnabled`, `coreSoftEmissionMul`, `coreHardEmissionMul`, `coreHardSizeMul`). Code: `CosmicDust.CoreHaze.cs`, `CosmicDust.ResistancePreview.cs`.
 - **Reveal.** A carved cell drops its latent tint and shows its true role colour. Carving is also how you **scout**: territories are only hinted at until you cut into them.
 - **Regrow.** Cleared role cells come back after a **constant 3 s**, carrying a **flower bud**.
@@ -210,7 +240,7 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
   - Filler never regrows.
   - The per-role `regrowthDelay` values (Bass 8, Harmony 2, Rhythm 4, Lead 1) are **stale data**. No code reads them.
 
-**Design reading.** Carving is the "spend" verb, and it does two jobs: cutting a path, and making food for Stars. A carve through a Rhythm wall opens a shortcut *and* plants Rhythm buds. A carve through filler opens a shortcut that stays open forever, but plants nothing.
+**Design reading.** Carving is the "spend" verb, and it does three jobs: cutting a path, making food for Stars, and digging out trapped notes (§6b). A carve through a Rhythm wall opens a shortcut *and* plants Rhythm buds. A carve through filler opens a shortcut that stays open forever, but plants nothing. Ship choice now changes the map: to a Tumble a Bass wall is slow, expensive mud; to a Chonky it is almost a corridor.
 
 ---
 
@@ -237,9 +267,12 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
   - Every empty cell of the territory regrows **without a bud** and no carve seed. It is plenty of fresh dust, but none of it is star food.
   - The budget slot is refunded, but **the zaps are lost**: the next attempt starts from fresh carving.
   - Before this pass, a captured-but-unfilled harvest left its role suspended forever. Three roles stuck that way stalled the motif.
-- **Notes and dust (2026-12-01).**
-  - A note carves only along its **spawn flight** (source `CollectableArrival`, gray regrow). That includes its landing cell.
+- **Notes and dust (2026-12-01, updated 12-07).**
+  - **Where a note lands is musical**: step → column, pitch within the riff's range → row. Dust is ignored; only Cosmic Blocks, the vault, other notes, ships and Stars displace it. A trap tier may nudge it a few cells (§6b). Landing cells are unique across every track and burst (12-06 fix: two notes could share a cell).
+  - An ordinary note carves only along its **spawn flight** (source `CollectableArrival`, gray regrow), landing cell included, and then **holds its landing cell open** (`IsRegrowBlocked`) while the tunnel behind it regrows after 3 s. A note that landed in dust is left in a one-cell pocket. A flight never carves a cell that already holds a landed note.
+  - A **sealed trap note** carves nothing: it flies over the dust and lands inside it (§6b).
   - It no longer clears a plus-shape when it lands, or while it moves; dust simply deflects it.
+  - **Speed follows tempo** (11-29): base speed × clamp(bpm / 120, 0.5, 1.75) × role `collectableSpeed` × ±25% by MIDI velocity. Pulses (Bass slam, Lead pulse …) already follow tempo through the note's duration.
   - The one exception is a note **no ship can reach**, walled off by Cosmic Blocks or uncarveable dust. It breaks itself out along the cheapest ship-wide route: blocks on the route turn into passage, uncarveable (`Solid`) cells are carved, and ordinary dust is left for ships to plow. The vault shell is never broken. The check runs every `CollectableTuning.dustCollision.escapeCheckSeconds` (0.5 s): `Collectable.Movement.cs` `TickEscapeCheck` → `CosmicDustGenerator.OpenNoteEscape`.
 - **Bins and rings.** Each successful harvest fills one bin, which lands on the record as one ring. The cap is `maxLoopMultiplier` = **4** bins per role.
 - **Every ring → the wall moves** (`CosmicBlockField.cs`). When a ring lands, the **previous** role's Cosmic Blocks revert and every solid cell of the **just-harvested** role becomes a block. So each harvest walls the role you just fed, and you can't feed that role again until another role's harvest moves the wall.
@@ -253,6 +286,68 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
   - **Trigger:** a Star's target track is already full (4 bins), and `alternateChordProgressionProfile` is set.
   - **Effect:** the Star ejects a SuperNode instead, whose shards fan out to other roles that aren't full yet.
   - **Payoff:** catching every shard ends the motif early. Once every track is full, harmony switches to i-iv-V-i.
+
+---
+
+## 6b. Layer 5b: Trapped notes (digging out what you released)
+
+*Added 2026-12-07. Full history, calibration and telemetry: `TRAPPED_NOTES_AUDIT.md` §8; per-motif numbers: `TRAP_DIFFICULTY_TABLES.md`; scale: `DIFFICULTY_SCALE.md` §3.5. Sealing, enclosure and the visual tells are compiled; only partly playtested.*
+
+Almost everything in a motif pays the ship energy back. The one thing that costs it is **carving**, and the carving a player can't route around is digging out a note that landed inside dust. Trap difficulty turns that into a per-motif dial **without changing the music**.
+
+### Extraction cost
+`ExtractionCostField` measures, for every cell, the cheapest carve route from the main open area (the largest open region plus the Star's) to a ship touching that cell. The ship is an N × N footprint (N = ⌈hull diameter / cell⌉ = 2), and each dust cell on the route costs its hardness relative to filler, so a Bass cell costs several filler cells. Two readings:
+- **Settled** (`SampleSettled`): what an ordinary note costs once it has landed. Its landing cell is held open, so a ship only has to reach a neighbour; a note one cell deep beside a corridor is free.
+- **Landing** (`SampleLanding`): a **sealed** note in dust costs the full route into its own cell.
+
+### Three placement modes (`MotifProfile.TrapMode`)
+
+| Mode | Set by | What happens |
+|---|---|---|
+| **Natural** | neither field set | Notes land on their musical cell; the maze decides how many are trapped. Not sealed. |
+| **Manual** | `trappedNoteShare01` ≥ 0 | That share of each burst is nudged into dust (0 = nudge every buried note out, 1 = bury all). "Want" notes are sealed. |
+| **Guided** | `trapDifficultyTier` 1–5 | Each note is nudged toward the cost that keeps the whole motif run on the tier's target. Every guided note in dust is sealed. Overrides the share. |
+
+Nudges stay within `trapNudgeRadiusCells` (3) of the musical cell. If nothing nearby fits, the note stays put and logs as a fallback.
+
+### Tiers (`Resources/Config/TrapDifficultyTable`)
+
+| Tier | Name | Target cost / note | Max single note |
+|---|---|---|---|
+| 1 | Drift | 0.5 | 5 |
+| 2 | Current | 2 | 10 |
+| 3 | Undertow | 4.5 | 20 |
+| 4 | Riptide | 9 | 35 |
+| 5 | Maelstrom | 16 | 60 |
+
+- **Guided placement** (`TrapTargetPlacer`) scores each candidate cell `|cost − wanted| + 0.35 × distance / radius`. *Wanted* comes from the motif-wide `TrapBudgetLedger`: target × (notes + 1) − cost so far, clamped to [0, max single]. The ledger is shared by every track and reset when the maze is generated, so a shortfall rolls forward and an expensive early note makes later notes cheaper (error diffusion on cost).
+- **Reach depends on the maze.** Guided placement moves a motif about ±2 tiers from Natural. Phase One's Tunnels reach T1–T4; Platform Zero can't go below about T3 by severity, because its Bass ridge is hard; New World mazes reach only T4–T5. Run **Tools/Astral Planes/Report Motif Trap Difficulty** before choosing a tier.
+- **Phase One ramp** (Phase Library order): Platform Zero 1, Ascending 1, Arrival 2, Space 2, Adventure Awaits 3, A New Discovery 4. No other phase sets a tier yet. A New Discovery at 4 drained the ship in playtest; its tier is still undecided.
+
+### Sealed traps: what the player sees and does
+An intentional trap is **sealed**: the note lands in its cell's dust and stays there until dug out.
+1. **No tunnel.** The flight carves nothing; the note flies over the dust and lands at the cell's dead centre (no landing jitter).
+2. **Held.** The note is Kinematic and doesn't move. Its **pickup is off**, so a ship brushing the wall can't grab it through one cell of dust.
+3. **Boxed in.** A note is sealed only if at least `minEnclosedSides` (3) of its cell's 4 sides are dust, wall or grid edge. Open sides are **padded** with filler dust, up to `targetEnclosedSides` (4), costliest side first. Pads go only on cells the maze never filled, never on another trap's way in, and are a permanent clear once carved. A cell that can't be enclosed lands as an ordinary note. Padding the last side shut is booked as one extra filler carve.
+4. **Reads as trapped.** The sealed cell shows a packed **crust** in the note's role colour (`CollectableTuning.trapShell`). The 8 cells around it draw their particles pushed away by 0.3 cell, opening a **bubble** so the note doesn't look like it sits on a neighbour (visual only; colliders stay). The ring and the crust show their role colour at **full brightness**, with no bud or flower.
+5. **Released.** When the cell is carved open, by a ship or the escape guarantee (§6), the note turns Dynamic and pickup comes back. A ship that just dug it out is still overlapping it, so the catch is immediate.
+
+**The one legibility exception.** Elsewhere bright dust means ripe star food. Trap dust is bright too, but has no flower: it is display only (role, bloom, star food and drain are unchanged). Cosmic Blocks and doorway cells keep their own look.
+
+### Design reading
+- A trap tier is an **execution** lever, like bpm or node expiry: it changes the fuel and time a harvest costs, not the number of solutions (§9).
+- Trap cost multiplies through hardness. Bass makes up 69–93% of Phase One's trap cost, and ultrawide grids are 20–60% costlier per note. Carve pressure (§4) means the same trap costs a Tumble several times what it costs a Chonky.
+- Heavy harvests bury more: Lead's 16-note bin can drop many sealed notes at once, so a high tier on a Lead-heavy motif concentrates the dig into one harvest.
+- A failed release turns a dug-out note into a bomb (ECOSYSTEM Flow F), so deep traps also raise the stakes of catching it.
+
+### Checking it
+- `[TRAP]` per burst (and per note when verbose): mode, tier, wanted vs. achieved cost, `sealedIn=`, `padPlanned=`, `encloseFailed=`.
+- `[TRAP:SEAL]`: sealed / lost at landing / released (reason, seconds) / padded / open sides with the reason a side stayed open. Always on.
+- `[TRAP:SETTLE]`, `[TRAP:CATCH]` (energy spent by source, `throughDust=`, expect 0), `[TRAP:RUN]` once per motif run.
+
+### Open questions
+- The tier bands were calibrated before sealing. Rerun the report and recheck Phase One's tiers.
+- Can a ship touch a natural note in a one-cell pocket without carving? Compare `caughtTrappedNoCarve` with `caughtTrapped` in `[TRAP:RUN]`.
 
 ---
 
@@ -363,6 +458,8 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | `corridorStep` | C | Room count ≈ (40/step) × (18/step). |
 | `genericFillRatio01` | C | Permanent free holes, so walls leak. |
 | `mineNodeExpireAfterLoops`, bpm | — | Execution difficulty, not solution count: they shorten the capture window. |
+| `trapDifficultyTier`, `trapNudgeRadiusCells` | — | Execution difficulty: fuel and time to dig released notes out (§6b). |
+| Ship choice (chip, bypass) | C, — | Carve pressure (§4): a chip-heavy ship turns hard walls into soft ones, raising effective ρ. |
 
 **Caveats.** This model assumes that each successful harvest fills exactly one bin, in order 0 → 3. It ignores the moving wall (§6): since each harvest walls that role until another role is harvested, the same role can't be harvested twice in a row (except when no other role can progress). That rules out sequences with adjacent repeats, so W is an **upper bound**; for Platform Zero, words of length 6 over 4 letters with no adjacent repeat and no letter more than 4 times number 4·3⁵ = **972**. Grid rows (18) and dead-end counts are estimates; check them with `[MAZE:DIAG]`. Scratch script: `solutions.py` in the session scratchpad, not checked in.
 
@@ -393,6 +490,9 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 - **More room for a heavy role / bigger walls.** Raise `harvestCellsPerNote` (`CosmicDustGeneratorConfig`) so note-heavy roles keep a large wall after their harvest. Lower `densityShareFloor01` to make every share follow note counts more closely.
 - **Truly no filler.** Set the motif's `genericFillRatio01` to 0 **and** the pattern's `minGenericFillRatio01` to 0. The pattern floor otherwise keeps 10%.
 - **Longer capture window at speed.** Raise `mineNodeExpireAfterLoops` on each NoteSetConfig to 5–6. At 175 bpm, 3 loops is only about 4 s.
+- **Dig-heavy motif.** Set `trapDifficultyTier` to the top tier the report marks ✓ for this maze. Thick walls (Braided Loops, Nested Boxes) give the placer deep cells to use; 1-cell Boulevards walls do not.
+- **Soften a motif's traps.** Lower the tier, or set it to 0 and `trappedNoteShare01 = 0` (nudge buried notes out to open space). If the floor is set by hard dust next to the music (Platform Zero's Bass ridge), raise `trapNudgeRadiusCells` for that motif or lower the role's carve resistance instead.
+- **Make hardness bite harder.** Raise `carvePushbackMax` / `carveBiteSpeedLoss` on `DefaultVehicleConfig`. Hard walls then cost time, not only fuel, for light ships.
 
 ---
 
@@ -413,7 +513,9 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | ECOSYSTEM.md (Collectable, ≈375) | "While an intent is armed the note plows through dust" | Removed 12-01. Notes only carve on spawn flight, or to escape when unreachable. Fixed in ECOSYSTEM.md. |
 | §3 (first draft) | Voronoi territories | BudgetedConnected on all shipping motifs (ROLE_SHAPE_AUDIT.md). |
 | `CosmicDust.ResistancePreview.cs` (before 12-01) | Scouting preview brightened hard cells | Clashed with brightness = ripe; now a grain pulse. |
-| ECOSYSTEM.md (≈166, 269, 460-505, 609, 710, 839-871) | Per-role regrow delays, `PermanentlyClearOneCellForRole`, "wisps" (plural) | Constant 3 s, a removed method, and a single wisp. |
+| ECOSYSTEM.md (≈166, 269, 460-505, 609, 710, 839-871) | Per-role regrow delays, `PermanentlyClearOneCellForRole`, "wisps" (plural) | Constant 3 s, a removed method, and a single wisp. Fixed 2026-12-07 along with Voronoi wording and the trap and carve-pressure material. |
+| §4 (12-04 → 12-07) | Role-energy carve cost charged per chip application | Now charged once per broken cell, × carve pressure (ENERGY_AUDIT.md §8). |
+| §1 (first draft) | Platform Zero under `Somnambulist Station/` | The asset is now in `Phase One/Motifs/`. |
 | CONFIG_AUDIT.md:43, 107 | Lists "regrowth" as a per-role setting | Not per-role any more. |
 
 ---
@@ -432,8 +534,18 @@ Paths are relative to `Assets/Scripts/`.
 | Density weights, largest-bin note count | `Dust/MotifNoteDensityAnalyzer.cs` (`AvgNoteCountByVoice`, `MaxNoteCountByVoice`) |
 | Territory budgets, harvest floor, growth order, filler | `Dust/TerritoryPlanner.cs` (`ComputeTerritoryBudgets`, `ApplyHarvestFloors`, `GrowConnectedTerritories`, `PickFillerOutsideCores`); `LogHarvestSupply` stays in `Dust/CosmicDustGenerator.TerritoryConnected.cs` |
 | Role and config selection | `Music/Motif/MotifProfile.cs:168-336` |
-| Plow and carve | `Gameplay/Core/Vehicle.Plow.cs:150-228`, `Dust/CosmicDust.Collision.cs:44-63` |
-| Chip, reveal, regrow delay | `Dust/CosmicDustGenerator.CellLifecycle.cs:96-177, 300-317` |
+| Plow and carve | `Gameplay/Core/Vehicle.Plow.cs` (`DoPlowTick`, footprint pressure), `Dust/CosmicDust.Collision.cs` (`HandleBoostCollision`, hull drain) |
+| Chip, reveal, regrow delay | `Dust/CosmicDustGenerator.CellLifecycle.cs` (`ChipDustByVehicle` ≈105, `ResolveRegrowDelay` ≈190) |
+| Carve pressure, role energy | `Music/Profiles/VehicleConfig.cs` (`CarvePressure01`, `CarvePushbackSpeedMul`, `CarveCellFuelCost`, `NoteFuel`, `FreshDustYield`); `Gameplay/Core/Vehicle.cs` (`desiredVel` pushback, `ApplyCarveBite`); `Vehicle.Energy.cs` (`ReportCarvePressure`, `[ENERGY]`) |
+| Note landing cell | `Music/InstrumentTrackCompositionSpawner.cs` (`TryResolveSpawnDestinationCell`), `Music/MusicalLandingMapper.cs` |
+| Collectable tempo speed | `Gameplay/Mining/CollectableTuning.cs` (`TempoSpeedMul`), `Collectable.cs` ≈384 |
+| Trap tiers, modes | `Music/Motif/MotifProfile.cs` (`trapDifficultyTier`, `trappedNoteShare01`, `TrapMode`), `Music/Config/TrapDifficultyTable.cs` |
+| Extraction cost | `Dust/ExtractionCostField.cs` (`SampleSettled`, `SampleLanding`), `Dust/CosmicDustGenerator.TrapProbe.cs` |
+| Guided placement, budget | `Music/TrapTargetPlacer.cs`, `Music/TrapBudgetLedger.cs`, `Music/InstrumentTrackController.TrapBudget.cs` |
+| Sealed trap lifecycle | `Gameplay/Mining/Collectable.SpawnArrival.cs` (`SealInDustOnLanding`, `TickSealedInDust`, `ReleaseSeal`) |
+| Enclosure, pads | `Music/TrapEnclosure.cs`, `Dust/CosmicDustGenerator.TrapPad.cs` |
+| Trap visuals (crust, bubble, bright ring) | `Dust/CosmicDust.TrapShell.cs`, `CosmicDust.TrapBubble.cs` (`SetTrapHighlight`); knobs `CollectableTuning.trapShell` |
+| Trap telemetry, report | `Music/TrapTelemetry.cs`; `Editor/MotifTrapDifficultyReport.cs` → `TRAP_DIFFICULTY_TABLES.md` |
 | Flower bloom sources | `Dust/CosmicDustGenerator.cs:524-526` |
 | Star eats only bloomed cells | `Dust/CosmicDustGenerator.cs:925-931` |
 | Zap count = notes in next bin | `Phase/Star/PhaseStar.ZapState.cs:255-304` |

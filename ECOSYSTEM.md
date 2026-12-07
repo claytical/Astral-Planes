@@ -165,8 +165,8 @@ Per-role MIDI loop state. The **bin** is the expansion unit — each bin adds on
 | `MotifProfile` | Phase identity: BPM, drum clip pools, `nodesPerStar`, per-role note configs, chord progression ref, `alternateChordProgressionProfile` (gates SuperNode) |
 | `RoleMotifNoteSetConfig` | Per-role generation rules: weighted scales, melodic patterns, rhythms, chord function palette, optional riff override |
 | `ChordProgressionProfile` | Ordered chord sequence; `NoteSetFactory` shifts note pitches to each chord's root |
-| `MusicalRoleProfile` | Role constants: dust colors (base + shadow), energy units (dust-cell plow HP, not a star currency), carve/drain resistance, mine node speed + agility, ripeness duration, per-role regrowth delay override (`regrowthDelay`, vehicle carves only) |
-| `MazePatternConfig` | Maze wall pattern + `dustTiming.regrowDelay`: regrow delay for role-less (filler/None) cells only. The per-source overrides were removed 2026-11-17 (`LEGIBILITY_AUDIT.md` A5). `starNavigation` sets how the Star moves; `recordVault` sets the record vault's shape and placement for this maze (2026-11-25, `MAZE_VAULT_AUDIT.md` §C) |
+| `MusicalRoleProfile` | Role constants: dust colors (base + shadow), energy units (dust-cell plow HP, not a star currency), carve/drain resistance, mine node speed + agility, ripeness duration, `collectableSpeed`, bomb radius / permanent-clear ratio. `carveResistance01` also sets note fuel and fresh-dust yield (role energy, `VehicleConfig`). The per-role `regrowthDelay` field is stale data: regrowth is a constant 3 s (`CosmicDustGeneratorConfig.regrowDelaySeconds`) since 2026-11-25 |
+| `MazePatternConfig` | Maze wall pattern. Its old `dustTiming.regrowDelay` was removed 2026-11-25 (some assets still serialize it). `starNavigation` sets how the Star moves; `recordVault` sets the record vault's shape and placement for this maze (2026-11-25, `MAZE_VAULT_AUDIT.md` §C) |
 | `ShipMusicalProfile` | Ship physics, fuel, plow footprint. `regrowDelayMultipliers` was removed 2026-11-17; it was 1.0 on every ship |
 
 `MotifProfile` → references `RoleMotifNoteSetConfig[]`, `ChordProgressionProfile`, and `MazePatternConfig` (`mazePattern`).
@@ -268,7 +268,7 @@ corridor lookahead (wall avoidance, gates into TrackNode.RunDirectionScan on res
 
 **Emits / calls out:**
 - `OnResolved` event → `PhaseStar` clears `_activeNode`; `StarPool` reads `WasCaptured`/expiry off the resolved star
-- `ReleaseHeldDustOnce()` on resolve **and** destroy → `CosmicDustGenerator.ReleaseHeldCells()` — the star-drained cells finally regrow (at the role's `regrowthDelay`)
+- `ReleaseHeldDustOnce()` on resolve **and** destroy → `CosmicDustGenerator.ReleaseHeldCells()` — the star-drained cells finally regrow (after the constant 3 s)
 - `InstrumentTrack.SpawnCollectableBurst(noteSet)` on depletion
 - Self-destructs after N loop boundaries without capture (NoteSet motif override, else role/archetype baseline off `DiscoveryTrackNodeLocomotionProfile.expireAfterLoops`; read back as `TrackNode.ExpireAfterLoops`), refunding the ejection slot via `StarPool`
 - `Explode` component → visual burst
@@ -372,13 +372,28 @@ sees blasted is exactly what gets cleared.
 
 **Owns:** assigned note + step + bin, carry state, grid occupancy cell (`_currentCell`), home-pull anchor state (`_homeWorld`/`_homeFreeRadius` — a numeric elastic pull, not a rendered tether line), bomb-armed state once discarded (fuse timing, swell/detonation/implosion scale, Kinematic pin — `Collectable.Bomb.cs`).
 
-**Autonomous movement:** the timeline ghost pulse (`DrumTrack.OnStepChanged` crossing the note's step) sounds the note and arms a movement intent for the note's duration; role-specific patterns (Bass charges, Lead headings, Groove darts, Harmony orbits) run under a home pull with vehicle-flee. **Notes never carve while moving (2026-12-01)**: dust always deflects them. A collectable only fully stops bouncing when its own cell *and* all 8 neighbor cells are solid (`IsFullyTrapped`, `Collectable.Movement.cs`); anything less and it keeps moving. The one exception is a note **no ship can reach** (walled off by Cosmic Blocks or uncarveable `Solid` dust). Every `escapeCheckSeconds` it runs `IsCellReachableForShipsAnyWalls`, and if that fails, `OpenNoteEscape` opens a ship-wide route: blocks on it become passage, Solid cells are carved (source `CollectableEscape`), ordinary dust is left alone, and the vault shell is never touched. There is no landing clear any more (the old `CreateJailCenterForCollectable` plus-shape is gone). The arrival flight also carves its path gray (source `CollectableArrival`); during that flight solid colliders are disabled and pickup is refused, so vehicles pass through a still-arriving collectable rather than colliding with or collecting it (`BeginSpawnArrival` protected-flight window, `Collectable.cs`).
+**Autonomous movement:** the timeline ghost pulse (`DrumTrack.OnStepChanged` crossing the note's step) sounds the note and arms a movement intent for the note's duration; role-specific patterns (Bass charges, Lead headings, Groove darts, Harmony orbits) run under a home pull with vehicle-flee. **Notes never carve while moving (2026-12-01)**: dust always deflects them. A collectable only fully stops bouncing when its own cell *and* all 8 neighbor cells are solid (`IsFullyTrapped`, `Collectable.Movement.cs`); anything less and it keeps moving. The one exception is a note **no ship can reach** (walled off by Cosmic Blocks or uncarveable `Solid` dust). Every `escapeCheckSeconds` it runs `IsCellReachableForShipsAnyWalls`, and if that fails, `OpenNoteEscape` opens a ship-wide route: blocks on it become passage, Solid cells are carved (source `CollectableEscape`), ordinary dust is left alone, and the vault shell is never touched. There is no landing clear any more (the old `CreateJailCenterForCollectable` plus-shape is gone). The arrival flight also carves its path gray (source `CollectableArrival`), except for a sealed trap note, which carves nothing; during that flight solid colliders are disabled and pickup is refused, so vehicles pass through a still-arriving collectable rather than colliding with or collecting it (`BeginSpawnArrival` protected-flight window, `Collectable.cs`).
+
+**Landing cell** (`InstrumentTrackCompositionSpawner.TryResolveSpawnDestinationCell`, `MusicalLandingMapper`): column = the note's step across the grid width, row = its pitch within the riff's range. Dust is ignored; Cosmic Blocks, the vault, other notes, ships, Stars and unreachable cells displace it. Landing cells are unique across every track's pending targets and in-flight arrivals (2026-12-06). A trap mode may then nudge the cell within `trapNudgeRadiusCells` (see Trap Difficulty). An ordinary note holds its landing cell open after landing (`IsRegrowBlocked`), so a note that landed in dust ends up in a one-cell pocket.
+
+**Speed** (11-29): `baseLinearSpeed × TempoSpeedMul(bpm) × role collectableSpeed × ±25% by MIDI velocity`, where `TempoSpeedMul = clamp((bpm / referenceBpm 120)^tempoSpeedExponent, 0.5, 1.75)` (`CollectableTuning.baseMotion`). Duration-paced pulses already follow tempo and aren't scaled again.
+
+**Sealed trap notes** (2026-12-07, `Collectable.SpawnArrival.cs`). When the spawner sets `SealInDustOnLanding` (every Guided note, and Manual-share "want" notes, whose landing cell is dust) and the cell passes the enclosure rule:
+```
+flight carves nothing (flies over dust), no landing jitter → lands in its cell's dust
+  → Rigidbody2D Kinematic, pickup trigger OFF, TrapEnclosure pads open sides with filler
+  → crust on the sealed cell (CosmicDust.TrapShell), bubble + bright ring on the 8 neighbours
+  → TickSealedInDust each frame: escape check still runs; waits until the cell has no dust
+  → ReleaseSeal(reason): Dynamic again, pickup ON (an overlapping ship catches it at once),
+    crust/bubble cleared, exit cell unregistered
+```
+A sealed note's cell is never carved by another note's flight. `IsSealedInDust` / `IsSealedExitCell` let padding and other traps avoid it. Logs: `[TRAP:SEAL]` (always on).
 
 **Listens to:** `DrumTrack.OnStepChanged` (ghost pulse → intent arming, trail follow timing).
 
 **Emits:** `OnDestroyed` (cleanup accounting) — pickup itself is a direct call (`InstrumentTrack.OnCollectableCollected()` / `.OnCollectablePickedUpForManualRelease()`), not an emitted event.
 
-**Tuning:** `Assets/Scripts/Gameplay/Mining/CollectableTuning.cs` is a `ScriptableObject` centralizing the non-role-varying numeric knobs referenced above (base motion, deposit timing, absorb VFX, idle pulse, note trail, dust-collision, bomb params) — role-varying values (blast radius, regrow delay, drain resistance) stay on `MusicalRoleProfile` instead.
+**Tuning:** `Assets/Scripts/Gameplay/Mining/CollectableTuning.cs` is a `ScriptableObject` centralizing the non-role-varying numeric knobs referenced above (base motion + tempo scaling, deposit timing, absorb VFX, idle pulse, note trail, dust-collision, bomb params, `trapShell` crust/bubble) — role-varying values (blast radius, `collectableSpeed`, drain resistance) stay on `MusicalRoleProfile` instead.
 
 ---
 
@@ -397,6 +412,12 @@ TurnOnBoost() → ConsumeEnergy() each frame
                  the ship is eliminated and GameFlowManager.MatchEnd decides MatchEndReason
   → CollectEnergy(int) refuels from Collectables
 ```
+
+**Role energy + carve pressure** (12-04 / 12-07, `VehicleConfig`, `ENERGY_AUDIT.md` §7–8; carve pressure compiled, not playtested):
+- `pressure = hardness × (1 − bypass) / plowChipAmount^chipPressureExponent (0.75)`, from `VehicleConfig.CarvePressure01`. `Vehicle.Plow.cs` tracks the footprint's max pressure; `CosmicDust.HandleBoostCollision` reports hull-contact pressure (`ReportCarvePressure`, latched across the physics step because `OnCollisionStay2D` runs after `FixedUpdate`).
+- **Pushback:** boosted target speed × `CarvePushbackSpeedMul` = 1 − `carvePushbackMax` (0.6) × pressure; **bite:** `ApplyCarveBite` takes velocity × (1 − `carveBiteSpeedLoss` 0.3 × pressure) when pressure jumps more than `carveBiteThreshold` (0.15) in a tick.
+- **Fuel:** `ChipDustByVehicle` charges `carveFuelPerCell × pressure` once per broken cell, and refunds `FreshDustYield` = lerp(0.1, 0.6, hardness) for a never-carved role cell. Hull drain is `× lerp(1, 5, pressure)`. Caught notes pay `NoteFuel` = lerp(5, 16, role hardness).
+- Spends are tagged with an `EnergySource` (Boost, PlowCarve, HullChip, BoostContact, Bomb, Other) for `[ENERGY]` (`logEnergyBreakdown`) and `[TRAP:CATCH]`.
 
 **Note collection loop:**
 ```
@@ -446,7 +467,7 @@ Authoritative 2D grid. All spatial state lives here — cell solid/empty status,
 | Method | Who calls it |
 |--------|-------------|
 | `ClearCell()` / `CarveCell()` | internal funnel — every removal carries a `DustClearSource`. It gates the flower bloom and ForceGray color, not timing |
-| `CarveCellPreserveGray()` | `Collectable` arrival flight + intent plow, `SuperNodeTrackNode` — always regrows gray/uncharged |
+| `CarveCellPreserveGray()` | `Collectable` arrival flight (`CollectableArrival`; skipped for sealed trap notes and for cells holding a landed note), note escape (`CollectableEscape`, `OpenNoteEscape`), `SuperNodeTrackNode` — always regrows gray/uncharged |
 | `ZapClearCellHeld()` / `ReleaseHeldCells()` | `PhaseStarDustAffect` tentacle drain / `DiscoveryTrackNode` death (and star teardown) |
 | `SetVehicleKeepClear()` / `ReleaseVehicleKeepClear()` | `Vehicle` |
 | `ChipDustByVehicle()` / `CarveDustByVehicle()` | `Vehicle` boost plow (passes `ShipMusicalProfile`) |
@@ -457,17 +478,14 @@ Authoritative 2D grid. All spatial state lives here — cell solid/empty status,
 | `BeginSlowFadeAllDust()` | `BridgeCoordinator` bridge fade |
 | `ResumeRegrowthAfterBridge()` | `SceneFlowCoordinator` next motif start |
 | `ApplyActiveRoles()` | `SceneFlowCoordinator` motif swap |
+| `TryPlanTrapEnclosure()` / `TryPadTrapCells()` / `AddTrapBubble()` / `RemoveTrapBubble()` | Sealed trap notes (`Collectable.SpawnArrival.cs`): filler pads around the trap, particle bubble + bright ring (see Trap Difficulty) |
+| `CreateTerritoryPlanner()` | Maze build: role territory assignment runs in the pure `TerritoryPlanner` (budgets, harvest floors, growth, filler); the editor trap report uses the same planner |
 
-**Regrow delay resolution** (`ResolveRegrowDelay`, simplified 2026-11-17, `LEGIBILITY_AUDIT.md` A5). Each role regrows at its own speed, in this precedence:
-1. Explicit per-call override.
-2. The cell's prospective role's `MusicalRoleProfile.regrowthDelay`, whatever cleared it.
-3. For role-less cells: the maze's `dustTiming.regrowDelay`, else an 8s fallback.
+**Regrow delay** (`ResolveRegrowDelay`): one constant, `CosmicDustGeneratorConfig.regrowDelaySeconds` (3 s), for every role, cell and clear source since 2026-11-25 (`DUST_LIFECYCLE_AUDIT.md` §0). The per-role `regrowthDelay`, the maze's `dustTiming.regrowDelay` and density easing are gone. Cells flagged `ForceGrayRegrow`/`ZapForceGray` always regrow gray and uncharged: role tint (and drainable charge) is only earned by vehicle plow-carves, bomb blasts, or DiscoveryTrackNode exhaust painting. What can still stop a regrow is a hold, not a delay: a cell occupied by a note (`IsRegrowBlocked`), a suspended (just-harvested) role, a walled role, or filler (never regrows). After a failed attempt the role's territory regrows **budless** (`ResumeRoleRegrowthBudless`; `PUZZLE_DESIGN_GUIDE.md` §6).
 
-The result is then multiplied by density easing. Cells flagged `ForceGrayRegrow`/`ZapForceGray` always regrow gray and uncharged — role tint (and drainable charge) is only earned by vehicle plow-carves or DiscoveryTrackNode exhaust painting.
+Role imprinting: a vehicle plow-carve promotes the cell's hidden territory role into the active imprint, so it regrows in its true role color with charge. Same-role cells attract nearby `DiscoveryTrackNode`/`SuperNodeTrackNode` and `Collectable` movement.
 
-Role imprinting: a vehicle plow-carve promotes the cell's hidden Voronoi role into the active imprint, so it regrows in its true role color with charge. Same-role cells attract nearby `DiscoveryTrackNode`/`SuperNodeTrackNode` and `Collectable` movement.
-
-**Spawn-time color reveal is not hidden by default.** Every occupied cell's `hiddenRole` is a Voronoi ground-truth assigned at maze build time, but `imp.role`/`dust.Role` stay `MusicalRole.None` until a vehicle actually carves it — that's what gates targeting, carve resistance, and star-arming (untouched by any of this). The cell's *displayed color*, though, is a separate, purely cosmetic pass: `ApplyHiddenColorPreview` (`CosmicDustGenerator.MazeGeneration.cs`, run at the end of every `BuildMazeRoleImprints` path — single-voice, multi-voice Voronoi, and Exact-Count below) colors each cell with `Color.Lerp(hiddenRole's true MusicalRoleProfile color, Color.black, hiddenRoleColorDarken01)` instead of flat `mazeTint` gray, so the maze reads as "roughly what it is" from the moment it spawns, well before any carving. `CosmicDustGeneratorConfig.hideDustColorAtSpawn` (default `false`) is the one switch that turns this off entirely, falling back to flat `mazeTint` for every cell. Carving still promotes the real `Role` and reveals the full, un-darkened color exactly as before — this preview only narrows the gap between "secret" and "revealed," it doesn't erase it.
+**Spawn-time color reveal is not hidden by default.** Every occupied cell's `hiddenRole` is the ground-truth territory assigned at maze build time (BudgetedConnected via `TerritoryPlanner` on every shipping motif; LegacyVoronoi is selectable), but `imp.role`/`dust.Role` stay `MusicalRole.None` until a vehicle actually carves it — that's what gates targeting, carve resistance, and star-arming (untouched by any of this). The cell's *displayed color*, though, is a separate, purely cosmetic pass: `ApplyHiddenColorPreview` (`CosmicDustGenerator.MazeGeneration.cs`, run at the end of every `BuildMazeRoleImprints` path — single-voice, multi-voice territory, and Exact-Count below) colors each cell with `Color.Lerp(hiddenRole's true MusicalRoleProfile color, Color.black, hiddenRoleColorDarken01)` instead of flat `mazeTint` gray, so the maze reads as "roughly what it is" from the moment it spawns, well before any carving. `CosmicDustGeneratorConfig.hideDustColorAtSpawn` (default `false`) is the one switch that turns this off entirely, falling back to flat `mazeTint` for every cell. Carving still promotes the real `Role` and reveals the full, un-darkened color exactly as before — this preview only narrows the gap between "secret" and "revealed," it doesn't erase it.
 
 **Dust brightness = star readiness** (`CosmicDust.Legibility.cs`, 2026-11-17, see `LEGIBILITY_AUDIT.md` A1/A2). `CosmicDust.SetBaseTint` gates every rest tint:
 - **Bright:** a role cell with a bloomed flower. These are the only cells stars can drain.
@@ -488,10 +506,38 @@ Flower bloom (`CosmicDust.Flower.cs`): each cell carries a hidden `Flower` child
 
 ---
 
+### Trap Difficulty (2026-12-07)
+`Dust/ExtractionCostField.cs`, `Music/TrapTargetPlacer.cs`, `Music/TrapBudgetLedger.cs`, `Music/InstrumentTrackController.TrapBudget.cs`, `Music/TrapEnclosure.cs`, `Music/Config/TrapDifficultyTable.cs`, `Music/TrapTelemetry.cs`, `Dust/CosmicDustGenerator.TrapPad.cs` / `.TrapProbe.cs`, `Dust/CosmicDust.TrapShell.cs` / `.TrapBubble.cs`, `Editor/MotifTrapDifficultyReport.cs`
+
+A per-motif dial for how much digging the released notes cost, without changing the music. Design: `PUZZLE_DESIGN_GUIDE.md` §6b. Calibration and history: `TRAPPED_NOTES_AUDIT.md` §8.
+
+```
+maze generated (SceneFlowCoordinator) → TrapTelemetry flushes [TRAP:RUN] for the previous run
+  → InstrumentTrackController.TrapBudget: TrapBudgetLedger.Reset(motif)   (one ledger, all tracks)
+burst spawns (InstrumentTrackCompositionSpawner)
+  → musical landing cell (MusicalLandingMapper)
+  → mode = MotifProfile.TrapMode: Guided (trapDifficultyTier 1–5) > Manual (trappedNoteShare01 ≥ 0) > Natural
+  → Guided: ExtractionCostField (built at most once per frame, "Trap.FieldBuild")
+        → TrapTargetPlacer scores cells within trapNudgeRadiusCells: |cost − wanted| + 0.35·dist/r
+        → ledger books the decided cost (SampleLanding for sealed notes, SampleSettled otherwise)
+  → TryPlanTrapEnclosure (TrapEnclosure.Plan): ≥ minEnclosedSides (3) closed, pad toward targetEnclosedSides (4)
+        → ok: Collectable.SealInDustOnLanding = true; pads grow in at landing (TryPadTrapCells)
+        → fails: ordinary note ([TRAP] encloseFailed=)
+note lands → sealed lifecycle (Collectable above) → [TRAP:SEAL]
+  → landing + regrowDelaySeconds + 1 s: [TRAP:SETTLE]; each catch: [TRAP:CATCH] (energy by EnergySource)
+```
+
+- **ExtractionCostField:** a Dijkstra over N × N ship positions (N = ⌈hull diameter / cell⌉) from the main open area (largest open region + the Star's). Dust costs its hardness in filler units; hard cells (Cosmic Blocks, uncarveable dust, the vault) never pass. `SampleSettled` = reach a neighbour (landing cell held open); `SampleLanding` = the full route for a sealed note in dust. The editor report uses the same field and the same `TerritoryPlanner`.
+- **Pads** are generic filler on cells the maze never filled (`CanPadCell` / `PadBlockReason`: no imprint, border, keep-clear pocket, ship, note, vault, block, claim or another trap's exit). Once carved they're a permanent clear.
+- **Visuals:** crust (`trapShell.crustTint01` = 1, packed grain), bubble (`bubblePushCells` 0.3, `bubbleEaseSeconds` 0.35; pushes from neighbouring traps add up, capped at one), bright ring via `SetTrapHighlight` (role colour at full brightness, no flower; display only). A solid neighbour with a collapsed zero-scale visual logs `[TRAP:PAD] invisible solid dust` and has its grow-in re-run.
+- **Tiers** (Drift, Current, Undertow, Riptide, Maelstrom): target cost/note 0.5 / 2 / 4.5 / 9 / 16, max single 5 / 10 / 20 / 35 / 60, on the `TrapDifficultyTable` asset (built-in defaults if missing). Phase One: 1, 1, 2, 2, 3, 4.
+
+---
+
 ### Exact-Count Maze Mode ("Puzzle" Territory Sizing)
 `CosmicDustGenerator.MazeGeneration.cs` (`ClaimExactCountTerritoryAndFillGeneric`), `DustImprintStore.cs`, `DustRoleDensityTracker.cs`, `MazeGeoFeature.cs` (`MazeRoleGeoConfig`), `MotifNoteDensityAnalyzer.cs`, `MotifProfile.cs`
 
-An alternate to the default Voronoi-partition maze build. A per-role `MazeRoleGeoConfig.useExactNoteCount` flag switches that role's territory from the relative density-weight formula to an absolute cell count: `cellCount = round(avgNoteCount * notesToCellsMultiplier)`, claimed by nearest-cell assignment out from greedily-spread seed points (`PickFarthestSeeds`) rather than a full-maze Voronoi split. If *any* active role in the motif uses exact-count sizing, **every** role does — a non-flagged role gets no territory at all in that motif; its would-be cells fall into the leftover pool instead.
+An alternate to the default BudgetedConnected territory build. A per-role `MazeRoleGeoConfig.useExactNoteCount` flag switches that role's territory from the relative density-weight formula to an absolute cell count: `cellCount = round(avgNoteCount * notesToCellsMultiplier)`, claimed by nearest-cell assignment out from greedily-spread seed points (`PickFarthestSeeds`) rather than a full-maze Voronoi split. If *any* active role in the motif uses exact-count sizing, **every** role does — a non-flagged role gets no territory at all in that motif; its would-be cells fall into the leftover pool instead.
 
 Leftover (unclaimed) cells become generic `MusicalRole.None` filler dust (`DustImprintStore.SetHiddenRoleGenericFill`, tagged `hiddenRoleIsGenericFill`).
 
@@ -503,7 +549,7 @@ Removed along with the quick-regrow sub-type:
 - the `DustImprint.genericFillNeverRegrows` flag
 - the regrowth controller's `shouldBypassStepGate` hook
 
-`DustRoleDensityTracker` tracks generic-fill solid count separately (`GenericFillSolidCount`) so `GetRoleRelevantSolidFraction()` — which paces regrow-delay density easing — can exclude inert filler from the density figure a role's authored `regrowthDelay` is judged against; the literal filler-inclusive `GetSolidFraction()` is left untouched for the systems that intentionally key off it (`GravityVoidController`, `DrumTrack`'s density-driven beat intensity, Flow D). `ResolveRegrowVoice` also special-cases `hiddenRoleIsGenericFill` so a generic cell always regrows `None` rather than drifting into a neighboring role's color via the normal plurality/least-dense fallback.
+`ResolveRegrowVoice` (`DustRoleDensityTracker`) special-cases `hiddenRoleIsGenericFill` so a generic cell always regrows `None` rather than drifting into a neighboring role's color via the normal plurality/least-dense fallback. (The filler-excluding solid fraction that once paced density easing is gone with the easing, 11-25.)
 
 ---
 
@@ -607,7 +653,7 @@ The selected glyph's size follows from its ring count times these units, multipl
 - Record spin-off, `HardStopRegrowthForBridge` and `ClearMaze` all call `ReleaseRoleBlock`.
 
 **A block is:**
-- `CellFlags.RoleBlocked`, gated at every clear choke point: `ClearCell`, `ZapClearCellHeld`, `CarveCellPreserveGray`, `DespawnDustAt`, the discard blast, `PermanentlyClearOneCellForRole`, `ClearAndHoldRoleCells`, and vehicle carve/chip via `IsUnbreakable` / `CanVehicleChip`;
+- `CellFlags.RoleBlocked`, gated at every clear choke point: `ClearCell`, `ZapClearCellHeld`, `CarveCellPreserveGray`, `DespawnDustAt`, the discard blast, `ClearAndHoldRoleCells`, and vehicle carve/chip via `IsUnbreakable` / `CanVehicleChip`;
 - plus `CosmicDust.SetBlockForm`, which swells the particle start size ×`roleBlockParticleSizeMul` (4) and makes `IsVisuallyPresentForTargeting` return false, so a block is never star food. Gameplay state (flag, collision, `IsBlockForm`) is immediate; the look ripples in — each cell waits a random 0–0.3s before its tint refresh and 0.4s swell, and the swell's intermediate frames go through `DustParticleRewriteBudget`.
 
 The cell stays Solid, so `HasDustAt` and every grid pathfinder already treat it as a wall. `IsBlockAt` is now flag-based.
@@ -869,16 +915,16 @@ Bass note committed (InstrumentTrack.OnNoteCommitted) → DrumTrack.BassDrop.cs
 ### Flow E — Dust Energy Economy
 ```
 Vehicle plow-carves dust → cell regrows in its true role color + charge, flower blooms (vehicle-carve tell)
-    (delay = the role's regrowthDelay × density easing)
+    (delay = the constant regrowDelaySeconds, 3 s; first break of a fresh role cell refunds fresh-dust yield)
   → PhaseStar grows one tentacle per bloomed, role-carved cell, capped at the node payload
       → each drained cell: ZapClearCellHeld() — held, no regrow; zap credited immediately; flower hides
   → payload zap count met → tentacles retract → star ReadyLatched
   → DiscoveryTrackNode (or SuperNode) ejected, holding the drained-cell batch
   → node captured / escaped / expired → ReleaseHeldCells()
-      → cells regrow at the role's regrowthDelay, dark/unbloomed (not star-drainable), flower stays hidden
+      → cells regrow after the constant 3 s, dark/unbloomed (not star-drainable), flower stays hidden
   → gray dust must be plow-carved again to re-earn role charge and re-bloom
 ```
-Collectable dust removal (arrival flight + intent-window plowing) and SuperNodeTrackNode dust-seeking always regrow gray and never bloom the flower —
+Collectable dust removal (arrival flight, escape route) and SuperNodeTrackNode dust-seeking always regrow gray and never bloom the flower —
 they open temporary corridors but never feed the star.
 
 ### Flow F — Discard → Time Bomb → Blast
@@ -900,8 +946,8 @@ Vehicle discards a carried note (miss window / sacrifice / vehicle death; full q
                                               source: CollectableBombBlast, permanentClearRatio01)
         → CarveCell() per solid, non-block cell in the disk
         → bombPermanentClearRatio01 of them become permanent craters
-        → the rest regrow via the normal resolver (role regrowthDelay), revealed role kept,
-          still-gray cells fall back to their hidden Voronoi role
+        → the rest regrow via the normal resolver (constant 3 s), revealed role kept,
+          still-gray cells fall back to their hidden territory role
   → FlashThenImplode() — flash to the same resolved radius, then collapse → Destroy()
 ```
 The note's own energy was already processed at pickup (a partial refund is granted on most

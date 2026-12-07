@@ -155,6 +155,12 @@ public partial class Vehicle
                 if (profile.carveVelocityDrainPerCell > 0f && gen.CanVehicleChip(cell))
                     totalVelocityDrain = Mathf.Max(totalVelocityDrain, liveRes * profile.carveVelocityDrainPerCell);
 
+                // Carve pressure (ENERGY_AUDIT.md §8): how hard this dust is for this ship. Drives the
+                // boost pushback in UpdateMovementAndFuel. Counts Clearing cells too, so the hold
+                // lasts while the ship is still chewing through.
+                if (gen.CanVehicleChip(cell) && vehicleConfig != null)
+                    _carvePressure01 = Mathf.Max(_carvePressure01, vehicleConfig.CarvePressure01(liveRes, profile));
+
                 if (!isSolid) continue;
                 if (effectiveRes >= 1f) continue;
                 if (!canCarve) continue;

@@ -231,7 +231,7 @@ In multiplayer, payback per harvest doesn't change (each catcher earns what they
 | Knob | Default | What it does |
 |---|---|---|
 | Note fuel | `lerp(5, 16, h)` | Rhythm 6.1 · Lead 8.3 · Harmony 10.5 · Groove 11.1–14.4 · Bass 13.6 (2.4× spread). It replaces the flat +10 (`Collectable.amount` still drives bomb damage). Failed-release refunds are 25% of the same value. |
-| Carve cost | `0.4 × effective resistance` per chip application | effective resistance = h × (1 − ship bypass). Ships with a bigger `plowChipAmount` need fewer applications, and bypass shrinks each one. **This is where ship stats enter.** |
+| Carve cost | ~~`0.4 × effective resistance` per chip application~~ **superseded by §8** (per broken cell × carve pressure) | effective resistance = h × (1 − ship bypass). Ships with a bigger `plowChipAmount` need fewer applications, and bypass shrinks each one. **This is where ship stats enter.** |
 | Fresh-dust yield | `lerp(0.1, 0.6, h)` | Paid once per role cell: the first carve since the maze grew. Regrown bud/flower cells and filler pay nothing, so there's no carve→regrow farming. Untouched territory is a resource. |
 
 **Code:**
@@ -276,3 +276,46 @@ What this means in play:
 - A Bass note swells the bar more than a Rhythm note.
 - Re-carving regrown cells gives no yield.
 - `roleEnergyEnabled` off feels like before.
+
+---
+
+## 8. Carve pressure: hardness felt as pushback first, fuel second (2026-12-07; compiled, not playtested)
+
+**Problem (playtest, Tumble on Adventure Awaits):**
+- Bass drained the fuel bar hard and Lead barely touched it, but the ship moved through both at full speed.
+- Cause 1: plow-suppressed colliders let ships pass through unbroken dust. `carveVelocityDrainPerCell` was 0 on 6 of 8 ships.
+- Cause 2: the §7 cost was charged per chip application on every footprint cell. That made it grow like 1/(1−h) (Tumble paid 1.6 per Bass cell, 0.24 per Lead).
+- Cause 3: chip ≥ 2 ships broke everything up to Harmony in one tick, so the feel was binary (free or costly).
+
+**Rule:** one number per (dust hardness h, ship):
+
+```
+pressure = h × (1 − bypass) / plowChipAmount^chipPressureExponent   (exponent 0.75)
+```
+
+| Ship (chip / bypass) | Rhythm .1 | Lead .3 | Harmony .5 | Groove .7 | Bass .8 |
+|---|---|---|---|---|---|
+| Tumble, Squiggle, Sandwave (1/0) | .10 | .30 | .50 | .70 | .80 |
+| Zip, Swoop (2/0) | .06 | .18 | .30 | .42 | .48 |
+| Howler, Cruz (3/0) | .04 | .13 | .22 | .31 | .35 |
+| Chonky (2/.8) | .01 | .04 | .06 | .08 | .10 |
+
+Pressure drives:
+1. **Pushback.** While boosting through dust, the target speed is `max × (1 − carvePushbackMax × pressure)` (0.6). Tumble in Bass runs at 52%, Zip at 71%, Chonky at 94%. A one-time **bite** on entering harder dust applies velocity × (1 − `carveBiteSpeedLoss` × pressure) (0.3) when pressure rises more than `carveBiteThreshold` (0.15) in a tick. The per-ship `carveVelocityDrainPerCell` still stacks on top as archetype flavour.
+2. **Carve fuel.** `carveFuelPerCell × pressure` (1.0), charged once when a cell breaks. Tumble pays 0.8 per Bass cell, Zip 0.48, Chonky 0.10. Fresh-dust yield is unchanged, so Chonky still profits on fresh Bass. Slower travel also lowers the fuel per second.
+3. **Hull-contact drain.** `lerp(1, 5, pressure)` instead of `lerp(1, 5, h)`, so ship stats count here too.
+
+**Code:**
+- `VehicleConfig.CarvePressure01` / `CarvePushbackSpeedMul` / `CarveCellFuelCost`. Knobs are under **Carve Pressure** on `DefaultVehicleConfig`.
+- `ChipDustByVehicle` charges on break.
+- `Vehicle.Plow.cs` tracks the footprint pressure. `CosmicDust.HandleBoostCollision` reports contact pressure; it's latched across the physics step because `OnCollisionStay2D` runs after `FixedUpdate`.
+- `Vehicle.cs` handles the pushback (`desiredVel`) and the bite (`ApplyCarveBite`).
+
+**Calibration:** `logEnergyBreakdown` prints `[ENERGY]` once per second while boosting: per-source spend, carve refund, max pressure, min speed %, fuel.
+
+**Check in play:**
+- Tumble boosting into Bass slows visibly with a bite on entry. Lead slows a little. Open space doesn't slow it.
+- `[ENERGY] plowCarve` on Bass is a few times Lead's, not ~7×.
+- Zip feels Bass moderately. Chonky barely slows.
+- With `carvePushbackMax` = 0 and `carveBiteSpeedLoss` = 0, movement is as before (fuel change only).
+

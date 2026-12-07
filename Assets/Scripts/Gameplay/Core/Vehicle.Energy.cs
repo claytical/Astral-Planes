@@ -68,8 +68,49 @@ public partial class Vehicle
         ConsumeEnergy(amount, source);
     }
 
+    // ---- [ENERGY] calibration log (VehicleConfig.logEnergyBreakdown; ENERGY_AUDIT.md §5/§8) ----
+    private readonly float[] _energyLogBaseline = new float[6];
+    private float _energyLogRefundBaseline;
+    private float _energyLogWindow;
+    private float _energyLogMaxPressure;
+    private float _energyLogMinSpeedMul = 1f;
+
+    private void UpdateEnergyBreakdownLog(float dt)
+    {
+        if (vehicleConfig == null || !vehicleConfig.logEnergyBreakdown) return;
+        if (!boosting && _energyLogWindow <= 0f) { SnapshotEnergyLogBaseline(); return; }
+
+        _energyLogWindow += dt;
+        _energyLogMaxPressure = Mathf.Max(_energyLogMaxPressure, _appliedCarvePressure01);
+        _energyLogMinSpeedMul = Mathf.Min(_energyLogMinSpeedMul, vehicleConfig.CarvePushbackSpeedMul(_appliedCarvePressure01));
+        if (_energyLogWindow < 1f && boosting) return;
+
+        float w = Mathf.Max(0.001f, _energyLogWindow);
+        float Rate(EnergySource src) => (_energySpentBySource[(int)src] - _energyLogBaseline[(int)src]) / w;
+        Debug.Log($"[ENERGY] {(profile != null ? profile.name : name)} over {w:F2}s, per sec: " +
+                  $"boost {Rate(EnergySource.Boost):F1}, plowCarve {Rate(EnergySource.PlowCarve):F1}, " +
+                  $"hullChip {Rate(EnergySource.HullChip):F1}, contact {Rate(EnergySource.BoostContact):F1}, " +
+                  $"carveRefund {(_energyRefundedByCarve - _energyLogRefundBaseline) / w:F1} | " +
+                  $"maxPressure {_energyLogMaxPressure:F2}, minSpeed {_energyLogMinSpeedMul:P0}, " +
+                  $"speed {rb.linearVelocity.magnitude:F1}/{arcadeMaxSpeed:F1}, fuel {energyLevel:F1}/{capacity:F0}");
+        SnapshotEnergyLogBaseline();
+    }
+
+    private void SnapshotEnergyLogBaseline()
+    {
+        System.Array.Copy(_energySpentBySource, _energyLogBaseline, _energyLogBaseline.Length);
+        _energyLogRefundBaseline = _energyRefundedByCarve;
+        _energyLogWindow = 0f;
+        _energyLogMaxPressure = 0f;
+        _energyLogMinSpeedMul = 1f;
+    }
+
     public void ReportCollisionResistance(float resistance01) =>
         _dustResistance01 = Mathf.Max(_dustResistance01, Mathf.Clamp01(resistance01));
+
+    /// <summary>Hull contact while boosting reports carve pressure (ENERGY_AUDIT.md §8) for the pushback.</summary>
+    public void ReportCarvePressure(float pressure01) =>
+        _contactCarvePressure01 = Mathf.Max(_contactCarvePressure01, Mathf.Clamp01(pressure01));
 
     // Average fuel ratio (energyLevel/capacity) across all active local players' vehicles.
     // Defaults to 1 (full fuel -> low pressure) when no vehicles are present, so a boot/

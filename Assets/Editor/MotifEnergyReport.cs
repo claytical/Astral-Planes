@@ -356,7 +356,9 @@ public static class MotifEnergyReport
         if (perTick <= 0f) return float.PositiveInfinity;
         float ticks = Mathf.Ceil(1f / perTick - 1e-4f);
         int depthCells = Mathf.Max(0, s.plowDepthCells) + 1;
-        float speed = Mathf.Max(0.5f, s.arcadeMaxSpeed * (1f - s.carveVelocityDrainPerCell * carve));
+        // Carve pushback (ENERGY_AUDIT.md §8): boost target speed × (1 − carvePushbackMax × pressure).
+        float pushMul = s_cfg != null ? s_cfg.CarvePushbackSpeedMul(s_cfg.CarvePressure01(carve, s)) : 1f;
+        float speed = Mathf.Max(0.5f, s.arcadeMaxSpeed * pushMul * (1f - s.carveVelocityDrainPerCell * carve));
         float travel = Params.CellWorldSize / speed;
         float carveTime = ticks * FixedDt / depthCells;
         float width = Mathf.Max(1f, (2 * Mathf.Max(0, s.plowHalfWidthCells) + 1) * Params.SweepEfficiency01);
@@ -364,20 +366,12 @@ public static class MotifEnergyReport
     }
 
     // Role Energy per role cell (VehicleConfig, CosmicDustGenerator.ChipDustByVehicle):
-    //   cost  = chip applications to break × carveFuelPerResistTick × effective resistance
+    //   cost  = carveFuelPerCell × carve pressure, charged once when the cell breaks (§8)
     //   yield = FreshDustYield(h) the first time the cell is carved since the maze grew
-    private static float ChipTicks(ShipMusicalProfile s, float carve)
-    {
-        float eff = Mathf.Clamp01(carve * (1f - s.carveResistanceBypass01));
-        float perTick = Mathf.Max(1, s.plowChipAmount) * (1f - eff);
-        return perTick <= 0f ? float.PositiveInfinity : Mathf.Ceil(1f / perTick - 1e-4f);
-    }
-
     private static float RoleCarveCost(ShipMusicalProfile s, float carve)
     {
         if (s_cfg == null) return 0f;
-        float eff = Mathf.Clamp01(carve * (1f - s.carveResistanceBypass01));
-        return ChipTicks(s, carve) * s_cfg.CarveTickFuelCost(eff);
+        return s_cfg.CarveCellFuelCost(s_cfg.CarvePressure01(carve, s));
     }
 
     private static float FreshYield(float carve) => s_cfg != null ? s_cfg.FreshDustYield(carve) : 0f;
@@ -508,11 +502,12 @@ public static class MotifEnergyReport
         sb.AppendLine();
 
         // Ship × role cheat-sheet
-        sb.AppendLine("## Role energy — ship × role (fuel per role cell, ENERGY_AUDIT.md §7)");
+        sb.AppendLine("## Role energy — ship × role (fuel per role cell, ENERGY_AUDIT.md §7–8)");
         sb.AppendLine();
         if (s_cfg != null)
             sb.AppendLine($"Role Energy {(s_cfg.roleEnergyEnabled ? "ON" : "OFF")}: note fuel {F(s_cfg.noteFuelMin)}→{F(s_cfg.noteFuelMax)}, " +
-                          $"carve {F(s_cfg.carveFuelPerResistTick, "0.00")}/tick × eff. resistance, fresh yield {F(s_cfg.freshDustYieldMin, "0.00")}→{F(s_cfg.freshDustYieldMax, "0.00")} (lerp by hardness h).");
+                          $"carve {F(s_cfg.carveFuelPerCell, "0.00")}/cell × pressure (h × (1 − bypass) / chip^{F(s_cfg.chipPressureExponent, "0.00")}), " +
+                          $"pushback max {F(s_cfg.carvePushbackMax, "0.00")}, fresh yield {F(s_cfg.freshDustYieldMin, "0.00")}→{F(s_cfg.freshDustYieldMax, "0.00")} (lerp by hardness h).");
         sb.AppendLine();
         sb.AppendLine("Each cell: **fresh net** (yield − chip cost, first carve) / **regrown cost** (chip cost only). Positive = the ship gains fuel carving that role. Boost burn while carving is extra.");
         sb.AppendLine();
@@ -530,6 +525,24 @@ public static class MotifEnergyReport
             sb.AppendLine();
         }
         sb.AppendLine();
+        if (s_cfg != null)
+        {
+            sb.AppendLine("Carve pressure / boost speed while carving (ENERGY_AUDIT.md §8):");
+            sb.AppendLine();
+            sb.Append("| Ship |"); foreach (var (n, h) in roleProbe) sb.Append($" {n} |"); sb.AppendLine();
+            sb.Append("|---|"); foreach (var _ in roleProbe) sb.Append("---|"); sb.AppendLine();
+            foreach (var s in ships)
+            {
+                sb.Append($"| {s.name} |");
+                foreach (var (n, h) in roleProbe)
+                {
+                    float p = s_cfg.CarvePressure01(h, s);
+                    sb.Append($" {F(p, "0.00")} / {F(s_cfg.CarvePushbackSpeedMul(p) * 100f, "0")}% |");
+                }
+                sb.AppendLine();
+            }
+            sb.AppendLine();
+        }
         sb.AppendLine("Note fuel by role h: " + string.Join(", ", roleProbe.Select(x => $"{x.Item1} {F(s_cfg != null ? Mathf.Lerp(s_cfg.noteFuelMin, s_cfg.noteFuelMax, x.Item2) : noteAmount, "0.0")}")) + ".");
         sb.AppendLine();
 

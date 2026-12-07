@@ -98,9 +98,9 @@ public partial class CosmicDustGenerator
     private readonly HashSet<Vector2Int> _roleYieldSpent = new();
 
     /// <summary>
-    /// One chip application by a vehicle. Returns the fuel delta for the vehicle (ENERGY_AUDIT.md §7):
-    /// −carve cost (× effective resistance) every application, + fresh-dust yield when a never-carved
-    /// role cell breaks. 0 when energyCfg is null or role energy is off. Callers apply it to the ship.
+    /// One chip application by a vehicle. Returns the fuel delta for the vehicle (ENERGY_AUDIT.md §7–8):
+    /// nothing until the cell breaks; then −carve cost (× carve pressure for this ship) + fresh-dust yield
+    /// when a never-carved role cell breaks. 0 when energyCfg is null or role energy is off.
     /// </summary>
     public float ChipDustByVehicle(Vector2Int cell, int energyAmount, float fadeSeconds, float resistanceBypass01 = 0f,
         ShipMusicalProfile shipProfile = null, VehicleConfig energyCfg = null)
@@ -116,20 +116,23 @@ public partial class CosmicDustGenerator
         var resistProfile = ResolveResistanceProfile(cell, dust.Role, "ChipByVehicle");
         float effectiveResistance = resistProfile.carveResistance01 * (1f - Mathf.Clamp01(resistanceBypass01));
         float resistMul = 1f - effectiveResistance;
-        float fuelDelta = energyCfg != null ? -energyCfg.CarveTickFuelCost(effectiveResistance) : 0f;
 
         _carveAccumulator.TryGetValue(cell, out float acc);
         acc += energyAmount * resistMul;
         int effectiveChip = Mathf.FloorToInt(acc);
         _carveAccumulator[cell] = acc - effectiveChip;
-        if (effectiveChip <= 0) return fuelDelta;
+        if (effectiveChip <= 0) return 0f;
 
         int removed = dust.ChipEnergy(effectiveChip);
-        if (removed <= 0) return fuelDelta;
+        if (removed <= 0) return 0f;
+
+        float fuelDelta = 0f;
 
         if (dust.currentEnergyUnits <= 0)
         {
             _carveAccumulator.Remove(cell);
+            if (energyCfg != null)
+                fuelDelta -= energyCfg.CarveCellFuelCost(energyCfg.CarvePressure01(resistProfile.carveResistance01, shipProfile));
             // Read the role before FinalizeVehicleCarve promotes/restores the imprint.
             if (energyCfg != null && GetProspectiveRegrowRole(cell) != MusicalRole.None && _roleYieldSpent.Add(cell))
                 fuelDelta += energyCfg.FreshDustYield(resistProfile.carveResistance01);

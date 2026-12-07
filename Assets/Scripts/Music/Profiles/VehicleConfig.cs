@@ -120,9 +120,9 @@ public class VehicleConfig : ScriptableObject
     public float noteFuelMin = 5f;
     [Min(0f), Tooltip("Fuel a caught note pays at h = 1 (hardest role). Bass ≈ 13.6, Rhythm ≈ 6.1 with the defaults.")]
     public float noteFuelMax = 16f;
-    [Min(0f), Tooltip("Fuel cost of each chip application on a cell, × effective resistance (h × (1 − ship bypass)). " +
-             "Ships that need fewer ticks (bigger plowChipAmount) or have bypass pay less — this is where ship stats enter.")]
-    public float carveFuelPerResistTick = 0.4f;
+    [Min(0f), Tooltip("Fuel cost of breaking one cell, × carve pressure (see Carve Pressure). Charged once, when the cell breaks — " +
+             "not per chip application. Tumble pays ≈0.8 per Bass cell, Zip ≈0.48, Chonky ≈0.10 with the defaults (ENERGY_AUDIT.md §8).")]
+    public float carveFuelPerCell = 1.0f;
     [Min(0f), Tooltip("Fuel returned the FIRST time a role cell is carved after the maze grows, at h = 0. Regrown cells and filler yield nothing.")]
     public float freshDustYieldMin = 0.1f;
     [Min(0f), Tooltip("Fresh-dust yield at h = 1.")]
@@ -135,13 +135,38 @@ public class VehicleConfig : ScriptableObject
         return Mathf.Lerp(noteFuelMin, noteFuelMax, Mathf.Clamp01(role.carveResistance01));
     }
 
-    /// <summary>Fuel cost of one chip application at this effective resistance.</summary>
-    public float CarveTickFuelCost(float effectiveResistance01) =>
-        roleEnergyEnabled ? carveFuelPerResistTick * Mathf.Clamp01(effectiveResistance01) : 0f;
+    /// <summary>Fuel cost of breaking one cell at this carve pressure (CarvePressure01).</summary>
+    public float CarveCellFuelCost(float pressure01) =>
+        roleEnergyEnabled ? carveFuelPerCell * Mathf.Clamp01(pressure01) : 0f;
 
     /// <summary>Fuel returned by the first carve of a role cell of hardness h.</summary>
     public float FreshDustYield(float hardness01) =>
         roleEnergyEnabled ? Mathf.Lerp(freshDustYieldMin, freshDustYieldMax, Mathf.Clamp01(hardness01)) : 0f;
+
+    [Header("Carve Pressure (hardness felt as pushback, then fuel)")]
+    [Tooltip("pressure = h × (1 − ship bypass) / plowChipAmount^exponent. One number per (dust hardness, ship) that drives " +
+             "pushback, carve fuel and hull-contact drain (ENERGY_AUDIT.md §8). Higher exponent = chip stat matters more.")]
+    [Range(0f, 2f)] public float chipPressureExponent = 0.75f;
+    [Tooltip("While boosting through dust, target speed = max speed × (1 − this × pressure). Tumble in Bass ≈ 52%, Chonky ≈ 94%. 0 = no pushback.")]
+    [Range(0f, 1f)] public float carvePushbackMax = 0.6f;
+    [Tooltip("One-time speed loss on first biting into harder dust (pressure rises by more than carveBiteThreshold in a tick): velocity × (1 − this × pressure). 0 = off.")]
+    [Range(0f, 1f)] public float carveBiteSpeedLoss = 0.3f;
+    [Tooltip("Pressure rise in one tick that counts as a bite.")]
+    [Range(0.01f, 1f)] public float carveBiteThreshold = 0.15f;
+    [Tooltip("Debug: log an [ENERGY] per-source fuel breakdown once per second while boosting.")]
+    public bool logEnergyBreakdown = false;
+
+    /// <summary>How hard this dust is for this ship (0..1). Independent of roleEnergyEnabled.</summary>
+    public float CarvePressure01(float hardness01, ShipMusicalProfile ship)
+    {
+        float bypass = ship != null ? Mathf.Clamp01(ship.carveResistanceBypass01) : 0f;
+        int chip = ship != null ? Mathf.Max(1, ship.plowChipAmount) : 1;
+        float eff = Mathf.Clamp01(hardness01) * (1f - bypass);
+        return Mathf.Clamp01(eff / Mathf.Pow(chip, Mathf.Max(0f, chipPressureExponent)));
+    }
+
+    /// <summary>Boost target-speed multiplier at this pressure.</summary>
+    public float CarvePushbackSpeedMul(float pressure01) => 1f - Mathf.Clamp01(carvePushbackMax) * Mathf.Clamp01(pressure01);
 
     [Header("Vehicle Resonance")]
     [Tooltip("Tint the ship toward the carried note's track color while a valid placement window exists.")]

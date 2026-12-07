@@ -45,6 +45,21 @@ Assets still hold the old serialized `regrowthDelay` and `dustTiming` YAML. Unit
 - **Discovery escapes or expires:** its consumed cells are released while the role is still suspended. If no other discovery of that role is live and none was captured, the role then resumes and every empty cell regrows in role colour **without buds** — the player must carve it again for star food. Standing flowers of the role also **wilt** (`WiltRoleFlowers` → `HideFlower`), so leftover buds can't refill the next Star; cells mid-regrow finish budless. Only the ring-release path (`ResumeRoleRegrowth`) keeps VehiclePlow buds.
 - **Not gated:** Gravity Void rings. They create new dust rather than regrowing it.
 
+## 0c. Since 11-25: trapped notes and carve pressure (2026-12-07)
+
+*Summary only; the audit body below still describes the 11-25 code. Design: `PUZZLE_DESIGN_GUIDE.md` §4 and §6b; systems: `ECOSYSTEM.md` → Trap Difficulty.*
+
+| Event | Dust behaviour | Code |
+|---|---|---|
+| Ordinary note lands | Its landing cell is held open while the note occupies it (`IsRegrowBlocked`). The arrival tunnel behind it regrows gray after 3 s, so a note landed in dust sits in a one-cell pocket. A flight never carves a cell holding a landed note. | `Collectable.SpawnArrival.cs` (`CarveCellPreserveGray`, source `CollectableArrival`) |
+| Sealed trap note lands | **No carve at all.** The landing cell keeps its dust and the note sits inside it. The cell shows a bright role-coloured **crust**; the 8 neighbours draw their particles pushed 0.3 cell away (**bubble**) and show full role colour with no flower (**trap highlight**). All three are display only: role, bloom, star food and colliders are unchanged. | `CosmicDust.TrapShell.cs`, `CosmicDust.TrapBubble.cs` (`SetTrapHighlight`), `CosmicDustGenerator.TrapPad.cs` (`AddTrapBubble`) |
+| Trap enclosure padded | Open sides of a sealed cell are filled with **generic filler** on cells the maze never filled. They grow in over `voidDustGrowInSeconds` and, once carved, are a permanent clear like all filler. Pads never go on imprints, borders, keep-clear pockets, notes, ships, vault, blocks, claims or another trap's exit. | `TryPlanTrapEnclosure`, `TryPadTrapCells`, `CanPadCell` / `PadBlockReason` |
+| Sealed cell carved open (ship or escape) | Crust, bubble and highlight clear; the note becomes Dynamic and catchable. | `Collectable.ReleaseSeal` → `RemoveTrapBubble` |
+| Invisible solid neighbour | A solid cell beside a sealed note with a collapsed zero-scale visual logs `[TRAP:PAD] invisible solid dust` and re-runs its grow-in. Root cause not found. | `CosmicDustGenerator.TrapPad.cs` |
+| Ship breaks a cell | Fuel is charged **once per broken cell**, `carveFuelPerCell × carve pressure` (was per chip application), plus fresh-dust yield for a never-carved role cell. Pressure also slows the ship (pushback, bite). Compiled, not playtested. | `ChipDustByVehicle`, `VehicleConfig.CarvePressure01` (`ENERGY_AUDIT.md` §8) |
+
+Territory assignment moved to the pure `TerritoryPlanner` (`Dust/TerritoryPlanner.cs`) on 12-06; the generator calls it through `CreateTerritoryPlanner()`. Line numbers below that point into `CosmicDustGenerator.MazeGeneration.cs` for territory code are stale.
+
 ---
 
 ## 1. State model

@@ -19,6 +19,15 @@ public partial class Vehicle : MonoBehaviour
     // FX. Reset once per tick in FixedUpdate (not by either writer) so both can safely Mathf.Max
     // into it regardless of which fires first this tick.
     private float _dustResistance01;
+    // Carve pressure (ENERGY_AUDIT.md §8): how hard the dust being carved is for this ship.
+    // _carvePressure01 = plow footprint this tick (DoPlowTick). Hull contacts arrive in
+    // OnCollisionStay2D, which runs AFTER FixedUpdate, so they accumulate in _contactCarvePressure01
+    // and are latched into _lastContactCarvePressure01 at the next tick start.
+    private float _carvePressure01;
+    private float _contactCarvePressure01;
+    private float _lastContactCarvePressure01;
+    private float _prevAppliedCarvePressure01;
+    private float _appliedCarvePressure01;
     private float _lastPressureFactor;
     private static readonly Collider2D[] _pressureHits = new Collider2D[8];
     private int _mineNodeLayerMask;
@@ -242,6 +251,9 @@ public partial class Vehicle : MonoBehaviour
 
         _isActivePlow = false;   // always reset; DoPlowTick sets true only when cells are carved
         _dustResistance01 = 0f;  // always reset; DoPlowTick and CosmicDust.ReportCollisionResistance both feed it this tick
+        _carvePressure01 = 0f;
+        _lastContactCarvePressure01 = _contactCarvePressure01;
+        _contactCarvePressure01 = 0f;
 
         DoPlowTick();
         UpdateScoutingPreview();
@@ -267,6 +279,7 @@ public partial class Vehicle : MonoBehaviour
         UpdateHeading(dt);
         UpdateVoidEnergyRecovery(dt);
         UpdateIdleTracking();
+        UpdateEnergyBreakdownLog(dt);
 
 // Stats + audio
 
@@ -331,7 +344,7 @@ public partial class Vehicle : MonoBehaviour
                 ? steerDir
                 : BlendSteerDirection(rb.linearVelocity.normalized, steerDir, authority);
 
-            Vector2 desiredVel = effectiveDir * arcadeMaxSpeed;
+            Vector2 desiredVel = effectiveDir * arcadeMaxSpeed * CarvePushbackSpeedMul();
             float   accelUsed  = boosting ? profile.arcadeBoostAccel : profile.arcadeAccel;
             if (accelUsed > 0f)
             {
@@ -358,6 +371,8 @@ public partial class Vehicle : MonoBehaviour
         if (_plowVelocityDrain > 0f && rb.linearVelocity.sqrMagnitude > 0.01f)
             rb.linearVelocity *= Mathf.Max(0f, 1f - _plowVelocityDrain);
 
+        ApplyCarveBite();
+
         if (boosting && energyLevel > 0f)
         {
             float flatBoostCost = _burnRateMultiplier * profile.burnRate * dt; // burnRate is fuel/sec
@@ -368,6 +383,32 @@ public partial class Vehicle : MonoBehaviour
             }
             ConsumeEnergy(flatBoostCost, EnergySource.Boost);
         }
+    }
+
+    // ---- Carve pushback (ENERGY_AUDIT.md §8) ----
+    // Pressure applied this tick: plow footprint now, hull contact from the last physics step.
+    // Only while boosting — coasting into dust is handled by the dust's own colliders.
+    private float CurrentCarvePressure01() =>
+        boosting ? Mathf.Max(_carvePressure01, _lastContactCarvePressure01) : 0f;
+
+    private float CarvePushbackSpeedMul()
+    {
+        _appliedCarvePressure01 = CurrentCarvePressure01();
+        return vehicleConfig != null ? vehicleConfig.CarvePushbackSpeedMul(_appliedCarvePressure01) : 1f;
+    }
+
+    // One-shot speed loss when the ship first bites into harder dust (pressure jumps in a tick).
+    private void ApplyCarveBite()
+    {
+        float p = CurrentCarvePressure01();
+        float prev = _prevAppliedCarvePressure01;
+        // Decaying memory: pressure must fall away for ~0.5 s before a full bite can fire again,
+        // so flicker at dust edges (cells breaking, footprint grazing) doesn't stutter the ship.
+        _prevAppliedCarvePressure01 = Mathf.Max(p, prev - Time.fixedDeltaTime * 2f);
+        if (vehicleConfig == null || vehicleConfig.carveBiteSpeedLoss <= 0f) return;
+        if (p - prev < vehicleConfig.carveBiteThreshold) return;
+        if (rb.linearVelocity.sqrMagnitude <= 0.01f) return;
+        rb.linearVelocity *= Mathf.Max(0f, 1f - vehicleConfig.carveBiteSpeedLoss * p);
     }
 
     // ---- Heading ----

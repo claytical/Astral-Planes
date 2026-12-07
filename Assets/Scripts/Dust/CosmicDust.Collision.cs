@@ -41,7 +41,13 @@ public partial class CosmicDust
         float effectiveResistance = liveResistance * (1f - Mathf.Clamp01(bypass));
         vehicle.ReportCollisionResistance(effectiveResistance);
 
-        float energyCostMul = Mathf.Lerp(1f, 5f, liveResistance);
+        // Carve pressure folds in the ship's chip/bypass stats (ENERGY_AUDIT.md §8); raw hardness
+        // is the fallback when no config is wired.
+        var vcfg = vehicle.Config;
+        float pressure = vcfg != null ? vcfg.CarvePressure01(liveResistance, vehicle.profile) : liveResistance;
+        if (effectiveResistance < 1f) vehicle.ReportCarvePressure(pressure);
+
+        float energyCostMul = Mathf.Lerp(1f, 5f, pressure);
         float spoolUpSeconds = vehicle.profile != null ? vehicle.profile.boostSpoolUpSeconds : 0f;
         if (spoolUpSeconds > 0f)
         {
