@@ -8,7 +8,9 @@ public partial class DiscoveryTrackNode
         if (!hit.hit) return;
 
         Vector2 wallNormal = hit.normal.sqrMagnitude > 0.0001f ? hit.normal.normalized : Vector2.zero;
-        Vector2 target = hit.impactPoint - wallNormal * 0.02f;
+        // impactPoint is the last open sample; back off a hair further along the normal (which
+        // points to open space). This used to subtract it, parking the node inside the wall.
+        Vector2 target = hit.impactPoint + wallNormal * 0.02f;
         _rb.position = target;
         didContainmentThisTick = true;
         _hardCorrectionsThisTick++;
@@ -58,6 +60,8 @@ public partial class DiscoveryTrackNode
 
         if (hit)
         {
+            // Clamped onto the screen frame, which can be a dust cell on a solid border.
+            pos = NudgeOutOfDust(pos);
             _rb.position = pos;
             _rb.linearVelocity = _carveDir * _rb.linearVelocity.magnitude;
             didContainmentThisTick = true;
@@ -65,5 +69,45 @@ public partial class DiscoveryTrackNode
             if (assertSingleHardCorrectionPerTick && _hardCorrectionsThisTick > 1)
                 Debug.LogAssertion($"[DiscoveryTrackNode] Multiple hard corrections in one tick on {name}: {_hardCorrectionsThisTick}", this);
         }
+    }
+
+    private static readonly Vector2Int[] kOpenNeighbours8 =
+    {
+        new(-1, 0), new(1, 0), new(0, -1), new(0, 1),
+        new(-1,-1), new(1,-1), new(-1, 1), new(1, 1),
+    };
+
+    /// <summary>
+    /// A hard-clamp target that lands in a dust cell is moved to the centre of the nearest open
+    /// neighbour, preferring the cell the node was last in (STAR_NODE_MOTION_AUDIT N2). Returns
+    /// <paramref name="pos"/> unchanged when its cell is open or no neighbour is.
+    /// </summary>
+    private Vector2 NudgeOutOfDust(Vector2 pos)
+    {
+        if (_drumTrack == null) return pos;
+        Vector2Int cell = _drumTrack.WorldToGridPosition(pos);
+        if (!_drumTrack.HasDustAt(cell)) return pos;
+
+        if (_hasPrevPhysicsPos)
+        {
+            Vector2Int prev = _drumTrack.WorldToGridPosition(_prevPhysicsPos);
+            if (prev != cell && !_drumTrack.HasDustAt(prev) &&
+                Mathf.Abs(prev.x - cell.x) <= 1 && Mathf.Abs(prev.y - cell.y) <= 1)
+                return _drumTrack.GridToWorldPosition(prev);
+        }
+
+        int w = _drumTrack.GetSpawnGridWidth(), h = _drumTrack.GetSpawnGridHeight();
+        float best = float.MaxValue;
+        Vector2 bestPos = pos;
+        for (int i = 0; i < kOpenNeighbours8.Length; i++)
+        {
+            Vector2Int n = cell + kOpenNeighbours8[i];
+            if (n.x < 0 || n.y < 0 || n.x >= w || n.y >= h) continue;
+            if (_drumTrack.HasDustAt(n)) continue;
+            Vector2 c = _drumTrack.GridToWorldPosition(n);
+            float d = (c - pos).sqrMagnitude;
+            if (d < best) { best = d; bestPos = c; }
+        }
+        return bestPos;
     }
 }

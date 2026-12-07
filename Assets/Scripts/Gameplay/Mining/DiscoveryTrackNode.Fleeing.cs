@@ -112,6 +112,7 @@ public partial class DiscoveryTrackNode
         clamped.x = Mathf.Clamp(clamped.x, area.left + 0.1f, area.right - 0.1f);
         clamped.y = Mathf.Min(clamped.y, area.top - 0.1f);
         if ((clamped - pos).sqrMagnitude < 0.0001f) return;
+        clamped = NudgeOutOfDust(clamped);
 
         _rb.position = clamped;
         Vector2 inward = (clamped - pos).normalized;

@@ -166,11 +166,11 @@ Per-role MIDI loop state. The **bin** is the expansion unit — each bin adds on
 | `RoleMotifNoteSetConfig` | Per-role generation rules: weighted scales, melodic patterns, rhythms, chord function palette, optional riff override |
 | `ChordProgressionProfile` | Ordered chord sequence; `NoteSetFactory` shifts note pitches to each chord's root |
 | `MusicalRoleProfile` | Role constants: dust colors (base + shadow), energy units (dust-cell plow HP, not a star currency), carve/drain resistance, mine node speed + agility, ripeness duration, `collectableSpeed`, bomb radius / permanent-clear ratio. `carveResistance01` also sets note fuel and fresh-dust yield (role energy, `VehicleConfig`). The per-role `regrowthDelay` field is stale data: regrowth is a constant 3 s (`CosmicDustGeneratorConfig.regrowDelaySeconds`) since 2026-11-25 |
-| `MazePatternConfig` | Maze wall pattern. Its old `dustTiming.regrowDelay` was removed 2026-11-25 (some assets still serialize it). `starNavigation` sets how the Star moves; `recordVault` sets the record vault's shape and placement for this maze (2026-11-25, `MAZE_VAULT_AUDIT.md` §C) |
+| `MazePatternConfig` | Maze wall pattern. Its old `dustTiming.regrowDelay` was removed 2026-11-25 (some assets still serialize it). `starNavigation` sets how the Star moves; `discoveryNavigation` (`DiscoveryNavigationParams`, Auto preset per pattern, 2026-12-07) scales how discovery nodes move; `recordVault` sets the record vault's shape and placement for this maze (2026-11-25, `MAZE_VAULT_AUDIT.md` §C) |
 | `ShipMusicalProfile` | Ship physics, fuel, plow footprint. `regrowDelayMultipliers` was removed 2026-11-17; it was 1.0 on every ship |
 
 `MotifProfile` → references `RoleMotifNoteSetConfig[]`, `ChordProgressionProfile`, and `MazePatternConfig` (`mazePattern`).
-`MusicalRoleProfile` → consumed by `CosmicDustGenerator` (imprint color), `DiscoveryTrackNode`/`SuperNodeTrackNode` (speed/agility), `PhaseStar` (dust affinity), `InstrumentTrackController` (SFX routing).
+`MusicalRoleProfile` → consumed by `CosmicDustGenerator` (imprint color), `DiscoveryTrackNode`/`SuperNodeTrackNode` (speed/agility via `mineNodeLocomotionProfile` — every role, Rhythm included, points at its own `<Role> Discovery Profile` since 2026-12-07; `movementArchetype` for territory weight / Lead dodge; `evasionCells`), `PhaseStar` (dust affinity), `InstrumentTrackController` (SFX routing).
 
 ---
 
@@ -253,18 +253,27 @@ Abstract `MonoBehaviour` base shared by `DiscoveryTrackNode` and `SuperNodeTrack
 ### DiscoveryTrackNode
 `Assets/Scripts/Gameplay/Mining/DiscoveryTrackNode.cs` — inherits `TrackNode`
 
-A destructible shard whose `NoteSet` is its behavior engine. It does **not** carve dust — it navigates existing open corridors (contained by dust walls) and re-tints nearby solid cells with its role via `DiscoveryTrackNodeDustInteractor` → `CosmicDustGenerator.PaintDustExhaust()`.
+A destructible shard whose `NoteSet` is its behavior engine. It does **not** carve dust — it navigates existing open corridors (contained by dust walls). Grazing paint (`PaintDustExhaust`) is currently disabled (the calls in `DiscoveryTrackNodeDustInteractor` are commented out); entering a dust cell still re-tints it with the node's role. Role identity × maze tuning, knob inventory and hits-to-capture table: `DISCOVERY_NODE_BEHAVIOR.md`.
 
-**Owns:** strength (health), movement intent, traveled-path cell record, held star-drain dust batch (`AttachHeldDustBatch()` — the cells whose energy built this node).
+**Owns:** strength (health), movement intent, traveled-path cell record, held star-drain dust batch (`AttachHeldDustBatch()` — the cells whose energy built this node), resolved per-maze `DiscoveryNavigationParams`, Lead dodge timers, `[NODE]` telemetry (hits, time alive, last hitter).
+
+**Tuning layers:** `DiscoveryTrackNodeLocomotionProfile` (per role: speed, turning, strength, expiry, stun, `knockbackScale`) × `MusicalRoleMovementProfile` (category behaviour: `orbitalTurnBias`, burst/pause, `territoryAffinityWeight`, `dodge*`) × `MazePatternConfig.discoveryNavigation` (per maze: speed / flee / turn / commit / evasion multipliers; `Auto` resolves from `patternType` in `DiscoveryNavigationParams.ResolveFor`).
+
+**Behaviour categories** (`DiscoveryTrackNodeBehaviorCategory.cs`, from role): Bass → Deliberate (holds its own territory via `territoryAffinityWeight` 1.2), Harmony → Orbital (orbit sign + perpendicular curl), Lead → Darting (sidesteps a closing ship before it is first hit — `TryDodge`, cooldown), Groove and Rhythm → Rhythmic (beat-snapped burst/pause).
 
 **Movement loop (FixedUpdate):**
 ```
-corridor lookahead (wall avoidance, gates into TrackNode.RunDirectionScan on rescan)
-  → same-role dust affinity bias (CosmicDustGenerator cell query, inside ScoreDirection override)
-  → flee-vehicle avoidance
+[MOTION:HOP] probe (VerboseLogging)
+grid-sweep containment (GridSweepContainmentUtility — stops at the last open sample, face normal)
+  → refresh nearest ship → Lead dodge (Darting, un-hit only)
+  → corridor lookahead (wall avoidance, gates into TrackNode.RunDirectionScan on rescan)
+      → same-role territory bias (territoryAffinityWeight, inside ScoreDirection)
+      → flee-vehicle avoidance (evasionCells × maze evasion)
+  → locomotion (force toward desired velocity; × maze speed or flee multiplier; dodge burst)
   → stall escape (TrackNode.TrySampleStall for detection, direction stays here)
-  → move + paint role exhaust (CosmicDustGenerator.PaintDustExhaust — tints, never clears)
+  → boundary clamp (dust-aware NudgeOutOfDust)
 ```
+`DiscoveryTrackNodeDustInteractor` pushes an embedded node back toward the last open cell it was in (`STAR_NODE_MOTION_AUDIT.md` N1). The body is interpolated (set in `OnEnable`).
 
 **Emits / calls out:**
 - `OnResolved` event → `PhaseStar` clears `_activeNode`; `StarPool` reads `WasCaptured`/expiry off the resolved star
@@ -276,7 +285,9 @@ corridor lookahead (wall avoidance, gates into TrackNode.RunDirectionScan on res
 **Listens to:**
 - `DrumTrack.OnLoopBoundary` — increments the loop counter that drives expiry
 
-**Collision:** `Vehicle` collision reduces strength; on zero → `HandleDepleted()`. Each hit also resets the expiry counter (`_loopsSinceSpawn = 0`).
+**Collision:** `Vehicle` collision reduces strength by `Vehicle.GetForceAsDamage()`; on zero → `HandleDepleted()`. Each hit also resets the expiry counter (`_loopsSinceSpawn = 0`), starts the stun dash and flips the node to Fleeing. `Vehicle.Damage.cs` also knocks the node back with `shipMass × speed × 0.5 × knockbackScale` (Lead 0.35 — the follow-up is a short chase, not a lost cause).
+
+**Telemetry:** `[NODE] role outcome hits alive strength lastHit maze` on resolve (VerboseLogging) — tally homerun/foul-ball outcomes per role × maze.
 
 **Expiry pips** (`TrackNodeLifetimePips.cs`, 2026-11-17, `LEGIBILITY_AUDIT.md` B3): concentric translucent discs behind the node show `TrackNode.LoopsRemaining`. There is one disc per loop left, with opacity graded from the inner disc to the outer one.
 - The outer disc fades out per loop boundary.
@@ -471,7 +482,7 @@ Authoritative 2D grid. All spatial state lives here — cell solid/empty status,
 | `ZapClearCellHeld()` / `ReleaseHeldCells()` | `PhaseStarDustAffect` tentacle drain / `DiscoveryTrackNode` death (and star teardown) |
 | `SetVehicleKeepClear()` / `ReleaseVehicleKeepClear()` | `Vehicle` |
 | `ChipDustByVehicle()` / `CarveDustByVehicle()` | `Vehicle` boost plow (passes `ShipMusicalProfile`) |
-| `PaintDustExhaust()` | `DiscoveryTrackNodeDustInteractor` — role tint only, never clears |
+| `PaintDustExhaust()` | `DiscoveryTrackNodeDustInteractor` — role tint only, never clears. Calls currently commented out (no live caller) |
 | `GrowVoidDustDiskFromGrid()` | `GravityVoidController` (expansion pending). Vehicle traps don't use this: they're injected into the maze-build stagger via `InjectTrapCellsIntoStagger`/`InjectTrapCellsFromList` from `SceneFlowCoordinator`'s trap callback |
 | `TriggerDiscardBlast()` | `Collectable.Bomb.cs Detonate()` — source `CollectableBombBlast`, part of the disk cleared permanently (`bombPermanentClearRatio01`), blocks skipped |
 | `HardStopRegrowthForBridge()` | `BridgeCoordinator` bridge start (also flushes held cells) |
@@ -713,6 +724,14 @@ Related: `SetTint` and `RefreshLegibleRestTint` do one particle rewrite (they us
 - `PhaseStarGridPathfinder` is multi-goal: a solid colored target counts as reached when the search expands an open neighbour, so the first hit is nearest by path, not by distance. Throttled, reuses its buffers.
 - `StarSpawnReachabilityWeighter` biases star spawn cells toward the region vehicles can reach through cleared corridors (soft bias, small floor weight elsewhere).
 
+**Motion vs dust** (`STAR_NODE_MOTION_AUDIT.md`, 2026-12-07). The star is a Dynamic body stopped by dust colliders; these rules keep code from moving it around physics:
+- **Parked while collider-less:** `PhaseStar.DisableColliders()` → `PhaseStarMotion2D.SetParked(true)` (holds still, cancels an entrance); `EnableColliders()` unparks. A hidden star never drifts through dust.
+- **Entrance:** kinematic only while crossing the border; once inside the frame on an open cell it turns Dynamic and steers with `ChooseOpenHeading`. The `entranceMaxSeconds` snap stays as a fallback.
+- **No idle position writes:** `SoftContainInsideScreen` touches the body only when it is out of bounds; a hard clamp onto a dust cell moves to the nearest open neighbour.
+- **Velocity into walls stripped:** swim, drift and hunt remove the component into an adjacent dust face (`StripVelocityIntoDust`); swim probes cast at the body's edges too (`OpenDistanceBody`).
+- `Burrow` mode still tunnels through dust by design.
+- `[MOTION:HOP]` (`MotionHopProbe`, VerboseLogging) logs any tick where a star or node jumps more than a cell or its centre crosses dust.
+
 **Vines** — `PhaseStarDustAffect.Vine.cs`, `TentacleVineRoute.cs` (`TentacleVineRoute` + `TentacleVinePlanner`), rendering in `PhaseStarDustAffect.LineRendering.cs`.
 - Each tentacle routes from the star to its target cell with `DustReachability` at clearance 0: open cells cost 0, dust costs 1, so dust is crossed only when no open route exists. The first pass also protects the star's own role's dust. The cell path is string-pulled into a few world-space corners.
 - `nodes[0]` is the live root, re-pinned to the star every tick; the rest of the vine is fixed in the world, so bumping the star stretches the root end (pinning breadcrumbs) instead of dragging the whole vine. The grow front is stored as distance from the target.
@@ -836,7 +855,7 @@ The flow, from a fresh save:
 ```
 StarPool spawns PhaseStar for role → tentacles drain role-carved dust cells (1 zap/cell)
   → zap quota met → star ReadyLatched → vehicle pokes → PhaseStar ejects
-      [DiscoveryTrackNode path] → DiscoveryTrackNode navigates corridors, paints role exhaust, depletes on vehicle collision
+      [DiscoveryTrackNode path] → DiscoveryTrackNode navigates corridors (role × maze tuned; Lead dodges), depletes on vehicle collision
                           → InstrumentTrack.SpawnCollectableBurst(noteSet)
       [SuperNode path] → target track InstantFillAllBins(); shard tracks chased via SuperNodeTrackNode
   → Vehicle trigger collides Collectable

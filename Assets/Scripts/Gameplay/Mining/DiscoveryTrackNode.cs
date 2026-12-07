@@ -58,7 +58,21 @@ public partial class DiscoveryTrackNode : TrackNode
     private CosmicDustGenerator _dustGenerator;
     private DiscoveryTrackNodeBehaviorCategory _behaviorCategory;
     private MusicalRoleProfile _roleProfile;
-    private Vehicle _trackedVehicle;
+    private Vehicle _trackedVehicle; // nearest ship, refreshed each lookahead tick (RefreshTrackedVehicle)
+
+    // Per-maze scaling of the locomotion profile (MazePatternConfig.discoveryNavigation, resolved
+    // for the motif's pattern type). Default = 1s = legacy.
+    private DiscoveryNavigationParams _mazeNav = DiscoveryNavigationParams.Default;
+    private string _mazeName = "none";
+
+    // Darting (Lead) dodge: a short sidestep burst when a ship closes in, then a cooldown.
+    private float _dodgeUntil;
+    private float _nextDodgeAt;
+
+    // [NODE] resolve telemetry.
+    private int _hitsTaken;
+    private float _spawnTime;
+    private string _lastHitShip = "-";
 
     // Orbital (Harmony): orbit chirality, persists until stall or territory exit
     private int  _orbitSign = 1;
@@ -169,8 +183,37 @@ public partial class DiscoveryTrackNode : TrackNode
         if (_drumTrack != null)
             _drumTrack.RegisterMineNode(this);
         _dustGenerator = GameFlowManager.Instance?.dustGenerator;
+        ResolveMazeNavigation();
+        RefreshTrackedVehicle();
+        _spawnTime = Time.time;
+        _hitsTaken = 0;
+    }
+
+    private void ResolveMazeNavigation()
+    {
+        var gfm = GameFlowManager.Instance;
+        var ptm = gfm != null ? gfm.phaseTransitionManager : null;
+        var maze = ptm != null && ptm.currentMotif != null ? ptm.currentMotif.mazePattern : null;
+        _mazeName = maze != null ? maze.name : "none";
+        _mazeNav = maze != null && maze.discoveryNavigation != null
+            ? maze.discoveryNavigation.ResolveFor(maze.patternType)
+            : DiscoveryNavigationParams.Default;
+    }
+
+    // Nearest ship (was vehicles[0] fixed at spawn: in multiplayer only player 1 was evaded).
+    private void RefreshTrackedVehicle()
+    {
         var vehicles = GameFlowManager.Instance?.GetVehicles();
-        _trackedVehicle = (vehicles != null && vehicles.Count > 0) ? vehicles[0] : null;
+        _trackedVehicle = null;
+        if (vehicles == null || _rb == null) return;
+        float best = float.MaxValue;
+        for (int i = 0; i < vehicles.Count; i++)
+        {
+            var v = vehicles[i];
+            if (v == null || !v.isActiveAndEnabled) continue;
+            float d = ((Vector2)v.transform.position - _rb.position).sqrMagnitude;
+            if (d < best) { best = d; _trackedVehicle = v; }
+        }
     }
 
     protected override bool IsResolvedOrHandled => _depletedHandled;
@@ -273,6 +316,12 @@ public partial class DiscoveryTrackNode : TrackNode
             _track == null)
             return;
 
+        // [MOTION:HOP] covers last tick's physics step + corrections (MotionHopProbe).
+        if (_hasPrevPhysicsPos && !_isEscapeGliding && MotionHopProbe.Enabled)
+            MotionHopProbe.Check(this, "Node", _prevPhysicsPos, _rb.position,
+                $"state={State} lastContainment={didContainmentThisTick} stun={_stunTimer > 0f} " +
+                $"inDust={(_dustInteractor != null && _dustInteractor.IsInDustAtCurrentCell())}");
+
         didContainmentThisTick = false;
         _hardCorrectionsThisTick = 0;
 
@@ -311,6 +360,12 @@ public partial class DiscoveryTrackNode : TrackNode
         _col = GetComponent<Collider2D>();
         _rb  = GetComponent<Rigidbody2D>();
         if (_col != null) _col.enabled = true;
-        if (_rb  != null) _rb.simulated = true;
+        if (_rb  != null)
+        {
+            _rb.simulated = true;
+            // The prefab ships with interpolation off, so every containment/clamp correction
+            // rendered as a one-frame pop (STAR_NODE_MOTION_AUDIT N2).
+            _rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+        }
     }
 }

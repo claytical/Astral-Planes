@@ -14,6 +14,7 @@ public static class DiscoveryTrackNodeBehaviorCategoryExtensions
         MusicalRole.Harmony => DiscoveryTrackNodeBehaviorCategory.Orbital,
         MusicalRole.Lead    => DiscoveryTrackNodeBehaviorCategory.Darting,
         MusicalRole.Groove  => DiscoveryTrackNodeBehaviorCategory.Rhythmic,
+        MusicalRole.Rhythm  => DiscoveryTrackNodeBehaviorCategory.Rhythmic,
         _                   => DiscoveryTrackNodeBehaviorCategory.Deliberate,
     };
 }

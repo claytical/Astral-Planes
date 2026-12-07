@@ -98,8 +98,22 @@ public partial class Collectable : MonoBehaviour
     private bool _destroyNotified;    // prevents double OnDestroyed
 
     private float pulseSpeed => tuning.idlePulse.pulseSpeed;
-    private float minAlpha => tuning.idlePulse.minAlpha;
-    private float maxAlpha => tuning.idlePulse.maxAlpha;
+    private float minAlpha => SolidBody ? tuning.noteContrast.bodyAlpha : tuning.idlePulse.minAlpha;
+    private float maxAlpha => SolidBody ? tuning.noteContrast.bodyAlpha : tuning.idlePulse.maxAlpha;
+    private bool SolidBody => tuning != null && tuning.noteContrast != null && tuning.noteContrast.solidBody;
+
+    // Solid body (NoteContrastParams.solidBody): swap the soft glow for one ink-outlined circle.
+    // The role tint (energySprite.color) fills the centre; the outline stays dark for every role.
+    private Sprite _glowBodySprite;
+    private void ApplyBodySprite()
+    {
+        if (energySprite == null) return;
+        if (_glowBodySprite == null) _glowBodySprite = energySprite.sprite;
+        var p = tuning != null ? tuning.noteContrast : null;
+        energySprite.sprite = p != null && p.solidBody
+            ? InkDot.Sprite(128, p.bodyRimWidth01, p.inkValue, p.bodyDiameter, p.bodyFillAlpha)
+            : _glowBodySprite;
+    }
     private float pulseScale => tuning.idlePulse.pulseScale;
     private Coroutine _pulseRoutine;
     private float notePlayPeakScaleMul => tuning.notePlayPulse.peakScaleMultiplier;
@@ -316,6 +330,7 @@ public partial class Collectable : MonoBehaviour
 
         if (energySprite != null)
         {
+            ApplyBodySprite();
             var c = VisualTint(track.DisplayColor);
             c.a = Mathf.Clamp01(maxAlpha);
             energySprite.color = c;

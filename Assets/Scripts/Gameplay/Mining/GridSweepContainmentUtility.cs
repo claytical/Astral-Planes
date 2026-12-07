@@ -6,13 +6,22 @@ public static class GridSweepContainmentUtility
     {
         public bool hit;
         public Vector2Int blockedCell;
+        /// <summary>Unit normal of the crossed cell face, pointing back toward open space.</summary>
         public Vector2 normal;
+        /// <summary>Last sample on the open side of the crossing (never inside the blocked cell).</summary>
         public Vector2 impactPoint;
         public float travelT;
     }
 
     // Wrapping policy: all reads route through DrumTrack.WorldToGridPosition / WrapGridCell + HasDustAt,
     // so toroidal tracks wrap and non-toroidal tracks clamp consistently.
+    //
+    // STAR_NODE_MOTION_AUDIT N1: the impact point is the last OPEN sample and the normal comes
+    // from the face actually crossed (prevCell → sampleCell). It used to be the first sample
+    // inside the dust cell with a dominant-axis normal, so the containment "correction" parked
+    // the node inside the wall, and the dust interactor could then push it out the far side.
+    // N3: a diagonal step is refused when EITHER orthogonal neighbour is dust (the centre used
+    // to slip past a corner while the body visibly clipped it).
     public static SweepHit FindFirstBlockedCrossing(DrumTrack drumTrack, Vector2 fromPos, Vector2 toPos)
     {
         SweepHit result = default;
@@ -21,11 +30,18 @@ public static class GridSweepContainmentUtility
         int steps = Mathf.Clamp(Mathf.CeilToInt(maxAxis * 8f), 1, 128);
 
         Vector2Int prevCell = drumTrack.WorldToGridPosition(fromPos);
+        Vector2 prevSample = fromPos;
         for (int i = 1; i <= steps; i++)
         {
             float t = (float)i / steps;
             Vector2 sample = Vector2.Lerp(fromPos, toPos, t);
             Vector2Int sampleCell = drumTrack.WorldToGridPosition(sample);
+
+            if (sampleCell == prevCell)
+            {
+                prevSample = sample;
+                continue;
+            }
 
             int stepX = sampleCell.x - prevCell.x;
             int stepY = sampleCell.y - prevCell.y;
@@ -39,37 +55,32 @@ public static class GridSweepContainmentUtility
                 bool blockX = drumTrack.HasDustAt(sideX);
                 bool blockY = drumTrack.HasDustAt(sideY);
 
-                // Reject corner-cut only when both orthogonal neighbors are blocked in the same sweep step.
-                if (blockX && blockY)
+                if (blockX || blockY)
                 {
-                    result.hit = true;
-                    result.blockedCell = sampleCell;
-                    result.impactPoint = sample;
-                    result.travelT = t;
-                    Vector2 n = new Vector2(-stepX, -stepY);
-                    result.normal = n.sqrMagnitude > 0.0001f ? n.normalized : Vector2.zero;
-                    return result;
+                    Vector2 n = new Vector2(blockX ? -stepX : 0f, blockY ? -stepY : 0f);
+                    return MakeHit(blockX ? sideX : sideY, n, prevSample, (float)(i - 1) / steps);
                 }
             }
 
             if (drumTrack.HasDustAt(sampleCell))
-            {
-                result.hit = true;
-                result.blockedCell = sampleCell;
-                result.impactPoint = sample;
-                result.travelT = t;
-
-                if (Mathf.Abs(delta.x) >= Mathf.Abs(delta.y))
-                    result.normal = new Vector2(delta.x > 0f ? -1f : 1f, 0f);
-                else
-                    result.normal = new Vector2(0f, delta.y > 0f ? -1f : 1f);
-
-                return result;
-            }
+                return MakeHit(sampleCell, new Vector2(-stepX, -stepY), prevSample, (float)(i - 1) / steps);
 
             prevCell = sampleCell;
+            prevSample = sample;
         }
 
         return result;
+    }
+
+    private static SweepHit MakeHit(Vector2Int cell, Vector2 normal, Vector2 impact, float t)
+    {
+        return new SweepHit
+        {
+            hit = true,
+            blockedCell = cell,
+            normal = normal.sqrMagnitude > 0.0001f ? normal.normalized : Vector2.zero,
+            impactPoint = impact,
+            travelT = t,
+        };
     }
 }

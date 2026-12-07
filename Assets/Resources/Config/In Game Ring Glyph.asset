@@ -143,6 +143,18 @@ MonoBehaviour:
   closeUpLineWidthCompensation: 0.7
   closeUpGlowScale: 0.4
   closeUpParticleAlpha: 0.088
+  seedScreenSize: 0.035
+  seedTwinkleSpeed: 3
+  seedWhiteLift: 0.45
+  bloomPetals: 3
+  bloomPetalLength: 0.22
+  bloomPetalHalfWidthDeg: 26
+  bloomOpenSeconds: 0.18
+  bloomFadeSeconds: 0.45
+  bloomSwellFraction: 0.06
+  bloomSwellSpreadDeg: 35
+  finalBloomPetals: 5
+  finalBloomScale: 1.5
   dockDriftWanderSpeed: 0.35
   dockDriftWanderShare: 0.45
   dockLungeSeconds: 0.7

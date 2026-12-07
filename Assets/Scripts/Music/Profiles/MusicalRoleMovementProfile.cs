@@ -17,6 +17,22 @@ public class MusicalRoleMovementProfile : ScriptableObject
     [Tooltip("Rhythmic (Groove): seconds at near-standstill after each burst.")]
     [Min(0.05f)] public float pauseDuration = 0.35f;
 
+    [Header("Discovery Node — Territory (all roles; Deliberate/Bass leans on it)")]
+    [Tooltip("Discovery node corridor scoring: bonus for headings into this role's own territory. " +
+             "0.3 = legacy. Bass (Deliberate) holds its corridors with ~1.2, so it is met inside its own expensive dust.")]
+    [Range(0f, 3f)] public float territoryAffinityWeight = 0.3f;
+
+    [Header("Discovery Node — Dodge (Darting/Lead)")]
+    [Tooltip("Darting nodes only: when the nearest ship is inside evasionCells and closing faster than this (u/s), " +
+             "the node sidesteps immediately, ignoring its path commitment.")]
+    [Min(0f)] public float dodgeClosingSpeed = 3f;
+    [Tooltip("Darting nodes only: speed multiplier for the dodge burst.")]
+    [Min(1f)] public float dodgeSpeedMultiplier = 1.8f;
+    [Tooltip("Darting nodes only: seconds the dodge burst lasts.")]
+    [Min(0.05f)] public float dodgeBurstSeconds = 0.35f;
+    [Tooltip("Darting nodes only: seconds before another dodge. A feint draws the dodge; commit while it's cooling down.")]
+    [Min(0.1f)] public float dodgeCooldownSeconds = 1.2f;
+
     [Header("Darting (Lead)")]
     [Tooltip("Lead only: straight-line reach per pulse, in home-radius units. 1 = each pulse sweeps about one radius (before swerve curl); higher = bolder excursions.")]
     [Range(0.25f, 3f)] public float collectableTravelRadiiPerNote = 1.5f;

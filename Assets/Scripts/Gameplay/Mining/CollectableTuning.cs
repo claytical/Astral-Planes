@@ -34,10 +34,14 @@ public class CollectableTuning : ScriptableObject
     [Header("Trap Shell (sealed trap notes)")]
     public TrapShellParams trapShell = new();
 
+    [Header("Note Contrast (ink rims + two-tone motes)")]
+    public NoteContrastParams noteContrast = new();
+
     public void Validate()
     {
         arrivalFlight ??= new ArrivalFlightParams();
         trapShell ??= new TrapShellParams();
+        noteContrast ??= new NoteContrastParams();
         depositTiming ??= new DepositTimingParams();
         absorbVfx ??= new AbsorbVfxParams();
         idlePulse ??= new IdlePulseParams();
@@ -72,6 +76,63 @@ public sealed class ArrivalFlightParams
 
     [Tooltip("Keep note landing cells off the porous border wall (left/right columns, top row). Without it, every step-0 note lands in the left wall and each riff's highest pitch in the top wall, trapping 15–50% of notes by accident (TRAPPED_NOTES_AUDIT.md). Trapping on purpose is MotifProfile.trappedNoteShare01.")]
     public bool landingAvoidsBorder = true;
+}
+
+/// <summary>
+/// Keeps a note readable against dust of its own role colour (sealed trap cells are full role colour).
+/// Each fountain/core mote is drawn with a dark ink rim (procedural texture; the role tint only colours
+/// the centre), and a share of motes are a lighter contrast tone so the note shimmers two-tone.
+/// Read when a note's particles are tinted (spawn / landing bloom), so edits apply to new notes.
+/// </summary>
+[Serializable]
+public sealed class NoteContrastParams
+{
+    [Tooltip("Width of each mote's dark rim, as a fraction of its radius. 0 = no rim (plain soft dot).")]
+    [Range(0f, 0.8f)] public float inkRimWidth01 = 0.4f;
+
+    [Tooltip("Brightness of the rim. 0 = black, 1 = same as the centre (rim invisible).")]
+    [Range(0f, 1f)] public float inkValue = 0.05f;
+
+    [Tooltip("Share of motes drawn in the contrast tone instead of the role colour.")]
+    [Range(0f, 1f)] public float contrastShare01 = 0.3f;
+
+    [Tooltip("How far the contrast tone moves from the role colour toward white.")]
+    [Range(0f, 1f)] public float contrastLighten01 = 0.6f;
+
+    [Tooltip("Hue rotation for the contrast tone, in degrees. Keep near 0: the complement of one role's colour " +
+             "tends to be another role's colour (Lead pink ↔ Harmony green, Rhythm orange ↔ Bass blue).")]
+    [Range(-180f, 180f)] public float contrastHueShiftDegrees = 0f;
+
+    [Tooltip("Fountain mote size multiplier. Ink-rimmed motes are solid almost to their edge (the old default texture was a soft glow), so they read larger than the same size used to.")]
+    [Range(0.2f, 2f)] public float moteSizeMul = 0.65f;
+
+    [Tooltip("Core mote size multiplier, on top of the prefab's authored core size.")]
+    [Range(0.2f, 2f)] public float coreSizeMul = 0.65f;
+
+    [Tooltip("Particle count multiplier for the fountain (rate and short-note burst) and the core's emission rate. Solid motes read as more numerous than soft ones.")]
+    [Range(0.1f, 2f)] public float moteCountMul = 0.5f;
+
+    [Header("Body (the note itself)")]
+    [Tooltip("Draw the note as one solid circle (role-colour fill, ink outline) instead of the soft glow sprite. The fountain particles stay as its trail.")]
+    public bool solidBody = true;
+
+    [Tooltip("Body circle diameter in world units before the prefab's sprite scale (0.25) and the role's collectableVisualScaleMul. 1.2 ≈ 0.3 units on screen.")]
+    [Range(0.2f, 3f)] public float bodyDiameter = 1.2f;
+
+    [Tooltip("Body outline width as a fraction of the circle's radius.")]
+    [Range(0f, 0.5f)] public float bodyRimWidth01 = 0.16f;
+
+    [Tooltip("Opacity of the body's role-colour fill. The ink outline stays fully opaque.")]
+    [Range(0f, 1f)] public float bodyFillAlpha = 0.5f;
+
+    [Tooltip("Whole-body opacity at rest (fill and outline). The idle pulse breathes scale only; alpha still drops for the unreachable-ghost and carry tells.")]
+    [Range(0f, 1f)] public float bodyAlpha = 1f;
+
+    [Tooltip("Keep the core particle blobs. Off: they read as extra copies of the note when it pulses.")]
+    public bool showCoreMotes = false;
+
+    [Tooltip("Keep the soft white haze particles around the note (Particle System Outline).")]
+    public bool showHaze = false;
 }
 
 /// <summary>

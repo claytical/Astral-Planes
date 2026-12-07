@@ -14,6 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CollectableTuning
   baseMotion:
     baseLinearSpeed: 1
+    referenceBpm: 120
+    tempoSpeedExponent: 1
+    minTempoSpeedMul: 0.5
+    maxTempoSpeedMul: 1.75
     linearDamping: 0.2
     forceAccelHeadroomMul: 2.5
     forceBrakingFraction: 0.25
@@ -53,6 +57,7 @@ MonoBehaviour:
     dustCollisionEnterImpulse: 0.75
     dustCollisionStayForce: 2
     arrivalCarveFadeSeconds: 0.15
+    escapeCheckSeconds: 0.5
   bomb:
     blastRadius: 2
     drainMultiplier: 1
@@ -77,3 +82,19 @@ MonoBehaviour:
   arrivalFlight:
     flightSaturation01: 0.15
     landColorBloomSeconds: 0.3
+    landingAvoidsBorder: 1
+  trapShell:
+    enabled: 1
+    emphasis01: 0.8
+    crustTint01: 1
+    bubblePushCells: 0.3
+    bubbleEaseSeconds: 0.35
+  noteContrast:
+    inkRimWidth01: 0.4
+    inkValue: 0.05
+    contrastShare01: 0.3
+    contrastLighten01: 0.6
+    contrastHueShiftDegrees: 0
+    moteSizeMul: 0.65
+    coreSizeMul: 1
+    moteCountMul: 0.5

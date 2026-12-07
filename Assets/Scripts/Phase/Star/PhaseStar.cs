@@ -116,6 +116,8 @@ public partial class PhaseStar : MonoBehaviour
     private MusicalRole _attunedRole = MusicalRole.None;
     public MusicalRole AttunedRole => _attunedRole;
     public PhaseStarMotion2D Motion => motion;
+    /// <summary>"State/zap/armed/burstHidden" for [MOTION:HOP] lines (MotionHopProbe).</summary>
+    public string CurrentStateForDiagnostics => $"{_state}/{_zapProgressState}/armed={_isArmed}/burstHidden={_burstOffScreen}";
     public PhaseStarDustAffect DustAffect => dust;
     public bool LastNodeWasSuperNode { get; private set; }
     public bool LastNodeWasExpired   { get; private set; }

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Space-Bass-0-NoteSetConfig
   m_EditorClassIdentifier: Assembly-CSharp::RoleMotifNoteSetConfig
   id: Space-Bass-0
-  roleProfile: {fileID: 11400000, guid: 14718208b2c924b9bb3218ae771a4d7d, type: 2}
+  roleProfile: {fileID: 11400000, guid: f8e67d54befd046728c25a61d43582c5, type: 2}
   riff: {fileID: 11400000, guid: 9b12772c216cb4a3ab70cd4937654db4, type: 2}
   mineNodeExpireAfterLoops: 3
   ascendLoops: 0

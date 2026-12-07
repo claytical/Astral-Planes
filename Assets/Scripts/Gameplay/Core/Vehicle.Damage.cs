@@ -65,7 +65,10 @@ public partial class Vehicle
             if (nodeRb != null)
             {
                 Vector2 forceDirection = rb.linearVelocity.normalized;
-                float knockbackForce = rb.mass * rb.linearVelocity.magnitude * 0.5f; // Tunable
+                // Per-role scale (DiscoveryTrackNodeLocomotionProfile.knockbackScale): Lead barely
+                // launches, so the follow-up is a short chase, not a lost cause.
+                float knockbackScale = node.ActiveLocomotionProfile != null ? node.ActiveLocomotionProfile.knockbackScale : 1f;
+                float knockbackForce = rb.mass * rb.linearVelocity.magnitude * 0.5f * knockbackScale;
                 nodeRb.AddForce(forceDirection * knockbackForce, ForceMode2D.Impulse);
             }
         }

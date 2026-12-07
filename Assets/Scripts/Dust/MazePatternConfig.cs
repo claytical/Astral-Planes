@@ -101,6 +101,72 @@ public sealed class StarNavigationParams
     }
 }
 
+public enum DiscoveryNavPreset
+{
+    Auto = 0,    // pick the multipliers below from the maze's patternType (ResolveFor)
+    Custom = 1,  // use the multipliers as authored
+}
+
+/// <summary>
+/// Per-maze DiscoveryTrackNode tuning — the node counterpart of StarNavigationParams. The role's
+/// DiscoveryTrackNodeLocomotionProfile is the node's personality; these scale it for THIS maze.
+/// Auto resolves a preset per MazePatternType (DISCOVERY_NODE_BEHAVIOR.md §4).
+/// </summary>
+[System.Serializable]
+public sealed class DiscoveryNavigationParams
+{
+    public static readonly DiscoveryNavigationParams Default = new();
+
+    [Tooltip("Auto: multipliers come from the maze's pattern type (open rooms rein in evasion, lanes tame the " +
+             "getaway, tunnels turn snappier). Custom: use the values below.")]
+    public DiscoveryNavPreset preset = DiscoveryNavPreset.Auto;
+
+    [Min(0f), Tooltip("Scales drifting (un-hit) speed.")]
+    public float speedMultiplier = 1f;
+    [Min(0f), Tooltip("Scales fleeing (post-hit) speed, including the stun dash.")]
+    public float fleeSpeedMultiplier = 1f;
+    [Min(0f), Tooltip("Scales the profile's turnRate.")]
+    public float turnRateMultiplier = 1f;
+    [Min(0.1f), Tooltip("Scales the profile's pathCommitmentDuration.")]
+    public float commitMultiplier = 1f;
+    [Min(0f), Tooltip("Scales the role's evasionCells (avoidance scoring + Lead dodge trigger radius).")]
+    public float evasionMultiplier = 1f;
+
+    /// <summary>The multipliers to use for a maze of <paramref name="patternType"/> (this instance when Custom).</summary>
+    public DiscoveryNavigationParams ResolveFor(MazePatternType patternType)
+    {
+        if (preset == DiscoveryNavPreset.Custom) return this;
+        return patternType switch
+        {
+            MazePatternType.ClearBoxes       => Make(1f,   0.85f, 1f,   1f,    0.7f),
+            MazePatternType.CellularAutomata => Make(1f,   0.9f,  1f,   1f,    0.85f),
+            MazePatternType.RingChokepoints  => Make(1f,   1f,    1f,   0.8f,  1f),
+            MazePatternType.DiagonalLanes    => Make(1f,   0.85f, 1f,   1.25f, 1f),
+            MazePatternType.Tunnels          => Make(0.9f, 0.9f,  1.2f, 0.8f,  1f),
+            _                                => Default,
+        };
+    }
+
+    private static DiscoveryNavigationParams Make(float speed, float flee, float turn, float commit, float evasion) => new()
+    {
+        preset = DiscoveryNavPreset.Custom,
+        speedMultiplier = speed,
+        fleeSpeedMultiplier = flee,
+        turnRateMultiplier = turn,
+        commitMultiplier = commit,
+        evasionMultiplier = evasion,
+    };
+
+    public void Validate()
+    {
+        speedMultiplier = Mathf.Max(0f, speedMultiplier);
+        fleeSpeedMultiplier = Mathf.Max(0f, fleeSpeedMultiplier);
+        turnRateMultiplier = Mathf.Max(0f, turnRateMultiplier);
+        commitMultiplier = Mathf.Max(0.1f, commitMultiplier);
+        evasionMultiplier = Mathf.Max(0f, evasionMultiplier);
+    }
+}
+
 [System.Serializable]
 public sealed class ClearBoxesParams
 {
@@ -470,6 +536,10 @@ public class MazePatternConfig : ScriptableObject
     [Tooltip("How the PhaseStar moves through this maze. Stacks on the motif's PhaseStarBehaviorProfile.")]
     public StarNavigationParams starNavigation = new();
 
+    [Header("Discovery Navigation")]
+    [Tooltip("How DiscoveryTrackNodes move in this maze (scales the role's locomotion profile). Auto = preset per pattern.")]
+    public DiscoveryNavigationParams discoveryNavigation = new();
+
     [Header("Record Vault")]
     [Tooltip("Shape and placement of the record's sealed vault in this maze.")]
     public VaultShapeParams recordVault = new();
@@ -492,6 +562,7 @@ public class MazePatternConfig : ScriptableObject
         tunnels ??= new TunnelsParams();
         porousBorder ??= new PorousBorderParams();
         starNavigation ??= new StarNavigationParams();
+        discoveryNavigation ??= new DiscoveryNavigationParams();
         recordVault ??= new VaultShapeParams();
 
         clearBoxes.Validate();
@@ -502,6 +573,7 @@ public class MazePatternConfig : ScriptableObject
         tunnels.Validate();
         porousBorder.Validate();
         starNavigation.Validate();
+        discoveryNavigation.Validate();
         recordVault.Validate();
 
         minGenericFillRatio01 = Mathf.Clamp01(minGenericFillRatio01);

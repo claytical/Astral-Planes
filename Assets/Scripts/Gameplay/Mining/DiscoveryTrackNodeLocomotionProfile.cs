@@ -42,6 +42,10 @@ public class DiscoveryTrackNodeLocomotionProfile : ScriptableObject
     [Min(0f)] public float hitStunDuration = 0.8f;
     [Tooltip("Speed multiplier applied only during the post-hit stun dash.")]
     [Min(1f)] public float hitStunSpeedMultiplier = 1.6f;
+    [Tooltip("Scales the knockback impulse a ship's hit applies (Vehicle.Damage: shipMass × speed × 0.5). " +
+             "Low = the node stays near the ship after a hit (follow-up is a short chase); 1 = full launch. " +
+             "DISCOVERY_NODE_BEHAVIOR.md §2.")]
+    [Range(0f, 1.5f)] public float knockbackScale = 1f;
 
     public float EvaluateTargetSpeed(float intensity01)
     {

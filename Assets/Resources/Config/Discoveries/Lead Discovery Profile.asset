@@ -19,7 +19,7 @@ MonoBehaviour:
   turnRate: 8
   hesitation: 0.1
   dustPenalty: 0.395
-  strength: 90
+  strength: 40
   expireAfterLoops: 2
   reactionDelayWindow: {x: 0.05, y: 0.12}
   pathCommitmentDuration: 0.3
@@ -28,4 +28,5 @@ MonoBehaviour:
   stallRecoveryAggressiveness: 0.85
   dustRiskTolerance: 0.7
   hitStunDuration: 0.5
-  hitStunSpeedMultiplier: 1.9
+  hitStunSpeedMultiplier: 1.25
+  knockbackScale: 0.35

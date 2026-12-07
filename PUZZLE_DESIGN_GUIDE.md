@@ -260,6 +260,12 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 ## 6. Layer 5: Capture and its consequences
 
 - **Discovery node.** A fed Star ejects a node, which expires after `mineNodeExpireAfterLoops` = **3 loops**. At 175 bpm that is about **4.1 s**, a tight window. An expired node refunds its budget slot.
+- **Catching it is role-shaped (2026-12-07, `DISCOVERY_NODE_BEHAVIOR.md`).** The chase mirrors the energy trade:
+  - **Bass** (hardest dust, richest notes) is easy to reach but takes work. It holds its own territory, so you meet it inside expensive Bass dust, and it takes 2–5 hits depending on the ship.
+  - **Lead** (soft dust, lean notes) is hard to reach but easy to finish. It dodges a ship that closes in, then can't dodge again for 1.2 s. One full-speed hit captures it, and a hit barely knocks it away.
+  - Harmony orbits, Groove and Rhythm burst and pause on the beat.
+  - The maze scales the chase too (`MazePatternConfig.discoveryNavigation`). Open rooms rein in evasion, lanes shorten the getaway, tunnels turn snappier.
+  - In a multi-role motif, a node sitting in another role's dust is a fuel decision: carve through Bass to reach a cheap Lead node, or go around.
 - **Regrowth hold.** Once a Star's zaps are met, its role's regrowth is held. If the node is **captured**, the role stays **suspended**: cleared cells of that role do not regrow while it is suspended. Holes you cut stay open until the ring lands.
 - **Failed attempt (2026-12-01).** A failed attempt is a node that escapes or expires, a lost charge, a Star destroyed first, or a capture whose notes all end without filling the ring (discarded or lost). After a failed attempt (`CosmicDustGenerator.RoleRegrowth.cs`):
   - **Every standing flower of that role wilts** (`WiltRoleFlowers`), so leftover buds can't refill the next Star.
@@ -329,7 +335,7 @@ An intentional trap is **sealed**: the note lands in its cell's dust and stays t
 1. **No tunnel.** The flight carves nothing; the note flies over the dust and lands at the cell's dead centre (no landing jitter).
 2. **Held.** The note is Kinematic and doesn't move. Its **pickup is off**, so a ship brushing the wall can't grab it through one cell of dust.
 3. **Boxed in.** A note is sealed only if at least `minEnclosedSides` (3) of its cell's 4 sides are dust, wall or grid edge. Open sides are **padded** with filler dust, up to `targetEnclosedSides` (4), costliest side first. Pads go only on cells the maze never filled, never on another trap's way in, and are a permanent clear once carved. A cell that can't be enclosed lands as an ordinary note. Padding the last side shut is booked as one extra filler carve.
-4. **Reads as trapped.** The sealed cell shows a packed **crust** in the note's role colour (`CollectableTuning.trapShell`). The 8 cells around it draw their particles pushed away by 0.3 cell, opening a **bubble** so the note doesn't look like it sits on a neighbour (visual only; colliders stay). The ring and the crust show their role colour at **full brightness**, with no bud or flower.
+4. **Reads as trapped.** The sealed cell shows a packed **crust** in the note's role colour (`CollectableTuning.trapShell`). The 8 cells around it draw their particles pushed away by 0.3 cell, opening a **bubble** so the note doesn't look like it sits on a neighbour (visual only; colliders stay). The ring and the crust show their role colour at **full brightness**, with no bud or flower. The note itself stays readable against that same-colour crust because the note is a solid role-colour circle with a dark **ink outline**, trailing ink-rimmed motes of which about a third are a lighter **contrast tone** (`CollectableTuning.noteContrast`, 12-07; replaced the black square and soft glow).
 5. **Released.** When the cell is carved open, by a ship or the escape guarantee (§6), the note turns Dynamic and pickup comes back. A ship that just dug it out is still overlapping it, so the catch is immediate.
 
 **The one legibility exception.** Elsewhere bright dust means ripe star food. Trap dust is bright too, but has no flower: it is display only (role, bloom, star food and drain are unchanged). Cosmic Blocks and doorway cells keep their own look.
@@ -458,6 +464,7 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | `corridorStep` | C | Room count ≈ (40/step) × (18/step). |
 | `genericFillRatio01` | C | Permanent free holes, so walls leak. |
 | `mineNodeExpireAfterLoops`, bpm | — | Execution difficulty, not solution count: they shorten the capture window. |
+| Node `strength`, dodge knobs, `discoveryNavigation` | — | Execution difficulty: hits to capture, how hard a Lead is to reach, how far a hit node runs (`DISCOVERY_NODE_BEHAVIOR.md`). |
 | `trapDifficultyTier`, `trapNudgeRadiusCells` | — | Execution difficulty: fuel and time to dig released notes out (§6b). |
 | Ship choice (chip, bypass) | C, — | Carve pressure (§4): a chip-heavy ship turns hard walls into soft ones, raising effective ρ. |
 
@@ -490,6 +497,7 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 - **More room for a heavy role / bigger walls.** Raise `harvestCellsPerNote` (`CosmicDustGeneratorConfig`) so note-heavy roles keep a large wall after their harvest. Lower `densityShareFloor01` to make every share follow note counts more closely.
 - **Truly no filler.** Set the motif's `genericFillRatio01` to 0 **and** the pattern's `minGenericFillRatio01` to 0. The pattern floor otherwise keeps 10%.
 - **Longer capture window at speed.** Raise `mineNodeExpireAfterLoops` on each NoteSetConfig to 5–6. At 175 bpm, 3 loops is only about 4 s.
+- **Easier node chases for new players.** Set the maze's Discovery Navigation to Custom with `evasionMultiplier` ≈ 0.5 (Lead dodges only point-blank) and `fleeSpeedMultiplier` ≈ 0.8. To make Lead harder instead, raise `dodgeSpeedMultiplier` or shorten `dodgeCooldownSeconds` on `Lead Movement.asset`.
 - **Dig-heavy motif.** Set `trapDifficultyTier` to the top tier the report marks ✓ for this maze. Thick walls (Braided Loops, Nested Boxes) give the placer deep cells to use; 1-cell Boulevards walls do not.
 - **Soften a motif's traps.** Lower the tier, or set it to 0 and `trappedNoteShare01 = 0` (nudge buried notes out to open space). If the floor is set by hard dust next to the music (Platform Zero's Bass ridge), raise `trapNudgeRadiusCells` for that motif or lower the role's carve resistance instead.
 - **Make hardness bite harder.** Raise `carvePushbackMax` / `carveBiteSpeedLoss` on `DefaultVehicleConfig`. Hard walls then cost time, not only fuel, for light ships.

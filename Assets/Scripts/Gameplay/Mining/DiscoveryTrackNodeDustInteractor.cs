@@ -17,6 +17,11 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
     private DrumTrack   _drumTrack;
     private DiscoveryTrackNode    _node;
     private bool _prevInDust;
+    // Last open cell the node's centre was in: an embedded node is pushed back out this way,
+    // not toward the sum of every open neighbour (which, in a 1-cell wall, can be the far side —
+    // STAR_NODE_MOTION_AUDIT N1).
+    private Vector2Int _lastOpenCell;
+    private bool _hasLastOpenCell;
 
     // ---------------------------------------------------------------
     // Public API
@@ -57,7 +62,12 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
 
             // Push back toward the nearest open (non-dust) neighboring cell so the node
             // can't remain embedded in a wall — this is the complement of the edge-hug force.
-            Vector2 escapeDir = SumNeighborDirections(cell, requireDust: false);
+            Vector2 escapeDir = Vector2.zero;
+            if (_hasLastOpenCell && _lastOpenCell != cell && !_drumTrack.HasDustAt(_lastOpenCell) &&
+                Mathf.Abs(_lastOpenCell.x - cell.x) <= 1 && Mathf.Abs(_lastOpenCell.y - cell.y) <= 1)
+                escapeDir = _drumTrack.GridToWorldPosition(_lastOpenCell) - worldPos;
+            if (escapeDir.sqrMagnitude <= 0.0001f)
+                escapeDir = SumNeighborDirections(cell, requireDust: false);
             if (escapeDir.sqrMagnitude > 0.0001f)
             {
                 _rb.AddForce(escapeDir.normalized * config.escapePushForce, ForceMode2D.Force);
@@ -72,6 +82,8 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
         }
         else
         {
+            _lastOpenCell = cell;
+            _hasLastOpenCell = true;
             RunSkimPaint(cell);
         }
     }

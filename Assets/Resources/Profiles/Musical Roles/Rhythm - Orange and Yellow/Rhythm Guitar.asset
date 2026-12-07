@@ -20,7 +20,7 @@ MonoBehaviour:
   maxEnergyUnits: 10
   carveResistance01: 0.1
   drainResistance01: 0.854
-  mineNodeLocomotionProfile: {fileID: 11400000, guid: 11624763ef95c447b9cf6c2e6fcadda7,
+  mineNodeLocomotionProfile: {fileID: 11400000, guid: 416bf57ecabc4e4e82b16727dd26a97e,
     type: 2}
   movementArchetype: {fileID: 11400000, guid: 1df907717ce04327b0c765d6ff3dee08, type: 2}
   evasionCells: 3

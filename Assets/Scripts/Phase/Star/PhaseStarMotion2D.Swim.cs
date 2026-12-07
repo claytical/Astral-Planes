@@ -36,6 +36,7 @@ public sealed partial class PhaseStarMotion2D
     private float _repelDirTimer;
 
     private bool _entering;
+    private bool _entranceSolid; // inside the frame on an open cell: dynamic body, wall-aware heading
     private Vector2 _entranceTarget;
     private float _entranceTimer;
 
@@ -69,6 +70,7 @@ public sealed partial class PhaseStarMotion2D
     public void BeginEntrance(Vector2 target)
     {
         _entering = true;
+        _entranceSolid = false;
         // PhaseStar.Update re-asserts ghost mode each frame, but FixedUpdate can run first on the
         // spawn frame — without this the entrance would be cancelled and the star clamped on-screen.
         _ghostRequested = true;
@@ -87,6 +89,7 @@ public sealed partial class PhaseStarMotion2D
     {
         if (!_entering) return;
         _entering = false;
+        _entranceSolid = false;
         _swimHeadingTimer = 0f;
         if (!_rb) return;
         if (snapToTarget) _rb.position = _entranceTarget;
@@ -158,6 +161,19 @@ public sealed partial class PhaseStarMotion2D
                 EndEntrance(snapToTarget: !arrived);
                 return; // ApplyBodyType zeroed the velocity; resume swimming next tick
             }
+
+            // STAR_NODE_MOTION_AUDIT S2: the kinematic swim-in used to cross every maze wall on a
+            // straight line to the spawn cell. It now only ghosts over the border: once inside
+            // the frame on an open cell the body goes solid and steers around walls.
+            if (!_entranceSolid && IsOpenInsideFrame(pos))
+            {
+                _entranceSolid = true;
+                Vector2 keep = _rb.linearVelocity;
+                if (!bounds.kinematicMode) _rb.bodyType = RigidbodyType2D.Dynamic;
+                _rb.linearVelocity = keep;
+                vel = keep;
+                _reprobeTimer = 0f;
+            }
         }
 
         float repel01 = SenseShips(pos, cell, dt, out Vector2 awayFromShip);
@@ -168,7 +184,17 @@ public sealed partial class PhaseStarMotion2D
         if (_swimHeadingTimer <= 0f) PickSwimHeading();
 
         Vector2 desired;
-        if (_entering)
+        if (_entering && _entranceSolid)
+        {
+            _reprobeTimer -= dt;
+            if (_reprobeTimer <= 0f || _pendingStroke)
+            {
+                _reprobeTimer = 0.3f;
+                _desiredOpen = ChooseOpenHeading(pos, _entranceTarget - pos, cell, out _);
+            }
+            desired = _desiredOpen;
+        }
+        else if (_entering)
         {
             desired = _entranceTarget - pos;
         }
@@ -249,6 +275,9 @@ public sealed partial class PhaseStarMotion2D
 
         // Glide: everything bleeds off exponentially.
         vel *= Mathf.Exp(-drag * dt);
+        // STAR_NODE_MOTION_AUDIT S4: assigning velocity every tick re-imposed the into-wall
+        // component the solver had just removed, so a gliding star sank into dust and shuddered.
+        if (!_entering || _entranceSolid) vel = StripVelocityIntoDust(pos, vel);
         _rb.linearVelocity = vel;
 
         // Smoothed so a bump off a wall doesn't flip the whole tendril trail in one frame.
@@ -324,12 +353,94 @@ public sealed partial class PhaseStarMotion2D
         return new Vector2(Mathf.Cos(r), Mathf.Sin(r));
     }
 
+    // Inside the unzoomed gameplay frame and on a dust-free grid cell.
+    private bool IsOpenInsideFrame(Vector2 pos)
+    {
+        var min = (Vector2)GameplayFrame.ViewportToWorld(Vector2.zero) + Vector2.one * bounds.screenPadding;
+        var max = (Vector2)GameplayFrame.ViewportToWorld(Vector2.one) - Vector2.one * bounds.screenPadding;
+        if (pos.x < min.x || pos.y < min.y || pos.x > max.x || pos.y > max.y) return false;
+        if (_gfm == null) _gfm = GameFlowManager.Instance;
+        var drum = _gfm != null ? _gfm.activeDrumTrack : null;
+        return drum == null || !drum.HasDustAt(drum.WorldToGridPosition(pos));
+    }
+
     private float OpenRoomAhead(Vector2 pos, Vector2 dir, float cell)
     {
         if (_gfm == null) _gfm = GameFlowManager.Instance;
         var drum = _gfm != null ? _gfm.activeDrumTrack : null;
         float maxDist = Mathf.Max(1f, swim.strokeProbeCells) * cell;
-        return drum != null ? OpenDistance(drum, pos, dir, cell, maxDist) : maxDist;
+        return drum != null ? OpenDistanceBody(drum, pos, dir, cell, maxDist, BodyRadiusWorld()) : maxDist;
+    }
+
+    // ── Body width (STAR_NODE_MOTION_AUDIT S4) ────────────────────────────────
+
+    private float _bodyRadius = -1f;
+
+    /// <summary>World radius of the star's solid collider (cached; falls back to ~0.4 cell).</summary>
+    private float BodyRadiusWorld()
+    {
+        if (_bodyRadius > 0f) return _bodyRadius;
+        CacheStarColliders();
+        float r = 0f;
+        for (int i = 0; i < _starColliders.Length; i++)
+        {
+            var c = _starColliders[i];
+            if (!c || c.isTrigger) continue;
+            if (c is CircleCollider2D circle)
+            {
+                var ls = circle.transform.lossyScale;
+                r = Mathf.Max(r, circle.radius * Mathf.Max(Mathf.Abs(ls.x), Mathf.Abs(ls.y)));
+            }
+        }
+        _bodyRadius = r > 0.001f ? r : SwimCellWorld() * 0.4f;
+        return _bodyRadius;
+    }
+
+    // Centre line plus two parallel rays at the body's edges (80% radius, so gliding flush along
+    // a wall still reads as open). An edge ray that starts inside dust is ignored for that reason.
+    private static float OpenDistanceBody(DrumTrack drum, Vector2 pos, Vector2 dir, float cell, float maxDist, float radius)
+    {
+        float d = OpenDistance(drum, pos, dir, cell, maxDist);
+        if (radius <= 0.001f) return d;
+        Vector2 side = Vector2.Perpendicular(dir) * (radius * 0.8f);
+        for (int s = -1; s <= 1; s += 2)
+        {
+            Vector2 p = pos + side * s;
+            if (drum.HasDustAt(drum.WorldToGridPosition(p))) continue;
+            d = Mathf.Min(d, OpenDistance(drum, p, dir, cell, maxDist));
+        }
+        return d;
+    }
+
+    private static readonly Vector2Int[] kFaceDirs = { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
+
+    /// <summary>
+    /// Removes the velocity component heading into an orthogonally adjacent dust cell when the
+    /// body is already within its radius (+ a small skin) of that cell's face.
+    /// </summary>
+    private Vector2 StripVelocityIntoDust(Vector2 pos, Vector2 vel)
+    {
+        if (vel.sqrMagnitude < 0.0001f) return vel;
+        if (_gfm == null) _gfm = GameFlowManager.Instance;
+        var drum = _gfm != null ? _gfm.activeDrumTrack : null;
+        if (drum == null) return vel;
+
+        float cell = SwimCellWorld();
+        float reach = BodyRadiusWorld() + cell * 0.05f;
+        Vector2Int my = drum.WorldToGridPosition(pos);
+        Vector2 centre = drum.GridToWorldPosition(my);
+        for (int i = 0; i < kFaceDirs.Length; i++)
+        {
+            Vector2Int f = kFaceDirs[i];
+            Vector2 n = new Vector2(f.x, f.y);
+            float intoN = Vector2.Dot(vel, n);
+            if (intoN <= 0f) continue;
+            if (!drum.HasDustAt(my + f)) continue;
+            float toFace = cell * 0.5f - Vector2.Dot(pos - centre, n);
+            if (toFace > reach) continue;
+            vel -= n * intoN;
+        }
+        return vel;
     }
 
     private static readonly Vector2[] kProbeDirs = BuildProbeDirs(16);
@@ -370,7 +481,7 @@ public sealed partial class PhaseStarMotion2D
             Vector2 d = kProbeDirs[i];
             float align = Vector2.Dot(d, desired);
             if (align < -0.2f) continue; // never reverse on a stroke; the next heading pick can
-            float r = OpenDistance(drum, pos, d, cell, maxDist);
+            float r = OpenDistanceBody(drum, pos, d, cell, maxDist, BodyRadiusWorld());
             if (r < swim.minStrokeRoomCells * cell) continue;
             float score = align + 0.6f * (r / maxDist);
             if (score > bestScore) { bestScore = score; best = d; bestRoom = r; }

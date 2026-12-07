@@ -16,7 +16,11 @@ public partial class DiscoveryTrackNode
             return;
         }
 
-        float targetSpeed = Mathf.Max(profile.EvaluateTargetSpeed(speedIntensity01) * speedScale, kMinSpeedFloor);
+        // Per-maze scaling (DiscoveryNavigationParams): drifting vs fleeing (incl. stun dash).
+        float mazeSpeed = State == DiscoveryTrackNodeState.Fleeing ? _mazeNav.fleeSpeedMultiplier : _mazeNav.speedMultiplier;
+        bool dodging = Time.time < _dodgeUntil;
+        float dodgeMul = dodging ? (_roleProfile?.movementArchetype?.dodgeSpeedMultiplier ?? 1.8f) : 1f;
+        float targetSpeed = Mathf.Max(profile.EvaluateTargetSpeed(speedIntensity01) * speedScale * mazeSpeed * dodgeMul, kMinSpeedFloor);
         if (_dustInteractor == null) _dustInteractor = GetComponent<DiscoveryTrackNodeDustInteractor>();
         if (_dustInteractor != null && _dustInteractor.IsInDustAtCurrentCell())
         {
@@ -29,8 +33,10 @@ public partial class DiscoveryTrackNode
 
         Vector2 desiredVelocity = _carveDir * targetSpeed;
         float turnBlend = 1f - Mathf.Clamp01(profile.hesitation);
-        if (_rb.linearVelocity.sqrMagnitude > 0.001f)
-            desiredVelocity = Vector2.Lerp(_rb.linearVelocity, desiredVelocity, Mathf.Clamp01(profile.turnRate * turnBlend * Time.fixedDeltaTime));
+        // A dodge snaps straight onto its sidestep heading (no turn lerp) — that's the dodge.
+        if (!dodging && _rb.linearVelocity.sqrMagnitude > 0.001f)
+            desiredVelocity = Vector2.Lerp(_rb.linearVelocity, desiredVelocity,
+                Mathf.Clamp01(profile.turnRate * _mazeNav.turnRateMultiplier * turnBlend * Time.fixedDeltaTime));
         Vector2 delta = desiredVelocity - _rb.linearVelocity;
         Vector2 accelForce = Vector2.ClampMagnitude(delta * profile.acceleration * _rb.mass, profile.maxSpeed * _rb.mass);
         _rb.AddForce(accelForce, ForceMode2D.Force);
@@ -46,6 +52,9 @@ public partial class DiscoveryTrackNode
 
     private void RunCorridorLookahead(Vector2Int myCell)
     {
+        RefreshTrackedVehicle();
+        if (TryDodge()) return;
+
         if (Time.time < _nextDirectionDecisionAt || Time.time < _pathCommitUntil)
         {
             if (_behaviorIntent != DiscoveryTrackNodeBehaviorIntent.Committing)
@@ -133,7 +142,8 @@ public partial class DiscoveryTrackNode
         // Territory affinity
         if (_dustGenerator != null)
         {
-            const float affinityWeight = 0.3f;
+            // Deliberate (Bass) holds its own corridors via a higher weight (DISCOVERY_NODE_BEHAVIOR.md §2).
+            float affinityWeight = _roleProfile?.movementArchetype != null ? _roleProfile.movementArchetype.territoryAffinityWeight : 0.3f;
             var affinityProbe = myCell + new Vector2Int(Mathf.RoundToInt(dir.x * 2), Mathf.RoundToInt(dir.y * 2));
             if (_dustGenerator.GetZoneRole(affinityProbe) == _role) score += affinityWeight;
         }
@@ -147,8 +157,7 @@ public partial class DiscoveryTrackNode
         // Proximity evasion: every role reacts to the player now, scaled by its own evasionCells.
         if (_trackedVehicle != null)
         {
-            float cells = (_roleProfile != null && _roleProfile.evasionCells > 0f) ? _roleProfile.evasionCells : 3f;
-            float worldRadius = cells * GetCellSize();
+            float worldRadius = EvasionRadiusWorld();
             float dist = Vector2.Distance(_rb.position, _trackedVehicle.transform.position);
             if (dist < worldRadius)
             {
@@ -167,7 +176,55 @@ public partial class DiscoveryTrackNode
         _activeLocomotionProfile != null ? _activeLocomotionProfile.SampleReactionDelay() : kDefaultReactionDelay;
 
     protected override float NextPathCommitDuration() =>
-        Mathf.Max(0.05f, _activeLocomotionProfile != null ? _activeLocomotionProfile.pathCommitmentDuration : kDefaultPathCommitmentDuration);
+        Mathf.Max(0.05f, (_activeLocomotionProfile != null ? _activeLocomotionProfile.pathCommitmentDuration : kDefaultPathCommitmentDuration)
+                         * _mazeNav.commitMultiplier);
+
+    private float EvasionRadiusWorld()
+    {
+        float cells = (_roleProfile != null && _roleProfile.evasionCells > 0f) ? _roleProfile.evasionCells : 3f;
+        return cells * _mazeNav.evasionMultiplier * GetCellSize();
+    }
+
+    // Darting (Lead) — "hard to reach, easy to finish": an un-hit Lead sidesteps a ship closing on
+    // it, ignoring its path commitment, then can't dodge again for a cooldown. Feint to draw the
+    // dodge, commit while it cools down (DISCOVERY_NODE_BEHAVIOR.md §2).
+    private bool TryDodge()
+    {
+        if (_behaviorCategory != DiscoveryTrackNodeBehaviorCategory.Darting) return false;
+        if (State != DiscoveryTrackNodeState.Drifting || _stunTimer > 0f) return false;
+        if (Time.time < _nextDodgeAt || _trackedVehicle == null || _trackedVehicle.rb == null) return false;
+
+        Vector2 toNode = _rb.position - _trackedVehicle.rb.position;
+        float dist = toNode.magnitude;
+        if (dist < 0.0001f || dist > EvasionRadiusWorld()) return false;
+        Vector2 away = toNode / dist;
+
+        var arch = _roleProfile?.movementArchetype;
+        float closing = Vector2.Dot(_trackedVehicle.rb.linearVelocity - _rb.linearVelocity, away);
+        if (closing < (arch != null ? arch.dodgeClosingSpeed : 3f)) return false;
+
+        // Best open heading biased across the ship's line of approach; never back toward it.
+        Vector2 across = new Vector2(-away.y, away.x);
+        Vector2 pos = _rb.position;
+        float bestScore = float.MinValue;
+        Vector2 bestDir = across;
+        foreach (var d in EightDirections)
+        {
+            float toward = Vector2.Dot(d, away);
+            if (toward < -0.25f) continue;
+            float s = ScoreDirection(pos, d) + 2f * Mathf.Abs(Vector2.Dot(d, across)) + 0.5f * Mathf.Max(0f, toward);
+            if (s > bestScore) { bestScore = s; bestDir = d; }
+        }
+
+        float burst = arch != null ? arch.dodgeBurstSeconds : 0.35f;
+        _carveDir = bestDir.normalized;
+        _dodgeUntil = Time.time + burst;
+        _nextDodgeAt = Time.time + (arch != null ? arch.dodgeCooldownSeconds : 1.2f);
+        _nextDirectionDecisionAt = Time.time + burst;
+        _pathCommitUntil = Time.time + burst;
+        SetBehaviorIntent(DiscoveryTrackNodeBehaviorIntent.Committing);
+        return true;
+    }
 
     private float GetCellSize()
     {

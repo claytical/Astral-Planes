@@ -519,6 +519,7 @@ public partial class PhaseStar
             if (!c) continue;
             c.enabled = true;
         }
+        motion?.SetParked(false);
     }
 
     private void DisableColliders()
@@ -530,5 +531,7 @@ public partial class PhaseStar
             if (!c) continue;
             c.enabled = false;
         }
+        // No collider = no dust contact: hold still until solid again (STAR_NODE_MOTION_AUDIT S1).
+        motion?.SetParked(true);
     }
 }

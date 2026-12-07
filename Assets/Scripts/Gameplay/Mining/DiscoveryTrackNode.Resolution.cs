@@ -131,6 +131,10 @@ public partial class DiscoveryTrackNode
         var outcome = WasCaptured ? DiscoveryTrackNodeOutcome.Captured
                     : WasEscaped  ? DiscoveryTrackNodeOutcome.Escaped
                                   : DiscoveryTrackNodeOutcome.Expired;
+        // Homerun/foul-ball ratio per role × maze (DISCOVERY_NODE_BEHAVIOR.md §5).
+        if (GameFlowManager.VerboseLogging)
+            Debug.Log($"[NODE] role={_role} outcome={outcome} hits={_hitsTaken} alive={Time.time - _spawnTime:0.0}s " +
+                      $"strength={_maxStrength} lastHit={_lastHitShip} maze={_mazeName}", this);
         OnResolved?.Invoke(this, outcome);
     }
 
@@ -207,8 +211,11 @@ public partial class DiscoveryTrackNode
         _nextDirectionDecisionAt = Time.time + hitStunDuration;
         _pathCommitUntil        = Time.time + hitStunDuration;
 
-        _strength -= vehicle.GetForceAsDamage();
+        int damage = vehicle.GetForceAsDamage();
+        _strength -= damage;
         _strength  = Mathf.Max(0, _strength);
+        _hitsTaken++;
+        _lastHitShip = $"{vehicle.name}({damage})";
 
         TransitionToFleeing();
 

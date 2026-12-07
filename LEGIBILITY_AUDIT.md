@@ -227,6 +227,7 @@ All paths are under `Assets/Scripts/` unless noted. Line numbers are as of this 
 
 #### B5 · Node strength and side-only escape — **Leave** · —
 - **Strength** shows as scale 0.3→1.1 (`Resolution.cs:188-190`).
+  - 2026-12-07 (`DISCOVERY_NODE_BEHAVIOR.md`): a Lead (strength 40) now usually goes in one solid hit, so its shrink tell rarely shows. A Bass (180) still shrinks over 2–5 hits.
 - **Escape** happens only through gaps in the left and right walls (`DiscoveryTrackNode.Fleeing.cs:63-88`). The tell is a faster spin (`DiscoveryTrackNodeCharacterVis.cs:67-71`).
 - **Low priority:** at most, make the side exits glow while a node is fleeing.
 

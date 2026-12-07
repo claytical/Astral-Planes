@@ -63,7 +63,11 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Star drift/hungry speed, keep-clear, spawn bias | `Resources/Profiles/Star Behavior/*.asset` (PhaseStarBehaviorProfile) |
 | Star speed, keep-clear, ejection prefab (**per star type**) | PhaseStarBehaviorProfile (above) |
 | Star charge display, look, motion, targeting, tentacles/vines (**all stars**) | `Resources/Config/PhaseStarConfig.asset`, sections 1–5 *(T3-1)* |
-| Discovery node motion per role | `Resources/Config/Discoveries/<Role> Discovery Profile.asset` |
+| Discovery node motion, strength, stun, knockback per role | `Resources/Config/Discoveries/<Role> Discovery Profile.asset` (Bass, Harmony, Lead, Groove, Rhythm; each instrument's `MusicalRoleProfile.mineNodeLocomotionProfile` points at its role's asset) |
+| Discovery node territory hold (Bass), Lead dodge | `Resources/Profiles/Movement Archetypes/<Role> Movement.asset` → "Discovery Node" headers (`territoryAffinityWeight`, `dodge*`) |
+| Discovery node evasion radius | `MusicalRoleProfile.evasionCells` (per instrument) |
+| Discovery node per-maze scaling (speed / flee / turn / commit / evasion) | `MazePatternConfig` → Discovery Navigation (`Auto` = preset per pattern in `DiscoveryNavigationParams.ResolveFor`; set Custom to author) |
+| Discovery node hit damage / knockback base | `ShipMusicalProfile` damage curve (`impactSpeedCap`, `min/maxImpactDamage`, …); knockback × LocomotionProfile `knockbackScale` |
 | Discovery node expiry blast, dust drag, spin/wobble | `Resources/Config/DiscoveryTrackNodeConfig.asset` (Expiry / In Dust / Character Animation) *(T2-2)* |
 | SuperNode motion, lifetime, look (29 knobs) | `Resources/Config/SuperNodeTrackNodeConfig.asset` *(T2-3)* |
 | Collectable motion/deposit/trail/bomb (shared) | `Resources/Config/CollectableTuning.asset` |
@@ -122,7 +126,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | PhaseLibrary | 1 | Phase & Star/Phase Chapter Library | Phase order |
 | PhaseStarBehaviorProfile | 3 | Phase & Star/PhaseStar Behavior Profile | Per-star-type speed, keep-clear, ejection |
 | PhaseStarConfig | 1 | Phase & Star/PhaseStar Config (all stars) | Shared star charge, look, motion, targeting, tentacles |
-| DiscoveryTrackNodeLocomotionProfile | 4 | Discovery Nodes/Locomotion Profile (per role) | Node motion |
+| DiscoveryTrackNodeLocomotionProfile | 5 | Discovery Nodes/Locomotion Profile (per role) | Node motion, strength, stun, knockback |
 | DiscoveryTrackNodeConfig | 1 | Discovery Nodes/Discovery Track Node Config | Expiry blast, rhythm sprite, in-dust drag, character animation |
 | SuperNodeTrackNodeConfig | 1 | Discovery Nodes/SuperNode Config | SuperNode motion, lifetime, look |
 | CollectableTuning | 1 | Collectables/Collectable Tuning | Shared collectable behavior |
@@ -144,7 +148,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Collectable motion | CollectableTuning + MusicalRoleProfile + MusicalRoleMovementProfile | layered | T3: move role fields onto the movement profile |
 | Collectable bomb | CollectableTuning `blastRadius` × MusicalRoleProfile `bombBlastRadiusMul` | multiply | keep; document |
 | Discovery-node expiry | RoleMotifNoteSetConfig `mineNodeExpireAfterLoops` → else LocomotionProfile `expireAfterLoops`; blast radius on DiscoveryTrackNodeConfig | NoteSet wins when > 0 *(tooltips fixed)* | T2-2 |
-| Discovery-node tuning | DiscoveryTrackNodeConfig (shared) + LocomotionProfile (per role) | — | ✅ done (T2-2) |
+| Discovery-node tuning | DiscoveryTrackNodeConfig (shared) + LocomotionProfile (per role) + MusicalRoleMovementProfile (category behaviour) + MazePatternConfig DiscoveryNavigationParams (per maze) | layered (`DISCOVERY_NODE_BEHAVIOR.md` §3) | ✅ done (T2-2; maze layer 2026-12-07) |
 | Ascend loops | RoleMotifNoteSetConfig `ascendLoops` → else InstrumentTrackConfig `defaultAscendLoops`; NoteAscensionDirector `ascendLoops` is a separate marker default | *(tooltip was wrong, now fixed)* | Done 2026-11-24 (VARIABLE_AUDIT B2): markers keep their own count; the director field is only a fallback |
 | Gravity void | CosmicDustGeneratorConfig → Gravity Void (world side) + VehicleConfig (probe, refuel, eject) | split by design, tooltips cross-reference | ✅ done (T3-2) |
 | Pickup SFX | InstrumentTrackControllerConfig | odd home | T3: move to AudioMixConfig |

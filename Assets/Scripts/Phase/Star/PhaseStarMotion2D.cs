@@ -54,6 +54,26 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
 
     public void SetSpeedMultiplier(float mul) => _speedMul = Mathf.Max(0f, mul);
 
+    // Parked = the star's colliders are off (hidden for a burst / while a node is alive). It
+    // must not move then: with no collider it swam or hunted straight through dust and
+    // reappeared on the far side of a wall (STAR_NODE_MOTION_AUDIT S1). Driven by
+    // PhaseStar.EnableColliders/DisableColliders; independent of Enable/SetFrozen.
+    private bool _parked;
+    public bool IsParked => _parked;
+    public void SetParked(bool parked)
+    {
+        if (_parked == parked) return;
+        _parked = parked;
+        _pushVelocity = Vector2.zero;
+        _stuckTimer = 0f;
+        if (parked && _rb)
+        {
+            EndEntrance(snapToTarget: true);
+            _rb.linearVelocity = Vector2.zero;
+            _rb.angularVelocity = 0f;
+        }
+    }
+
     public void SetFrozen(bool frozen)
     {
         if (_frozen == frozen) return;
@@ -197,12 +217,37 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         _rb.constraints = RigidbodyConstraints2D.FreezeRotation; // frozen stays pushable — see SetFrozen
     }
 
+    private Vector2 _hopProbePrev;
+    private bool _hasHopProbePrev;
+
+    private void ProbeHop()
+    {
+        Vector2 now = _rb.position;
+        if (_hasHopProbePrev && MotionHopProbe.Enabled)
+        {
+            string flags = $"enabled={_enabled} frozen={_frozen} ghost={GhostWanted} parked={_parked} " +
+                           $"entering={_entering} solidEntry={_entranceSolid} nav={_navMode} body={_rb.bodyType} " +
+                           $"state={(_star != null ? _star.CurrentStateForDiagnostics : "?")}";
+            MotionHopProbe.Check(this, "Star", _hopProbePrev, now, flags);
+        }
+        _hopProbePrev = now;
+        _hasHopProbePrev = true;
+    }
+
     private void FixedUpdate()
     {
         if (!_rb) return;
+        ProbeHop();
         SyncGhostCollisions();
         EnsureSwimDrumSubscription();
         if (!_enabled || _profile == null) return;
+
+        if (_parked)
+        {
+            _rb.linearVelocity = Vector2.zero;
+            RelaxSwim(Time.fixedDeltaTime);
+            return;
+        }
 
         // Swim (jellyfish stroke) only while a dormant ghost; an entrance is abandoned otherwise.
         if (!GhostWanted)
@@ -264,7 +309,9 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         Vector2 desiredDir = ShapeForMaze(huntDir, currentPos);
 
         if (avoid.sqrMagnitude > 0.0001f)
-            desiredDir = (huntDir + avoid * avoidance.strength * avoidance.huntWeight).normalized;
+            // Blend from the maze-shaped heading (STAR_NODE_MOTION_AUDIT S5: this used the raw
+            // huntDir, dropping lane/ring shaping whenever a ship was near).
+            desiredDir = (desiredDir + avoid * avoidance.strength * avoidance.huntWeight).normalized;
 
         Vector2 edgeRepulsion = ComputeEdgeRepulsion(currentPos);
         if (edgeRepulsion.sqrMagnitude > 0.0001f)
@@ -385,7 +432,7 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         if (bounds.kinematicMode)
             _rb.MovePosition(_rb.position + velocity * dt);
         else
-            _rb.linearVelocity = velocity;
+            _rb.linearVelocity = StripVelocityIntoDust(_rb.position, velocity);
 
         SoftContainInsideScreen();
         OnVelocityChanged?.Invoke(bounds.kinematicMode ? velocity : _rb.linearVelocity);
@@ -470,36 +517,68 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         }
 
         Vector2 vel = _rb.linearVelocity;
+        bool clamped = false;
+        bool outside = false;
 
         if (pos.x < min.x)
         {
+            outside = true;
             vel.x = Mathf.Max(vel.x, 0f);
-            if (min.x - pos.x > hardClampOvershootWorld)
-                pos.x = min.x;
+            if (min.x - pos.x > hardClampOvershootWorld) { pos.x = min.x; clamped = true; }
         }
         else if (pos.x > max.x)
         {
+            outside = true;
             vel.x = Mathf.Min(vel.x, 0f);
-            if (pos.x - max.x > hardClampOvershootWorld)
-                pos.x = max.x;
+            if (pos.x - max.x > hardClampOvershootWorld) { pos.x = max.x; clamped = true; }
         }
 
         if (pos.y < min.y)
         {
+            outside = true;
             vel.y = Mathf.Max(vel.y, 0f);
-            if (min.y - pos.y > hardClampOvershootWorld)
-                pos.y = min.y;
+            if (min.y - pos.y > hardClampOvershootWorld) { pos.y = min.y; clamped = true; }
         }
         else if (pos.y > max.y)
         {
+            outside = true;
             vel.y = Mathf.Min(vel.y, 0f);
-            if (pos.y - max.y > hardClampOvershootWorld)
-                pos.y = max.y;
+            if (pos.y - max.y > hardClampOvershootWorld) { pos.y = max.y; clamped = true; }
         }
 
-        vel = Vector2.MoveTowards(_rb.linearVelocity, vel, softEdgeVelocityDamp * Time.fixedDeltaTime);
-        _rb.linearVelocity = vel;
-        _rb.position = pos;
+        // STAR_NODE_MOTION_AUDIT S3: this used to write _rb.position (and damp velocity) every
+        // tick even when nothing was out of bounds — a teleport per tick that reset interpolation
+        // and contacts, so a star pressed against a wall jittered and sank into it.
+        if (!outside) return;
+
+        _rb.linearVelocity = Vector2.MoveTowards(_rb.linearVelocity, vel, softEdgeVelocityDamp * Time.fixedDeltaTime);
+        if (clamped) _rb.position = NearestOpenCellIfDust(pos);
+    }
+
+    // A hard-clamp target on a dust cell (solid border rows/columns) moves to the nearest open
+    // neighbour's centre instead of sitting inside the wall.
+    private Vector2 NearestOpenCellIfDust(Vector2 pos)
+    {
+        if (_gfm == null) _gfm = GameFlowManager.Instance;
+        var drum = _gfm != null ? _gfm.activeDrumTrack : null;
+        if (drum == null) return pos;
+        Vector2Int cell = drum.WorldToGridPosition(pos);
+        if (!drum.HasDustAt(cell)) return pos;
+
+        int w = drum.GetSpawnGridWidth(), h = drum.GetSpawnGridHeight();
+        float best = float.MaxValue;
+        Vector2 bestPos = pos;
+        for (int dx = -1; dx <= 1; dx++)
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            if (dx == 0 && dy == 0) continue;
+            var n = new Vector2Int(cell.x + dx, cell.y + dy);
+            if (n.x < 0 || n.y < 0 || n.x >= w || n.y >= h || drum.HasDustAt(n)) continue;
+            Vector2 c = drum.GridToWorldPosition(n);
+            float d = (c - pos).sqrMagnitude;
+            if (d < best) { best = d; bestPos = c; }
+        }
+        return bestPos;
     }
 
     private Vector2 ComputeVehicleAvoidance(Vector2 starPos)

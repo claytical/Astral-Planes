@@ -29,3 +29,4 @@ MonoBehaviour:
   dustRiskTolerance: 0.35
   hitStunDuration: 1.1
   hitStunSpeedMultiplier: 1.3
+  knockbackScale: 1

@@ -15,6 +15,7 @@ MonoBehaviour:
   orbitalTurnBias: 0.6
   collectableOrbitArcDegreesPerNote: 240
   collectableOrbitRestSpeedMul: 0.35
+  territoryAffinityWeight: 1.2
   burstDuration: 0.4
   pauseDuration: 0.35
   collectableTravelRadiiPerNote: 1.5
