@@ -8,6 +8,16 @@ This pass looks at **complexity**: duplicated logic, systems that overlap, god c
 
 **Scope chosen (12-07):** all of tier 1, plus legacy territory removal (T2-10). Everything else in tiers 2 and 3 is OPEN.
 
+**Result (12-07):** 7 commits on `complexity-audit`. 115 files changed, about 1,690 lines removed and 710 added. Both `Assembly-CSharp` and `Assembly-CSharp-Editor` compile with msbuild. Nothing is playtested yet.
+
+**Corrections made while implementing:** three items in the scan were wrong. Each one is noted in its row: A7 (one of the two events has a subscriber), A11 (the field is still read) and C5 (most of the "near copies" are not disks).
+
+**New files without `.meta` files yet:**
+- `Utilities/MathUtil.cs`, `ColorExt.cs`, `Tween.cs`, `LineRendererFactory.cs`, `SaveIO.cs`
+- `Music/BurstRequest.cs`
+
+Unity creates the `.meta` files the first time the project opens. Commit them then. They were added by hand to the gitignored `Assembly-CSharp.csproj` so msbuild could compile.
+
 Line numbers drift, so methods are named and can be found with grep. Sizes are rough lines changed or removed.
 
 ---
@@ -39,18 +49,18 @@ Line numbers drift, so methods are named and can be found with grep. Sizes are r
 
 | # | Where | What | Status |
 |---|---|---|---|
-| A1 | `SceneFlowCoordinator.StartNextPhaseMazeAndStar(doHardReset)` | All 4 callers pass `false`, so the hard-reset branch never runs. | OPEN |
-| A2 | `GameFlowManager.demoMode` | Read only in a log line. | OPEN |
-| A3 | `GameFlowManager.QuantizeToColor32` | No references. | OPEN |
-| A4 | `GameFlowManager._activeTracks` / `ClearActiveTracks` | Cleared, but never filled or read. | OPEN |
-| A5 | `GameFlowManager` PathExitConfig pass-throughs (~10 members, 13 callers) | Kept only "so callers don't change". Callers should read `PathExitConfig` directly. | OPEN |
-| A6 | `GameFlowManager.TransitionToScene` | A one-line wrapper sitting under an orphaned doc comment. | OPEN |
-| A7 | `GameFlowManager.OnRecordReady`, `RingAudioExporter.OnFinished` | Raised, but no code subscribes. | OPEN |
-| A8 | `CosmicDustGenerator.TrapProbe.TryMeasureTrapLocal` | The pre-12-06 probe. It only runs when there's no grid. | OPEN |
-| A9 | `CosmicDustGenerator.IsDustSpawnBlocked` | The same check as `IsKeepClearCell`. | OPEN |
-| A10 | `CosmicDustGenerator.BulkSpawn.GetHexDirections` | The same table as `HexGrid.Directions`, plus a List allocation per call. | OPEN |
-| A11 | `MusicalRoleProfile` field marked "UNUSED since 2026-11-23" | Dead serialized field. | OPEN |
-| A12 | `drumTrack != null ? drumTrack.totalSteps : BinSize()` (CollectionResolution ×2, TrackExpansionController ×2) | `BinSize()` already returns that. `LoopCollapseController`'s comment on this is stale. | OPEN |
+| A1 | `SceneFlowCoordinator.StartNextPhaseMazeAndStar(doHardReset)` | All 4 callers passed `false`, so the hard-reset branch never ran. | FIXED: parameter and branch removed |
+| A2 | `GameFlowManager.demoMode` | Read only in a log line. | FIXED. Main.unity keeps a stale `demoMode:` key, which Unity ignores. |
+| A3 | `GameFlowManager.QuantizeToColor32` | No references. | FIXED |
+| A4 | `GameFlowManager._activeTracks` / `ClearActiveTracks` | Cleared, but never filled or read. | FIXED |
+| A5 | `GameFlowManager` PathExitConfig pass-throughs | Kept only "so callers don't change". | FIXED: 10 members removed; 17 call sites now read `PathExitConfig.x` |
+| A6 | `GameFlowManager.TransitionToScene` | A one-line wrapper under an orphaned doc comment. | FIXED |
+| A7 | `GameFlowManager.OnRecordReady` | Raised, but nothing subscribes. | FIXED. **Correction:** `RingAudioExporter.OnFinished` *is* subscribed (`RingSessionManagerWindow`), so it was kept. |
+| A8 | `CosmicDustGenerator.TrapProbe.TryMeasureTrapLocal` | The pre-12-06 fallback probe. It only ran with no grid, which also means no dust. | FIXED: returns false instead (about 65 lines) |
+| A9 | `CosmicDustGenerator.IsDustSpawnBlocked` | The same check as `IsKeepClearCell`. VoidGrowth ran the same claim check 3 times in a row. | FIXED |
+| A10 | Hex direction tables | `BulkSpawn.GetHexDirections` (allocated a List per call) and copies in `MotifEnergyReport` and `MotifTrapDifficultyReport` duplicated `HexGrid.Directions`. | FIXED: `HexGrid` is the one table, and maze builders call it directly |
+| A11 | `MusicalRoleProfile.maxEnergyUnits`, tooltip "UNUSED since 2026-11-23" | **Correction: not unused.** `CosmicDustGenerator.PaintDustExhaust` (the DiscoveryTrackNode exhaust trail) still reads it, and assets hold values from 1 to 10. Exhaust-painted cells therefore don't follow the "every cell is 1 HP" rule. | OPEN: **needs a decision.** Either pin exhaust to 1 unit, or correct the tooltip. |
+| A12 | `drumTrack != null ? drumTrack.totalSteps : BinSize()` | `BinSize()` already returns that. | FIXED: 4 sites, plus the stale `LoopCollapseController` comment |
 | A13 | `Effects/GlowPulseText.cs` | Does nothing (its material is never assigned), but it is placed in Main and TrackSelection. | OPEN (needs scene edit) |
 | A14 | `ModeSelectPanel`, `SettingsPanelController` | Shims kept so scene references still resolve. | OPEN (needs scene edit) |
 
@@ -58,29 +68,29 @@ Line numbers drift, so methods are named and can be found with grep. Sizes are r
 
 | # | Where | What | Proposal | Status |
 |---|---|---|---|---|
-| B1 | `CosmicDustMazePatterns` builders, `MazeTopologyService` | Every call passes `gridToWorld: _ => Vector3.zero` and `includeWorld: _ => true`. Builders return `List<(Vector2Int, Vector3)>`, but the caller reads only `.cell`. The null-guard on those delegates is repeated 16 times. The calls are 10–17 positional arguments copied out of the params objects. | Drop both delegates and return cells only. Next step (OPEN): pass the params object plus a `MazeBuildContext`, and look patterns up through an `IMazePattern` table. | OPEN |
+| B1 | `CosmicDustMazePatterns` builders, `MazeTopologyService` | **FIXED** (delegates and hex table): every call passed `gridToWorld: _ => Vector3.zero` and `includeWorld: _ => true`. Builders return `List<(Vector2Int, Vector3)>`, but the caller reads only `.cell`. The null-guard on those delegates is repeated 16 times. The calls are 10–17 positional arguments copied out of the params objects. | Drop both delegates and return cells only. Next step (OPEN): pass the params object plus a `MazeBuildContext`, and look patterns up through an `IMazePattern` table. | FIXED (part one) |
 
 ### T1-C. Shared helpers
 
 | # | Helper | Replaces | Status |
 |---|---|---|---|
-| C1 | `MathUtil.PosMod` | 17 inline `((x % n) + n) % n`, plus the private `CosmicDustMazePatterns.PosMod` and `InstrumentTrack.WrapIndex` | OPEN |
-| C2 | `ColorExt.WithAlpha` / `LerpRgbKeepAlpha` | 12+ `new Color(c.r,c.g,c.b,a)`; the local `WithAlpha` in ring Animation; `RingCompleteFlare.LerpRgbKeepAlpha` | OPEN |
-| C3 | `Tween.Alpha(CanvasGroup, …)` | 6 identical unscaled CanvasGroup fade loops: ModalMenu, TutorialPromptView, IntroTitleFader, and SceneFlowCoordinator `FadeScreen` / `FadeFeedbackPanel` / `FadeIntroScreen` | OPEN |
-| C4 | `LineRendererFactory.Create` | The 8–10 line LineRenderer setup in RingBuilder, NoteBloom ×2, ring Animation and NoteTether | OPEN |
-| C5 | `DustGridMath.ForEachInDisk` | `CosmicDustCorridorReservationController.DilateInto` (an exact copy of `FillDisk`) plus near copies in DiscardBlast, VoidGrowth, TintDiffusion ×2, WispExitPathfinder | OPEN |
-| C6 | `SaveIO.WriteAtomic` + `SaveIO.TelemetryDir` | The .tmp-then-replace write in GameSettings and RingSessionStore; the `GreaterMazeTelemetry` path in 4 files | OPEN |
+| C1 | `MathUtil.PosMod` (`Utilities/MathUtil.cs`; returns 0 when m ≤ 0) | 27 inline copies, plus `CosmicDustMazePatterns.PosMod` and `InstrumentTrack.WrapIndex` | FIXED |
+| C2 | `ColorExt.WithAlpha` / `LerpRgbKeepAlpha` | 28 `new Color(c.r,c.g,c.b,a)`, the local `WithAlpha` in ring Animation, and `RingCompleteFlare.LerpRgbKeepAlpha` | FIXED |
+| C3 | `Tween.Run` / `Tween.Alpha(CanvasGroup, …)` | 6 fade loops: ModalMenu, TutorialPromptView, IntroTitleFader, and SceneFlowCoordinator ×3. The intro fades keep scaled time. | FIXED. Other alpha lerps (`MazePathExit.SealFadeRoutine`, `BridgeSampleFader`) are OPEN. |
+| C4 | `LineRendererFactory.Create` | RingBuilder contour, NoteBloom ×2, ring travel dot, tentacles, SuperNode ring, orbit line | FIXED. NoteTether adds its renderer to itself, so it doesn't use the factory. |
+| C5 | `DustGridMath.FillDisk` | `CosmicDustCorridorReservationController.DilateInto` was an exact copy | FIXED. **Correction:** the other "near copies" (TintDiffusion, Wisp) are square scans with different bodies, and a callback helper would add closures in a per-tick path. Not worth it. |
+| C6 | `SaveIO.WriteAtomic` + `SaveIO.TelemetryDir` | GameSettings and RingSessionStore atomic writes; the telemetry path in 5 places | FIXED |
 
 ### T1-D. Small consolidations
 
 | # | Where | What | Proposal | Status |
 |---|---|---|---|---|
-| D1 | `CosmicDust.TintPulse.cs` | 4 copies of the rise/hold/fall coroutine (Charge, ColorFlash, Rainbow, Tint), each repeating its cancel/token/start lines | One `PulseRoutine(…, Func<float,Color> peakAt)` | OPEN |
-| D2 | `CosmicDustGenerator.Clearing.ClearCell` | 11 positional parameters. `ClearCellByInteraction` builds a `DustClearRequest` and then unpacks it again. The regrow block is copied 3 times. | `ClearCell(cell, in DustClearRequest)` plus a local `ScheduleRegrow` | OPEN |
-| D3 | `TrapPad.CanPadCell` / `PadBlockReason` | Duplicates `PadBlockReason` line for line, including a double claims check | `CanPadCell => PadBlockReason(gp) == null` | OPEN |
-| D4 | `InstrumentTrackController.DustPluckScheduling` vs `CollectPickupScheduling` | Near-identical throttle routines | One routine with a `minGap` parameter | OPEN |
-| D5 | Burst signature (`InstrumentTrack.SpawnCollectableBurst`, `CompositionSpawner.SpawnBurst`, `IExpansionHost.SpawnBurstNow`) | 12 positional arguments in 4 APIs; `TrackExpansionController.PendingBurstData` already holds them | Promote it to a top-level `BurstRequest` | OPEN |
-| D6 | Lazy `_gfm` lookups (79), `MotifRingGlyphApplicator` drum lookup (12), `HarmonyDirector` (15 Instance hops while ignoring its `Initialize(…, t)` argument), `BinRingController` (5 applicator re-fetches) | Boilerplate | Per-class `Gfm` / `Drum` properties; store `t` | OPEN |
+| D1 | `CosmicDust.TintPulse.cs` | Charge and ColorFlash were the same rise/fall routine. `TintPulseRoutine` had no callers. | Both now go through one `TintFlashRoutine`, and the dead routine was removed (630 → 516 lines). Rainbow stays separate: it has a hue hold and drives the particles. | FIXED |
+| D2 | `CosmicDustGenerator.Clearing.ClearCell` | 11 positional parameters; the request was unpacked again; the regrow block was copied 3 times | The core is `ClearCell(cell, in DustClearRequest)`. The named-argument overload stays as a one-line wrapper for the 6 direct callers, and `ScheduleRegrowIfRequested` is written once. | FIXED |
+| D3 | `TrapPad.CanPadCell` / `PadBlockReason` | Line-for-line duplicates | `PadVetoAt` returns an enum. `CanPadCell` = no veto, and the reason string is built only for diagnostics (the claim description no longer allocates on the hot path). | FIXED |
+| D4 | Dust pluck vs pickup throttle | Near-identical routines | The dust pluck goes through `QuantizedThrottledPickupRoutine(…, minGapSeconds)` | FIXED |
+| D5 | Burst signature | 12 positional arguments in 4 APIs, plus `PendingBurstData` | A top-level `BurstRequest` (`BurstRequest.For(noteSet)` holds the defaults). Post-expand re-spawns use `WithFreePlacementDefaults`. | FIXED |
+| D6 | Lazy `_gfm` lookups, MRGA drum lookups, HarmonyDirector chains | Boilerplate | 14 classes have a `Gfm` property (76 lines removed). MRGA has one `Drum` property (9 sites). HarmonyDirector has live `Controller` / `Ptm` / `Drum` properties; `t` isn't stored because `Initialize(null, null)` is also called. `BinRingController` is OPEN. | FIXED |
 
 ---
 
@@ -97,7 +107,7 @@ Line numbers drift, so methods are named and can be found with grep. Sizes are r
 | T2-7 | SceneFlowCoordinator (1307 lines, 6 jobs) | Static `BoundaryEdge` geometry next to `BoundaryWrap`. Entry staging moves to `PathChoiceCoordinator`. An `IntroBannerPresenter` takes the intro/caption/banner UI. One `EnterMotif` replaces the twin StartNext/StartChosen paths. | ~800 moved | OPEN |
 | T2-8 | Hold-to-confirm (5 copies) and narration (Narrated vs Sandbox) | `HoldGesture` + `HoldPromptPresenter`; a shared `NarrationRunner` | ~270 | OPEN |
 | T2-9 | 12 singleton boilerplates | `PersistentSingleton<T>` / `RuntimeHost.Get<T>()` | ~60 | OPEN |
-| T2-10 | Legacy territory strategy | See below | ~450 | — |
+| T2-10 | Legacy territory strategy | See below | ~560 | FIXED |
 | T2-11 | Folder layout | Helpers/ holds only ControlTutorialHighlight (move it to Tutorial/) and 3 anchors (move them to Scene/). `GameFlowManager.BridgeVisuals` goes to Managers/. LocalPlayer goes to Gameplay/ or Input/. Use `git mv` so the `.meta` files move too. | — | OPEN |
 | T2-12 | Run-start intent spread over `StartIntent`, `PhaseLibraryStartConfig`, `RunControlSandbox` and `SandboxActive` | One `RunStartRequest` that is consumed once | ~60 | OPEN |
 | T2-13 | "May dust grow here?" asked 5 ways (BulkSpawn, MazeGeneration ×2, RoleSupply, Seeds) | One `IsReservedOpen(cell)` | ~40 | OPEN |
@@ -106,12 +116,14 @@ Line numbers drift, so methods are named and can be found with grep. Sizes are r
 
 ### T2-10. Legacy territory removal
 
-Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tutorial Motif used `0` (Default), which fell through to `CosmicDustGeneratorConfig.defaultTerritoryStrategy = LegacyVoronoi`. The Legacy path is everything below. The plan is to switch Tutorial and delete all of it:
+Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tutorial Motif used `0` (Default), which fell through to `CosmicDustGeneratorConfig.defaultTerritoryStrategy = LegacyVoronoi`. The Legacy path is everything below. All of it was deleted:
 - `TerritoryPlanner.BuildLegacyTerritoryRoutine`, `ClaimExactCountTerritoryAndFillGeneric`, `ClaimNearestCells`, `PickFarthestSeeds`, `AssignHiddenImprintsByNearestSeedRoutine`, `PostProcessGeoImprints`, and `RunEnumeratorSync`
 - the shadow comparison in `CosmicDustGenerator.TerritoryConnected`
-- the LegacyVoronoi-only fields in `MazeGeoFeature`
+- the LegacyVoronoi-only `MazeRoleGeoConfig.radiusCells`
+- the `TerritoryStrategy` enum, with `MotifProfile.territoryStrategy` and the config's `default`/`forceTerritoryStrategy` fields
+- the SHADOW comparison run in the editor trap report (the ACTIVE and harvest-supply logs remain)
 
-**Status:** OPEN
+**Status:** FIXED. Every motif, the Tutorial included, now uses BudgetedConnected. Stale keys stay in 24 assets until each asset is next saved, and Unity ignores them. `ROLE_SHAPE_AUDIT.md` and `PUZZLE_DESIGN_GUIDE.md` are updated.
 
 ---
 
@@ -151,4 +163,7 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 - [ ] Carving, zapping and regrow behave the same (D2).
 - [ ] Trap padding still pads (D3).
 - [ ] Dust pluck and pickup sounds still land on the grid (D4).
-- [ ] Every maze pattern still generates (B1).
+- [ ] Every maze pattern still generates (B1). Run Tools/Astral Planes trap difficulty or energy report as a quick check.
+- [ ] Bursts: DiscoveryTrackNode burst, expansion-staged burst, maxed-loop density burst and backfill all spawn as before (D5).
+- [ ] Ring visuals: contour lines, note bloom petals, travel dots, SuperNode ring and Star tentacles all render and sort as before (C4).
+- [ ] Settings and ring saves still write (C6).
