@@ -132,6 +132,9 @@ public partial class AstralPlanesToolSuiteWindow : EditorWindow
 
             if (GUILayout.Button("Ring Session Manager"))
                 RingSessionManagerWindow.Open();
+
+            if (GUILayout.Button("Trap Difficulty Report"))
+                MotifTrapDifficultyReport.Run();
         }
     }
 
