@@ -85,7 +85,7 @@ public static class MotifTrapDifficultyReport
     {
         public readonly List<float> costPerNote = new();
         public readonly List<float> trappedCosts = new();
-        public int notes, fallbacks, inaccessiblePicks;
+        public int notes, fallbacks, inaccessiblePicks, sealedTraps, padCells, encloseFailed;
         public float dispSum, maxDisp;
     }
 
@@ -379,10 +379,22 @@ public static class MotifTrapDifficultyReport
 
     private static bool IsBuried(Field f, Vector2Int gp) => f.dust[gp.y * f.w + gp.x];
 
+    // Enclosure (TrapEnclosure, as the runtime spawner): an intentional trap is sealed in its dust
+    // cell only where ≥ minEnclosedSides sides are dust / wall / edge, padding open interior sides
+    // with filler (never the border, the Star cell, or a cell promised to a note).
+    private static bool CanPadEditor(Field f, Vector2Int n, HashSet<Vector2Int> used) =>
+        n.x > 0 && n.x < f.w - 1 && n.y < f.h - 1 && n.y >= 0 &&
+        !f.dust[n.y * f.w + n.x] && n != f.star && (used == null || !used.Contains(n));
+
+    private static bool Sealable(Field f, Vector2Int gp, HashSet<Vector2Int> used, List<Vector2Int> pads = null) =>
+        TrapEnclosure.PlanOnField(f.weighted, gp, Table.minEnclosedSides, n => CanPadEditor(f, n, used), pads, out _);
+
     // ApplyTrapIntent (Manual mode): nearest cell within r that is buried (want) or open (avoid).
     private static Vector2Int ApplyManualIntent(Field f, Vector2Int cell, bool want, int r, HashSet<Vector2Int> used, bool avoidBorder)
     {
-        if (IsBuried(f, cell) == want) return cell;
+        // Want = a dust cell the note can be sealed in (enclosable); Avoid = open.
+        bool Match(Vector2Int gp) => want ? Sealable(f, gp, used) : !IsBuried(f, gp);
+        if (Match(cell)) return cell;
         bool inset = MusicalLandingMapper.UsesInset(avoidBorder, f.w, f.h);
         r = Mathf.Max(1, r);
         Vector2Int best = cell; int bestD2 = int.MaxValue;
@@ -393,7 +405,7 @@ public static class MotifTrapDifficultyReport
             if (d2 == 0 || d2 > r * r || d2 >= bestD2) continue;
             var gp = new Vector2Int(cell.x + dx, cell.y + dy);
             if (gp.x < 0 || gp.x >= f.w || gp.y < 0 || gp.y >= f.h) continue;
-            if (IsBuried(f, gp) != want || used.Contains(gp)) continue;
+            if (used.Contains(gp) || !Match(gp)) continue;
             if (inset && (gp.x == 0 || gp.x == f.w - 1 || gp.y == f.h - 1) && IsBuried(f, gp)) continue;
             best = gp; bestD2 = d2;
         }
@@ -414,7 +426,7 @@ public static class MotifTrapDifficultyReport
             var gp = new Vector2Int(musical.x + dx, musical.y + dy);
             if (gp.x < 0 || gp.x >= f.w || gp.y < 0 || gp.y >= f.h || used.Contains(gp)) continue;
             if (inset && (gp.x == 0 || gp.x == f.w - 1 || gp.y == f.h - 1) && IsBuried(f, gp)) continue;
-            var s = f.weighted.SampleLanding(gp, true); // what guided placement could reach
+            var s = f.weighted.SampleLanding(gp, Sealable(f, gp, used)); // what guided placement could reach
             if (s.kind == ExtractionKind.Inaccessible) continue;
             min = Mathf.Min(min, s.cost); max = Mathf.Max(max, s.cost);
         }
@@ -498,6 +510,7 @@ public static class MotifTrapDifficultyReport
             {
                 var used = new HashSet<Vector2Int>();
                 var usedManual = new HashSet<Vector2Int>();
+                var padScratch = new List<Vector2Int>(4);
                 var usedGuided = new HashSet<Vector2Int>[Tiers];
                 for (int t = 0; t < Tiers; t++) usedGuided[t] = new HashSet<Vector2Int>();
                 float trapAccum = (float)rng.NextDouble();
@@ -554,7 +567,7 @@ public static class MotifTrapDifficultyReport
                         if (want) trapAccum -= 1f;
                         mCell = ApplyManualIntent(f, mCell, want, rep.nudgeRadius, usedManual, ctx.avoidBorder);
                         usedManual.Add(mCell);
-                        var ms = f.weighted.SampleLanding(mCell, want); // a "want" in dust is sealed in
+                        var ms = f.weighted.SampleLanding(mCell, want && Sealable(f, mCell, usedManual)); // an enclosable "want" in dust is sealed in
                         if (ms.IsTrapped) { manualTrapped++; manualCost += ms.cost; }
                     }
 
@@ -568,13 +581,26 @@ public static class MotifTrapDifficultyReport
                         TrapTargetPlacer.Choose(gOrigin, rep.nudgeRadius, w, h, wanted,
                             ledgers[t].TargetPerNote, ledgers[t].MaxSingleCost,
                             Table.displacementWeight, Table.fallbackTolerance,
-                            gp => f.weighted.SampleLanding(gp, true), // guided traps are sealed in
+                            gp => f.weighted.SampleLanding(gp, Sealable(f, gp, ug)), // guided traps are sealed in where enclosable
                             gp => !ug.Contains(gp) && !(inset && (gp.x == 0 || gp.x == w - 1 || gp.y == h - 1) && IsBuried(f, gp)),
                             out var gCell, out float gCost, out bool gFallback);
-                        ledgers[t].Record(gCost, gFallback);
-                        ug.Add(gCell);
                         var gs2 = rep.guided[t];
-                        var gSample = f.weighted.SampleLanding(gCell, true);
+                        ug.Add(gCell);
+                        bool gSeal = false;
+                        if (IsBuried(f, gCell))
+                        {
+                            gSeal = Sealable(f, gCell, ug, padScratch);
+                            if (gSeal)
+                            {
+                                gs2.sealedTraps++;
+                                gs2.padCells += padScratch.Count;
+                                foreach (var pc in padScratch) ug.Add(pc); // no later note lands on a pad
+                            }
+                            else gs2.encloseFailed++;
+                        }
+                        var gSample = f.weighted.SampleLanding(gCell, gSeal);
+                        gCost = TrapTargetPlacer.CostOf(gSample);
+                        ledgers[t].Record(gCost, gFallback);
                         if (gSample.kind == ExtractionKind.Inaccessible) gs2.inaccessiblePicks++;
                         if (gSample.IsTrapped) gs2.trappedCosts.Add(gSample.cost);
                         if (gFallback) gs2.fallbacks++;
@@ -724,6 +750,7 @@ public static class MotifTrapDifficultyReport
         sb.AppendLine("- **Main open area** = the largest open region plus the Star's. A note anywhere else in open space counts as a *sealed pocket*.");
         sb.AppendLine("- **Where a note ends up (since 2026-12-07).** Two cases:");
         sb.AppendLine("  - *Intentional traps* (Guided placement, or a Trapped Note Share \"want\") that land in dust are **sealed in**: the flight keeps the landing cell's dust and the note sits inside it, so it costs the full route.");
+        sb.AppendLine($"  - A sealed cell must be enclosed on ≥ {Table.minEnclosedSides} of 4 sides (dust, wall or edge). Thin strips are padded with filler on their open interior sides, keeping the cheapest side open as the way in; a cell that can't be enclosed isn't sealed (since 2026-12-07).");
         sb.AppendLine("  - *Every other note* holds its landing cell open, so the ship only has to touch it. It costs the cheapest ship position covering a neighbour, and is free when a neighbour is in the main open area.");
         sb.AppendLine("  - Natural columns use the second rule; the Guided table and the achievable range use the first. *Raw cost/note* is every Natural note measured as if sealed in, for comparison.");
         sb.AppendLine($"- Landing inset: {(ctx.avoidBorder ? "on" : "off")}. Bins per voice: {ctx.maxBins}.");
@@ -813,9 +840,10 @@ public static class MotifTrapDifficultyReport
                           $". Displacement weight {Table.displacementWeight:0.##}; nudge radius per motif.");
             sb.AppendLine("- *Fallback* = share of notes where nothing within the radius could serve the budget: the wanted cost lay outside the range of costs on offer by more than the tolerance.");
             sb.AppendLine("- *Max disp* = the furthest a guided nudge moved a note from the spawner's own placement (bounded by the radius).");
+            sb.AppendLine($"- *Pads/trap (T1→T5)* = filler cells grown around each sealed trap so it has ≥ {Table.minEnclosedSides} enclosed sides (thin strips). *Unsealed* = guided notes in dust that couldn't be enclosed, so they landed as ordinary notes.");
             sb.AppendLine();
-            sb.AppendLine("| Phase | Motif | Set | Natural | " + string.Join(" | ", Enumerable.Range(1, Tiers).Select(t => Table.Label(t))) + " | Fallback (T1→T5) | Max disp | Notes |");
-            sb.AppendLine("|---|---|---|---|" + string.Concat(Enumerable.Repeat("---|", Tiers)) + "---|---|---|");
+            sb.AppendLine("| Phase | Motif | Set | Natural | " + string.Join(" | ", Enumerable.Range(1, Tiers).Select(t => Table.Label(t))) + " | Fallback (T1→T5) | Pads/trap (T1→T5) | Unsealed | Max disp | Notes |");
+            sb.AppendLine("|---|---|---|---|" + string.Concat(Enumerable.Repeat("---|", Tiers)) + "---|---|---|---|---|");
             foreach (var r in rows)
             {
                 float natCpn = r.seeds.Average(x => x.costPerNote);
@@ -838,6 +866,8 @@ public static class MotifTrapDifficultyReport
                     inacc += g.inaccessiblePicks;
                 }
                 string fb = string.Join("/", r.guided.Select(g => g.notes > 0 ? ((int)Mathf.Round(100f * g.fallbacks / g.notes)).ToString(inv) : "-")) + "%";
+                string pads = string.Join("/", r.guided.Select(g => g.sealedTraps > 0 ? (g.padCells / (float)g.sealedTraps).ToString("0.0", inv) : "-"));
+                int unsealed = r.guided.Sum(g => g.encloseFailed);
                 if (inacc > 0) flags.Add($"⚠ {inacc} inaccessible picks");
                 if (maxDisp > r.nudgeRadius + 0.01f) flags.Add($"⚠ displacement > r={r.nudgeRadius}");
                 int supported = Enumerable.Range(0, Tiers).Count(t =>
@@ -848,9 +878,9 @@ public static class MotifTrapDifficultyReport
                     return GradeTier(r, cpn, p90) == t + 1;
                 });
                 flags.Insert(0, $"{supported}/{Tiers} tiers reachable");
-                sb.AppendLine(string.Format(inv, "| {0} | {1} | {2} | {3:0.00} → {4} | {5} | {6} | {7:0.0} | {8} |",
+                sb.AppendLine(string.Format(inv, "| {0} | {1} | {2} | {3:0.00} → {4} | {5} | {6} | {7} | {8} | {9:0.0} | {10} |",
                     r.phase, r.motif, r.tierTarget > 0 ? Table.Label(r.tierTarget) : "—", natCpn, natTier,
-                    string.Join(" | ", cells), fb, maxDisp, string.Join("; ", flags)));
+                    string.Join(" | ", cells), fb, pads, unsealed, maxDisp, string.Join("; ", flags)));
             }
             sb.AppendLine();
         }

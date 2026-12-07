@@ -31,9 +31,13 @@ public class CollectableTuning : ScriptableObject
     [Header("Spawn Arrival Flight")]
     public ArrivalFlightParams arrivalFlight = new();
 
+    [Header("Trap Shell (sealed trap notes)")]
+    public TrapShellParams trapShell = new();
+
     public void Validate()
     {
         arrivalFlight ??= new ArrivalFlightParams();
+        trapShell ??= new TrapShellParams();
         depositTiming ??= new DepositTimingParams();
         absorbVfx ??= new AbsorbVfxParams();
         idlePulse ??= new IdlePulseParams();
@@ -68,6 +72,23 @@ public sealed class ArrivalFlightParams
 
     [Tooltip("Keep note landing cells off the porous border wall (left/right columns, top row). Without it, every step-0 note lands in the left wall and each riff's highest pitch in the top wall, trapping 15–50% of notes by accident (TRAPPED_NOTES_AUDIT.md). Trapping on purpose is MotifProfile.trappedNoteShare01.")]
     public bool landingAvoidsBorder = true;
+}
+
+/// <summary>
+/// While a trap note is sealed inside a dust cell, that cell reads as a hardened crust around it
+/// (CosmicDust.TrapShell.cs) instead of leftover filler. Always darkened: brightness means "ripe".
+/// </summary>
+[Serializable]
+public sealed class TrapShellParams
+{
+    [Tooltip("Show the crust on the dust cell a trap note is sealed in.")]
+    public bool enabled = true;
+
+    [Tooltip("How packed the cell's core grain looks while sealed. 0 = the cell's own hardness, 1 = fully packed.")]
+    [Range(0f, 1f)] public float emphasis01 = 0.8f;
+
+    [Tooltip("How far the crust's colour leans toward the trapped note's role colour (darkened). 0 = the cell's own colour.")]
+    [Range(0f, 1f)] public float crustTint01 = 0.6f;
 }
 
 [Serializable]

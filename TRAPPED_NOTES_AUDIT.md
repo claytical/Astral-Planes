@@ -479,6 +479,17 @@ The designer's report was that the logs overstated it:
 - An arrival flight never carves a cell holding a landed note, so it can't free a sealed neighbour. One trap had been freed 0.2 s after landing.
 - The catch records whether the note's cell still held dust at that moment: `throughDust=` on `[TRAP:CATCH]` and `caughtThroughDust=` on `[TRAP:RUN]`. Expect 0.
 
+**Change 4: sealed traps must read as trapped (enclosure, padding, dust shell).** Playtest 12-07, Adventure Awaits: a note sealed in a thin strip of dust (about 3 cells across) looked like a token hanging over leftover dust, not like a note inside a wall.
+- **Enclosure.** A note is sealed only if at least `TrapDifficultyTable.minEnclosedSides` (3) of its cell's 4 sides are dust, wall or grid edge (`TrapEnclosure`).
+- **Padding.** When a cell falls short, its open interior sides are padded with generic filler dust. The cheapest side (the lowest-cost route out) stays open as the way in. Pads go only on cells the maze never filled, which means no imprint, no border, no Star, ship or keep-clear pocket, no note, vault or block, and no other trap's way in. They grow in at landing over `voidDustGrowInSeconds`. Once carved they are a permanent clear and never regrow. A cell that can't be enclosed even with padding is not sealed: the note lands as an ordinary note (`encloseFailed=` on `[TRAP]`).
+- **Spec relaxation, decided by the user on 2026-12-07.** Padding knowingly relaxes the plan's "do not generate additional dust" rule. It applies only around intentional trap notes and only with filler, so role territories and harvest supply are unchanged. Ordinary dust is never a ship reachability wall, so accessibility rules are untouched.
+- **Shell.** While a note is sealed, its cell's dust shows a crust (`CosmicDust.TrapShell.cs`, `CollectableTuning.trapShell`): the core grain is held packed and the colour is tinted toward the note's role colour, always darkened. Brightness means "ripe star food", so the crust never reaches full brightness. The shell clears when the cell is dug out.
+- **Telemetry.**
+  - `[TRAP:SEAL] padded n=k of m`;
+  - `[TRAP]` burst `padPlanned= encloseFailed=`;
+  - `[TRAP:RUN] sealedLanded= padded=k/m`.
+- **Editor report.** The Guided table adds *Pads/trap* and *Unsealed* columns, and guided, manual and achievable sampling apply the same enclosure rule.
+
 **Still open:** A New Discovery at tier 4 is not reachable in a live, partly dug maze, and drained the ship's energy. Change 3 makes each trap cost more in real carving, so replay before deciding its tier.
 
 ### 8.8 Open questions for playtest

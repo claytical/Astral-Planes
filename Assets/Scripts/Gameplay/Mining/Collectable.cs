@@ -459,6 +459,7 @@ public partial class Collectable : MonoBehaviour
         MarkNoLongerLive();
         UnbindTimelineStep();
         UnregisterOccupant();
+        ClearSealVisuals();
         GetDustClaims()?.ReleaseOwner($"Collectable#{_id}");
         NotifyDestroyedOnce();
     }
@@ -467,6 +468,7 @@ public partial class Collectable : MonoBehaviour
     {
         UnbindTimelineStep();
         UnregisterOccupant();
+        ClearSealVisuals();
         GetDustClaims()?.ReleaseOwner($"Collectable Released");
         NotifyDestroyedOnce();
     }

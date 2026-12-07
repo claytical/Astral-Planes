@@ -187,6 +187,18 @@ public sealed class ExtractionCostField
 
     public void Invalidate() => IsBuilt = false;
 
+    private bool InGrid(Vector2Int c) => IsBuilt && c.x >= 0 && c.y >= 0 && c.x < _w && c.y < _h;
+
+    /// <summary>Carvable dust at build time (false off-grid).</summary>
+    public bool IsDust(Vector2Int c) => InGrid(c) && _dust[c.y * _w + c.x];
+
+    /// <summary>Never carvable at build time: blocks, uncarveable dust, vault (false off-grid).</summary>
+    public bool IsHard(Vector2Int c) => InGrid(c) && _hard[c.y * _w + c.x];
+
+    /// <summary>Raw route cost of the cheapest ship position covering the cell (0 in the main
+    /// open area, +∞ when unreachable or off-grid). Used to pick a sealed trap's exit side.</summary>
+    public float RouteCost(Vector2Int c) => InGrid(c) ? _cost[c.y * _w + c.x] : float.PositiveInfinity;
+
     public ExtractionSample Sample(Vector2Int cell)
     {
         if (!IsBuilt || cell.x < 0 || cell.y < 0 || cell.x >= _w || cell.y >= _h)

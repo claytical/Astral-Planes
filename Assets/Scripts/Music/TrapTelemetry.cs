@@ -44,7 +44,7 @@ public static class TrapTelemetry
     private sealed class RunStats
     {
         public string motif;
-        public int launched, predTrapped, settledN, settledTrapped, settledSealed, caught, caughtTrapped, caughtTrappedNoCarve, caughtThroughDust;
+        public int launched, predTrapped, settledN, settledTrapped, settledSealed, caught, caughtTrapped, caughtTrappedNoCarve, caughtThroughDust, padPlanned, padded, sealedLanded;
         public float predCost, settledCost, caughtPredCost;
         public readonly float[] spent = new float[6];
         public float refunded;
@@ -87,6 +87,15 @@ public static class TrapTelemetry
         s_notes[c] = rec;
         s_run.launched++;
         if (predicted.IsTrapped) { s_run.predTrapped++; s_run.predCost += rec.predCost; }
+    }
+
+    /// <summary>Collectable: a trap note sealed on landing; <paramref name="padded"/> of
+    /// <paramref name="planned"/> enclosure pads grew (the rest were blocked by then).</summary>
+    public static void OnPadded(Collectable c, int planned, int padded)
+    {
+        s_run.sealedLanded++;
+        s_run.padPlanned += Mathf.Max(0, planned);
+        s_run.padded += Mathf.Max(0, padded);
     }
 
     /// <summary>Spawner: the burst's last note has launched.</summary>
@@ -226,7 +235,7 @@ public static class TrapTelemetry
             sb.Append($"[TRAP:RUN] motif={r.motif ?? "?"} reason={reason} launched={r.launched} ");
             sb.Append($"predTrapped={r.predTrapped} predCost={r.predCost:0.0} ");
             sb.Append($"settled={r.settledN} settledTrapped={r.settledTrapped} settledSealed={r.settledSealed} settledCost={r.settledCost:0.0} ");
-            sb.Append($"caught={r.caught} caughtTrapped={r.caughtTrapped} caughtTrappedNoCarve={r.caughtTrappedNoCarve} caughtThroughDust={r.caughtThroughDust} caughtPredCost={r.caughtPredCost:0.0} spent[");
+            sb.Append($"caught={r.caught} caughtTrapped={r.caughtTrapped} caughtTrappedNoCarve={r.caughtTrappedNoCarve} caughtThroughDust={r.caughtThroughDust} sealedLanded={r.sealedLanded} padded={r.padded}/{r.padPlanned} caughtPredCost={r.caughtPredCost:0.0} spent[");
             for (int i = 0; i < SourceCount; i++) sb.Append($"{(i > 0 ? " " : "")}{(EnergySource)i}={r.spent[i]:0.0}");
             sb.Append($"] carveRefund={r.refunded:0.0}");
             Debug.Log(sb.ToString());

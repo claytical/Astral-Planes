@@ -32,10 +32,11 @@ public partial class CosmicDust
         while (t < seconds)
         {
             t += Time.deltaTime;
-            ApplyHardnessGrain(Hardness01, 0.5f * r * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / seconds)));
+            float pulse = 0.5f * r * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / seconds));
+            ApplyHardnessGrain(Hardness01, Mathf.Max(TrapShellEmphasis, pulse));
             yield return null;
         }
-        ApplyHardnessGrain(Hardness01, 0f);
+        ApplyHardnessGrain(Hardness01, TrapShellEmphasis);
         _previewPulseRoutine = null;
     }
 

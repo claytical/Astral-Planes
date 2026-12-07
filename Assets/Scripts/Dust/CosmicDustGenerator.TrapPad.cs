@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+// ── Trap padding (TRAPPED_NOTES_AUDIT.md §8.7, change 4) ─────────────────────
+// An intentional trap note sealed in a thin strip of dust gets filler dust grown into its open
+// sides (TrapEnclosure), so it sits inside a mass instead of hanging in a strip. A deliberate,
+// user-approved exception to "never generate additional dust": only around sealed notes, only
+// generic filler (no role supply, territories untouched), carved once → permanent clear (never
+// regrows). Ordinary dust is never a ship reachability wall, so accessibility is unaffected.
+public partial class CosmicDustGenerator
+{
+
+    /// <summary>
+    /// An open cell that may receive trap padding: interior (never the border wall, so path exits
+    /// and border gaps stay as they are), outside the maze pattern (no imprint), no dust, and nothing the regrow veto protects — keep-clear
+    /// (Star / ship pockets, trails, corridors), notes, the vault / blocks / nodes (spawn grid),
+    /// ships — nor a permanent clear, a claim, or a cell already growing.
+    /// </summary>
+    public bool CanPadCell(Vector2Int gp)
+    {
+        if (!IsInBounds(gp) || IsBorderCell(gp)) return false;
+        if (HasDustAt(gp) || IsBlockAt(gp) || IsSealedVaultShell(gp)) return false;
+        if (TryGetCellState(gp, out var st) && st == DustCellState.Regrowing) return false;
+        if (_permanentClearCells.Contains(gp)) return false;
+        // Only cells the maze never filled: a carved maze cell keeps its imprint for regrow, and
+        // padding over it would overwrite its role territory.
+        if (_imprints != null && _imprints.ContainsKey(gp)) return false;
+        if (dustClaims != null && dustClaims.IsBlocked(gp)) return false;
+        if (_regrow.IsVoidGrowing(gp) || HasCellFlag(gp, CellFlags.VoidGrow)) return false;
+        if (Collectable.IsSealedExitCell(gp)) return false; // another trap's way in
+        return !IsRegrowBlocked(gp);
+    }
+
+    /// <summary>
+    /// Enclosure plan for sealing a note at <paramref name="cell"/> on the live field (see
+    /// <see cref="TrapEnclosure"/>). <paramref name="alsoBlocked"/> adds caller exclusions
+    /// (cells promised to other notes, pads already planned this burst). False = not sealable.
+    /// </summary>
+    public bool TryPlanTrapEnclosure(Vector2Int cell, int minSides, Func<Vector2Int, bool> alsoBlocked,
+                                     List<Vector2Int> pads, out Vector2Int exit)
+    {
+        exit = cell;
+        pads?.Clear();
+        if (!EnsureExtractionField() || !HasDustAt(cell) || IsBlockAt(cell)) return false;
+        return TrapEnclosure.PlanOnField(_extractionField, cell, minSides,
+            n => CanPadCell(n) && (alsoBlocked == null || !alsoBlocked(n)), pads, out exit);
+    }
+
+    /// <summary>
+    /// Grows generic filler dust into each of <paramref name="cells"/> that still passes
+    /// <see cref="CanPadCell"/> (re-checked: ships and notes move during the arrival flight).
+    /// Appends the cells actually padded to <paramref name="padded"/>.
+    /// </summary>
+    public void TryPadTrapCells(IReadOnlyList<Vector2Int> cells, List<Vector2Int> padded)
+    {
+        if (cells == null || cells.Count == 0 || config == null) return;
+        EnsureCellGrid();
+        _imprints.EnsureAllocated(256);
+        for (int i = 0; i < cells.Count; i++)
+        {
+            var gp = cells[i];
+            if (!CanPadCell(gp)) continue;
+
+            // Generic filler, exactly like the maze's own filler cells: inert gray, filler
+            // resistance, and permanent once carved (RequestRegrowCellAt → _permanentClearCells).
+            _imprints[gp] = new DustImprint
+            {
+                role              = MusicalRole.None,
+                hiddenRole        = MusicalRole.None,
+                color             = config.mazeTint,
+                carveResistance01 = config.noneCarveResistance01,
+                drainResistance01 = config.noneDrainResistance01,
+                maxEnergyUnits    = config.noneMaxEnergyUnits,
+                healDelay         = 0f,
+            };
+            _imprints.SetHiddenRoleGenericFill(gp, config.genericFillTint);
+
+            Color tint = GetCellVisualColor(gp);
+            tint.a = 1f;
+            SetCellFlag(gp, CellFlags.VoidGrow);
+            _regrow.StartVoidGrow(gp, VoidGrowCellNow(gp, MusicalRole.None, tint, config.voidDustGrowInSeconds));
+            padded?.Add(gp);
+        }
+        if (padded != null && padded.Count > 0) InvalidateExtractionField();
+    }
+}

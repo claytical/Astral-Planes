@@ -37,6 +37,12 @@ public partial class CosmicDust
 
     private Color ResolveLegibleRgb(Color raw)
     {
+        Color c = ResolveLegibleRgbBase(raw);
+        return IsTrapShell ? TrapShellRgb(c) : c; // sealed trap note inside: darkened role crust
+    }
+
+    private Color ResolveLegibleRgbBase(Color raw)
+    {
         if (IsPassageForm) return PassageGray(raw); // walled role's doorway: carvable, never star food
 
         if (Role != MusicalRole.None)

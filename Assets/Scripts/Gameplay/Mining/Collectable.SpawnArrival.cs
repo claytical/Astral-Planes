@@ -12,9 +12,20 @@ public partial class Collectable
     // squeeze it out and with its pickup trigger OFF, until that cell is carved open
     // (TickSealedInDust → ReleaseSeal).
     public bool SealInDustOnLanding { get; set; }
+    // Enclosure (TrapEnclosure, set with SealInDustOnLanding): open sides to pad with filler dust
+    // on landing, and the side left open as the way in (kept clear of other traps' pads).
+    public Vector2Int[] SealPadCells { get; set; }
+    public Vector2Int? SealExitCell { get; set; }
     private bool _sealedInDust;
     private Vector2Int _sealedCell;
     private float _sealedSince;
+    private Vector2Int? _registeredExit;
+    private CosmicDust _shellDust;
+
+    // Exit sides of notes sealed right now: padding never closes another trap's way in.
+    private static readonly Dictionary<Vector2Int, int> s_sealedExitCells = new();
+    public static bool IsSealedExitCell(Vector2Int cell) => s_sealedExitCells.ContainsKey(cell);
+    private static readonly List<Vector2Int> s_padResult = new(4);
 
     /// <summary>True while the note sits sealed inside its landing cell's dust.</summary>
     public bool IsSealedInDust => _sealedInDust;
@@ -239,12 +250,27 @@ public partial class Collectable
         // Trapped means trapped: no pickup until the cell is dug out. Without this a ship
         // touching the dust wall could grab a note sealed one cell deep (playtest 12-07).
         SetPickupEnabled(!_sealedInDust);
+        int padPlanned = SealPadCells != null ? SealPadCells.Length : 0;
+        s_padResult.Clear();
+        if (_sealedInDust)
+        {
+            RegisterSealedExit(SealExitCell);
+            // Thin strip: grow filler into the open sides so the note sits inside a mass.
+            if (padPlanned > 0) arrivalDustGen.TryPadTrapCells(SealPadCells, s_padResult);
+            TrapTelemetry.OnPadded(this, padPlanned, s_padResult.Count);
+            SetShell(arrivalDustGen, track, true);
+        }
         if (SealInDustOnLanding)
         {
             // [TRAP:SEAL] diagnostics (always on): did an intended trap actually seal?
             string trk = track != null ? track.name : "?";
             if (_sealedInDust)
-                Debug.Log($"[TRAP:SEAL] sealed track={trk} cell={landCell} target={(_arrivalTargetCell.HasValue ? _arrivalTargetCell.Value.ToString() : "-")}");
+            {
+                Debug.Log($"[TRAP:SEAL] sealed track={trk} cell={landCell} target={(_arrivalTargetCell.HasValue ? _arrivalTargetCell.Value.ToString() : "-")} " +
+                          $"exit={(SealExitCell.HasValue ? SealExitCell.Value.ToString() : "-")}");
+                if (padPlanned > 0)
+                    Debug.Log($"[TRAP:SEAL] padded n={s_padResult.Count} of {padPlanned} cell={landCell} cells={string.Join(" ", s_padResult)}");
+            }
             else
                 Debug.Log($"[TRAP:SEAL] lost track={trk} cell={landCell} target={(_arrivalTargetCell.HasValue ? _arrivalTargetCell.Value.ToString() : "-")} " +
                           $"dustAtLanding={(arrivalDustGen != null && arrivalDustGen.HasDustAt(landCell))} block={(arrivalDustGen != null && arrivalDustGen.IsBlockAt(landCell))}");
@@ -282,7 +308,7 @@ public partial class Collectable
     // in, or the escape guarantee for a note no ship can ever reach), then move normally.
     private void TickSealedInDust(CosmicDustGenerator dustGen, float dt)
     {
-        if (_isBomb || _handled) { _sealedInDust = false; if (!_handled) SetPickupEnabled(true); return; }
+        if (_isBomb || _handled) { _sealedInDust = false; ClearSealVisuals(); if (!_handled) SetPickupEnabled(true); return; }
         if (dustGen == null) return;
         TickEscapeCheck(dustGen, dt);
         if (dustGen.HasDustAt(_sealedCell)) return;
@@ -301,10 +327,57 @@ public partial class Collectable
     {
         if (!_sealedInDust) return;
         _sealedInDust = false;
+        ClearSealVisuals();
         if (!_handled) SetPickupEnabled(true);
         Debug.Log($"[TRAP:SEAL] released cell={_sealedCell} after={Time.time - _sealedSince:0.0}s reason={reason}");
         if (_rb != null && _rb.bodyType == RigidbodyType2D.Kinematic && !_isBomb)
             _rb.bodyType = RigidbodyType2D.Dynamic;
+    }
+
+    // Dust shell: the sealed cell's dust reads as a hardened, role-tinted crust while the note is
+    // inside it (CosmicDust.TrapShell.cs; CollectableTuning.trapShell).
+    private void SetShell(CosmicDustGenerator dustGen, InstrumentTrack track, bool on)
+    {
+        if (!on) { if (_shellDust != null) _shellDust.SetTrapShell(false, default, 0f, 0f); _shellDust = null; return; }
+        EnsureTuning();
+        var p = tuning.trapShell;
+        if (p == null || !p.enabled || dustGen == null || track == null) return;
+        if (!dustGen.TryGetDustAt(_sealedCell, out var dust) || dust == null) return;
+        _shellDust = dust;
+        dust.SetTrapShell(true, track.DisplayColor, p.emphasis01, p.crustTint01);
+    }
+
+    // Releases everything a seal holds: the shell and the registered exit side.
+    private void ClearSealVisuals()
+    {
+        // The cell may have been carved and its dust pooled: only clear a shell still on our cell.
+        if (_shellDust != null)
+        {
+            var gfm = GameFlowManager.Instance;
+            var dg = gfm != null ? gfm.dustGenerator : null;
+            if (dg != null && dg.TryGetDustAt(_sealedCell, out var d) && d == _shellDust)
+                _shellDust.SetTrapShell(false, default, 0f, 0f);
+        }
+        _shellDust = null;
+        UnregisterSealedExit();
+    }
+
+    private void RegisterSealedExit(Vector2Int? exit)
+    {
+        UnregisterSealedExit();
+        if (!exit.HasValue) return;
+        _registeredExit = exit;
+        s_sealedExitCells.TryGetValue(exit.Value, out int n);
+        s_sealedExitCells[exit.Value] = n + 1;
+    }
+
+    private void UnregisterSealedExit()
+    {
+        if (!_registeredExit.HasValue) return;
+        var e = _registeredExit.Value;
+        _registeredExit = null;
+        if (!s_sealedExitCells.TryGetValue(e, out int n)) return;
+        if (n <= 1) s_sealedExitCells.Remove(e); else s_sealedExitCells[e] = n - 1;
     }
 
     // [TRAP:SETTLE] sample: once the arrival tunnel has had time to regrow, what is this note

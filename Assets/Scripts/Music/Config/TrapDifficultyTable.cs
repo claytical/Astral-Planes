@@ -43,6 +43,11 @@ public class TrapDifficultyTable : ScriptableObject
     [Min(0f), Tooltip("Guided placement: a note counts as a fallback in [TRAP] when the cost its budget wants lies outside the range of costs within the nudge radius by more than this × max(1, tier target).")]
     public float fallbackTolerance = 0.5f;
 
+    [Range(0, 4), Tooltip("Intentional traps (sealed in their landing cell's dust) need at least this many of the cell's 4 sides " +
+                          "to be dust, wall or grid edge, so the note reads as inside a mass rather than hanging in a thin strip. " +
+                          "Thin spots are padded with filler dust (TrapEnclosure); a cell that can't reach this isn't sealed. 0 = off.")]
+    public int minEnclosedSides = 3;
+
     public static Tier[] DefaultTiers() => new[]
     {
         new Tier { name = "Drift",     loadMax = 1f,  severityMax = 5f,  targetCostPerNote = 0.5f, maxSingleCost = 5f  },

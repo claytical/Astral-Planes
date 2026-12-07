@@ -156,6 +156,7 @@ public partial class CosmicDust
         HideFlower();
         ResetBlockFormImmediate();
         ResetPassageFormImmediate();
+        ResetTrapShellImmediate();
         ResetHardnessGrain();
         _nonBoostClearSeconds = 0f;
         _growInOverride = -1f;

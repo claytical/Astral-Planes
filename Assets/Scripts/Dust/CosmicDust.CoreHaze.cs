@@ -73,7 +73,7 @@ public partial class CosmicDust
         float r = s_hardnessGrainEnabled ? Mathf.Clamp01(resistance01) : 0.5f;
         if (_hardness01 >= 0f && Mathf.Abs(r - _hardness01) < 0.01f) return;
         _hardness01 = r;
-        ApplyHardnessGrain(r, 0f);
+        ApplyHardnessGrain(r, TrapShellEmphasis);
     }
 
     // emphasis01 > 0 pushes the grain further toward "packed" (scouting preview pulse).
