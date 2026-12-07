@@ -48,6 +48,10 @@ public class TrapDifficultyTable : ScriptableObject
                           "Thin spots are padded with filler dust (TrapEnclosure); a cell that can't reach this isn't sealed. 0 = off.")]
     public int minEnclosedSides = 3;
 
+    [Range(0, 4), Tooltip("Sides a sealed trap is padded up to when it can be (4 = boxed in on every side; the costliest sides are " +
+                          "padded first, so a side that must stay open is the cheapest way in). Never below minEnclosedSides.")]
+    public int targetEnclosedSides = 4;
+
     public static Tier[] DefaultTiers() => new[]
     {
         new Tier { name = "Drift",     loadMax = 1f,  severityMax = 5f,  targetCostPerNote = 0.5f, maxSingleCost = 5f  },

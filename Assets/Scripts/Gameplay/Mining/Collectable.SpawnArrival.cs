@@ -270,7 +270,25 @@ public partial class Collectable
                 Debug.Log($"[TRAP:SEAL] sealed track={trk} cell={landCell} target={(_arrivalTargetCell.HasValue ? _arrivalTargetCell.Value.ToString() : "-")} " +
                           $"exit={(SealExitCell.HasValue ? SealExitCell.Value.ToString() : "-")}");
                 if (padPlanned > 0)
-                    Debug.Log($"[TRAP:SEAL] padded n={s_padResult.Count} of {padPlanned} cell={landCell} cells={string.Join(" ", s_padResult)}");
+                {
+                    // Pads refused at landing (ships and notes move during the flight): say why.
+                    var refused = new System.Text.StringBuilder();
+                    foreach (var pc in SealPadCells)
+                        if (!s_padResult.Contains(pc))
+                            refused.Append($" {pc}:{arrivalDustGen.PadBlockReason(pc) ?? "?"}");
+                    Debug.Log($"[TRAP:SEAL] padded n={s_padResult.Count} of {padPlanned} cell={landCell} cells={string.Join(" ", s_padResult)}" +
+                              (refused.Length > 0 ? $" refused=[{refused.ToString().Trim()}]" : ""));
+                }
+                // Sides still open after padding (by design only when a side couldn't be padded).
+                int open = 0; var openSides = new System.Text.StringBuilder();
+                foreach (var d in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
+                {
+                    var n = landCell + d;
+                    if (s_padResult.Contains(n) || arrivalDustGen.HasDustAt(n) || arrivalDustGen.IsBlockAt(n)) continue;
+                    if (n.x < 0 || n.y < 0 || n.x >= drums.GetSpawnGridWidth() || n.y >= drums.GetSpawnGridHeight()) continue;
+                    open++; openSides.Append($" {n}:{arrivalDustGen.PadBlockReason(n) ?? "notPlanned"}");
+                }
+                if (open > 0) Debug.Log($"[TRAP:SEAL] open sides={open} cell={landCell}{openSides}");
             }
             else
                 Debug.Log($"[TRAP:SEAL] lost track={trk} cell={landCell} target={(_arrivalTargetCell.HasValue ? _arrivalTargetCell.Value.ToString() : "-")} " +

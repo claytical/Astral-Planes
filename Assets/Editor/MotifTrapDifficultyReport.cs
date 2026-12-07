@@ -387,7 +387,11 @@ public static class MotifTrapDifficultyReport
         !f.dust[n.y * f.w + n.x] && n != f.star && (used == null || !used.Contains(n));
 
     private static bool Sealable(Field f, Vector2Int gp, HashSet<Vector2Int> used, List<Vector2Int> pads = null) =>
-        TrapEnclosure.PlanOnField(f.weighted, gp, Table.minEnclosedSides, n => CanPadEditor(f, n, used), pads, out _);
+        Sealable(f, gp, used, pads, out _);
+
+    private static bool Sealable(Field f, Vector2Int gp, HashSet<Vector2Int> used, List<Vector2Int> pads, out bool closedCheapest) =>
+        TrapEnclosure.PlanOnField(f.weighted, gp, Table.minEnclosedSides, Table.targetEnclosedSides,
+            n => CanPadEditor(f, n, used), pads, out _, out closedCheapest);
 
     // ApplyTrapIntent (Manual mode): nearest cell within r that is buried (want) or open (avoid).
     private static Vector2Int ApplyManualIntent(Field f, Vector2Int cell, bool want, int r, HashSet<Vector2Int> used, bool avoidBorder)
@@ -586,10 +590,10 @@ public static class MotifTrapDifficultyReport
                             out var gCell, out float gCost, out bool gFallback);
                         var gs2 = rep.guided[t];
                         ug.Add(gCell);
-                        bool gSeal = false;
+                        bool gSeal = false, closedCheapest = false;
                         if (IsBuried(f, gCell))
                         {
-                            gSeal = Sealable(f, gCell, ug, padScratch);
+                            gSeal = Sealable(f, gCell, ug, padScratch, out closedCheapest);
                             if (gSeal)
                             {
                                 gs2.sealedTraps++;
@@ -600,6 +604,8 @@ public static class MotifTrapDifficultyReport
                         }
                         var gSample = f.weighted.SampleLanding(gCell, gSeal);
                         gCost = TrapTargetPlacer.CostOf(gSample);
+                        // Cheapest way in padded shut: about one more filler carve.
+                        if (gSeal && closedCheapest) gCost += 1f / Mathf.Max(0.05f, 1f - Mathf.Clamp01(ctx.dust != null ? ctx.dust.noneCarveResistance01 : 0f));
                         ledgers[t].Record(gCost, gFallback);
                         if (gSample.kind == ExtractionKind.Inaccessible) gs2.inaccessiblePicks++;
                         if (gSample.IsTrapped) gs2.trappedCosts.Add(gSample.cost);

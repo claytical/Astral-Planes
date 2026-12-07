@@ -37,14 +37,40 @@ public partial class CosmicDustGenerator
     /// <see cref="TrapEnclosure"/>). <paramref name="alsoBlocked"/> adds caller exclusions
     /// (cells promised to other notes, pads already planned this burst). False = not sealable.
     /// </summary>
-    public bool TryPlanTrapEnclosure(Vector2Int cell, int minSides, Func<Vector2Int, bool> alsoBlocked,
-                                     List<Vector2Int> pads, out Vector2Int exit)
+    public bool TryPlanTrapEnclosure(Vector2Int cell, int minSides, int targetSides, Func<Vector2Int, bool> alsoBlocked,
+                                     List<Vector2Int> pads, out Vector2Int exit, out bool closedCheapest)
     {
         exit = cell;
+        closedCheapest = false;
         pads?.Clear();
         if (!EnsureExtractionField() || !HasDustAt(cell) || IsBlockAt(cell)) return false;
-        return TrapEnclosure.PlanOnField(_extractionField, cell, minSides,
-            n => CanPadCell(n) && (alsoBlocked == null || !alsoBlocked(n)), pads, out exit);
+        return TrapEnclosure.PlanOnField(_extractionField, cell, minSides, targetSides,
+            n => CanPadCell(n) && (alsoBlocked == null || !alsoBlocked(n)), pads, out exit, out closedCheapest);
+    }
+
+    /// <summary>Carve cost of one pad (generic filler), in filler-cell units.</summary>
+    public float PadCarveCost =>
+        1f / Mathf.Max(0.05f, 1f - Mathf.Clamp01(config != null ? config.noneCarveResistance01 : 0f));
+
+    /// <summary>Why <see cref="CanPadCell"/> refuses a cell (diagnostics; null when it can be padded).</summary>
+    public string PadBlockReason(Vector2Int gp)
+    {
+        if (!IsInBounds(gp)) return "oob";
+        if (IsBorderCell(gp)) return "border";
+        if (HasDustAt(gp)) return "dust";
+        if (IsBlockAt(gp)) return "block";
+        if (IsSealedVaultShell(gp)) return "vault";
+        if (TryGetCellState(gp, out var st) && st == DustCellState.Regrowing) return "regrowing";
+        if (_permanentClearCells.Contains(gp)) return "permClear";
+        if (_imprints != null && _imprints.ContainsKey(gp)) return "mazeCell";
+        if (dustClaims != null && dustClaims.IsBlocked(gp)) return "claim";
+        if (_regrow.IsVoidGrowing(gp) || HasCellFlag(gp, CellFlags.VoidGrow)) return "growing";
+        if (Collectable.IsSealedExitCell(gp)) return "trapExit";
+        if (IsKeepClearCell(gp)) return "keepClear";
+        if (!Collectable.IsCellFreeStatic(gp)) return "note";
+        if (drums == null || !drums.IsSpawnCellAvailable(gp.x, gp.y)) return "spawnGrid";
+        if (IsVehicleOverlappingCell(gp)) return "ship";
+        return null;
     }
 
     /// <summary>

@@ -38,6 +38,8 @@ public sealed class InstrumentTrackCompositionSpawner
         public Vector2Int[] padCells;
         public Vector2Int? exitCell;
         public bool encloseFailed;
+        // Extra cost booked because the cheapest way in was padded shut (one filler carve).
+        public float padCostBump;
     }
 
     private enum TrapIntent { None, Want, Avoid }
@@ -65,6 +67,7 @@ public sealed class InstrumentTrackCompositionSpawner
     private readonly List<Vector2Int> _padScratch = new(4);
 
     private static int MinEnclosedSides => TrapDifficultyTable.Instance.minEnclosedSides;
+    private static int TargetEnclosedSides => TrapDifficultyTable.Instance.targetEnclosedSides;
 
     private bool EncloseBlocked(Vector2Int gp) =>
         _burstPadCells.Contains(gp) || (_encloseUsedCells != null && _encloseUsedCells.Contains(gp));
@@ -72,7 +75,7 @@ public sealed class InstrumentTrackCompositionSpawner
     // An intentional trap could be sealed here: dust, not a block, and enclosable (padding included).
     private bool Sealable(CosmicDustGenerator dustGen, Vector2Int gp) =>
         dustGen != null && dustGen.HasDustAt(gp) && !dustGen.IsBlockAt(gp) &&
-        dustGen.TryPlanTrapEnclosure(gp, MinEnclosedSides, EncloseBlocked, null, out _);
+        dustGen.TryPlanTrapEnclosure(gp, MinEnclosedSides, TargetEnclosedSides, EncloseBlocked, null, out _, out _);
 
     private readonly List<PendingCompositionLaunch> _pendingCompositionLaunches = new();
     private bool _compositionStepListenerActive;
@@ -644,6 +647,7 @@ public sealed class InstrumentTrackCompositionSpawner
             Vector2Int cell, musicalCell;
             float decidedCost;
             bool seal, encloseFailed = false;
+            float padCostBump = 0f;
             Vector2Int[] padCells = null;
             Vector2Int? exitCell = null;
             using (s_trapPlaceMarker.Auto())
@@ -656,8 +660,10 @@ public sealed class InstrumentTrackCompositionSpawner
                 if (seal)
                 {
                     usedCells.Add(cell); // a pad never goes on this note's own cell
-                    if (dustGen.TryPlanTrapEnclosure(cell, MinEnclosedSides, EncloseBlocked, _padScratch, out var exit))
+                    if (dustGen.TryPlanTrapEnclosure(cell, MinEnclosedSides, TargetEnclosedSides, EncloseBlocked, _padScratch,
+                            out var exit, out bool closedCheapest))
                     {
+                        if (closedCheapest) padCostBump = dustGen.PadCarveCost;
                         exitCell = exit != cell ? exit : (Vector2Int?)null;
                         if (_padScratch.Count > 0)
                         {
@@ -670,6 +676,7 @@ public sealed class InstrumentTrackCompositionSpawner
                 }
                 // Book the decision-time extraction cost (the budget's error diffusion runs on it).
                 decidedCost = dustGen.TryMeasureLanding(cell, seal, out var decided) ? TrapTargetPlacer.CostOf(decided) : 0f;
+                if (seal) decidedCost += padCostBump;
             }
             usedCells.Add(cell);
             bool guidedFallback = false;
@@ -703,6 +710,7 @@ public sealed class InstrumentTrackCompositionSpawner
                 padCells = padCells,
                 exitCell = exitCell,
                 encloseFailed = encloseFailed,
+                padCostBump = padCostBump,
             });
             queued++;
         }
@@ -898,7 +906,7 @@ public sealed class InstrumentTrackCompositionSpawner
         var kind = settled.kind;
         bool trapped = settled.IsTrapped;
         int depth = trapped ? settled.depthCells : 0;
-        float cost = TrapTargetPlacer.CostOf(settled);
+        float cost = TrapTargetPlacer.CostOf(settled) + (trapped && launch.sealInDust ? launch.padCostBump : 0f);
         bool landedInDust = raw.kind == ExtractionKind.Buried;
         float rawCost = TrapTargetPlacer.CostOf(raw);
         float disp = Vector2Int.Distance(launch.musicalCell, cell);
