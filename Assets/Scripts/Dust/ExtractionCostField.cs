@@ -30,6 +30,9 @@ using UnityEngine;
 //     is held open, so the ship only has to touch it: cost of the cheapest position
 //     covering a neighbour. Placement, the [TRAP] prediction and the report use this;
 //     Sample (the cell as dust) stays for the raw launch-time picture.
+//  5. SampleLanding (2026-12-07): intentional traps (guided / share "want") are SEALED —
+//     the flight keeps the landing cell's dust and the note sits inside it — so a sealed
+//     note in dust costs the full Sample; everything else is SampleSettled.
 //
 //  N = 1 reduces to the 12-03 audit's cell-level model. Pure: inputs are sampled
 //  once through predicates; buffers are reused, nothing allocates once warm.
@@ -231,6 +234,18 @@ public sealed class ExtractionCostField
         if (float.IsPositiveInfinity(best)) return new ExtractionSample(ExtractionKind.Inaccessible, 0, 0f);
         if (best <= 0f) return ExtractionSample.None;
         return new ExtractionSample(ExtractionKind.SealedPocket, bestDepth, best);
+    }
+
+    /// <summary>
+    /// What a note landing at <paramref name="cell"/> ends up in. A SEALED note (an intentional
+    /// trap: the flight keeps the landing cell's dust and the note settles inside it) is Buried at
+    /// the full <see cref="Sample"/> cost; any other note is <see cref="SampleSettled"/>.
+    /// </summary>
+    public ExtractionSample SampleLanding(Vector2Int cell, bool sealIfDust)
+    {
+        if (sealIfDust && IsBuilt && cell.x >= 0 && cell.y >= 0 && cell.x < _w && cell.y < _h && _dust[cell.y * _w + cell.x])
+            return Sample(cell);
+        return SampleSettled(cell);
     }
 
     // ---- N×N squares and the main open area ----

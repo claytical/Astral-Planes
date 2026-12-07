@@ -88,6 +88,7 @@ public partial class Collectable
             if (_rb != null && _rb.bodyType == RigidbodyType2D.Kinematic)
                 _rb.bodyType = RigidbodyType2D.Dynamic;
         }
+        ReleaseSeal(); // caught while still sealed in dust: carry/deposit own a Dynamic body
 
         int baseSteps   = Mathf.Max(1, drumTrack.totalSteps);
         int leaderSteps = Mathf.Max(1, drumTrack.GetLeaderSteps());

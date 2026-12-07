@@ -44,6 +44,13 @@ public partial class Collectable
             yield return kWaitForFixedUpdate;
             if (_rb == null || !_rb.simulated) continue;
             if (_inCarry) continue;
+            // Sealed inside its landing cell's dust (intentional trap): hold until carved open.
+            if (_sealedInDust)
+            {
+                if (_gfm == null) _gfm = GameFlowManager.Instance;
+                TickSealedInDust(_gfm != null ? _gfm.dustGenerator : null, Time.fixedDeltaTime);
+                continue;
+            }
             // Spawn arrival (Kinematic) and deposit/carry paths own the body.
             if (_rb.bodyType != RigidbodyType2D.Dynamic) continue;
 

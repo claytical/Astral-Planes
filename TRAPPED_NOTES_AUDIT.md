@@ -445,10 +445,30 @@ One playthrough of the Tutorial and Phase One, with Phase One authored at tiers 
 
 **Consequence: the bands in §8.2 and the tier table are now in old-model units and must be recalibrated** from a fresh report run. Phase One's tiers (§8.5) should be rechecked against it.
 
+**Change 2: intentional traps are sealed in** (same day, at the designer's request: "dust should regrow around landed notes if they're supposed to be trapped").
+- **Which notes.** Notes placed as traps on purpose, where the landing cell is still dust:
+  - every Guided note;
+  - a Trapped Note Share "want".
+
+  Natural notes are unchanged: their landing cell is held open, as before.
+- **How.**
+  - The arrival flight carves its tunnel but skips the landing cell, so its dust stays.
+  - The note lands inside that dust. It is held Kinematic so physics can't push it out, and it doesn't move.
+  - The tunnel behind it regrows as usual (3 s), sealing it in.
+  - When its cell is carved open, by a ship or by the escape guarantee, it turns Dynamic and behaves normally. Catching it also releases it.
+- **Code.**
+  - `Collectable.SealInDustOnLanding`, set by the spawner per launch;
+  - `TickSealedInDust` / `ReleaseSeal`;
+  - `ExtractionCostField.SampleLanding`: a sealed note costs the full route, any other note the settled cost.
+- **What uses which model.** Guided scoring, booked cost and the `[TRAP]` prediction all use `SampleLanding`. The report's Guided table and achievable range assume sealing; its Natural columns use the settled model.
+- **Logs.** The `[TRAP]` burst line gains `sealedIn=`. Per-note lines gain `sealIn=`.
+- **Bands.** With sealing, a guided note's cost is the dust-included cost the 12-06 bands were calibrated in, so the bands and Phase One's tiers should hold for guided motifs. Natural motifs now grade lower, because their traps are shallower in play. Confirm on the next report run.
+
 ### 8.8 Open questions for playtest
 - **Can a ship grab a note in a one-cell pocket that borders open space without carving?**
   - The landing cell itself stays open (`IsRegrowBlocked`), so the note may be touchable from the corridor.
   - The model assumes not, which matches the spec's "a buried note needs carving".
   - If play says otherwise, 1-thick walls stop trapping, and most of Phase One's traps disappear.
   - Read `caughtTrappedNoCarve` against `caughtTrapped` in `[TRAP:RUN]` (§8.6).
+- **Does a sealed note stay put and read as trapped?** Watch for notes popping out of dust, notes hidden under dust art, and a sealed cell later turned into a Cosmic Block (the escape guarantee should open it).
 - **Is the 2 × 2 hull right for every ship?** The runtime uses the widest live hull. The editor assumes the default 0.35 radius.

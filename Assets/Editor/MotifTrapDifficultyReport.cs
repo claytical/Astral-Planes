@@ -414,7 +414,7 @@ public static class MotifTrapDifficultyReport
             var gp = new Vector2Int(musical.x + dx, musical.y + dy);
             if (gp.x < 0 || gp.x >= f.w || gp.y < 0 || gp.y >= f.h || used.Contains(gp)) continue;
             if (inset && (gp.x == 0 || gp.x == f.w - 1 || gp.y == f.h - 1) && IsBuried(f, gp)) continue;
-            var s = f.weighted.SampleSettled(gp);
+            var s = f.weighted.SampleLanding(gp, true); // what guided placement could reach
             if (s.kind == ExtractionKind.Inaccessible) continue;
             min = Mathf.Min(min, s.cost); max = Mathf.Max(max, s.cost);
         }
@@ -554,7 +554,7 @@ public static class MotifTrapDifficultyReport
                         if (want) trapAccum -= 1f;
                         mCell = ApplyManualIntent(f, mCell, want, rep.nudgeRadius, usedManual, ctx.avoidBorder);
                         usedManual.Add(mCell);
-                        var ms = f.weighted.SampleSettled(mCell);
+                        var ms = f.weighted.SampleLanding(mCell, want); // a "want" in dust is sealed in
                         if (ms.IsTrapped) { manualTrapped++; manualCost += ms.cost; }
                     }
 
@@ -568,13 +568,13 @@ public static class MotifTrapDifficultyReport
                         TrapTargetPlacer.Choose(gOrigin, rep.nudgeRadius, w, h, wanted,
                             ledgers[t].TargetPerNote, ledgers[t].MaxSingleCost,
                             Table.displacementWeight, Table.fallbackTolerance,
-                            f.weighted.SampleSettled,
+                            gp => f.weighted.SampleLanding(gp, true), // guided traps are sealed in
                             gp => !ug.Contains(gp) && !(inset && (gp.x == 0 || gp.x == w - 1 || gp.y == h - 1) && IsBuried(f, gp)),
                             out var gCell, out float gCost, out bool gFallback);
                         ledgers[t].Record(gCost, gFallback);
                         ug.Add(gCell);
                         var gs2 = rep.guided[t];
-                        var gSample = f.weighted.SampleSettled(gCell);
+                        var gSample = f.weighted.SampleLanding(gCell, true);
                         if (gSample.kind == ExtractionKind.Inaccessible) gs2.inaccessiblePicks++;
                         if (gSample.IsTrapped) gs2.trappedCosts.Add(gSample.cost);
                         if (gFallback) gs2.fallbacks++;
@@ -722,7 +722,10 @@ public static class MotifTrapDifficultyReport
         sb.AppendLine("- Notes land via `MusicalLandingMapper` plus the spawner's outward scan.");
         sb.AppendLine($"- Each note's cost comes from `ExtractionCostField` (the runtime `[TRAP]` probe). The ship is a {Params.ShipFootprintCells}×{Params.ShipFootprintCells} footprint; gaps narrower than that cost a carve to widen.");
         sb.AppendLine("- **Main open area** = the largest open region plus the Star's. A note anywhere else in open space counts as a *sealed pocket*.");
-        sb.AppendLine("- **Settled model (since 2026-12-07, from the first trap playtest).** A landed note holds its landing cell open, so it never sits inside dust. The ship only has to touch that cell: a note costs the cheapest ship position covering one of its neighbours, and is free when a neighbour is in the main open area. All costs, tiers and Guided runs use this. *Raw cost/note* is the old model (the landing cell counted as dust), for comparison.");
+        sb.AppendLine("- **Where a note ends up (since 2026-12-07).** Two cases:");
+        sb.AppendLine("  - *Intentional traps* (Guided placement, or a Trapped Note Share \"want\") that land in dust are **sealed in**: the flight keeps the landing cell's dust and the note sits inside it, so it costs the full route.");
+        sb.AppendLine("  - *Every other note* holds its landing cell open, so the ship only has to touch it. It costs the cheapest ship position covering a neighbour, and is free when a neighbour is in the main open area.");
+        sb.AppendLine("  - Natural columns use the second rule; the Guided table and the achievable range use the first. *Raw cost/note* is every Natural note measured as if sealed in, for comparison.");
         sb.AppendLine($"- Landing inset: {(ctx.avoidBorder ? "on" : "off")}. Bins per voice: {ctx.maxBins}.");
         sb.AppendLine();
         sb.AppendLine("**Not modelled.**");

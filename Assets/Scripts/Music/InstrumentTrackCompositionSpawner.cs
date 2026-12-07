@@ -31,6 +31,8 @@ public sealed class InstrumentTrackCompositionSpawner
         public float decidedCost;
         public float wantedCost;
         public bool guidedFallback;
+        // Intentional trap landing in dust: the note is sealed inside the landing cell.
+        public bool sealInDust;
     }
 
     private enum TrapIntent { None, Want, Avoid }
@@ -45,6 +47,7 @@ public sealed class InstrumentTrackCompositionSpawner
         public float wantedSum, decidedSum;
         public int moved;
         public float dispSum, maxDisp, rawCostSum;
+        public int sealedIn;
     }
 
     private static readonly Unity.Profiling.ProfilerMarker s_trapPlaceMarker = new("Trap.Place");
@@ -496,7 +499,7 @@ public sealed class InstrumentTrackCompositionSpawner
             TrapTargetPlacer.Choose(musical, trapRadiusCells, w, h, guidedLedger.WantedCost(),
                 guidedLedger.TargetPerNote, guidedLedger.MaxSingleCost,
                 table.displacementWeight, table.fallbackTolerance,
-                gp => dustGen.TryMeasureSettled(gp, out var s) ? s : ExtractionSample.None,
+                gp => dustGen.TryMeasureLanding(gp, true, out var s) ? s : ExtractionSample.None,
                 gp => !IsHardBlocked(gp) && !IsAvoidedBorder(gp) && IsReachable(gp),
                 out var chosen, out _, out bool fallback);
             _lastGuidedFallback = fallback;
@@ -615,12 +618,15 @@ public sealed class InstrumentTrackCompositionSpawner
             _lastGuidedFallback = true; // stays true if placement never reached the guided nudge
             Vector2Int cell, musicalCell;
             float decidedCost;
+            bool seal;
             using (s_trapPlaceMarker.Auto())
             {
                 if (!TryResolveSpawnDestinationCell(drumTrack, usedCells, absStep, finalStep, note, noteSet,
                         intent, trapRadius, avoidBorder, ledger, out cell, out musicalCell)) continue;
+                // Intentional traps (guided, or a share "want") that land in dust are sealed in.
+                seal = (ledger != null || intent == TrapIntent.Want) && dustGen.HasDustAt(cell) && !dustGen.IsBlockAt(cell);
                 // Book the decision-time extraction cost (the budget's error diffusion runs on it).
-                decidedCost = dustGen.TryMeasureSettled(cell, out var decided) ? TrapTargetPlacer.CostOf(decided) : 0f;
+                decidedCost = dustGen.TryMeasureLanding(cell, seal, out var decided) ? TrapTargetPlacer.CostOf(decided) : 0f;
             }
             usedCells.Add(cell);
             bool guidedFallback = false;
@@ -650,6 +656,7 @@ public sealed class InstrumentTrackCompositionSpawner
                 decidedCost = decidedCost,
                 wantedCost = wanted,
                 guidedFallback = guidedFallback,
+                sealInDust = seal,
             });
             queued++;
         }
@@ -759,6 +766,7 @@ public sealed class InstrumentTrackCompositionSpawner
             c.intendedBin = _getBurstTargetBinOrZero(launch.burstId);
             _assignInstrumentTrack(c);
             c.spawnVelocity127 = launch.velocity127;
+            c.SealInDustOnLanding = launch.sealInDust;
 
             _hookCollectableDestroyHandler(c);
             _placeAndBindPlaceholderMarker(nv, c, launch.absStep, launch.burstId);
@@ -812,10 +820,11 @@ public sealed class InstrumentTrackCompositionSpawner
 
     /// <summary>
     /// [TRAP] telemetry (TRAPPED_NOTES_AUDIT.md). Measured at launch, against the dust as it
-    /// stands before the flight carves its tunnel. trapped/carveCost/avgDepth/maxCost/sealed are
-    /// the SETTLED prediction (landing cell held open, ship only has to touch it — what
-    /// [TRAP:SETTLE] checks); buried = notes that landed in dust, rawCost = the pre-12-07
-    /// dust-included cost for comparison. Per-note lines are verbose-only;
+    /// stands before the flight carves its tunnel. trapped/carveCost/avgDepth/maxCost are the
+    /// predicted END state ([TRAP:SETTLE] checks it): a sealed note (sealedIn, an intentional
+    /// trap) stays buried in its landing cell's dust; any other note's landing cell is held open,
+    /// so the ship only has to touch it (sealed = such notes left in an open pocket).
+    /// buried = notes that landed in dust; rawCost = the dust-included cost of every note. Per-note lines are verbose-only;
     /// one summary line per burst is always logged.
     /// </summary>
     /// <returns>True when this was the burst's last queued note.</returns>
@@ -832,7 +841,7 @@ public sealed class InstrumentTrackCompositionSpawner
         bool border = dustGen.IsBorderCell(cell);
         // Prediction = what the note settles into (landing cell held open; the ship only has to
         // touch it). Raw = the cell as it stands at launch, dust included (pre-12-07 model).
-        dustGen.TryMeasureSettled(cell, out var settled);
+        dustGen.TryMeasureLanding(cell, launch.sealInDust, out var settled);
         dustGen.TryMeasureExtraction(cell, out var raw);
         launchSample = settled;
         var kind = settled.kind;
@@ -857,11 +866,12 @@ public sealed class InstrumentTrackCompositionSpawner
         }
         if (kind == ExtractionKind.Inaccessible) stats.inaccessible++;
         if (landedInDust) stats.buried++;
+        if (launch.sealInDust) stats.sealedIn++;
         stats.rawCostSum += rawCost;
         if (trapped)
         {
             stats.trapped++;
-            stats.sealedPocket++;
+            if (kind == ExtractionKind.SealedPocket) stats.sealedPocket++;
             stats.depthSum += depth;
             stats.costSum += cost;
             stats.maxCost = Mathf.Max(stats.maxCost, cost);
@@ -872,7 +882,7 @@ public sealed class InstrumentTrackCompositionSpawner
 
         if (GameFlowManager.VerboseLogging) Debug.Log(
             $"[TRAP] track={_getName()} burstId={launch.burstId} step={launch.absStep} cell={cell} " +
-            $"trapped={trapped} kind={kind} landedInDust={landedInDust} border={border} role={(landedInDust ? role.ToString() : "-")} depth={depth} cost={cost:0.0} rawCost={rawCost:0.0} " +
+            $"trapped={trapped} kind={kind} landedInDust={landedInDust} sealIn={launch.sealInDust} border={border} role={(landedInDust ? role.ToString() : "-")} depth={depth} cost={cost:0.0} rawCost={rawCost:0.0} " +
             $"musical={launch.musicalCell} final={cell} disp={disp:0.0} costDecide={launch.decidedCost:0.0} costLaunch={cost:0.0}" +
             (launch.wantedCost >= 0f ? $" wanted={launch.wantedCost:0.0} fallback={launch.guidedFallback}" : ""));
 
@@ -886,7 +896,7 @@ public sealed class InstrumentTrackCompositionSpawner
             $"notes={stats.notes} trapped={stats.trapped} border={stats.border} " +
             $"avgDepth={(stats.trapped > 0 ? (float)stats.depthSum / stats.trapped : 0f):0.0} " +
             $"carveCost={stats.costSum:0.0} roles=[{stats.roles}] " +
-            $"buried={stats.buried} sealed={stats.sealedPocket} inaccessible={stats.inaccessible} rawCost={stats.rawCostSum:0.0} " +
+            $"buried={stats.buried} sealed={stats.sealedPocket} sealedIn={stats.sealedIn} inaccessible={stats.inaccessible} rawCost={stats.rawCostSum:0.0} " +
             $"maxCost={stats.maxCost:0.0} footprint={dustGen.ExtractionFootprintCells} " +
             $"moved={stats.moved} avgDisp={stats.dispSum / Mathf.Max(1, stats.notes):0.00} maxDisp={stats.maxDisp:0.0}" +
             GuidedSuffix(stats, motif));

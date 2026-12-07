@@ -80,6 +80,18 @@ public partial class CosmicDustGenerator
         return true;
     }
 
+    /// <summary>
+    /// <see cref="TryMeasureSettled"/>, except that a note which will be sealed in its landing
+    /// cell's dust (<paramref name="sealIfDust"/>, an intentional trap) is measured as buried there.
+    /// </summary>
+    public bool TryMeasureLanding(Vector2Int cell, bool sealIfDust, out ExtractionSample sample)
+    {
+        sample = ExtractionSample.None;
+        if (!EnsureExtractionField()) return false;
+        sample = _extractionField.SampleLanding(cell, sealIfDust);
+        return true;
+    }
+
     private bool EnsureExtractionField()
     {
         if (_extractionFieldFrame == Time.frameCount && _extractionField.IsBuilt) return true;

@@ -6,6 +6,17 @@ public partial class Collectable
 {
     private Vector2Int? _arrivalTargetCell;
 
+    // Intentional trap (tier-guided or Trapped Note Share "want"; set by the spawner before
+    // launch): the flight leaves the landing cell's dust in place and the note settles INSIDE
+    // it, held Kinematic so physics can't squeeze it out, until that cell is carved open
+    // (TickSealedInDust). The tunnel behind it regrows as usual, so it ends up sealed in dust.
+    public bool SealInDustOnLanding { get; set; }
+    private bool _sealedInDust;
+    private Vector2Int _sealedCell;
+
+    /// <summary>True while the note sits sealed inside its landing cell's dust.</summary>
+    public bool IsSealedInDust => _sealedInDust;
+
     // ── Grey-in-flight tell ─────────────────────────────────────────────────────────────
     // A note in its protected spawn flight can't be caught, so it flies desaturated and
     // blooms back to its role colour on landing (CollectableTuning.arrivalFlight).
@@ -199,7 +210,8 @@ public partial class Collectable
                 if (cell != lastCarvedCell)
                 {
                     lastCarvedCell = cell;
-                    if (arrivalDustGen.HasDustAt(cell))
+                    bool keepLandingDust = SealInDustOnLanding && _arrivalTargetCell.HasValue && cell == _arrivalTargetCell.Value;
+                    if (!keepLandingDust && arrivalDustGen.HasDustAt(cell))
                         arrivalDustGen.CarveCellPreserveGray(cell, arrivalCarveFadeSeconds, DustClearSource.CollectableArrival, runPreExplode: true);
                 }
             }
@@ -211,12 +223,18 @@ public partial class Collectable
 
         // Landed — snap exactly onto the destination cell.
         transform.position = new Vector3(end2.x, end2.y, originWorld.z);
+        // Sealed landing: only if the landing cell still holds dust (something else may have
+        // carved it during the flight). Stays Kinematic so the dust collider can't eject it.
+        var landCell = drums != null ? drums.CellOf(end2) : default;
+        _sealedInDust = SealInDustOnLanding && drums != null && arrivalDustGen != null
+                        && arrivalDustGen.HasDustAt(landCell) && !arrivalDustGen.IsBlockAt(landCell);
+        _sealedCell = landCell;
         if (_rb != null)
         {
             _rb.position = end2;
             _rb.linearVelocity = Vector2.zero;
             _rb.angularVelocity = 0f;
-            _rb.bodyType = originalBodyType;
+            _rb.bodyType = _sealedInDust ? RigidbodyType2D.Kinematic : originalBodyType;
         }
 
         _spawnArrivalRoutine = null;
@@ -238,6 +256,25 @@ public partial class Collectable
                 _landColorBloomRoutine = StartCoroutine(LandColorBloomRoutine(track));
             else { _colorSat01 = 1f; ApplySaturationTint(track); }
         }
+    }
+
+    // Sealed note: hold still inside the dust until its cell is carved open (a ship plowing
+    // in, or the escape guarantee for a note no ship can ever reach), then move normally.
+    private void TickSealedInDust(CosmicDustGenerator dustGen, float dt)
+    {
+        if (_isBomb || _handled) { _sealedInDust = false; return; }
+        if (dustGen == null) return;
+        TickEscapeCheck(dustGen, dt);
+        if (dustGen.HasDustAt(_sealedCell)) return;
+        ReleaseSeal();
+    }
+
+    private void ReleaseSeal()
+    {
+        if (!_sealedInDust) return;
+        _sealedInDust = false;
+        if (_rb != null && _rb.bodyType == RigidbodyType2D.Kinematic && !_isBomb)
+            _rb.bodyType = RigidbodyType2D.Dynamic;
     }
 
     // [TRAP:SETTLE] sample: once the arrival tunnel has had time to regrow, what is this note
