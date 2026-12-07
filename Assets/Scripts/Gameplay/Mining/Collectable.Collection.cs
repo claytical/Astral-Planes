@@ -121,6 +121,7 @@ public partial class Collectable
         }
 
         float force = vehicle.GetForceAsMidiVelocity();
+        TrapTelemetry.OnCaught(this, vehicle); // [TRAP:CATCH]: energy spent since the ship's last catch
         vehicle.CollectEnergy(vehicle.NoteFuelFor(this)); // role-scaled (VehicleConfig → Role Energy)
         int stepToReportBase =
             (matchedStep >= 0) ? matchedStep :

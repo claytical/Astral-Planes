@@ -1284,6 +1284,7 @@ public sealed class SceneFlowCoordinator
 
         // A fresh maze is a fresh motif run: restart the tier-guided trap budget (also on a
         // same-motif restart, which raises no motif-changed event).
+        TrapTelemetry.FlushRun("maze generated");
         if (_gameFlow.controller != null)
             _gameFlow.controller.ResetTrapLedger(_gameFlow.phaseTransitionManager?.currentMotif, "maze generated");
 

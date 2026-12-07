@@ -226,12 +226,32 @@ public partial class Collectable
         // bloom below is the only colour change on landing — no snap to full colour first.
         Initialize(note, duration, track, noteSet, steps);
 
+        if (TrapTelemetry.IsTracked(this))
+        {
+            TrapTelemetry.OnLanded(this);
+            StartCoroutine(TrapSettleRoutine(track));
+        }
+
         if (_colorSat01 < 1f)
         {
             if (tuning.arrivalFlight.landColorBloomSeconds > 0f)
                 _landColorBloomRoutine = StartCoroutine(LandColorBloomRoutine(track));
             else { _colorSat01 = 1f; ApplySaturationTint(track); }
         }
+    }
+
+    // [TRAP:SETTLE] sample: once the arrival tunnel has had time to regrow, what is this note
+    // (wherever it has drifted to) actually sitting in? Observation only.
+    private IEnumerator TrapSettleRoutine(InstrumentTrack track)
+    {
+        yield return new WaitForSeconds(TrapTelemetry.SettleDelaySeconds);
+        if (_handled || ReportedCollected) yield break;
+        var dt = track != null ? track.drumTrack : null;
+        if (_gfm == null) _gfm = GameFlowManager.Instance;
+        var dust = _gfm != null ? _gfm.dustGenerator : null;
+        if (dt == null || dust == null) yield break;
+        var cell = dt.WorldToGridPosition(transform.position);
+        if (dust.TryMeasureExtraction(cell, out var s)) TrapTelemetry.OnSettled(this, cell, s);
     }
 
     /// <summary>

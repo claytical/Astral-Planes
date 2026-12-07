@@ -15,6 +15,7 @@ public partial class CosmicDustGenerator
     private readonly ExtractionCostField _extractionField = new ExtractionCostField();
     private readonly List<Vector2Int> _extractionSeeds = new List<Vector2Int>(8);
     private int _extractionFieldFrame = -1;
+    private static readonly Unity.Profiling.ProfilerMarker s_fieldBuildMarker = new("Trap.FieldBuild");
 
     private readonly struct TrapProbeNode
     {
@@ -81,10 +82,11 @@ public partial class CosmicDustGenerator
             if (IsInBounds(sc)) _extractionSeeds.Add(sc);
         }
 
-        _extractionField.Build(w, h, ComputeShipFootprintCells(), _extractionSeeds,
-            gp => IsBlockAt(gp) || HardWallForShips(gp) || IsSealedVaultShell(gp),
-            HasDustAt,
-            CellCarveCost);
+        using (s_fieldBuildMarker.Auto())
+            _extractionField.Build(w, h, ComputeShipFootprintCells(), _extractionSeeds,
+                gp => IsBlockAt(gp) || HardWallForShips(gp) || IsSealedVaultShell(gp),
+                HasDustAt,
+                CellCarveCost);
         _extractionFieldFrame = Time.frameCount;
         return true;
     }

@@ -394,10 +394,27 @@ Each tier has two numbers:
 - `fallback=n/notes`;
 - `target=` / `achieved=`: the run so far.
 
-### 8.6 Open questions for playtest
+### 8.6 Telemetry (Stage 5)
+All of it is observation only: nothing changes placement, dust or energy.
+
+| Line | When | Fields |
+|---|---|---|
+| `[TRAP] burst` | Last note of a burst launches | Existing fields, then `moved=` (notes moved off their musical cell), `avgDisp=`, `maxDisp=`, `mode=`. Guided bursts add `tier= wanted= decided= fallback= target= achieved= runNotes= runFallbacks=`. |
+| `[TRAP]` per note | Each launch (verbose) | Existing fields plus `musical= final= disp= costDecide= costLaunch=`, and `wanted= fallback=` when Guided. |
+| `[TRAP:SETTLE]` | Every note of a burst has been sampled after regrow (landing + `regrowDelaySeconds` + 1 s), caught first, or destroyed | `predTrapped=` / `trapped=` (launch prediction vs settled state), `sealed=`, `becameFree=` / `becameTrapped=`, `predCost=` / `cost=`, `caughtBeforeSettle=`. |
+| `[TRAP:CATCH]` | Each catch (verbose) | Predicted and settled kind and cost, `sinceLand=`, the ship, its energy spent by source since its previous catch (`Boost PlowCarve HullChip BoostContact Bomb Other`), `carveRefund=`, `carveSpend=`. |
+| `[TRAP:RUN]` | When the next maze is generated (one line per motif run) | Totals, energy spent by source over the run, and `caughtTrappedNoCarve=`. |
+
+`caughtTrappedNoCarve=` counts notes that were still trapped after regrow but were caught with no carve spend since that ship's previous catch.
+- If that number is a large share of `caughtTrapped`, one-cell pockets beside open space are touchable without carving, and the model overcounts traps (§8.7).
+- It's a heuristic: the ship's spend since its *previous* catch could include carving toward a different note.
+
+**Profiler markers:** `Trap.FieldBuild` (the extraction field, at most once per frame) and `Trap.Place` (each note's placement, including the guided scoring).
+
+### 8.7 Open questions for playtest
 - **Can a ship grab a note in a one-cell pocket that borders open space without carving?**
   - The landing cell itself stays open (`IsRegrowBlocked`), so the note may be touchable from the corridor.
   - The model assumes not, which matches the spec's "a buried note needs carving".
   - If play says otherwise, 1-thick walls stop trapping, and most of Phase One's traps disappear.
-  - The `[TRAP:SETTLE]` / `[TRAP:CATCH]` logs (Stage 5) will answer this.
+  - Read `caughtTrappedNoCarve` against `caughtTrapped` in `[TRAP:RUN]` (§8.6).
 - **Is the 2 × 2 hull right for every ship?** The runtime uses the widest live hull. The editor assumes the default 0.35 radius.
