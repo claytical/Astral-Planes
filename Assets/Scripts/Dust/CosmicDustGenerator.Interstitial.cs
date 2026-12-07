@@ -155,8 +155,7 @@ public partial class CosmicDustGenerator
         if (vehicleCells != null)
             foreach (var vehCell in vehicleCells)
                 AddInteriorHoleCell(holeCells, vehCell, w, h);
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var liveVehicles = _gfm != null ? _gfm.GetVehicles() : null;
+        var liveVehicles = Gfm != null ? Gfm.GetVehicles() : null;
         if (liveVehicles != null)
             foreach (var v in liveVehicles)
                 if (v != null && v.isActiveAndEnabled)
@@ -343,7 +342,7 @@ public partial class CosmicDustGenerator
         int rc = ComputeShipClearanceCells();
 
         var seeds = new List<Vector2Int>();
-        var liveVehicles = _gfm != null ? _gfm.GetVehicles() : null;
+        var liveVehicles = Gfm != null ? Gfm.GetVehicles() : null;
         if (liveVehicles != null)
             foreach (var v in liveVehicles)
                 if (v != null && v.isActiveAndEnabled)

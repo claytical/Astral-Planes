@@ -127,6 +127,8 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
     public event Action OnAllTentaclesRetracted;
 
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private PhaseStarBehaviorProfile _profile;
     private PhaseStar _star;
     private PhaseStarCravingNavigator _navigator;
@@ -278,8 +280,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
 
         if (best == null) return;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm?.activeDrumTrack;
+        var drum = Gfm?.activeDrumTrack;
         if (drum == null) return;
 
         // Aim where the vine actually leaves the star (it may route around dust), not straight at the target.
@@ -384,9 +385,8 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         if (_profile == null || !_profile.starKeepsDustClear)
             return;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen  = _gfm?.dustGenerator;
-        var drum = _gfm?.activeDrumTrack;
+        var gen  = Gfm?.dustGenerator;
+        var drum = Gfm?.activeDrumTrack;
         if (gen == null || drum == null) return;
 
         Vector2Int center = drum.WorldToGridPosition(transform.position);
@@ -403,7 +403,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
     {
         if (!_ownsKeepClearPocket) return;
         _ownsKeepClearPocket = false;
-        var gen = (_gfm != null ? _gfm : GameFlowManager.Instance)?.dustGenerator;
+        var gen = (Gfm != null ? Gfm : GameFlowManager.Instance)?.dustGenerator;
         if (gen != null) gen.ReleaseStarKeepClear();
     }
 
@@ -417,9 +417,8 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         Vector2 vel = _rb.linearVelocity;
         if (vel.sqrMagnitude < 0.01f) return;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen  = _gfm?.dustGenerator;
-        var drum = _gfm?.activeDrumTrack;
+        var gen  = Gfm?.dustGenerator;
+        var drum = Gfm?.activeDrumTrack;
         if (gen == null || drum == null) return;
 
         int w = drum.GetSpawnGridWidth();

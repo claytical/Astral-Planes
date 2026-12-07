@@ -126,7 +126,7 @@ public partial class MotifRingGlyphApplicator
 
     private float KnockCellSize()
     {
-        var drum = GameFlowManager.Instance != null ? GameFlowManager.Instance.activeDrumTrack : null;
+        var drum = Drum;
         return drum != null ? Mathf.Max(0.01f, drum.GetCellWorldSize()) : 0.5f;
     }
 
@@ -142,7 +142,7 @@ public partial class MotifRingGlyphApplicator
 
     private IEnumerator KnockRoutine()
     {
-        var drum   = GameFlowManager.Instance != null ? GameFlowManager.Instance.activeDrumTrack : null;
+        var drum   = Drum;
         float cell = KnockCellSize();
         float maxT = Mathf.Max(0.25f, config.knockMaxSeconds);
         float z    = transform.position.z;

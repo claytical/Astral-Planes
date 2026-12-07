@@ -47,6 +47,8 @@ public readonly struct DustClearRequest
 public partial class CosmicDustGenerator : MonoBehaviour
 {
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private bool _isBootstrappingMaze = false;
     public GameObject dustPrefab;
     public Transform activeDustRoot;
@@ -382,16 +384,14 @@ public partial class CosmicDustGenerator : MonoBehaviour
     {
         if (drums != null && phaseTransitionManager != null) return;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        if (_gfm == null) return;
+        if (Gfm == null) return;
 
-        if (drums == null) drums = _gfm.activeDrumTrack;
-        if (phaseTransitionManager == null) phaseTransitionManager = _gfm.phaseTransitionManager;
+        if (drums == null) drums = Gfm.activeDrumTrack;
+        if (phaseTransitionManager == null) phaseTransitionManager = Gfm.phaseTransitionManager;
     }
     public void ManualStart()
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        drums = _gfm.activeDrumTrack;
+        drums = Gfm.activeDrumTrack;
         TryEnsureRefs();
         if (dustClaims == null) dustClaims = FindAnyObjectByType<DustClaimManager>();
         if (_tintDiffusionSystem == null)
@@ -616,8 +616,7 @@ public partial class CosmicDustGenerator : MonoBehaviour
 
     if (!drums)
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        drums = _gfm != null ? _gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
+        drums = Gfm != null ? Gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
         if (!drums) return;
     }
 

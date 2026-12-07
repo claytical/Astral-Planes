@@ -17,6 +17,8 @@ public sealed class PhaseStarCravingNavigator : MonoBehaviour
     private float _replanInterval = 0.5f;
 
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private bool _active;
     private MusicalRole _attunedRole = MusicalRole.None;
     private bool _huntingEnabled;
@@ -125,9 +127,8 @@ public sealed class PhaseStarCravingNavigator : MonoBehaviour
         if (maxCount <= 0) return false;
         if (_attunedRole != MusicalRole.None && role != _attunedRole) return false;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen = _gfm?.dustGenerator;
-        var drum = _gfm?.activeDrumTrack;
+        var gen = Gfm?.dustGenerator;
+        var drum = Gfm?.activeDrumTrack;
         if (gen == null || drum == null) return false;
 
         // Only this role's flowers (shared once-per-frame scan) — no reach BFS when there are none.
@@ -275,9 +276,8 @@ public sealed class PhaseStarCravingNavigator : MonoBehaviour
     {
         if (_hasLockOnCell) return;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen = _gfm?.dustGenerator;
-        var drum = _gfm?.activeDrumTrack;
+        var gen = Gfm?.dustGenerator;
+        var drum = Gfm?.activeDrumTrack;
         if (gen == null || drum == null) return;
 
         FillHuntCandidates(gen);
@@ -400,9 +400,8 @@ public sealed class PhaseStarCravingNavigator : MonoBehaviour
 
     private void SnifferTick()
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen = _gfm?.dustGenerator;
-        var drum = _gfm?.activeDrumTrack;
+        var gen = Gfm?.dustGenerator;
+        var drum = Gfm?.activeDrumTrack;
         if (gen == null || drum == null) return;
 
         _snifferDirs.Clear();
@@ -457,8 +456,7 @@ public sealed class PhaseStarCravingNavigator : MonoBehaviour
 
     private void RefreshTargetDir()
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm?.activeDrumTrack;
+        var drum = Gfm?.activeDrumTrack;
 
         if (!_hasTarget)
         {
@@ -526,8 +524,7 @@ public sealed class PhaseStarCravingNavigator : MonoBehaviour
 
     private bool IsTargetValid(Vector2Int cell)
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen = _gfm?.dustGenerator;
+        var gen = Gfm?.dustGenerator;
         if (gen == null) return false;
 
         var expectedRole = _attunedRole != MusicalRole.None ? _attunedRole : MusicalRole.None;
@@ -562,8 +559,7 @@ public sealed class PhaseStarCravingNavigator : MonoBehaviour
             Gizmos.color = Color.yellow;
             Gizmos.DrawRay(transform.position, _targetDir * 2f);
 
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            var drum = _gfm?.activeDrumTrack;
+            var drum = Gfm?.activeDrumTrack;
             if (drum != null)
             {
                 Vector2 tw = drum.GridToWorldPosition(_targetCell);
@@ -580,8 +576,7 @@ public sealed class PhaseStarCravingNavigator : MonoBehaviour
 
         if (_pathfinder.HasPath)
         {
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            var drumForPath = _gfm?.activeDrumTrack;
+            var drumForPath = Gfm?.activeDrumTrack;
             if (drumForPath != null)
             {
                 Gizmos.color = _pathIsWander ? Color.gray : Color.green;

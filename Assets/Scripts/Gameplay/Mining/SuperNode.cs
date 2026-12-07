@@ -13,6 +13,8 @@ public class SuperNode : MonoBehaviour
     public System.Action OnResolved;
 
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private bool            _resolvedFired;
     private float           _difficulty01;
     private int             _pendingChaseCount;
@@ -25,8 +27,7 @@ public class SuperNode : MonoBehaviour
 
         if (drumTrack == null)
         {
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            drumTrack = _gfm != null ? _gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
+            drumTrack = Gfm != null ? Gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
         }
     }
 
@@ -96,8 +97,7 @@ public class SuperNode : MonoBehaviour
     {
         if (_resolvedFired) return;
         _resolvedFired = true;
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        _gfm?.controller?.UpdateVisualizer();
+        Gfm?.controller?.UpdateVisualizer();
         OnResolved?.Invoke();
     }
 }

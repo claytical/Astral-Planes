@@ -123,8 +123,7 @@ public partial class InstrumentTrack
         }
         if (rootInRegister == int.MinValue && rootShiftNotesByChord && authoredAbs >= 0)
         {
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            var hd = _gfm?.harmony;
+            var hd = Gfm?.harmony;
             if (hd != null)
             {
                 int authoredBin = BinIndexForStep(authoredAbs);
@@ -393,8 +392,7 @@ public partial class InstrumentTrack
         if (hadNotes)
         {
             SetBinFilled(filledBin, true);
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            Harmony_OnBinFilled(filledBin, _gfm?.harmony?.ProgressionLength ?? 0);
+            Harmony_OnBinFilled(filledBin, Gfm?.harmony?.ProgressionLength ?? 0);
             controller?.NotifyBinFilled(this, filledBin);
             controller?.ResyncLeaderBinsNow();
 

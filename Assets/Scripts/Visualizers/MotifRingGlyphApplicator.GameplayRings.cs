@@ -242,7 +242,7 @@ public partial class MotifRingGlyphApplicator
         if (existingIdx >= 0) _gameplayRings[existingIdx] = entry;
         else _gameplayRings.Add(entry);
 
-        var   drum            = GameFlowManager.Instance?.activeDrumTrack;
+        var   drum            = Drum;
         float stepDurationSec = 0f;
         drum?.TryGetNextBaseStepDsp(out _, out stepDurationSec);
         int   drumTotalSteps  = drum != null ? drum.totalSteps : totalSteps;
@@ -332,7 +332,7 @@ public partial class MotifRingGlyphApplicator
         if (ring.Root == null) { _pendingDeformationCount--; yield break; }
 
         int   binSteps    = Mathf.Max(1, totalSteps);
-        var   drumRef     = GameFlowManager.Instance?.activeDrumTrack;
+        var   drumRef     = Drum;
         int   leaderSteps = drumRef != null ? drumRef.GetLeaderSteps() : binSteps;
 
         float stepDur = 0f;
@@ -493,7 +493,7 @@ public partial class MotifRingGlyphApplicator
     // BeginBinRingDeformation cancels this coroutine directly.
     private IEnumerator HideGameplayRingStackAfterLoopBoundary()
     {
-        var drum = GameFlowManager.Instance?.activeDrumTrack;
+        var drum = Drum;
         if (drum != null)
         {
             bool boundaryHit = false;

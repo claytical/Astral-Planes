@@ -98,8 +98,7 @@ public sealed partial class PhaseStarMotion2D
 
     private float SwimCellWorld()
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm != null ? _gfm.activeDrumTrack : null;
+        var drum = Gfm != null ? Gfm.activeDrumTrack : null;
         return drum != null ? Mathf.Max(0.01f, drum.GetCellWorldSize()) : 1f;
     }
 
@@ -111,8 +110,7 @@ public sealed partial class PhaseStarMotion2D
 
     private void EnsureSwimDrumSubscription()
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm != null ? _gfm.activeDrumTrack : null;
+        var drum = Gfm != null ? Gfm.activeDrumTrack : null;
         if (drum == _swimDrum) return;
         if (_swimDrum != null) _swimDrum.OnStepChanged -= OnSwimStep;
         _swimDrum = drum;
@@ -359,15 +357,13 @@ public sealed partial class PhaseStarMotion2D
         var min = (Vector2)GameplayFrame.ViewportToWorld(Vector2.zero) + Vector2.one * bounds.screenPadding;
         var max = (Vector2)GameplayFrame.ViewportToWorld(Vector2.one) - Vector2.one * bounds.screenPadding;
         if (pos.x < min.x || pos.y < min.y || pos.x > max.x || pos.y > max.y) return false;
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm != null ? _gfm.activeDrumTrack : null;
+        var drum = Gfm != null ? Gfm.activeDrumTrack : null;
         return drum == null || !drum.HasDustAt(drum.WorldToGridPosition(pos));
     }
 
     private float OpenRoomAhead(Vector2 pos, Vector2 dir, float cell)
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm != null ? _gfm.activeDrumTrack : null;
+        var drum = Gfm != null ? Gfm.activeDrumTrack : null;
         float maxDist = Mathf.Max(1f, swim.strokeProbeCells) * cell;
         return drum != null ? OpenDistanceBody(drum, pos, dir, cell, maxDist, BodyRadiusWorld()) : maxDist;
     }
@@ -421,8 +417,7 @@ public sealed partial class PhaseStarMotion2D
     private Vector2 StripVelocityIntoDust(Vector2 pos, Vector2 vel)
     {
         if (vel.sqrMagnitude < 0.0001f) return vel;
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm != null ? _gfm.activeDrumTrack : null;
+        var drum = Gfm != null ? Gfm.activeDrumTrack : null;
         if (drum == null) return vel;
 
         float cell = SwimCellWorld();
@@ -463,8 +458,7 @@ public sealed partial class PhaseStarMotion2D
     private Vector2 ChooseOpenHeading(Vector2 pos, Vector2 desired, float cell, out float room)
     {
         room = 0f;
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm != null ? _gfm.activeDrumTrack : null;
+        var drum = Gfm != null ? Gfm.activeDrumTrack : null;
         if (drum == null || desired.sqrMagnitude < 0.0001f)
         {
             room = swim.strokeProbeCells * cell;
@@ -572,17 +566,16 @@ public sealed partial class PhaseStarMotion2D
     private void TickSoftBump(float dt)
     {
         if (_entering) return; // swimming in over walls and UI; nothing to bump yet
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        if (_gfm == null || _gfm.localPlayers == null) return;
+        if (Gfm == null || Gfm.localPlayers == null) return;
         CacheStarColliders();
 
         float cell = SwimCellWorld();
         float skin = swim.bumpSkinCells * cell;
         Vector2 starPos = _rb.position;
 
-        for (int p = 0; p < _gfm.localPlayers.Count; p++)
+        for (int p = 0; p < Gfm.localPlayers.Count; p++)
         {
-            var lp = _gfm.localPlayers[p];
+            var lp = Gfm.localPlayers[p];
             var vehicle = lp != null ? lp.plane : null;
             if (vehicle == null || vehicle.rb == null) continue;
 

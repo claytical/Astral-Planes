@@ -49,8 +49,7 @@ public partial class InstrumentTrackController
     public void BeginNewMotif(string reason = "BeginNewMotif")
     {
         if (GameFlowManager.VerboseLogging) Debug.Log($"[CTRL] BeginNewMotif reason={reason}");
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        _gfm?.activeDrumTrack.ResetBeatSequencingState("InstrumentTrackController/BeginNewMotif");
+        Gfm?.activeDrumTrack.ResetBeatSequencingState("InstrumentTrackController/BeginNewMotif");
         // Ensure no in-flight collectables from the prior motif can write late into tracks/visuals.
         ForceDestroyAllCollectablesInFlight(reason);
 
@@ -62,7 +61,7 @@ public partial class InstrumentTrackController
         // Same-tempo motif change: the old loops keep playing (on their own players) until the new
         // motif's first discovery. Must run before the hard clear empties them.
         var carry = gameObject.GetOrAddComponent<CarryoverLoopPlayer>();
-        var drums = _gfm != null ? _gfm.activeDrumTrack : null;
+        var drums = Gfm != null ? Gfm.activeDrumTrack : null;
         if (drums != null && drums.IsContinuousHandoff) carry.Capture(tracks, drums);
         else carry.End("hard motif change");
 

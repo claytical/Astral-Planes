@@ -28,7 +28,7 @@ public partial class PhaseStarDustAffect
     /// <summary>World distance from the star's centre to its idle tendril tips.</summary>
     public float TendrilReachWorld()
     {
-        float cell = CellWorld(_gfm != null ? _gfm.activeDrumTrack : GameFlowManager.Instance?.activeDrumTrack);
+        float cell = CellWorld(Gfm != null ? Gfm.activeDrumTrack : GameFlowManager.Instance?.activeDrumTrack);
         return (Cfg.budRootOffsetCells + Cfg.budLengthCells) * cell;
     }
 
@@ -51,7 +51,7 @@ public partial class PhaseStarDustAffect
         _budSpin += dt * Cfg.budSpinDegreesPerSecond;
         _budHighlight01 = Mathf.MoveTowards(_budHighlight01, _budHighlightTarget ? 1f : 0f, dt / 0.4f);
         Vector2 starPos = transform.position;
-        float cell = CellWorld(_gfm != null ? _gfm.activeDrumTrack : GameFlowManager.Instance?.activeDrumTrack);
+        float cell = CellWorld(Gfm != null ? Gfm.activeDrumTrack : GameFlowManager.Instance?.activeDrumTrack);
 
         int slot = 0;
         foreach (var t in _tentacles)

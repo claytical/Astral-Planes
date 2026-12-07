@@ -158,7 +158,7 @@ public partial class MotifRingGlyphApplicator
         // Show the full flat circle immediately — dips tween in as each dot travels.
         ApplyContourPoints(lr, flatPts);
 
-        var drumRef     = GameFlowManager.Instance?.activeDrumTrack;
+        var drumRef     = Drum;
 
         float stepDurRec = 0f;
         drumRef?.TryGetNextBaseStepDsp(out _, out stepDurRec);

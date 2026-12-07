@@ -322,7 +322,7 @@ public partial class MotifRingGlyphApplicator
     // Notes land in time with playback, so the final ring can take up to one loop to finish.
     private IEnumerator WaitForFinalDeformation()
     {
-        var drum = GameFlowManager.Instance != null ? GameFlowManager.Instance.activeDrumTrack : null;
+        var drum = Drum;
         float maxWait = drum != null ? drum.GetLoopLengthInSeconds() : 2f;
         for (float waited = 0f; _pendingDeformationCount > 0 && waited < maxWait; waited += Time.deltaTime)
             yield return null;

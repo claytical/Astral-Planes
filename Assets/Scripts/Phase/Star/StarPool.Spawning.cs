@@ -32,7 +32,7 @@ public sealed partial class StarPool
 
     private void Tick()
     {
-        if (_dustGen == null) { if (_gfm == null) _gfm = GameFlowManager.Instance; _dustGen = _gfm?.dustGenerator; }
+        if (_dustGen == null) _dustGen = Gfm?.dustGenerator;
         if (_dustGen == null || _drum == null) return;
         if (_remainingEjectionsTotal <= 0) return;
 
@@ -115,8 +115,7 @@ public sealed partial class StarPool
 
         // Bias toward cells reachable through the player's already-carved corridors, so
         // deliberate carving pays off on average without ever guaranteeing a reachable spawn.
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var vehicles = _gfm?.GetVehicles();
+        var vehicles = Gfm?.GetVehicles();
         if (vehicles != null && vehicles.Count > 0)
         {
             var vehicleCells = new List<Vector2Int>(vehicles.Count);
@@ -149,8 +148,7 @@ public sealed partial class StarPool
 
         // 1) Ship reachability through anything but impassable walls.
         bool[] reach = null;
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var vehicles = _gfm?.GetVehicles();
+        var vehicles = Gfm?.GetVehicles();
         if (vehicles != null && vehicles.Count > 0 && _dustGen != null)
         {
             reach = new bool[n];
@@ -308,8 +306,7 @@ public sealed partial class StarPool
         }
 
         // Apply dust profile.
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var dustGen = _gfm?.dustGenerator;
+        var dustGen = Gfm?.dustGenerator;
         if (dustGen && _behaviorProfile) dustGen.ApplyProfile(_behaviorProfile);
 
         // Wire events before Initialize so subscriptions are in place.

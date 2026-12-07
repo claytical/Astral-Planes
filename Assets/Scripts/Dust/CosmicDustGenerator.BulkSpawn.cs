@@ -12,8 +12,7 @@ public partial class CosmicDustGenerator
         {
             if (drums == null)
             {
-                if (_gfm == null) _gfm = GameFlowManager.Instance;
-                drums = _gfm != null ? _gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
+                drums = Gfm != null ? Gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
             }
             if (drums == null || dustPrefab == null) yield break;
 

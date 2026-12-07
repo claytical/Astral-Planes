@@ -98,6 +98,8 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
     }
 
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private Rigidbody2D _rb;
     private PhaseStarBehaviorProfile _profile;
     private bool _enabled;
@@ -183,12 +185,11 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
     private IReadOnlyList<Vector2> DefaultVehiclePositionsProvider()
     {
         _vehiclePositionsScratch.Clear();
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        if (_gfm == null || _gfm.localPlayers == null) return _vehiclePositionsScratch;
+        if (Gfm == null || Gfm.localPlayers == null) return _vehiclePositionsScratch;
 
-        for (int i = 0; i < _gfm.localPlayers.Count; i++)
+        for (int i = 0; i < Gfm.localPlayers.Count; i++)
         {
-            var lp = _gfm.localPlayers[i];
+            var lp = Gfm.localPlayers[i];
             if (lp == null) continue;
             var v = lp.plane;
             if (v == null) continue;
@@ -559,8 +560,7 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
     // neighbour's centre instead of sitting inside the wall.
     private Vector2 NearestOpenCellIfDust(Vector2 pos)
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm != null ? _gfm.activeDrumTrack : null;
+        var drum = Gfm != null ? Gfm.activeDrumTrack : null;
         if (drum == null) return pos;
         Vector2Int cell = drum.WorldToGridPosition(pos);
         if (!drum.HasDustAt(cell)) return pos;
@@ -678,11 +678,10 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
     private void CollectVehicleColliders()
     {
         _vehicleColScratch.Clear();
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        if (_gfm == null || _gfm.localPlayers == null) return;
-        for (int i = 0; i < _gfm.localPlayers.Count; i++)
+        if (Gfm == null || Gfm.localPlayers == null) return;
+        for (int i = 0; i < Gfm.localPlayers.Count; i++)
         {
-            var lp = _gfm.localPlayers[i];
+            var lp = Gfm.localPlayers[i];
             var v = lp != null ? lp.plane : null;
             if (v == null) continue;
             v.GetComponentsInChildren(true, _tmpCols);

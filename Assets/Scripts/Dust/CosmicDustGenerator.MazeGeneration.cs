@@ -302,7 +302,7 @@ public partial class CosmicDustGenerator
     {
         var pattern = patternOverride != null ? patternOverride : _activeMazePattern;
         int solid = 0, spawnOccupied = 0, permClear = 0, keepClear = 0, dustThere = 0, voidGrow = 0;
-        var grid = _gfm != null ? _gfm.spawnGrid : null;
+        var grid = Gfm != null ? Gfm.spawnGrid : null;
         for (int x = 0; x < w; x++)
         for (int y = 0; y < h; y++)
         {
@@ -317,7 +317,7 @@ public partial class CosmicDustGenerator
                   $"pattern='{pattern?.name}' type={pattern?.patternType} grid={w}x{h} star={starCell} " +
                   $"busy={(_densitySnapshot != null ? _densitySnapshot.MotifBusyness01 : -1f):F2} mazeCells={mazeCount} preinject={preinject} " +
                   $"solid={solid} spawnGridOccupied={spawnOccupied} permClear={permClear} keepClear={keepClear} voidGrow={voidGrow} " +
-                  $"sandbox={GameFlowManager.SandboxActive} bridge={_gfm?.BridgePending} rootActive={(activeDustRoot != null && activeDustRoot.gameObject.activeInHierarchy)} " +
+                  $"sandbox={GameFlowManager.SandboxActive} bridge={Gfm?.BridgePending} rootActive={(activeDustRoot != null && activeDustRoot.gameObject.activeInHierarchy)} " +
                   $"claimsByOwner=({DescribeClaimOwners()})");
     }
 

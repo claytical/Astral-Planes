@@ -30,7 +30,7 @@ public partial class MotifRingGlyphApplicator
     {
         beatPos = 0.0; beatSec = 0f;
         if (!_docked || config == null) return false;
-        var drum = GameFlowManager.Instance != null ? GameFlowManager.Instance.activeDrumTrack : null;
+        var drum = Drum;
         return drum != null && drum.TryGetBeatClock(out beatPos, out beatSec) && beatSec > 0.01f;
     }
 
@@ -78,7 +78,7 @@ public partial class MotifRingGlyphApplicator
             return;
         }
 
-        var drum = GameFlowManager.Instance.activeDrumTrack;
+        var drum = Drum;
         float k = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, config.recordBeatIntensitySmoothSeconds));
         _beatIntensity01 = Mathf.Lerp(_beatIntensity01, drum.AudibleIntensity01, k);
 

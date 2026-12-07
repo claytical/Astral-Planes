@@ -45,6 +45,8 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
     private NoteSet[] _binNoteSets;
     public List<GameObject> spawnedCollectables = new List<GameObject>(); // Track all spawned Collectables
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private int _currentBurstRemaining = 0;
     private bool _currentBurstArmed = false;
     private NoteSet _currentNoteSet;
@@ -390,8 +392,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
         if (localStep == 0)
         {
             int chordIdx = Harmony_GetChordIndexForBin(globalBin);
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            var hd = _gfm?.harmony;
+            var hd = Gfm?.harmony;
             if (hd != null && hd.TryGetChordAt(chordIdx, out var c))
                 if (GameFlowManager.VerboseLogging) Debug.Log($"[CHORD][TRK][Play] track={name} playheadBin={playheadBin} trackBin={trackBin} loopMul={loopMultiplier} chordIdx={chordIdx} chordRoot={c.rootNote}");
             else

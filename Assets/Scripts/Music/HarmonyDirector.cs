@@ -7,6 +7,13 @@ public class HarmonyDirector : MonoBehaviour
     
     [SerializeField] private ChordProgressionProfile profile;
     public ChordProgressionProfile ActiveProfile => profile;
+
+    // Live scene refs. Looked up each time (not cached from Initialize, which is also called
+    // with nulls on teardown) so a scene reload can't leave them stale.
+    private static GameFlowManager Gfm => GameFlowManager.Instance;
+    private static InstrumentTrackController Controller => Gfm != null ? Gfm.controller : null;
+    private static PhaseTransitionManager Ptm => Gfm != null ? Gfm.phaseTransitionManager : null;
+    private static DrumTrack Drum => Gfm != null ? Gfm.activeDrumTrack : null;
     [SerializeField] private int cursor = 0;
 
     // Rotation applied to per-bin chord-index resolution (InstrumentTrack.ResolveChordRegionIndex),
@@ -27,7 +34,7 @@ public class HarmonyDirector : MonoBehaviour
 
     private int ResolveCurrentKeyRootMidi()
     {
-        var motif = GameFlowManager.Instance?.phaseTransitionManager?.currentMotif;
+        var motif = Ptm?.currentMotif;
         return motif != null ? motif.keyRootMidi : 0;
     }
 
@@ -58,7 +65,7 @@ public class HarmonyDirector : MonoBehaviour
 
     void OnEnable()
     {
-        var drum = GameFlowManager.Instance?.activeDrumTrack;
+        var drum = Drum;
         if (drum != null)
         {
             drum.OnLoopBoundary -= OnLoopBoundary;
@@ -82,11 +89,11 @@ public class HarmonyDirector : MonoBehaviour
             _subscribedDrumTrack = d;
         }
 
-        if (GameFlowManager.Instance.controller?.tracks != null)
+        if (Controller?.tracks != null)
         {
             _trackSeq.Clear();
             _trackPos.Clear();
-            foreach (var tr in GameFlowManager.Instance.controller.tracks)
+            foreach (var tr in Controller.tracks)
             {
                 if (tr == null) continue;
                 _trackSeq[tr] = new List<int> { 0 };
@@ -120,7 +127,7 @@ public class HarmonyDirector : MonoBehaviour
     }
     void Start()
 {
-    var ptm = GameFlowManager.Instance?.phaseTransitionManager;
+    var ptm = Ptm;
     if (ptm != null)
     {
         ptm.OnPhaseChanged += HandlePhaseChangedBridgeAware;
@@ -139,7 +146,7 @@ public class HarmonyDirector : MonoBehaviour
 }
     void OnDestroy()
 {
-    var ptm = GameFlowManager.Instance?.phaseTransitionManager;
+    var ptm = Ptm;
     if (ptm != null)
     {
         ptm.OnPhaseChanged -= HandlePhaseChangedBridgeAware;
@@ -157,7 +164,7 @@ public class HarmonyDirector : MonoBehaviour
 {
     // 1) If enabled, stage the motif's chord progression as the next profile.
     MotifProfile motif = null;
-    var ptm = GameFlowManager.Instance?.phaseTransitionManager;
+    var ptm = Ptm;
 
     if (useMotifChordProfiles && ptm != null)
     {
@@ -184,9 +191,9 @@ public class HarmonyDirector : MonoBehaviour
             this.profile = profile;
             RecomputeKeyRekeyDelta();
 
-            if (GameFlowManager.Instance.controller?.tracks != null && this.profile.chordSequence.Count > 0)
+            if (Controller?.tracks != null && this.profile.chordSequence.Count > 0)
             {
-                foreach (var tr in GameFlowManager.Instance.controller.tracks)
+                foreach (var tr in Controller.tracks)
                 {
                     if (tr == null) continue;
                     _trackSeq[tr] = new List<int> { 0 };
@@ -205,7 +212,7 @@ public class HarmonyDirector : MonoBehaviour
     }
     private int GetPlayheadBinSafe()
     {
-        var ctrl = GameFlowManager.Instance?.controller;
+        var ctrl = Controller;
         return ctrl != null ? ctrl.GetTransportFrame().playheadBin : 0;
     }
 
@@ -284,13 +291,13 @@ public class HarmonyDirector : MonoBehaviour
     }
     private void ApplyChordToAllTracks(int chordIndex)
     {
-        if (profile == null || GameFlowManager.Instance.controller == null || GameFlowManager.Instance.controller.tracks == null) return;
+        if (profile == null || Controller == null || Controller.tracks == null) return;
         var seq = profile.chordSequence;
         if (seq == null || seq.Count == 0) return;
 
         var chord = seq[chordIndex % seq.Count];
         if (GameFlowManager.VerboseLogging) Debug.Log($"[CHORD][HD] RetuneAll (per-bin) baselineChord[{chordIndex}]={chord.rootNote}");
-        foreach (var tr in GameFlowManager.Instance.controller.tracks)
+        foreach (var tr in Controller.tracks)
         {
             if (GameFlowManager.VerboseLogging) Debug.Log($"Applying progression retune on track={tr.name} role={tr.assignedRole}");
             if (GameFlowManager.VerboseLogging) Debug.Log($"[CHORD][HD] Retuned track={tr.name} role={tr.assignedRole} mode=RetuneLoopToCurrentProgression");
@@ -304,7 +311,7 @@ public class HarmonyDirector : MonoBehaviour
     }
     private void OnLoopBoundary()
     {
-        if (profile == null || GameFlowManager.Instance.controller.tracks == null)
+        if (profile == null || Controller.tracks == null)
         {
             ResetLoopFlags();
             return;
@@ -333,7 +340,7 @@ public class HarmonyDirector : MonoBehaviour
                 // New profile committed: reset personal sequences and retune per-bin.
                 // forceHarmonyDirector=true bypasses the NoteSet's stale chordRegion (baked
                 // from the old profile) so notes snap to the new progression's actual chords.
-                foreach (var tr in GameFlowManager.Instance.controller.tracks)
+                foreach (var tr in Controller.tracks)
                 {
                     if (tr == null) continue;
                     _trackSeq[tr] = new List<int> { 0 };
@@ -346,7 +353,7 @@ public class HarmonyDirector : MonoBehaviour
 
                 // Reset ascension phrasings so notes don't arrive at the line mid-phrase
                 // after a chord swap — they restart their countdown from current position.
-                var nv = GameFlowManager.Instance?.controller?.noteVisualizer;
+                var nv = Controller?.noteVisualizer;
                 nv?.ResetAscensionPhrasing();
             }
 

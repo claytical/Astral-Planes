@@ -4,9 +4,8 @@ public partial class PhaseStarDustAffect
 {
     private void TickTentacle(Tentacle tentacle, float dt)
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen    = _gfm?.dustGenerator;
-        var drum   = _gfm?.activeDrumTrack;
+        var gen    = Gfm?.dustGenerator;
+        var drum   = Gfm?.activeDrumTrack;
         Vector2 starPos = transform.position;
 
         switch (tentacle.state)
@@ -201,8 +200,7 @@ public partial class PhaseStarDustAffect
 
     private void HandleDrainContactAndClear(Tentacle tentacle, float dt, Vector2 starPos)
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen = _gfm?.dustGenerator;
+        var gen = Gfm?.dustGenerator;
 
         if (!tentacle.clearStarted)
         {
@@ -265,7 +263,7 @@ public partial class PhaseStarDustAffect
         // clear visuals own the cell — leave it alone.
         if (tentacle.buildupStarted && !tentacle.clearStarted)
         {
-            var gen = _gfm?.dustGenerator;
+            var gen = Gfm?.dustGenerator;
             if (gen != null && gen.TryGetDustAt(tentacle.targetCell, out var buildupDust) && buildupDust != null)
                 buildupDust.CancelDrainBuildup();
         }

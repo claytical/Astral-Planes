@@ -149,7 +149,7 @@ public partial class NoteVisualizer
 
         shimmer = false;
         maxVelocity = 0f;
-        var controller = _gfm?.controller;
+        var controller = Gfm?.controller;
         if (controller?.tracks == null) return;
         foreach (var track in controller.tracks)
         {
@@ -205,7 +205,7 @@ public partial class NoteVisualizer
 
     private Color ComputeStepColor(int step)
     {
-        var controller = _gfm != null ? _gfm.controller : null;
+        var controller = Gfm != null ? Gfm.controller : null;
         if (controller == null || controller.tracks == null) return Color.white;
 
         float totalW = 0f;
@@ -246,12 +246,11 @@ public partial class NoteVisualizer
     private bool RefreshCoreRefs(bool force = false)
     {
         // Cache the singleton once (still cheap, but avoid repeating per-frame)
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        if (_gfm == null) return false;
+        if (Gfm == null) return false;
 
         // Pull current references from GFM
-        var newDrum = _gfm.activeDrumTrack;
-        var newCtrl = _gfm.controller;
+        var newDrum = Gfm.activeDrumTrack;
+        var newCtrl = Gfm.controller;
 
         // If we have never bound, or something changed (scene swap / re-register), update caches.
         if (force || _drum != newDrum || _ctrl != newCtrl)

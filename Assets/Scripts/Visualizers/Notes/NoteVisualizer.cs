@@ -55,6 +55,8 @@ public partial class NoteVisualizer : MonoBehaviour
     private bool _pendingReleasePulse = false;
 // Cached core refs (do not assume stable across scenes)
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private InstrumentTrackController _ctrl;
     private DrumTrack _drum;
     private bool _hasCachedDrumAnchor;

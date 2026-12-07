@@ -17,12 +17,11 @@ public partial class PhaseStarDustAffect
     /// </summary>
     private int PlanVineRoute(Tentacle tentacle, Vector2 starPos, DrumTrack drum, List<Vector2> outNodes)
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
         var target = tentacle.targetCell;
 
         // Wall predicates are cached delegates over these fields (planning is synchronous), so a
         // tentacle start doesn't allocate closures.
-        _planGen = _gfm != null ? _gfm.dustGenerator : null;
+        _planGen = Gfm != null ? Gfm.dustGenerator : null;
         _planTentacle = tentacle;
         _hardCommon ??= HardCommon;
         _hardProtectRole ??= HardProtectRole;

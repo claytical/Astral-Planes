@@ -20,8 +20,7 @@ public partial class InstrumentTrackController
         float minGapSeconds = 0f)
     {
         if (role == MusicalRole.None) return;
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm?.activeDrumTrack;
+        var drum = Gfm?.activeDrumTrack;
         if (drum == null) return;
         // minGapSeconds (the caller's actual computed cooldown) makes the per-vehicle gate
         // authoritative over any one cell's own cooldown, closing the race where several

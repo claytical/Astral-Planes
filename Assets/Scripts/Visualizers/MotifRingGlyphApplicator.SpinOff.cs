@@ -44,8 +44,7 @@ public partial class MotifRingGlyphApplicator
         // thing stopping HideGameplayRingStackAfterLoopBoundary's ordinary per-bin auto-hide
         // from scaling the stack to zero mid-pass; a wait performed before this coroutine even
         // starts wouldn't be covered by that guard.
-        var gfmForDrum = GameFlowManager.Instance;
-        var drum = gfmForDrum != null ? gfmForDrum.activeDrumTrack : null;
+        var drum = Drum;
         if (!skipLoopWait && drum != null && drum.leaderStartDspTime > 0)
         {
             double loopBoundaryDsp = drum.leaderStartDspTime + drum.GetLoopLengthInSeconds();
@@ -195,7 +194,7 @@ public partial class MotifRingGlyphApplicator
     // play area so the vanish point (and the wisp that spawns there) stays reachable.
     private Vector3 HorizonTarget(Vector3 from)
     {
-        var   drum = GameFlowManager.Instance != null ? GameFlowManager.Instance.activeDrumTrack : null;
+        var   drum = Drum;
         float cell = KnockCellSize();
         Vector3 to;
         if (_exitHorizon.HasValue)

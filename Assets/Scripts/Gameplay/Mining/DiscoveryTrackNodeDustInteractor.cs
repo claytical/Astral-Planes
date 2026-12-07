@@ -14,6 +14,8 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
 
     private Rigidbody2D _rb;
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private DrumTrack   _drumTrack;
     private DiscoveryTrackNode    _node;
     private bool _prevInDust;
@@ -102,8 +104,7 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
         if (speed < 0.05f) return;
         Vector2 velN = _rb.linearVelocity / speed;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen = _gfm?.dustGenerator;
+        var gen = Gfm?.dustGenerator;
         if (gen == null) return;
 
         MusicalRole role = _node.GetImprintRole();
@@ -133,8 +134,7 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
     {
         if (_node == null || _drumTrack == null) return;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen = _gfm?.dustGenerator;
+        var gen = Gfm?.dustGenerator;
         if (gen == null) return;
         // A Cosmic Block reads as "dust" to the grid (wall) but the pooled dust GO under it is
         // hidden/non-solid — recoloring it would corrupt that cell's later regrow.
