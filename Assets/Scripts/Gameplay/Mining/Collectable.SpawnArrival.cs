@@ -7,9 +7,9 @@ public partial class Collectable
     private Vector2Int? _arrivalTargetCell;
 
     // Intentional trap (tier-guided or Trapped Note Share "want"; set by the spawner before
-    // launch): the flight leaves the landing cell's dust in place and the note settles INSIDE
-    // it, held Kinematic so physics can't squeeze it out, until that cell is carved open
-    // (TickSealedInDust). The tunnel behind it regrows as usual, so it ends up sealed in dust.
+    // launch): the flight carves nothing (it passes over the dust, no tunnel to chase it down)
+    // and the note settles INSIDE its landing cell's dust, held Kinematic so physics can't
+    // squeeze it out, until that cell is carved open (TickSealedInDust).
     public bool SealInDustOnLanding { get; set; }
     private bool _sealedInDust;
     private Vector2Int _sealedCell;
@@ -211,8 +211,10 @@ public partial class Collectable
                 if (cell != lastCarvedCell)
                 {
                     lastCarvedCell = cell;
-                    bool keepLandingDust = SealInDustOnLanding && _arrivalTargetCell.HasValue && cell == _arrivalTargetCell.Value;
-                    if (!keepLandingDust && arrivalDustGen.HasDustAt(cell))
+                    // Trap notes don't carve a tunnel at all: they fly over the dust and land straight
+                    // into their sealed cell, so there's no open corridor to chase them down before
+                    // it regrows. Every other note carves its path as before.
+                    if (!SealInDustOnLanding && arrivalDustGen.HasDustAt(cell))
                         arrivalDustGen.CarveCellPreserveGray(cell, arrivalCarveFadeSeconds, DustClearSource.CollectableArrival, runPreExplode: true);
                 }
             }

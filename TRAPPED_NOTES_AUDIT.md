@@ -452,9 +452,9 @@ One playthrough of the Tutorial and Phase One, with Phase One authored at tiers 
 
   Natural notes are unchanged: their landing cell is held open, as before.
 - **How.**
-  - The arrival flight carves its tunnel but skips the landing cell, so its dust stays.
-  - The note lands inside that dust. It is held Kinematic so physics can't push it out, and it doesn't move.
-  - The tunnel behind it regrows as usual (3 s), sealing it in.
+  - The arrival flight carves nothing: the note flies over the dust (notes draw above it) and lands straight into its landing cell's dust.
+    - The first version carved the tunnel and skipped only the landing cell. That left an open corridor back to the ship for about 3 s, and in play every trap note was caught through it before it sealed.
+  - The note is held Kinematic inside that dust so physics can't push it out, and it doesn't move.
   - When its cell is carved open, by a ship or by the escape guarantee, it turns Dynamic and behaves normally. Catching it also releases it.
 - **Code.**
   - `Collectable.SealInDustOnLanding`, set by the spawner per launch;
