@@ -67,7 +67,7 @@ public sealed class BridgeCoordinator
 
         float effectiveLoopSec = (_gameFlow.controller != null)
             ? Mathf.Max(1f, _gameFlow.controller.GetEffectiveLoopLengthInSeconds())
-            : Mathf.Max(1f, _gameFlow.GetMotifBridgeHoldSeconds());
+            : Mathf.Max(1f, _gameFlow.PathExitConfig.motifBridgeHoldSeconds);
 
         // Snapshot now so DrumTrack's leaderStartDspTime advancing at the loop boundary
         // mid-animation doesn't shift the target into the next cycle.

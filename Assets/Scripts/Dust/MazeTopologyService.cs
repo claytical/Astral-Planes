@@ -9,7 +9,6 @@ public sealed class MazeTopologyService
         public int Width;
         public int Height;
         public Vector2Int StarCell;
-        public Func<int, List<Vector2Int>> GetHexDirectionsByRow;
         public Func<int, int, bool> IsCellAvailable;
         public Func<Vector2Int, bool> IsBlocked;
         public Func<Vector2Int, Vector2Int> NormalizeCell;
@@ -44,16 +43,14 @@ public sealed class MazeTopologyService
         int height = context.Height;
         var solid = new HashSet<Vector2Int>();
         var pattern = config != null ? config.patternType : MazePatternType.FullFill;
-        List<(Vector2Int cell, Vector3 world)> growth = pattern switch
+        List<Vector2Int> growth = pattern switch
         {
             MazePatternType.ClearBoxes => CosmicDustMazePatterns.BuildClearBoxes(
                 width, height,
                 MazeDensityModulation.ClearBoxesCount(config.clearBoxes.clearBoxCount, context.Busyness01),
                 MazeDensityModulation.ClearBoxesWidth(config.clearBoxes.clearBoxWidth, context.Busyness01),
                 MazeDensityModulation.ClearBoxesHeight(config.clearBoxes.clearBoxHeight, context.Busyness01),
-                _ => Vector3.zero,
                 context.IsCellAvailable,
-                _ => true,
                 config.clearBoxes.shape,
                 config.clearBoxes.placementJitter01,
                 config.clearBoxes.staggerRows,
@@ -64,10 +61,7 @@ public sealed class MazeTopologyService
                 width, height,
                 MazeDensityModulation.CellularAutomataFillChance(config.cellularAutomata.fillChance, Mathf.Lerp(0.5f, context.Busyness01, config.cellularAutomata.busynessInfluence01)),
                 MazeDensityModulation.CellularAutomataIterations(config.cellularAutomata.iterations, Mathf.Lerp(0.5f, context.Busyness01, config.cellularAutomata.busynessInfluence01)),
-                context.GetHexDirectionsByRow,
-                _ => Vector3.zero,
                 context.IsCellAvailable,
-                _ => true,
                 config.cellularAutomata.surviveMin,
                 config.cellularAutomata.surviveMax,
                 config.cellularAutomata.birthMin,
@@ -82,11 +76,8 @@ public sealed class MazeTopologyService
                 MazeDensityModulation.RingSpacing(config.ring.spacing, context.Busyness01),
                 MazeDensityModulation.RingThickness(MazeDensityModulation.RingSpacing(config.ring.spacing, context.Busyness01), config.ring.thickness, context.Busyness01),
                 config.ring.jitter,
-                context.GetHexDirectionsByRow,
-                _ => Vector3.zero,
                 context.IsCellAvailable,
                 gp => gp == context.StarCell || !context.IsBlocked(gp),
-                _ => true,
                 context.NormalizeCell,
                 config.ring.metric,
                 config.ring.innerClearRadius,
@@ -102,10 +93,7 @@ public sealed class MazeTopologyService
                 config.drunkenStrokes.maxLen,
                 config.drunkenStrokes.jitter,
                 MazeDensityModulation.DrunkenStrokesDilate(config.drunkenStrokes.dilate, context.Busyness01),
-                context.GetHexDirectionsByRow,
-                _ => Vector3.zero,
                 context.IsCellAvailable,
-                _ => true,
                 config.drunkenStrokes.startMode,
                 config.drunkenStrokes.steered,
                 config.drunkenStrokes.headingNoiseDeg,
@@ -117,9 +105,7 @@ public sealed class MazeTopologyService
                 width, height,
                 MazeDensityModulation.DiagonalLanesStep(config.diagonalLanes.step, context.Busyness01),
                 UnityEngine.Random.Range(0, config.diagonalLanes.step),
-                _ => Vector3.zero,
                 context.IsCellAvailable,
-                _ => true,
                 config.diagonalLanes.slopeX,
                 config.diagonalLanes.slopeY,
                 config.diagonalLanes.thickness,
@@ -132,9 +118,7 @@ public sealed class MazeTopologyService
                 width, height,
                 MazeDensityModulation.TunnelsCorridorStep(config.tunnels.corridorStep, MazeDensityModulation.TunnelsCorridorWidth(config.tunnels.corridorWidth, context.Busyness01)),
                 MazeDensityModulation.TunnelsCorridorWidth(config.tunnels.corridorWidth, context.Busyness01),
-                _ => Vector3.zero,
                 context.IsCellAvailable,
-                _ => true,
                 config.tunnels.straightness01,
                 config.tunnels.braid01,
                 config.tunnels.plazaChance01,
@@ -144,11 +128,9 @@ public sealed class MazeTopologyService
             _ => BuildFullFill(width, height, context.IsBlocked),
         };
 
-        foreach (var item in growth)
-        {
-            if (!context.IsBlocked(item.cell))
-                solid.Add(item.cell);
-        }
+        foreach (var cell in growth)
+            if (!context.IsBlocked(cell))
+                solid.Add(cell);
 
         if (config != null && config.porousBorder.exitSides.Count > 0)
         {
@@ -207,15 +189,15 @@ public sealed class MazeTopologyService
         return perimeter;
     }
 
-    private static List<(Vector2Int cell, Vector3 world)> BuildFullFill(int width, int height, Func<Vector2Int, bool> isBlocked)
+    private static List<Vector2Int> BuildFullFill(int width, int height, Func<Vector2Int, bool> isBlocked)
     {
-        var growth = new List<(Vector2Int cell, Vector3 world)>(width * height);
+        var growth = new List<Vector2Int>(width * height);
         for (int x = 0; x < width; x++)
         for (int y = 0; y < height; y++)
         {
             var gp = new Vector2Int(x, y);
             if (!isBlocked(gp))
-                growth.Add((gp, Vector3.zero));
+                growth.Add(gp);
         }
 
         return growth;

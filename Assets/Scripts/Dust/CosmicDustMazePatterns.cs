@@ -6,13 +6,11 @@ using Random = UnityEngine.Random;
 /// <summary>
 /// Pure(ish) maze-pattern generators.
 ///
-/// Design goal for the first extraction: allow CosmicDustGenerator to call into a
-/// dedicated pattern class without changing its existing payload type
-/// (List&lt;(Vector2Int cell, Vector3 world)&gt;) and without requiring new helper
-/// methods to exist on CosmicDustGenerator.
+/// Each builder returns the grid cells that should be solid. Hex neighbours come from
+/// <see cref="HexGrid"/>; callers veto cells via isCellAvailable.
 ///
 /// This class does NOT know about pooling, regrowth, claims, composite colliders,
-/// or tint systems. Callers may supply predicates to veto cells/world positions.
+/// or tint systems.
 /// </summary>
 public enum MazeArchetype
 {
@@ -32,22 +30,17 @@ public static class CosmicDustMazePatterns
     /// Cellular Automata fill, matching the legacy Build_CA rule-set currently used by CosmicDustGenerator.
     ///
     /// Caller supplies:
-    /// - getHexDirectionsByRow(row) -> neighbor offsets (Vector2Int) for the given row parity
-    /// - gridToWorld(cell) -> world position for a grid cell
+    /// - HexGrid.Directions(row) -> neighbor offsets (Vector2Int) for the given row parity
     /// - isCellAvailable(x,y) -> whether the spawn grid cell may be occupied
-    /// - includeWorld(world) -> optional world-space veto (screen bounds, hollow radius, star-hole, etc.)
     /// </summary>
     ///
     /// 
-    public static List<(Vector2Int cell, Vector3 world)> BuildCA(
+    public static List<Vector2Int> BuildCA(
         int width,
         int height,
         float fillChance,
         int iterations,
-        Func<int, List<Vector2Int>> getHexDirectionsByRow,
-        Func<Vector2Int, Vector3> gridToWorld,
         Func<int, int, bool> isCellAvailable,
-        Func<Vector3, bool> includeWorld = null,
         int surviveMin = 2,
         int surviveMax = 4,
         int birthMin = 3,
@@ -57,10 +50,8 @@ public static class CosmicDustMazePatterns
         int minIslandSize = 0,
         CASymmetry symmetry = CASymmetry.None)
     {
-        var growth = new List<(Vector2Int, Vector3)>();
+        var growth = new List<Vector2Int>();
         if (width <= 0 || height <= 0) return growth;
-        if (getHexDirectionsByRow == null) return growth;
-        if (gridToWorld == null) return growth;
         if (isCellAvailable == null) return growth;
 
         // Mirror legacy behavior: represent only available cells in the fill map.
@@ -94,7 +85,7 @@ public static class CosmicDustMazePatterns
             var next = new Dictionary<Vector2Int, bool>(fillMap.Count);
             foreach (var cell in fillMap.Keys)
             {
-                int n = CountFilledNeighbors(cell, fillMap, getHexDirectionsByRow);
+                int n = CountFilledNeighbors(cell, fillMap);
                 bool cur = fillMap[cell];
                 if (cur && (n < surviveMin || n > surviveMax)) next[cell] = false;
                 else if (!cur && n >= birthMin && n <= birthMax) next[cell] = true;
@@ -109,9 +100,9 @@ public static class CosmicDustMazePatterns
             var next = new Dictionary<Vector2Int, bool>(fillMap.Count);
             foreach (var cell in fillMap.Keys)
             {
-                var dirs = getHexDirectionsByRow(cell.y);
-                int total = dirs != null ? dirs.Count : 0;
-                int n = CountFilledNeighbors(cell, fillMap, getHexDirectionsByRow);
+                var dirs = HexGrid.Directions(cell.y);
+                int total = dirs != null ? dirs.Length : 0;
+                int n = CountFilledNeighbors(cell, fillMap);
                 bool cur = fillMap[cell];
                 next[cell] = (n * 2 > total) ? true : (n * 2 < total) ? false : cur;
             }
@@ -134,9 +125,8 @@ public static class CosmicDustMazePatterns
                 {
                     var c = stack.Pop();
                     comp.Add(c);
-                    var dirs = getHexDirectionsByRow(c.y);
-                    if (dirs == null) continue;
-                    for (int d = 0; d < dirs.Count; d++)
+                    var dirs = HexGrid.Directions(c.y);
+                    for (int d = 0; d < dirs.Length; d++)
                     {
                         var nb = c + dirs[d];
                         if (visited.Contains(nb)) continue;
@@ -170,9 +160,7 @@ public static class CosmicDustMazePatterns
         {
             if (!kv.Value) continue;
             var grid = kv.Key;
-            var world = gridToWorld(grid);
-            if (includeWorld != null && !includeWorld(world)) continue;
-            growth.Add((grid, world));
+            growth.Add(grid);
         }
 
         return growth;
@@ -186,15 +174,13 @@ public static class CosmicDustMazePatterns
     /// parameters at their defaults these are plain jittered rectangles; otherwise boxes can be
     /// regular/staggered, round/diamond/plus shaped, size-varied, and linked by corridors.
     /// </summary>
-    public static List<(Vector2Int cell, Vector3 world)> BuildClearBoxes(
+    public static List<Vector2Int> BuildClearBoxes(
         int width,
         int height,
         int count,
         int boxW,
         int boxH,
-        Func<Vector2Int, Vector3> gridToWorld,
         Func<int, int, bool> isCellAvailable,
-        Func<Vector3, bool> includeWorld = null,
         ClearBoxShape shape = ClearBoxShape.Rectangle,
         float placementJitter01 = 1f,
         bool staggerRows = false,
@@ -294,16 +280,14 @@ public static class CosmicDustMazePatterns
             }
         }
 
-        var growth = new List<(Vector2Int, Vector3)>(width * height);
+        var growth = new List<Vector2Int>(width * height);
         for (int x = 0; x < width; x++)
         for (int y = 0; y < height; y++)
         {
             if (!isCellAvailable(x, y)) continue;
             var gp = new Vector2Int(x, y);
             if (cleared.Contains(gp)) continue;
-            var world = gridToWorld(gp);
-            if (includeWorld != null && !includeWorld(world)) continue;
-            growth.Add((gp, world));
+            growth.Add(gp);
         }
 
         return growth;
@@ -316,24 +300,19 @@ public static class CosmicDustMazePatterns
     /// then selects cells that fall on distance "rings" (distance % spacing) with jitter.
     ///
     /// Caller supplies:
-    /// - getHexDirectionsByRow(row) -> neighbor offsets (Vector2Int) for the given row parity
-    /// - gridToWorld(cell) -> world position for a grid cell
+    /// - HexGrid.Directions(row) -> neighbor offsets (Vector2Int) for the given row parity
     /// - isCellAvailable(x,y) -> whether the spawn grid cell may be occupied
     /// - includeCellForBfs(cell) -> optional grid-space veto applied during BFS expansion (e.g., star hole / hollow)
-    /// - includeWorld(world) -> optional world-space veto applied when emitting results (e.g., screen bounds)
     /// </summary>
-    public static List<(Vector2Int cell, Vector3 world)> BuildRingChokepoints(
+    public static List<Vector2Int> BuildRingChokepoints(
         Vector2Int center,
         int width,
         int height,
         int ringSpacing,
         int ringThickness,
         float jitter,
-        Func<int, List<Vector2Int>> getHexDirectionsByRow,
-        Func<Vector2Int, Vector3> gridToWorld,
         Func<int, int, bool> isCellAvailable,
         Func<Vector2Int, bool> includeCellForBfs = null,
-        Func<Vector3, bool> includeWorld = null,
         Func<Vector2Int, Vector2Int> normalizeCell = null,
         RingMetric metric = RingMetric.Hex,
         int innerClearRadius = 0,
@@ -344,10 +323,8 @@ public static class CosmicDustMazePatterns
         float gapOffsetDeg = 0f,
         float gapTwistDeg = 0f)
     {
-        var growth = new List<(Vector2Int, Vector3)>();
+        var growth = new List<Vector2Int>();
         if (width <= 0 || height <= 0) return growth;
-        if (getHexDirectionsByRow == null) return growth;
-        if (gridToWorld == null) return growth;
         if (isCellAvailable == null) return growth;
 
         ringSpacing = Mathf.Max(1, ringSpacing);
@@ -389,10 +366,9 @@ public static class CosmicDustMazePatterns
         {
             var p = q.Dequeue();
             int row = p.y;
-            var dirs = getHexDirectionsByRow(row);
-            if (dirs == null) continue;
+            var dirs = HexGrid.Directions(row);
 
-            for (int i = 0; i < dirs.Count; i++)
+            for (int i = 0; i < dirs.Length; i++)
             {
                 var n = p + dirs[i];
                 if (normalizeCell != null) n = normalizeCell(n);
@@ -455,9 +431,7 @@ public static class CosmicDustMazePatterns
                 continue;
 
             var grid = kv.Key;
-            var world = gridToWorld(grid);
-            if (includeWorld != null && !includeWorld(world)) continue;
-            growth.Add((grid, world));
+            growth.Add(grid);
         }
 
         return growth;
@@ -490,17 +464,14 @@ public static class CosmicDustMazePatterns
     /// otherwise strokes can be steered (straight runs / arcs), branch, start from the edges or
     /// the centre, and be thickened by a deterministic brush radius.
     /// </summary>
-    public static List<(Vector2Int cell, Vector3 world)> BuildDrunkenStrokes(
+    public static List<Vector2Int> BuildDrunkenStrokes(
         int width,
         int height,
         int strokes,
         int maxLen,
         float stepJitter,
         float dilate,
-        Func<int, List<Vector2Int>> getHexDirectionsByRow,
-        Func<Vector2Int, Vector3> gridToWorld,
         Func<int, int, bool> isCellAvailable,
-        Func<Vector3, bool> includeWorld = null,
         StrokeStart startMode = StrokeStart.Random,
         bool steered = false,
         float headingNoiseDeg = 25f,
@@ -509,10 +480,8 @@ public static class CosmicDustMazePatterns
         int brushRadius = 0,
         float minLenFraction = 0.5f)
     {
-        var list = new List<(Vector2Int, Vector3)>();
+        var list = new List<Vector2Int>();
         if (width <= 0 || height <= 0) return list;
-        if (getHexDirectionsByRow == null) return list;
-        if (gridToWorld == null) return list;
         if (isCellAvailable == null) return list;
 
         strokes = Mathf.Max(0, strokes);
@@ -562,8 +531,7 @@ public static class CosmicDustMazePatterns
                         p0 = new Vector2Int(Random.Range(0, width), Random.Range(0, height));
                         break;
                 }
-                ok = isCellAvailable(p0.x, p0.y) &&
-                     (includeWorld == null || includeWorld(gridToWorld(p0)));
+                ok = isCellAvailable(p0.x, p0.y);
             }
             if (!ok) continue;
 
@@ -581,8 +549,8 @@ public static class CosmicDustMazePatterns
                 {
                     growth.Add(cur);
 
-                    var dirs = getHexDirectionsByRow(cur.y);
-                    if (dirs == null || dirs.Count == 0) break;
+                    var dirs = HexGrid.Directions(cur.y);
+                    if (dirs == null || dirs.Length == 0) break;
 
                     Vector2Int step;
                     if (steered)
@@ -591,7 +559,7 @@ public static class CosmicDustMazePatterns
                         float hx = Mathf.Cos(heading * Mathf.Deg2Rad), hy = Mathf.Sin(heading * Mathf.Deg2Rad);
                         step = dirs[0];
                         float best = float.MinValue;
-                        for (int di = 0; di < dirs.Count; di++)
+                        for (int di = 0; di < dirs.Length; di++)
                         {
                             float dot = dirs[di].x * hx + dirs[di].y * hy;
                             if (dot > best) { best = dot; step = dirs[di]; }
@@ -599,9 +567,9 @@ public static class CosmicDustMazePatterns
                     }
                     else
                     {
-                        step = dirs[Random.Range(0, dirs.Count)];
+                        step = dirs[Random.Range(0, dirs.Length)];
                         if (Random.value < stepJitter)
-                            step = dirs[Random.Range(0, dirs.Count)];
+                            step = dirs[Random.Range(0, dirs.Length)];
                     }
 
                     if (branchChance01 > 0f && branchesLeft > 0 && i < w.len - 2 && Random.value < branchChance01)
@@ -616,9 +584,6 @@ public static class CosmicDustMazePatterns
                     if ((uint)n.x >= (uint)width || (uint)n.y >= (uint)height) break;
                     if (!isCellAvailable(n.x, n.y)) break;
 
-                    var wpos = gridToWorld(n);
-                    if (includeWorld != null && !includeWorld(wpos)) break;
-
                     cur = n;
                 }
             }
@@ -630,9 +595,8 @@ public static class CosmicDustMazePatterns
             var grown = new HashSet<Vector2Int>(growth);
             foreach (var c in growth)
             {
-                var dirs = getHexDirectionsByRow(c.y);
-                if (dirs == null) continue;
-                for (int i = 0; i < dirs.Count; i++) grown.Add(c + dirs[i]);
+                var dirs = HexGrid.Directions(c.y);
+                for (int i = 0; i < dirs.Length; i++) grown.Add(c + dirs[i]);
             }
             growth = grown;
         }
@@ -643,9 +607,8 @@ public static class CosmicDustMazePatterns
             var thick = new HashSet<Vector2Int>(growth);
             foreach (var c in growth)
             {
-                var dirs = getHexDirectionsByRow(c.y);
-                if (dirs == null) continue;
-                for (int i = 0; i < dirs.Count; i++)
+                var dirs = HexGrid.Directions(c.y);
+                for (int i = 0; i < dirs.Length; i++)
                 {
                     if (Random.value < dilate)
                         thick.Add(c + dirs[i]);
@@ -658,9 +621,7 @@ public static class CosmicDustMazePatterns
         {
             if ((uint)g.x >= (uint)width || (uint)g.y >= (uint)height) continue;
             if (!isCellAvailable(g.x, g.y)) continue;
-            var wpos = gridToWorld(g);
-            if (includeWorld != null && !includeWorld(wpos)) continue;
-            list.Add((g, wpos));
+            list.Add(g);
         }
 
         return list;
@@ -669,14 +630,12 @@ public static class CosmicDustMazePatterns
     /// <summary>
     /// Periodic mask (polka dots) used for Pop-like phases.
     /// </summary>
-    public static List<(Vector2Int cell, Vector3 world)> BuildPopDots(
+    public static List<Vector2Int> BuildPopDots(
         int width,
         int height,
         int step,
         int phaseOffset,
-        Func<Vector2Int, Vector3> gridToWorld,
         Func<int, int, bool> isCellAvailable,
-        Func<Vector3, bool> includeWorld = null,
         int slopeX = 1,
         int slopeY = 2,
         int thickness = 1,
@@ -686,9 +645,8 @@ public static class CosmicDustMazePatterns
         float waveAmplitude = 0f,
         float waveLength = 16f)
     {
-        var growth = new List<(Vector2Int, Vector3)>();
+        var growth = new List<Vector2Int>();
         if (width <= 0 || height <= 0) return growth;
-        if (gridToWorld == null) return growth;
         if (isCellAvailable == null) return growth;
 
         step = Mathf.Max(1, step);
@@ -706,10 +664,7 @@ public static class CosmicDustMazePatterns
             if (!lane) continue;
 
             var grid = new Vector2Int(x, y);
-            var world = gridToWorld(grid);
-            if (includeWorld != null && !includeWorld(world)) continue;
-
-            growth.Add((grid, world));
+            growth.Add(grid);
         }
 
         return growth;
@@ -745,23 +700,21 @@ public static class CosmicDustMazePatterns
     ///
     /// phaseOffsetX/Y are accepted for API symmetry but unused; randomness comes from DFS.
     /// </summary>
-    public static List<(Vector2Int cell, Vector3 world)> BuildPacManTunnels(
+    public static List<Vector2Int> BuildPacManTunnels(
         int width,
         int height,
         int corridorStep,
         int corridorWidth,
-        Func<Vector2Int, Vector3> gridToWorld,
         Func<int, int, bool> isCellAvailable,
-        Func<Vector3, bool> includeWorld = null,
         float straightness01 = 0f,
         float braid01 = 0f,
         float plazaChance01 = 0f,
         int plazaExtraCells = 0,
         int edgeInset = 0)
     {
-        var growth = new List<(Vector2Int, Vector3)>();
+        var growth = new List<Vector2Int>();
         if (width <= 0 || height <= 0) return growth;
-        if (gridToWorld == null || isCellAvailable == null) return growth;
+        if (isCellAvailable == null) return growth;
 
         // edgeInset reserves an outer ring of wall that rooms/corridors never use. Callers that
         // wall the grid's outer ring afterwards (interstitial porous border) need this, otherwise
@@ -920,10 +873,7 @@ public static class CosmicDustMazePatterns
             if (openCells.Contains(new Vector2Int(x - edgeInset, y - edgeInset))) continue;
 
             var grid  = new Vector2Int(x, y);
-            var world = gridToWorld(grid);
-            if (includeWorld != null && !includeWorld(world)) continue;
-
-            growth.Add((grid, world));
+            growth.Add(grid);
         }
 
         return growth;
@@ -1110,14 +1060,12 @@ public static class CosmicDustMazePatterns
 
     private static int CountFilledNeighbors(
         Vector2Int cell,
-        Dictionary<Vector2Int, bool> fillMap,
-        Func<int, List<Vector2Int>> getHexDirectionsByRow)
+        Dictionary<Vector2Int, bool> fillMap)
     {
         int count = 0;
-        var dirs = getHexDirectionsByRow(cell.y);
-        if (dirs == null) return 0;
+        var dirs = HexGrid.Directions(cell.y);
 
-        for (int i = 0; i < dirs.Count; i++)
+        for (int i = 0; i < dirs.Length; i++)
         {
             Vector2Int neighbor = cell + dirs[i];
             if (fillMap.TryGetValue(neighbor, out bool filled) && filled)

@@ -111,8 +111,6 @@ public partial class CosmicDustGenerator
     // 2) Only after that, decide whether we’re allowed to SPAWN dust into empty space.
                 if (_permanentClearCells.Contains(gp)) continue;
                 if (IsKeepClearCell(gp)) continue;
-                if (dustClaims != null && dustClaims.IsBlocked(gp)) continue;
-                if (IsDustSpawnBlocked(gp)) continue;
 
     // 3) Spawn/regrow if empty
                 if (_regrow.IsVoidGrowing(gp))
@@ -354,7 +352,7 @@ public partial class CosmicDustGenerator
         // Standing vault shell cells ignore claims (see SpawnDustAtCells); only a ship on the cell stops them.
         bool vaultShell0       = IsSealedVaultShell(gp);
         bool veto0_perm        = _permanentClearCells.Contains(gp);
-        // IsDustSpawnBlocked / IsKeepClearCell are the same claim lookup as dustClaims.IsBlocked.
+        // IsKeepClearCell is the same claim lookup as dustClaims.IsBlocked.
         bool veto0_claim       = !vaultShell0 && dustClaims != null && dustClaims.IsBlocked(gp);
 
         // Permanent clear and claims are hard vetoes for even showing visuals.

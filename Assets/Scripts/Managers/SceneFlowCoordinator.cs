@@ -80,11 +80,10 @@ public sealed class SceneFlowCoordinator
 
     public IEnumerator QuitToSelection()
     {
-        if (GameFlowManager.VerboseLogging) Debug.Log($"[GFM] QuitToSelection: destroying players and resetting state (demoMode={_gameFlow.demoMode})");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[GFM] QuitToSelection: destroying players and resetting state");
         yield return _session.DestroyPlayersForSelection();
 
         _gameFlow.ClearVehicles();
-        _gameFlow.ClearActiveTracks();
         _session.ResetForNewRun();
 
         _gameFlow.phaseTransitionManager = null;
@@ -287,13 +286,13 @@ public sealed class SceneFlowCoordinator
         if (newMotif == null)
         {
             _gameFlow.phaseTransitionManager.AdvancePhase("GFM/StartNextMotifInPhase(Exhausted)");
-            yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(doHardReset: false));
+            yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar());
             if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginOrContinueMotifTransport("GFM/StartNextMotifInPhase(Exhausted)");
             _gameFlow.StartCoroutine(RevealAndFadeRecordAfterMaze());
             yield break;
         }
 
-        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(doHardReset: false));
+        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar());
         // Play begins now: restart the drums so the playhead's step 0 lines up with it — unless the
         // tempo carried straight across, in which case the drums just keep going.
         if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginOrContinueMotifTransport("GFM/StartNextMotifInPhase");
@@ -497,7 +496,7 @@ public sealed class SceneFlowCoordinator
             if (ringsToFade != null) ringsToFade.FadeInitialRecordOut(MazeSpawnDuration);
         }
 
-        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(doHardReset: false));
+        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar());
         if (dockIntro) _gameFlow.StartCoroutine(_gameFlow.IntroduceRecord());
         if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginMotifTransport(transportReason);
         yield return null;
@@ -834,12 +833,12 @@ public sealed class SceneFlowCoordinator
         // vehicles ride in on it and are spat out of its inner end into the new motif.
         var entryPortal = SpawnEntryPortal(entryEdge, entryCells, phaseIndex, motifIndex, entryKind, out var entryGeo);
 
-        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(doHardReset: false, vehicleCellOverrides: entryCells));
+        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(vehicleCellOverrides: entryCells));
         if (entryPortal != null) entryPortal.Swallow();   // road surges to life as the vehicles come through
         yield return _gameFlow.StartCoroutine(DriveVehiclesInFromOffscreen(entryCells, entryPortal, entryGeo));
 
         if (entryPortal != null)
-            entryPortal.CloseAndDestroy(_gameFlow.PathEntryPortalCloseSeconds);
+            entryPortal.CloseAndDestroy(_gameFlow.PathExitConfig.entryRoadCloseSeconds);
 
         // Play begins now. Same tempo as the motif left behind → the drums never stopped and keep
         // their grid (crossing to the new motif's matching intensity clip); otherwise restart on the
@@ -861,8 +860,8 @@ public sealed class SceneFlowCoordinator
         // attention on the play field, so the hold+fade window is actually visible instead of
         // ticking down while the vehicle is still off-screen and input is locked.
         _gameFlow.StartCoroutine(RevealAndFadeRecordAfterMaze());
-        if (_gameFlow.GetVehiclePhaseInDelaySeconds() > 0f)
-            yield return new WaitForSeconds(_gameFlow.GetVehiclePhaseInDelaySeconds());
+        if (_gameFlow.PathExitConfig.vehiclePhaseInDelaySeconds > 0f)
+            yield return new WaitForSeconds(_gameFlow.PathExitConfig.vehiclePhaseInDelaySeconds);
     }
 
     // Mirror of the boundary side a vehicle exited from: right<->left, top<->bottom.
@@ -1024,7 +1023,7 @@ public sealed class SceneFlowCoordinator
         // wherever chance puts it on the left edge.
         int row = Mathf.Clamp(exitAnchorCell.y, 1, Mathf.Max(1, h - 2));
         int col = Mathf.Clamp(exitAnchorCell.x, 0, Mathf.Max(0, w - 1));
-        float margin = _gameFlow.PathTransitionOffscreenMargin;
+        float margin = _gameFlow.PathExitConfig.offscreenMargin;
 
         foreach (var v in _gameFlow.GetVehicles())
         {
@@ -1090,9 +1089,9 @@ public sealed class SceneFlowCoordinator
         // Where the road ends inside the maze (screen-edge anchor + its inner length): the spit point.
         float roadInnerDist = road != null ? road.InnerDistance : (haveRoad ? geo.ScreenEdgeDistance + geo.CaptureDepth * cfg.roadInnerLength : 0f);
         float wallDist = haveRoad ? geo.ScreenEdgeDistance : 0f;
-        float margin = _gameFlow.PathTransitionOffscreenMargin;
+        float margin = _gameFlow.PathExitConfig.offscreenMargin;
 
-        float timeout = _gameFlow.PathTransitionTravelTimeout;
+        float timeout = _gameFlow.PathExitConfig.travelTimeoutSeconds;
         var pending = new List<Vehicle>(entryCells.Keys);
         float elapsed = 0f;
 
@@ -1170,7 +1169,7 @@ public sealed class SceneFlowCoordinator
 
         float cellSize = Mathf.Max(0.01f, drums.GetCellWorldSize());
         float opening = 4f * cellSize;   // gap span + carve radius, same as an exit's passable opening
-        float depth = Mathf.Max(cellSize, _gameFlow.PathExitCaptureDepthCells * cellSize);
+        float depth = Mathf.Max(cellSize, _gameFlow.PathExitConfig.captureDepthCells * cellSize);
         geo = PathExitGeometryFactory.Create(edge, drums.GridToWorldPosition(cell), opening, depth,
             _gameFlow.PathExitConfig.leftRightExitInset);
 
@@ -1197,16 +1196,10 @@ public sealed class SceneFlowCoordinator
     }
 
     public IEnumerator StartNextPhaseMazeAndStar(
-        bool doHardReset = true, IReadOnlyDictionary<Vehicle, Vector2Int> vehicleCellOverrides = null)
+        IReadOnlyDictionary<Vehicle, Vector2Int> vehicleCellOverrides = null)
     {
         var drums = _gameFlow.activeDrumTrack;
         var dust = _gameFlow.dustGenerator;
-
-        if (doHardReset)
-        {
-            if (_gameFlow.controller != null) _gameFlow.controller.BeginNewMotif("Next PhaseStart");
-            if (_gameFlow.noteViz != null) _gameFlow.noteViz.BeginNewMotif_ClearAll(true);
-        }
 
         if (drums == null || dust == null)
             yield break;
@@ -1297,8 +1290,8 @@ public sealed class SceneFlowCoordinator
         {
             _gameFlow.PlayVehiclePhaseInFx();
 
-            if (_gameFlow.GetVehiclePhaseInDelaySeconds() > 0f)
-                yield return new WaitForSeconds(_gameFlow.GetVehiclePhaseInDelaySeconds());
+            if (_gameFlow.PathExitConfig.vehiclePhaseInDelaySeconds > 0f)
+                yield return new WaitForSeconds(_gameFlow.PathExitConfig.vehiclePhaseInDelaySeconds);
         }
 
         drums.RequestPhaseStar(starCell);

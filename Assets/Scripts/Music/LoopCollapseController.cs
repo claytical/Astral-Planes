@@ -77,12 +77,7 @@ public sealed class LoopCollapseController
             // Clear allocation/filled flags above the collapsed width so EffectiveLoopBins won't re-grow.
             _clearBinsAbove(newMult);
 
-            // Use this track's bin size rather than DrumTrack.totalSteps.
-            // DrumTrack.totalSteps can represent a different timing grid (e.g. 16),
-            // while InstrumentTrack bins may be authored at a smaller width (e.g. 8).
-            // If we multiply by DrumTrack.totalSteps during collapse, notes in trimmed
-            // bins can remain inside _totalSteps and survive pruning, causing
-            // stale harmony/marker artifacts at the right edge after loop contraction.
+            // Bin size (= DrumTrack.totalSteps) × the collapsed width.
             int totalSteps = _getBinSize() * newMult;
             _setTotalSteps(totalSteps);
 

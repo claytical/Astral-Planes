@@ -41,8 +41,6 @@ using UnityEngine;
 // =========================================================================
 public partial class GameFlowManager
 {
-    /// <summary>Fired when the motif is musically complete and its record is being readied for collection.</summary>
-    public event System.Action OnRecordReady;
 
     /// <summary>True from the bridge gate passing until a ship collects the record (or the run resets).</summary>
     public bool RecordReady { get; private set; }
@@ -466,7 +464,6 @@ public partial class GameFlowManager
             _ringFocusId = 0;
         }
 
-        OnRecordReady?.Invoke();
         TutorialEvents.RaiseRecordFilled();
         _recordReadyRoutine = StartCoroutine(RecordReadyRoutine(rings, who));
     }

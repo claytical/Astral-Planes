@@ -366,7 +366,7 @@ public partial class CosmicDustGenerator : MonoBehaviour
     /// <summary>
     /// The one regrow veto, checked by the delay coroutine, the step gate and CommitRegrowCell
     /// (before grow-in and again before going Solid). A cell may not regrow while it is:
-    /// claimed / keep-clear (DustClaimManager — IsDustSpawnBlocked is the same lookup),
+    /// claimed / keep-clear (DustClaimManager),
     /// occupied by a collectable, unavailable on the spawn grid (nodes, notes, record vault),
     /// or under a vehicle. Permanent clears are handled separately (they end the cycle).
     /// </summary>
@@ -406,10 +406,6 @@ public partial class CosmicDustGenerator : MonoBehaviour
         
     }
     
-    private bool IsDustSpawnBlocked(Vector2Int cell)
-    {
-        return dustClaims != null && dustClaims.IsBlocked(cell);
-    }
     void Update()
     {
         TryEnsureRefs();

@@ -50,16 +50,6 @@ public partial class GameFlowManager : MonoBehaviour
         }
     }
 
-    // Forwarders kept so existing callers don't change; the values live on PathExitConfig.
-    public float PathExitSealFadeSeconds => PathExitConfig.sealFadeSeconds;
-    public float PathExitCloseSeconds => PathExitConfig.closeSeconds;
-    public float PathExitDissolveSeconds => PathExitConfig.dissolveSeconds;
-    public float PathExitPostSwallowBeatSeconds => PathExitConfig.postSwallowBeatSeconds;
-    public float PathEntryPortalCloseSeconds => PathExitConfig.entryRoadCloseSeconds;
-    public float PathTransitionOffscreenMargin => PathExitConfig.offscreenMargin;
-    public float PathTransitionTravelTimeout => PathExitConfig.travelTimeoutSeconds;
-    public int PathExitCaptureDepthCells => PathExitConfig.captureDepthCells;
-
     [Tooltip("Wisp prefab spawned once per multi-exit path-choice interstitial maze — leads " +
              "the vehicle toward a randomly chosen exit and plays a one-shot bridging sample " +
              "on contact. Leave unassigned to disable the feature.")]
@@ -67,7 +57,6 @@ public partial class GameFlowManager : MonoBehaviour
     public GameObject WispPrefab => wispPrefab;
 
     public static GameFlowManager Instance { get; private set; }
-    public bool demoMode = true;
 
     [Header("Debug")]
     [SerializeField] public bool verboseLogging;
@@ -97,7 +86,6 @@ public partial class GameFlowManager : MonoBehaviour
 
     // Scratch list for dust regrow veto (prevents collider "trap" when a cell regrows under a vehicle).
     private readonly List<Vector2Int> _vehicleCellsScratch = new List<Vector2Int>(8);
-    public List<InstrumentTrack> _activeTracks = new();
     public bool GhostCycleInProgress
     {
         get => SessionState?.GhostCycleInProgress ?? false;
@@ -284,19 +272,10 @@ public partial class GameFlowManager : MonoBehaviour
         yield return new WaitForSeconds(2f);
 
         yield return StartCoroutine(SceneFlow.FadeScreen(toBlack: true));
-        yield return TransitionToScene("TrackFinished");
+        yield return StartCoroutine(SceneFlow.TransitionToScene("TrackFinished"));
         yield return StartCoroutine(SceneFlow.FadeScreen(toBlack: false));
     }
     
-    /// <summary>
-    /// Averages the stick input from all active LocalPlayers for use in bridge steering.
-    /// Returns Vector2.zero if no players are present. Result is clamped to magnitude 1.
-    /// </summary>
-    
-    private IEnumerator TransitionToScene(string sceneName)
-    {
-        yield return StartCoroutine(SceneFlow.TransitionToScene(sceneName));
-    }
     public void BeginGeneratedTrackSetup()
     {
         SceneFlow.BeginGeneratedTrackSetup();
@@ -403,19 +382,11 @@ public partial class GameFlowManager : MonoBehaviour
     // Coordinator facade helpers
     public IReadOnlyList<Vehicle> GetVehicles() => vehicles;
     public void ClearVehicles() => vehicles?.Clear();
-    public void ClearActiveTracks() => _activeTracks?.Clear();
     public void SetPlayerStatsGrid(Transform grid) => playerStatsGrid = grid;
     public void ClearPlayerStatsGrid() => playerStatsGrid = null;
-    public float GetMotifBridgeHoldSeconds() => PathExitConfig.motifBridgeHoldSeconds;
     public MotifRingGlyphApplicator GetMotifRingGlyphApplicator() => motifRingGlyphApplicator;
-    public float GetVehiclePhaseInDelaySeconds() => PathExitConfig.vehiclePhaseInDelaySeconds;
     public DrumTrack ResolveDrumTrack() =>
         activeDrumTrack != null ? activeDrumTrack : (activeDrumTrack = FindAnyObjectByType<DrumTrack>());
-    public static Color QuantizeToColor32(Color c)
-    {
-        Color32 cc = (Color32)c;
-        return new Color(cc.r / 255f, cc.g / 255f, cc.b / 255f, cc.a / 255f);
-    }
     public void PlayVehiclePhaseInFx()
     {
         if (vehiclePhaseInFxPrefab == null) return;

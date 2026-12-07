@@ -374,7 +374,7 @@ public class TrackExpansionController
             OldTotalAtExpand = _host.TotalSteps;
 
             int oldLeaderSteps = _host.GetControllerMaxActiveLoopMultiplier() *
-                                 (_drumTrack != null ? _drumTrack.totalSteps : _host.BinSize);
+                                 _host.BinSize;
 
             int maxBins = Mathf.Max(1, _host.MaxLoopMultiplier);
             int newBins = Mathf.Clamp(_host.LoopMultiplier + 1, 1, maxBins);
@@ -456,7 +456,7 @@ public class TrackExpansionController
 
             // ---- H) If leader width changed, relayout all tracks ----
             int newLeaderSteps = _host.GetControllerMaxLoopMultiplier() *
-                                 (_drumTrack != null ? _drumTrack.totalSteps : _host.BinSize);
+                                 _host.BinSize;
             if (newLeaderSteps != oldLeaderSteps)
                 _host.RecomputeAllTrackLayouts();
 

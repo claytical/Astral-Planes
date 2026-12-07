@@ -49,7 +49,7 @@ public sealed class TerritoryMap
     public bool TryGetOwner(Vector2Int c, out RoleVoiceKey v) => owner.TryGetValue(c, out v);
 }
 
-/// <summary>Hex neighbours for the dust grid (even-q offset, same table as CosmicDustGenerator.GetHexDirections).</summary>
+/// <summary>Hex neighbours for the dust grid (even-q offset). The one shared table: maze builders, territory and editor reports all use it..</summary>
 public static class HexGrid
 {
     private static readonly Vector2Int[] EvenRow =

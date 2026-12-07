@@ -84,7 +84,7 @@ public partial class InstrumentTrack
             return authoredStep;
 
         var claimed = new HashSet<int>(_autoClaims.Values);
-        int effectiveTotal = Mathf.Max(GetTotalSteps(), loopMultiplier * Mathf.Max(1, drumTrack != null ? drumTrack.totalSteps : BinSize()));
+        int effectiveTotal = Mathf.Max(GetTotalSteps(), loopMultiplier * Mathf.Max(1, BinSize()));
         if (viz.TryGetNextUnlitStepExcluding(this, rawAbs, effectiveTotal, claimed, out int step))
             return step;
         return authoredStep;
@@ -97,7 +97,7 @@ public partial class InstrumentTrack
     /// <summary>Snapshot a caught collectable as a PendingCollectedNote (authored step identity, pitch, root).</summary>
     private Vehicle.PendingCollectedNote BuildPendingNote(Collectable collectable, int reportedBaseStep, int durationTicks, float velocity127)
     {
-        int binSize = Mathf.Max(1, drumTrack != null ? drumTrack.totalSteps : BinSize());
+        int binSize = Mathf.Max(1, BinSize());
 
         // Determine authored abs/local step identity.
         int authoredAbs = -1;

@@ -306,7 +306,6 @@ public static class MotifTrapDifficultyReport
         var ctx = new MazeTopologyService.Context
         {
             Width = w, Height = h, StarCell = star,
-            GetHexDirectionsByRow = HexDirections,
             IsCellAvailable = (x, y) => true,
             IsBlocked = c => (uint)c.x >= (uint)w || (uint)c.y >= (uint)h || c == star,
             NormalizeCell = wrap,
@@ -1044,10 +1043,6 @@ public static class MotifTrapDifficultyReport
         return new Vector2Int(cols, rows);
     }
 
-    // Copy of CosmicDustGenerator GetHexDirections (even-q offset), as in MotifEnergyReport.
-    private static List<Vector2Int> HexDirections(int row) => row % 2 == 0
-        ? new List<Vector2Int> { new(1, 0), new(0, 1), new(-1, 1), new(-1, 0), new(-1, -1), new(0, -1) }
-        : new List<Vector2Int> { new(1, 0), new(1, 1), new(0, 1), new(-1, 0), new(0, -1), new(1, -1) };
 
     private static T LoadFirst<T>(string nameHint) where T : UnityEngine.Object
     {

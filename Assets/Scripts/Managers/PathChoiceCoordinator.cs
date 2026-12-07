@@ -434,7 +434,7 @@ public sealed class PathChoiceCoordinator
 
         var exit = go.AddComponent<MazePathExit>();
         exit.Configure(this, info.AnchorCell, new List<Vector2Int>(info.GapCells), info.Side, phaseIdx, motifIdx,
-            geo, visualInstance, _gameFlow.PathExitSealFadeSeconds, kind);
+            geo, visualInstance, _gameFlow.PathExitConfig.sealFadeSeconds, kind);
         return exit;
     }
 
@@ -468,7 +468,7 @@ public sealed class PathChoiceCoordinator
 
         int passRadius = Mathf.Max(1, info.PassRadiusCells);
         float opening = (n + 2 * passRadius) * pitch;
-        float depth = Mathf.Max(cellSize, _gameFlow.PathExitCaptureDepthCells * cellSize);
+        float depth = Mathf.Max(cellSize, _gameFlow.PathExitConfig.captureDepthCells * cellSize);
         return PathExitGeometryFactory.Create(info.Side, (min + max) * 0.5f, opening, depth,
             _gameFlow.PathExitConfig.leftRightExitInset);
     }
@@ -574,7 +574,7 @@ public sealed class PathChoiceCoordinator
         var side = winnerExit.Side;
         Vector2 outward = geo.Outward;
         Vector2 tangentialAxis = geo.Tangent;
-        float offscreenMargin = _gameFlow.PathTransitionOffscreenMargin;
+        float offscreenMargin = _gameFlow.PathExitConfig.offscreenMargin;
 
         // Two stages, driven in the same loop. Every vehicle (winner included) first aligns to
         // the lit lane's center line (geo.Center — the SAME point the trigger and particles are
@@ -613,7 +613,7 @@ public sealed class PathChoiceCoordinator
             aligning.Add(v);
         }
 
-        float timeout = _gameFlow.PathTransitionTravelTimeout;
+        float timeout = _gameFlow.PathExitConfig.travelTimeoutSeconds;
         // Quarter of the opening each side of center — tight enough that the carry starts
         // visibly inside the lit lane, loose enough that bang-bang alignment settles quickly.
         float arriveTangentialOffset = Mathf.Max(0.12f, geo.OpeningWidth * 0.25f);
@@ -690,16 +690,16 @@ public sealed class PathChoiceCoordinator
         // The vehicles are gone: let the swallow land for a beat, then close the winning hole
         // and dissolve the old maze TOGETHER, so nothing on screen pops out in a single frame.
         // The hole is only destroyed after its close has fully played.
-        float closeSeconds = _gameFlow.PathExitCloseSeconds;
-        float dissolveSeconds = _gameFlow.PathExitDissolveSeconds;
-        float beat = _gameFlow.PathExitPostSwallowBeatSeconds;
+        float closeSeconds = _gameFlow.PathExitConfig.closeSeconds;
+        float dissolveSeconds = _gameFlow.PathExitConfig.dissolveSeconds;
+        float beat = _gameFlow.PathExitConfig.postSwallowBeatSeconds;
         if (beat > 0f) yield return new WaitForSeconds(beat);
 
         winnerExit.BeginClose(closeSeconds);
         dust.DissolveAllVisuals(dissolveSeconds);
         if (GameFlowManager.VerboseLogging)
             Debug.Log($"[PathExitFade] carry-out took {elapsed:F2}s; closing winner over {closeSeconds:F2}s, dissolving maze over {dissolveSeconds:F2}s");
-        yield return new WaitForSeconds(Mathf.Max(closeSeconds, dissolveSeconds, _gameFlow.PathExitSealFadeSeconds));
+        yield return new WaitForSeconds(Mathf.Max(closeSeconds, dissolveSeconds, _gameFlow.PathExitConfig.sealFadeSeconds));
 
         int chosenPhase = winnerExit.TargetPhaseIndex;
         int chosenMotif = winnerExit.TargetMotifIndex;

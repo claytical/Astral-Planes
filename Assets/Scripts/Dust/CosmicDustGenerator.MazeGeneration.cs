@@ -135,14 +135,12 @@ public partial class CosmicDustGenerator
         int h = drums.GetSpawnGridHeight();
         if (w <= 0 || h <= 0) { gapGroupsOut = new List<List<Vector2Int>>(); return new List<(Vector2Int, Vector3)>(); }
 
-        Func<int, List<Vector2Int>> getDirsByRow = row => GetHexDirections(row);
         Func<int, int, bool> isCellAvailable = (x, y) => drums.IsSpawnCellAvailable(x, y);
         var context = new MazeTopologyService.Context
         {
             Width = w,
             Height = h,
             StarCell = starCell,
-            GetHexDirectionsByRow = getDirsByRow,
             IsCellAvailable = isCellAvailable,
             IsBlocked = cell =>
             {
