@@ -25,6 +25,12 @@ public sealed class InstrumentTrackCompositionSpawner
         public bool cellHasDust;
         public NoteSet noteSet;
         public int burstId;
+        // Trap placement record ([TRAP] telemetry). musicalCell = where the music put it;
+        // decidedCost = extraction cost at decision time; wantedCost < 0 unless tier-guided.
+        public Vector2Int musicalCell;
+        public float decidedCost;
+        public float wantedCost;
+        public bool guidedFallback;
     }
 
     private enum TrapIntent { None, Want, Avoid }
@@ -35,6 +41,8 @@ public sealed class InstrumentTrackCompositionSpawner
         public int notes, trapped, border, depthSum, buried, sealedPocket, inaccessible;
         public float costSum, maxCost;
         public string roles = "";
+        public int guidedNotes, guidedFallbacks;
+        public float wantedSum, decidedSum;
     }
     private readonly Dictionary<int, TrapBurstStats> _trapStatsByBurst = new();
 
@@ -364,9 +372,12 @@ public sealed class InstrumentTrackCompositionSpawner
         TrapIntent trapIntent,
         int trapRadiusCells,
         bool avoidBorder,
-        out Vector2Int chosenCell)
+        float guidedWantedCost,
+        out Vector2Int chosenCell,
+        out Vector2Int musicalCellOut)
     {
         chosenCell = default;
+        musicalCellOut = default;
 
         int w = drumTrack != null ? drumTrack.GetSpawnGridWidth() : 0;
         int h = drumTrack != null ? drumTrack.GetSpawnGridHeight() : 0;
@@ -380,6 +391,7 @@ public sealed class InstrumentTrackCompositionSpawner
         // The bottom row has no border wall, so it stays in range.
         bool inset = MusicalLandingMapper.UsesInset(avoidBorder, w, h);
         var musicalCell = MusicalLandingMapper.Map(absStep, finalStep, note, noteSet, w, h, avoidBorder);
+        musicalCellOut = musicalCell;
         int cx = musicalCell.x, cy = musicalCell.y;
 
         var spawnBlockedMask = _getSpawnBlockedMask();
@@ -428,7 +440,7 @@ public sealed class InstrumentTrackCompositionSpawner
                         if (IsHardBlocked(gp)) continue;
                         if (!IsReachable(gp)) { fallback ??= gp; continue; }
                         if (IsAvoidedBorder(gp)) { borderFallback ??= gp; continue; }
-                        chosenCell = ApplyTrapIntent(gp);
+                        chosenCell = guidedWantedCost >= 0f ? ApplyTrapTarget(gp) : ApplyTrapIntent(gp);
                         return true;
                     }
                 }
@@ -467,6 +479,22 @@ public sealed class InstrumentTrackCompositionSpawner
                 bestD2 = d2;
             }
             return best;
+        }
+
+        // Tier-guided (MotifProfile.trapDifficultyTier): within the same radius, move to the cell
+        // whose extraction cost best matches what the motif's trap budget wants for this note,
+        // keeping every placement rule above. Never an Inaccessible cell; nothing valid in range →
+        // the musical cell stands. Scoring is shared with the editor report (TrapTargetPlacer).
+        Vector2Int ApplyTrapTarget(Vector2Int musical)
+        {
+            if (dustGen == null) return musical;
+            var table = TrapDifficultyTable.Instance;
+            TrapTargetPlacer.Choose(musical, trapRadiusCells, w, h, guidedWantedCost,
+                table.displacementWeight, table.fallbackTolerance,
+                gp => dustGen.TryMeasureExtraction(gp, out var s) ? s : ExtractionSample.None,
+                gp => !IsHardBlocked(gp) && !IsAvoidedBorder(gp) && IsReachable(gp),
+                out var chosen, out _, out _);
+            return chosen;
         }
 
         // Nothing reachable anywhere: take the nearest open cell and open a ship-wide doorway
@@ -536,6 +564,18 @@ public sealed class InstrumentTrackCompositionSpawner
             if (trapSearchRadiusCells > 0) trapRadius = trapSearchRadiusCells;
         }
         float trapAccum = UnityEngine.Random.value;
+
+        // Tier-guided (MotifProfile.trapDifficultyTier > 0) replaces the share above; the
+        // TrappedInDustNearOrigin placement mode still forces Manual. One budget per motif run,
+        // shared across tracks and bursts (InstrumentTrackController.GetTrapLedger).
+        TrapBudgetLedger ledger = null;
+        if (motif != null && motif.TrapMode == MotifProfile.TrapPlacementMode.Guided
+            && placementMode != InstrumentTrack.BurstPlacementMode.TrappedInDustNearOrigin)
+        {
+            ledger = _getController()?.GetTrapLedger(motif);
+            if (ledger != null && ledger.IsActive) trapShare = -1f;
+            else ledger = null;
+        }
         var prefabNote = _getCollectablePrefab() is GameObject pf && pf != null ? pf.GetComponent<Collectable>() : null;
         bool avoidBorder = prefabNote == null || prefabNote.Tuning == null || prefabNote.Tuning.arrivalFlight.landingAvoidsBorder;
 
@@ -565,10 +605,21 @@ public sealed class InstrumentTrackCompositionSpawner
                 else intent = TrapIntent.Avoid;
             }
 
-            Vector2Int cell;
+            float wanted = ledger != null ? ledger.WantedCost() : -1f;
+            Vector2Int cell, musicalCell;
             if (!TryResolveSpawnDestinationCell(drumTrack, usedCells, absStep, finalStep, note, noteSet,
-                    intent, trapRadius, avoidBorder, out cell)) continue;
+                    intent, trapRadius, avoidBorder, wanted, out cell, out musicalCell)) continue;
             usedCells.Add(cell);
+
+            // Book the decision-time extraction cost (the budget's error diffusion runs on it).
+            float decidedCost = dustGen.TryMeasureExtraction(cell, out var decided) ? TrapTargetPlacer.CostOf(decided) : 0f;
+            bool guidedFallback = false;
+            if (ledger != null)
+            {
+                guidedFallback = Mathf.Abs(decidedCost - wanted) >
+                                 TrapDifficultyTable.Instance.fallbackTolerance * Mathf.Max(1f, wanted);
+                ledger.Record(decidedCost, guidedFallback);
+            }
 
             Vector3 targetWorld = drumTrack.GridToWorldPosition(cell);
             if (originWorld.HasValue && spawnJitterRadius > 0f)
@@ -586,6 +637,10 @@ public sealed class InstrumentTrackCompositionSpawner
                 cellHasDust = dustGen.HasDustAt(cell),
                 noteSet = noteSet,
                 burstId = burstId,
+                musicalCell = musicalCell,
+                decidedCost = decidedCost,
+                wantedCost = wanted,
+                guidedFallback = guidedFallback,
             });
             queued++;
         }
@@ -760,6 +815,13 @@ public sealed class InstrumentTrackCompositionSpawner
         var role = kind == ExtractionKind.Buried ? dustGen.GetCellTerritoryRole(cell) : MusicalRole.None;
 
         stats.notes++;
+        if (launch.wantedCost >= 0f)
+        {
+            stats.guidedNotes++;
+            stats.wantedSum += launch.wantedCost;
+            stats.decidedSum += launch.decidedCost;
+            if (launch.guidedFallback) stats.guidedFallbacks++;
+        }
         if (kind == ExtractionKind.Inaccessible) stats.inaccessible++;
         if (trapped)
         {
@@ -789,7 +851,22 @@ public sealed class InstrumentTrackCompositionSpawner
             $"avgDepth={(stats.trapped > 0 ? (float)stats.depthSum / stats.trapped : 0f):0.0} " +
             $"carveCost={stats.costSum:0.0} roles=[{stats.roles}] " +
             $"buried={stats.buried} sealed={stats.sealedPocket} inaccessible={stats.inaccessible} " +
-            $"maxCost={stats.maxCost:0.0} footprint={dustGen.ExtractionFootprintCells}");
+            $"maxCost={stats.maxCost:0.0} footprint={dustGen.ExtractionFootprintCells}" +
+            GuidedSuffix(stats, motif));
+    }
+
+    // Tier-guided fields of the [TRAP] burst line: mode, tier, this burst's wanted vs decided cost
+    // sums, fallbacks, and the motif run's budget so far (target vs achieved per note).
+    private string GuidedSuffix(TrapBurstStats stats, MotifProfile motif)
+    {
+        var mode = motif != null ? motif.TrapMode : MotifProfile.TrapPlacementMode.Natural;
+        if (stats.guidedNotes == 0) return $" mode={mode}";
+        var ledger = _getController()?.GetTrapLedger(motif);
+        string run = ledger != null && ledger.IsActive
+            ? $" target={ledger.TargetPerNote:0.0} achieved={ledger.AchievedPerNote:0.00} runNotes={ledger.NotesPlaced} runFallbacks={ledger.Fallbacks}"
+            : "";
+        return $" mode={mode} tier={TrapDifficultyTable.Instance.Label(motif.trapDifficultyTier)} " +
+               $"wanted={stats.wantedSum:0.0} decided={stats.decidedSum:0.0} fallback={stats.guidedFallbacks}/{stats.guidedNotes}{run}";
     }
 
     /// <summary>

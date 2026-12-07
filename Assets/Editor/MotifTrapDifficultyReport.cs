@@ -66,18 +66,27 @@ public static class MotifTrapDifficultyReport
     private const float SpikeAbsolute = 12f;           // …and at least this many filler units
     private const float ExcessiveDisplacementCells = 2f;
 
-    // Layer B trap tiers, provisional calibration 2026-12-06 (TRAPPED_NOTES_AUDIT.md §8), filler units
-    // for the real hull. LOAD = mean weighted cost per note; SEVERITY = p90 single trapped-note cost.
-    // Natural breaks in the shipping motifs at 16:9; roughly doubling per tier. A Bass cell bite
-    // (2 cells × 4.5) ≈ 9 is the Current/Undertow severity edge. Moves to TrapDifficultyTable in Stage 4.
-    private static readonly string[] TierNames = { "1 Drift", "2 Current", "3 Undertow", "4 Riptide", "5 Maelstrom" };
-    private static readonly float[] LoadBandMax = { 1f, 3f, 6f, 12f };      // cost per note
-    private static readonly float[] SeverityBandMax = { 5f, 10f, 20f, 35f }; // p90 trapped cost
+    // Layer B trap tiers: TrapDifficultyTable (Resources/Config, built-in defaults = the 2026-12-06
+    // calibration, TRAPPED_NOTES_AUDIT.md §8), filler units for the real hull. LOAD = mean weighted
+    // cost per note; SEVERITY = p90 single trapped-note cost. Shared with runtime guided placement.
+    private static TrapDifficultyTable Table => TrapDifficultyTable.Instance;
+    private static int Tiers => TrapDifficultyTable.TierCount;
 
-    private static int BandTier(float v, float[] maxes)
+    // Trap tier a run grades at: Load tier, or Severity tier for low-note / single-bin motifs.
+    private static int GradeTier(MotifReport r, float costPerNote, float p90)
     {
-        for (int i = 0; i < maxes.Length; i++) if (v <= maxes[i]) return i;
-        return maxes.Length;
+        bool low = r.expectedNotes < LowNoteCount || r.bins <= 1;
+        return low ? Table.SeverityTier(p90) : Table.LoadTier(costPerNote);
+    }
+
+    // Guided simulation (Stage 4): per tier, the same TrapBudgetLedger + TrapTargetPlacer the
+    // runtime spawner uses, one ledger per seed run across all of the motif's bursts.
+    private sealed class GuidedStats
+    {
+        public readonly List<float> costPerNote = new();
+        public readonly List<float> trappedCosts = new();
+        public int notes, fallbacks, inaccessiblePicks;
+        public float dispSum, maxDisp;
     }
 
     // ───────────────────────────── Data ─────────────────────────────
@@ -127,6 +136,8 @@ public static class MotifTrapDifficultyReport
         public int nudgeRadius;
         public List<string> warnings = new();
         public string error;
+        public GuidedStats[] guided; // index 0..4 = tier 1..5
+        public int tierTarget;       // MotifProfile.trapDifficultyTier (0 = none)
     }
 
     private sealed class MazeBaseline
@@ -420,7 +431,9 @@ public static class MotifTrapDifficultyReport
             maze = motif.mazePattern != null ? motif.mazePattern.name : "(none)",
             harvests = Mathf.Max(1, motif.nodesPerStar),
             manualShare = motif.trappedNoteShare01, nudgeRadius = Mathf.Max(1, motif.trapNudgeRadiusCells),
+            guided = Enumerable.Range(0, TrapDifficultyTable.TierCount).Select(_ => new GuidedStats()).ToArray(),
         };
+        rep.tierTarget = motif.trapDifficultyTier;
         var voices = motif.GetActiveVoices();
         var bursts0 = BuildBursts(motif, ctx.maxBins, 0);
         if (motif.mazePattern == null) { rep.error = "no maze pattern"; return rep; }
@@ -472,11 +485,21 @@ public static class MotifTrapDifficultyReport
             int buried = 0, trapped = 0, geoSum = 0, geoTrappedSum = 0, geoTrapped = 0, manualTrapped = 0;
             float costSum = 0f, dispSum = 0f, achMin = 0f, achMax = 0f, manualCost = 0f;
             var rng = new System.Random(Params.SeedBase ^ (s * 7919));
+            var ledgers = new TrapBudgetLedger[Tiers];
+            for (int t = 0; t < Tiers; t++)
+            {
+                ledgers[t] = new TrapBudgetLedger();
+                ledgers[t].Begin(t + 1, (float)rng.NextDouble());
+            }
+            var guidedCost = new float[Tiers];
+            var guidedNotes = new int[Tiers];
 
             foreach (var burst in bursts)
             {
                 var used = new HashSet<Vector2Int>();
                 var usedManual = new HashSet<Vector2Int>();
+                var usedGuided = new HashSet<Vector2Int>[Tiers];
+                for (int t = 0; t < Tiers; t++) usedGuided[t] = new HashSet<Vector2Int>();
                 float trapAccum = (float)rng.NextDouble();
                 int finalStep = (burst.bin + 1) * binSize;
                 foreach (var note in burst.notes)
@@ -530,6 +553,33 @@ public static class MotifTrapDifficultyReport
                         var ms = f.weighted.Sample(mCell);
                         if (ms.IsTrapped) { manualTrapped++; manualCost += ms.cost; }
                     }
+
+                    // Guided mode at every tier.
+                    for (int t = 0; t < Tiers; t++)
+                    {
+                        var ug = usedGuided[t];
+                        var gOrigin = PlaceNatural(f, musical, ug, ctx.avoidBorder);
+                        float wanted = ledgers[t].WantedCost();
+                        bool inset = MusicalLandingMapper.UsesInset(ctx.avoidBorder, w, h);
+                        TrapTargetPlacer.Choose(gOrigin, rep.nudgeRadius, w, h, wanted,
+                            Table.displacementWeight, Table.fallbackTolerance,
+                            f.weighted.Sample,
+                            gp => !ug.Contains(gp) && !(inset && (gp.x == 0 || gp.x == w - 1 || gp.y == h - 1) && IsBuried(f, gp)),
+                            out var gCell, out float gCost, out bool gFallback);
+                        ledgers[t].Record(gCost, gFallback);
+                        ug.Add(gCell);
+                        var gs2 = rep.guided[t];
+                        var gSample = f.weighted.Sample(gCell);
+                        if (gSample.kind == ExtractionKind.Inaccessible) gs2.inaccessiblePicks++;
+                        if (gSample.IsTrapped) gs2.trappedCosts.Add(gSample.cost);
+                        if (gFallback) gs2.fallbacks++;
+                        gs2.notes++;
+                        float gd = Vector2Int.Distance(musical, gCell);
+                        gs2.dispSum += gd;
+                        gs2.maxDisp = Mathf.Max(gs2.maxDisp, gd);
+                        guidedCost[t] += gCost;
+                        guidedNotes[t]++;
+                    }
                 }
             }
 
@@ -548,6 +598,8 @@ public static class MotifTrapDifficultyReport
                 st.manualTrapShare = manualTrapped / (float)n;
                 st.manualCostPerNote = manualCost / n;
             }
+            for (int t = 0; t < Tiers; t++)
+                rep.guided[t].costPerNote.Add(guidedCost[t] / Mathf.Max(1, guidedNotes[t]));
             rep.seeds.Add(st);
         }
 
@@ -712,9 +764,9 @@ public static class MotifTrapDifficultyReport
             // everything else by load (cost per note); both are shown.
             sb.AppendLine($"### Trap tiers — {label}");
             sb.AppendLine();
-            sb.AppendLine("Provisional bands, in filler units for the real hull:");
-            sb.AppendLine("- **Load** (cost per note): Drift ≤ 1 < Current ≤ 3 < Undertow ≤ 6 < Riptide ≤ 12 < Maelstrom.");
-            sb.AppendLine("- **Severity** (p90 cost of one trapped note): ≤ 5 / ≤ 10 / ≤ 20 / ≤ 35 / above.");
+            sb.AppendLine($"Provisional bands from `{Table.name}`, in filler units for the real hull:");
+            sb.AppendLine("- **Load** (cost per note): " + BandLine(i => Table.Get(i).loadMax) + ".");
+            sb.AppendLine("- **Severity** (p90 cost of one trapped note): " + BandLine(i => Table.Get(i).severityMax) + ".");
             sb.AppendLine($"- **Trap tier** = Load tier, or Severity tier when the motif has fewer than {LowNoteCount} expected notes or one bin.");
             sb.AppendLine();
             sb.AppendLine("| Phase | Motif | Cost/note | Load tier | p90 trap | Severity tier | **Trap tier** | Δ |");
@@ -724,12 +776,66 @@ public static class MotifTrapDifficultyReport
                 if (r.error != null || r.seeds.Count == 0) continue;
                 float cpn = r.seeds.Average(x => x.costPerNote);
                 float p90 = P90Trapped(r);
-                int lt = BandTier(cpn, LoadBandMax), st = BandTier(p90, SeverityBandMax);
+                int lt = Table.LoadTier(cpn), st = Table.SeverityTier(p90);
                 bool low = r.expectedNotes < LowNoteCount || r.bins <= 1;
                 int tt = low ? st : lt;
                 string delta = Mathf.Abs(st - lt) >= 2 ? "⚠ load/severity differ by 2+" : "";
                 sb.AppendLine(string.Format(inv, "| {0} | {1} | {2:0.00} | {3} | {4:0.0} | {5} | **{6}**{7} | {8} |",
-                    r.phase, r.motif, cpn, TierNames[lt], p90, TierNames[st], TierNames[tt], low ? " (severity)" : "", delta));
+                    r.phase, r.motif, cpn, Table.Label(lt), p90, Table.Label(st), Table.Label(tt), low ? " (severity)" : "", delta));
+            }
+            sb.AppendLine();
+        }
+
+        // 1b. Guided placement per tier
+        foreach (var (label, _) in Aspects)
+        {
+            var rows = reports.Where(r => r.aspect == label && r.error == null && r.seeds.Count > 0).ToList();
+            if (rows.Count == 0) continue;
+            sb.AppendLine($"### Guided placement — {label}");
+            sb.AppendLine();
+            sb.AppendLine("What each Trap Difficulty Tier would achieve on this motif, simulated with the runtime's budget (`TrapBudgetLedger`) and scorer (`TrapTargetPlacer`) on the same seeds.");
+            sb.AppendLine("- Each cell shows cost per note and the tier it grades at (load, or severity for low-note motifs). ✓ = graded tier equals the target.");
+            sb.AppendLine($"- Targets per note: " + string.Join(", ", Enumerable.Range(1, Tiers).Select(t => string.Format(inv, "{0} {1:0.#}", Table.Get(t).name, Table.Get(t).targetCostPerNote))) +
+                          $". Displacement weight {Table.displacementWeight:0.##}; nudge radius per motif.");
+            sb.AppendLine("- *Fallback* = share of notes whose cost missed what the budget wanted by more than the tolerance (nothing suitable within the radius).");
+            sb.AppendLine();
+            sb.AppendLine("| Phase | Motif | Set | Natural | " + string.Join(" | ", Enumerable.Range(1, Tiers).Select(t => Table.Label(t))) + " | Fallback (T1→T5) | Max disp | Notes |");
+            sb.AppendLine("|---|---|---|---|" + string.Concat(Enumerable.Repeat("---|", Tiers)) + "---|---|---|");
+            foreach (var r in rows)
+            {
+                float natCpn = r.seeds.Average(x => x.costPerNote);
+                int natTier = GradeTier(r, natCpn, P90Trapped(r));
+                var cells = new List<string>();
+                var flags = new List<string>();
+                float prev = -1f;
+                float maxDisp = 0f;
+                int inacc = 0;
+                for (int t = 0; t < Tiers; t++)
+                {
+                    var g = r.guided[t];
+                    float cpn = g.costPerNote.Count > 0 ? g.costPerNote.Average() : 0f;
+                    float p90 = g.trappedCosts.Count > 0 ? Pct(g.trappedCosts, 0.9f) : 0f;
+                    int graded = GradeTier(r, cpn, p90);
+                    cells.Add(string.Format(inv, "{0:0.00} → {1}{2}", cpn, graded, graded == t + 1 ? " ✓" : ""));
+                    if (prev >= 0f && cpn < prev - 0.05f) flags.Add($"T{t + 1} below T{t}");
+                    prev = cpn;
+                    maxDisp = Mathf.Max(maxDisp, g.maxDisp);
+                    inacc += g.inaccessiblePicks;
+                }
+                string fb = string.Join("/", r.guided.Select(g => g.notes > 0 ? ((int)Mathf.Round(100f * g.fallbacks / g.notes)).ToString(inv) : "-")) + "%";
+                if (inacc > 0) flags.Add($"⚠ {inacc} inaccessible picks");
+                if (maxDisp > r.nudgeRadius + 0.01f) flags.Add($"⚠ displacement > r={r.nudgeRadius}");
+                int supported = Enumerable.Range(0, Tiers).Count(t =>
+                {
+                    var g = r.guided[t];
+                    float cpn = g.costPerNote.Count > 0 ? g.costPerNote.Average() : 0f;
+                    float p90 = g.trappedCosts.Count > 0 ? Pct(g.trappedCosts, 0.9f) : 0f;
+                    return GradeTier(r, cpn, p90) == t + 1;
+                });
+                flags.Insert(0, $"{supported}/{Tiers} tiers reachable");
+                sb.AppendLine(string.Format(inv, "| {0} | {1} | {2} | {3:0.00} → {4} | {5} | {6} | {7:0.0} | {8} |",
+                    r.phase, r.motif, r.tierTarget > 0 ? Table.Label(r.tierTarget) : "—", natCpn, natTier,
+                    string.Join(" | ", cells), fb, maxDisp, string.Join("; ", flags)));
             }
             sb.AppendLine();
         }
@@ -765,10 +871,12 @@ public static class MotifTrapDifficultyReport
                         total > 0 ? kv.Value.cost / total : 0f, kv.Value.n, kv.Value.cost / Mathf.Max(1, kv.Value.n)));
                 sb.AppendLine("- **Cost by territory:** " + string.Join(", ", parts) + ".");
             }
-            sb.AppendLine(r.manualShare >= 0f
+            sb.AppendLine(r.manualShare >= 0f && r.tierTarget <= 0
                 ? string.Format(inv, "- **Mode:** Manual (share {0:0.00}, radius {1}). Achieved trapped share {2:0.00}, cost per note {3:0.00}.",
                     r.manualShare, r.nudgeRadius, S.Average(s => s.manualTrapShare), S.Average(s => s.manualCostPerNote))
-                : $"- **Mode:** Natural. Tier target: none. Guided placement arrives in Stage 4.");
+                : r.tierTarget > 0
+                    ? $"- **Mode:** Guided, tier {Table.Label(r.tierTarget)} (see Guided placement table)."
+                    : $"- **Mode:** Natural. Tier target: none.");
             foreach (var wmsg in r.warnings) sb.AppendLine($"- ⚠ {wmsg}");
             sb.AppendLine();
         }
@@ -808,6 +916,16 @@ public static class MotifTrapDifficultyReport
     }
 
     // ───────────────────────────── Helpers ─────────────────────────────
+    // "Drift ≤ 1 < Current ≤ 3 < … < Maelstrom"
+    private static string BandLine(Func<int, float> max)
+    {
+        var parts = new List<string>();
+        for (int t = 1; t < Tiers; t++)
+            parts.Add(string.Format(CultureInfo.InvariantCulture, "{0} ≤ {1:0.##}", Table.Get(t).name, max(t)));
+        parts.Add(Table.Get(Tiers).name);
+        return string.Join(" < ", parts);
+    }
+
     private static float P90Trapped(MotifReport r)
     {
         var c = r.pooled.Where(p => p.kind == ExtractionKind.Buried || p.kind == ExtractionKind.SealedPocket)

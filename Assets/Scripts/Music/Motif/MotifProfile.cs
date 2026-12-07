@@ -112,10 +112,22 @@ public class MotifProfile : ScriptableObject
     [Header("Trapped Notes")]
     [Tooltip("Difficulty lever: the share of each burst's notes that land buried in dust, so the ship must carve to reach them. -1 = off: notes land where the music puts them (step → column, pitch → row) and the maze decides. 0 = nudge every buried note out to open space. 1 = bury every note. Nudges stay within Trap Nudge Radius of the musical cell. See TRAPPED_NOTES_AUDIT.md.")]
     [Range(-1f, 1f)] public float trappedNoteShare01 = -1f;
-    [Min(1), Tooltip("How far (grid cells) a note may be moved from its musical landing cell to meet Trapped Note Share.")]
+    [Min(1), Tooltip("How far (grid cells) a note may be moved from its musical landing cell to meet Trapped Note Share or Trap Difficulty Tier.")]
     public int trapNudgeRadiusCells = 3;
+    [Range(0, 5), Tooltip("Tier-guided trap placement. 0 = off (Trapped Note Share, or Natural). 1 Drift, 2 Current, 3 Undertow, 4 Riptide, 5 Maelstrom: each note is nudged (within Trap Nudge Radius) toward the extraction cost that keeps the whole motif run on the tier's target cost per note (TrapDifficultyTable). Overrides Trapped Note Share. Never changes the music; if the maze offers nothing near the musical cell, the note stays put. Run Tools/Astral Planes/Report Motif Trap Difficulty to see what each tier achieves on this motif's maze.")]
+    public int trapDifficultyTier = 0;
+
+    public enum TrapPlacementMode { Natural, Manual, Guided }
+
+    /// <summary>Guided when a tier is set, else Manual when a trapped share is set, else Natural.</summary>
+    public TrapPlacementMode TrapMode =>
+        trapDifficultyTier > 0 ? TrapPlacementMode.Guided
+        : trappedNoteShare01 >= 0f ? TrapPlacementMode.Manual
+        : TrapPlacementMode.Natural;
 
     private void OnValidate() {
+        if (trapDifficultyTier > 0 && trappedNoteShare01 >= 0f)
+            Debug.LogWarning($"[MotifProfile] {name}: Trap Difficulty Tier ({trapDifficultyTier}) overrides Trapped Note Share ({trappedNoteShare01:0.00}). Set the share to -1 to silence this.", this);
         if (beatIntroCount < 0) beatIntroCount = 0;
         if (entryDrumLoops == null) entryDrumLoops = new List<AudioClip>();
         if (intensityClipTags == null) intensityClipTags = new List<IntensityClipTag>();

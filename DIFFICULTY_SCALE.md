@@ -191,6 +191,8 @@ This axis measures the cost of retrieving notes buried in dust or sealed in pock
 - It also diverges where walls are thin but numerous: Midnight Junction is Nav 3.0 but Trap 2.
 - Hard-role bulk (Territory) drives its weighted cost: Bass is 53–97 % of Phase One's trap cost.
 
+**Steering it.** A motif can set **Trap Difficulty Tier** (`MotifProfile`, 1–5) to steer note placement toward a tier within its nudge radius. This doesn't change the music or the maze. See `TRAPPED_NOTES_AUDIT.md` §8.5. The table above is natural placement: no motif sets a tier yet.
+
 Don't weight it into the composite until play data (the `[TRAP:CATCH]` energy logs) shows how much it overlaps Work and Territory.
 
 ## 4. Reading the profiles

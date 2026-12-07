@@ -320,7 +320,46 @@ Each tier has two numbers:
 
    Keep the trap tier a separately reported axis (DIFFICULTY_SCALE.md §3.5).
 
-### 8.5 Open questions for playtest
+### 8.5 Setting a tier target (Stage 4, guided placement)
+**Where.** `MotifProfile` → *Trapped Notes* → **Trap Difficulty Tier** (0 = off, 1–5).
+
+**Which mode a motif runs in.** The mode is derived from the fields; nothing new is stored.
+
+| Mode | When | What happens |
+|---|---|---|
+| Natural | tier 0, share −1 | Notes land where the music puts them. |
+| Manual | tier 0, share ≥ 0 | The old trapped-note share nudge, unchanged. |
+| Guided | tier 1–5 | A cost budget steers each note, as below. The tier overrides the share, with an Inspector warning if both are set. |
+
+**How Guided works.**
+- **One budget per motif run.** `TrapBudgetLedger` is owned by `InstrumentTrackController` and shared by every track. It is reset when the maze is generated, which covers a same-motif restart.
+- **Each note asks for a cost:** target × (notes + 1) − cost so far, clamped to [0, the tier's max single cost]. A shortfall carries to the next note, on any track. That is error diffusion on cost.
+- **Choosing the cell.** `TrapTargetPlacer` scores every cell within *Trap Nudge Radius* of the musical placement on the live extraction field. The score is |cost − wanted| / max(1, wanted) + 0.35 × distance / radius. Candidates are validated in score order with the spawner's existing rules.
+- **What it never does:**
+  - pick an Inaccessible cell;
+  - look past the radius;
+  - add dust;
+  - change the music.
+- **When it can't hit the target.** If nothing in range fits, the note stays near its musical cell and the shortfall rolls forward. A motif can end a run under target.
+- **Tuning.** Targets and caps live in `Resources/Config/TrapDifficultyTable` (*Astral Planes/Music/Trap Difficulty Table*). The editor report reads its bands from the same asset.
+
+| Tier | Target cost per note | Max single cost |
+|---|---|---|
+| 1 Drift | 0.5 | 5 |
+| 2 Current | 2 | 10 |
+| 3 Undertow | 4.5 | 20 |
+| 4 Riptide | 9 | 35 |
+| 5 Maelstrom | 16 | 60 |
+
+**Check before setting one.** The report's *Guided placement* table simulates every tier on each motif's own maze, with the same budget and scorer, and marks which tiers the maze can actually reach (✓). A tier the maze can't reach falls back gracefully; it is not forced.
+
+**`[TRAP]` burst line.** It now ends in `mode=`. Guided bursts add:
+- `tier=`;
+- `wanted=` / `decided=`: this burst's cost sums;
+- `fallback=n/notes`;
+- `target=` / `achieved=`: the run so far.
+
+### 8.6 Open questions for playtest
 - **Can a ship grab a note in a one-cell pocket that borders open space without carving?**
   - The landing cell itself stays open (`IsRegrowBlocked`), so the note may be touchable from the corridor.
   - The model assumes not, which matches the spec's "a buried note needs carving".
