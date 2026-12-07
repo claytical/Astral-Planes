@@ -761,29 +761,11 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
         return 0;
     }
 
-    public void SpawnCollectableBurst(
-        NoteSet noteSet,
-        int maxToSpawn = -1,
-        int forcedBurstId = -1,
-        Vector3? originWorld = null,
-        Vector3? repelFromWorld = null,
-        float burstImpulse = 0f,
-        float spreadAngleDeg = 180f,
-        float spawnJitterRadius = 0.25f,
-        BurstPlacementMode placementMode = BurstPlacementMode.Free,
-        int trapSearchRadiusCells = 10,
-        int trapBufferCells = 1,
-        int forcedTargetBin = -1,
-        Vehicle multiplierOwner = null)
+    public void SpawnCollectableBurst(BurstRequest burst, Vehicle multiplierOwner = null)
     {
         // The new motif's first discovery takes over from the previous motif's carried-over loops.
         CarryoverLoopPlayer.EndActive("burst");
-        _compositionSpawner.SpawnBurst(
-            noteSet, maxToSpawn, forcedBurstId,
-            originWorld, repelFromWorld,
-            burstImpulse, spreadAngleDeg, spawnJitterRadius,
-            placementMode, trapSearchRadiusCells, trapBufferCells,
-            forcedTargetBin);
+        _compositionSpawner.SpawnBurst(burst);
 
         if (multiplierOwner != null)
             RegisterBurstMultiplierOwner(multiplierOwner.playerStats);

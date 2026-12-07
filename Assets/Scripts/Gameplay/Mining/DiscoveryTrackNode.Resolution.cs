@@ -28,8 +28,13 @@ public partial class DiscoveryTrackNode
         if (_heldDustCells != null && _heldDustCells.Count > 0)
             _track.EnqueueOriginCells(_heldDustCells);
 
-        _track.SpawnCollectableBurst(_noteSet, -1, -1, origin, repelFrom, 1.0f, 140f, 0.18f, InstrumentTrack.BurstPlacementMode.Free, 10,
-            multiplierOwner: vehicle);
+        var burst = BurstRequest.For(_noteSet);
+        burst.originWorld       = origin;
+        burst.repelFromWorld    = repelFrom;
+        burst.burstImpulse      = 1.0f;
+        burst.spreadAngleDeg    = 140f;
+        burst.spawnJitterRadius = 0.18f;
+        _track.SpawnCollectableBurst(burst, multiplierOwner: vehicle);
         TutorialEvents.RaiseDiscoveryBurst();
         TriggerExplosion();
     }

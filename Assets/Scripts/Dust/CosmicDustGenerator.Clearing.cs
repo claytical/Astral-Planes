@@ -4,7 +4,12 @@ using UnityEngine;
 
 public partial class CosmicDustGenerator
 {
-    public void ClearCell(Vector2Int gp, DustClearMode mode, float fadeSeconds, bool scheduleRegrow, DustClearSource source = DustClearSource.System, float regrowDelaySeconds = -1f, bool runPreExplode = false, Color? explosionTintOverride = null, Vector2 burstDirection = default, float preExplodeScaleOutSeconds = -1f, DustInteractionMode interactionMode = DustInteractionMode.Zap) {
+    public void ClearCell(Vector2Int gp, DustClearMode mode, float fadeSeconds, bool scheduleRegrow, DustClearSource source = DustClearSource.System, float regrowDelaySeconds = -1f, bool runPreExplode = false, Color? explosionTintOverride = null, Vector2 burstDirection = default, float preExplodeScaleOutSeconds = -1f, DustInteractionMode interactionMode = DustInteractionMode.Zap) =>
+        ClearCell(gp, new DustClearRequest(interactionMode, mode, fadeSeconds, scheduleRegrow, source, regrowDelaySeconds, runPreExplode, explosionTintOverride, burstDirection, preExplodeScaleOutSeconds));
+
+    public void ClearCell(Vector2Int gp, in DustClearRequest r) {
+        var mode = r.ClearMode;
+        bool runPreExplode = r.RunPreExplode;
         // Cosmic Blocks are indestructible: every clear path (vehicle, collectable plow/arrival/jail,
         // star zap/burrow, bombs, SuperNode) funnels through here. Teardown reverts them first
         // (ReleaseRoleBlock) — see CosmicDustGenerator.Blocks.cs.
@@ -13,18 +18,12 @@ public partial class CosmicDustGenerator
         if (!TryGetCellState(gp, out var st)) return;
         if (st == DustCellState.Empty || st == DustCellState.Clearing || st == DustCellState.PendingRegrow) {
             // Optionally refresh regrow timer even if already empty.
-            if (scheduleRegrow) {
-                _pendingRegrowSource[gp] = source;
-                RequestRegrowCellAt(gp, ResolveRegrowDelay(gp, regrowDelaySeconds), refreshIfPending: true);
-            }
+            ScheduleRegrowIfRequested(gp, r);
             return;
         }
         if (!TryGetCellGo(gp, out var go) || go == null) {
             SetCellState(gp, DustCellState.Empty);
-            if (scheduleRegrow) {
-                _pendingRegrowSource[gp] = source;
-                RequestRegrowCellAt(gp, ResolveRegrowDelay(gp, regrowDelaySeconds), refreshIfPending: true);
-            }
+            ScheduleRegrowIfRequested(gp, r);
             return;
         }
 
@@ -42,15 +41,15 @@ public partial class CosmicDustGenerator
                  var explode = go.GetComponentInChildren<Explode>(true);
                  if (explode != null)
                  {
-                     var tint = explosionTintOverride ?? dust.CurrentTint;
+                     var tint = r.ExplosionTintOverride ?? dust.CurrentTint;
                      tint.a = 1f;
                      explode.SetTint(tint);
                      // Always set the direction: zero clears stale state left on this
                      // pooled instance by a previous directed burst.
-                     explode.SetBurstDirection(burstDirection);
+                     explode.SetBurstDirection(r.BurstDirection);
                      // Carve (vehicle) and Zap (tentacle) read as visually distinct events:
                      // carve uses the softer preExplosion burst, zap uses the full explosion.
-                     if (interactionMode == DustInteractionMode.Carve)
+                     if (r.InteractionMode == DustInteractionMode.Carve)
                          explode.PreExplode();
                      else
                          explode.ZapExplode();
@@ -68,9 +67,9 @@ public partial class CosmicDustGenerator
              }
              else {
                 if (runPreExplode)
-                    StartCoroutine(DeferredDissipateAfterPreExplode(dust, preExplodeScaleOutSeconds > 0f ? preExplodeScaleOutSeconds : DustTimings.clearSpriteScaleOutSeconds));
+                    StartCoroutine(DeferredDissipateAfterPreExplode(dust, r.PreExplodeScaleOutSeconds > 0f ? r.PreExplodeScaleOutSeconds : DustTimings.clearSpriteScaleOutSeconds));
                 else
-                    dust.DissipateAndHideVisualOnly(Mathf.Max(0.01f, fadeSeconds));
+                    dust.DissipateAndHideVisualOnly(Mathf.Max(0.01f, r.FadeSeconds));
                 // OnDustVisualFadedOut will finalize Empty + hide visuals
              }
          }
@@ -81,16 +80,19 @@ public partial class CosmicDustGenerator
          SetCellState(gp, DustCellState.Empty);
          }
 
-         if (scheduleRegrow)
-         {
-             _pendingRegrowSource[gp] = source;
-             RequestRegrowCellAt(gp, ResolveRegrowDelay(gp, regrowDelaySeconds), refreshIfPending: true);
-             // TODO: density conservation — fill a frontier cell when one is eroded so total
+         ScheduleRegrowIfRequested(gp, r);
+         // TODO: density conservation — fill a frontier cell when one is eroded so total
              // coverage stays constant. Deferred: TryQueueFrontierCompensation() interfered with
              // role-assignment logic when multiple stars were active. Re-enable only after
              // role-aware frontier selection is in place.
 //             TryQueueFrontierCompensation();
-         }
+    }
+
+    private void ScheduleRegrowIfRequested(Vector2Int gp, in DustClearRequest r)
+    {
+        if (!r.ScheduleRegrow) return;
+        _pendingRegrowSource[gp] = r.Source;
+        RequestRegrowCellAt(gp, ResolveRegrowDelay(gp, r.RegrowDelaySeconds), refreshIfPending: true);
     }
     private IEnumerator DeferredDissipateAfterPreExplode(CosmicDust dust, float fadeSeconds)
     {
@@ -131,18 +133,7 @@ public partial class CosmicDustGenerator
         if (!IsInBounds(cell)) return;
         if (!TryGetCellState(cell, out var st) || st != DustCellState.Solid) return;
 
-        ClearCell(
-            cell,
-            request.ClearMode,
-            request.FadeSeconds,
-            request.ScheduleRegrow,
-            source: request.Source,
-            regrowDelaySeconds: request.RegrowDelaySeconds,
-            runPreExplode: request.RunPreExplode,
-            explosionTintOverride: request.ExplosionTintOverride,
-            burstDirection: request.BurstDirection,
-            preExplodeScaleOutSeconds: request.PreExplodeScaleOutSeconds,
-            interactionMode: request.InteractionMode);
+        ClearCell(cell, request);
     }
 
     /// <summary>

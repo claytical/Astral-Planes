@@ -52,19 +52,5 @@ public partial class InstrumentTrack
     int IExpansionHost.GetControllerMaxLoopMultiplier() =>
         controller != null ? controller.GetMaxLoopMultiplier() : 1;
 
-    void IExpansionHost.SpawnBurstNow(
-        NoteSet noteSet, int maxToSpawn, int burstId,
-        Vector3? originWorld, Vector3? repelFromWorld,
-        float burstImpulse, float spreadAngleDeg,
-        float spawnJitterRadius, BurstPlacementMode placementMode,
-        int trapSearchRadiusCells, int trapBufferCells, int forcedTargetBin)
-    {
-        SpawnCollectableBurst(
-            noteSet, maxToSpawn, burstId,
-            originWorld, repelFromWorld,
-            burstImpulse, spreadAngleDeg,
-            spawnJitterRadius, placementMode,
-            trapSearchRadiusCells, trapBufferCells,
-            forcedTargetBin);
-    }
+    void IExpansionHost.SpawnBurstNow(BurstRequest burst) => SpawnCollectableBurst(burst);
 }

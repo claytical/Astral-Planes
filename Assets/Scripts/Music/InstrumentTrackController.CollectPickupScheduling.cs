@@ -6,7 +6,7 @@ using UnityEngine;
 // Quantizes collectable-pickup audio (the collected note itself, and its short tactile
 // confirm blip) to the next step-grid DSP boundary, and throttles each per vehicle so a
 // vehicle sweeping through a cluster of same-role collectables doesn't stack simultaneous
-// notes. Mirrors InstrumentTrackController.DustPluckScheduling.cs's pattern. The note's
+// notes. Dust plucks (DustPluckScheduling.cs) use the same routine with a cooldown. The note's
 // commit to the loop (AddNoteToLoop) happens synchronously at pickup time in InstrumentTrack —
 // only the audible feedback is deferred here.
 public partial class InstrumentTrackController
@@ -32,7 +32,7 @@ public partial class InstrumentTrackController
     }
 
     private IEnumerator QuantizedThrottledPickupRoutine(
-        Vehicle vehicle, Dictionary<Vehicle, double> lastFireDsp, Action fire)
+        Vehicle vehicle, Dictionary<Vehicle, double> lastFireDsp, Action fire, float minGapSeconds = 0f)
     {
         if (_gfm == null) _gfm = GameFlowManager.Instance;
         var drum = _gfm?.activeDrumTrack;
@@ -44,9 +44,11 @@ public partial class InstrumentTrackController
 
         if (vehicle != null)
         {
+            // At least one step apart; a larger caller cooldown (dust plucks) wins.
+            float gapSec = Mathf.Max(stepSec, minGapSeconds);
             if (lastFireDsp.TryGetValue(vehicle, out double lastDsp) &&
-                AudioSettings.dspTime - lastDsp < stepSec)
-                yield break; // another pickup already fired this sound for this vehicle this step
+                AudioSettings.dspTime - lastDsp < gapSec)
+                yield break; // this sound already fired for this vehicle within the gap
 
             lastFireDsp[vehicle] = AudioSettings.dspTime;
         }

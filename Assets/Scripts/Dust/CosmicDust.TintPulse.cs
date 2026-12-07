@@ -265,81 +265,32 @@ private void ClearRainbowParticleDirtyIfNeeded()
         ApplyTintVisual(toTint);
     }
 
-    private void TriggerChargeTintPulse()
-{
-    const float kFadeIn  = 0.03f;
-    const float kFadeOut = 0.05f;
-
-    CancelTintPulse(restoreToBase: false);
-
-    _tintPulseToken++;
-    int token = _tintPulseToken;
-    _tintPulseRoutine = StartCoroutine(ChargeTintPulseRoutine(token, kFadeIn, kFadeOut));
-}
-
-    private IEnumerator ChargeTintPulseRoutine(int token, float fadeIn, float fadeOut)
-{
-    _tintPulseActive = true;
-
-    Color chargeTint = _hasFeedbackColors ? _chargeColor : Color.white;
-    chargeTint.a = _currentTint.a;
-
-    Color startTint = _displayTint;
-    float t = 0f;
-
-    while (t < fadeIn)
-    {
-        if (token != _tintPulseToken) yield break;
-
-        t += Time.deltaTime;
-        float a = (fadeIn <= 0f) ? 1f : Mathf.Clamp01(t / fadeIn);
-
-        // Rebuild target each frame so live drain alpha is respected.
-        Color liveChargeTint = chargeTint;
-        liveChargeTint.a = _currentTint.a;
-
-        ApplyDisplayedTintAnimated(Color.Lerp(startTint, liveChargeTint, a));
-        yield return null;
-    }
-
-    startTint = _displayTint;
-    t = 0f;
-
-    while (t < fadeOut)
-    {
-        if (token != _tintPulseToken) yield break;
-
-        t += Time.deltaTime;
-        float a = (fadeOut <= 0f) ? 1f : Mathf.Clamp01(t / fadeOut);
-
-        // Fade back toward live base tint so ongoing charge drain is respected.
-        ApplyDisplayedTintAnimated(Color.Lerp(startTint, _currentTint, a));
-        yield return null;
-    }
-
-    if (token == _tintPulseToken)
-    {
-        RestoreDisplayToBaseTint();
-        _tintPulseRoutine = null;
-    }
-}
+    // Charge feedback: a very quick flash to the charge colour (white if none).
+    private void TriggerChargeTintPulse() =>
+        StartTintFlash(_hasFeedbackColors ? _chargeColor : Color.white, rise: 0.03f, fall: 0.05f);
 
     // Single-color flash on the shared tint-pulse lane: quick rise to `color`, slower fall back
     // to the live rest tint. Used by the bass-drop shockwave (CosmicDustGenerator.Shockwave.cs).
     public void BeginColorFlash(Color color, float seconds)
     {
         if (seconds <= 0f) return;
+        float rise = seconds * 0.25f;
+        StartTintFlash(color, rise, seconds - rise);
+    }
+
+    private void StartTintFlash(Color peak, float rise, float fall)
+    {
         CancelTintPulse(restoreToBase: false);
         _tintPulseToken++;
         int token = _tintPulseToken;
-        _tintPulseRoutine = StartCoroutine(ColorFlashRoutine(token, color, seconds));
+        _tintPulseRoutine = StartCoroutine(TintFlashRoutine(token, peak, rise, fall));
     }
 
-    private IEnumerator ColorFlashRoutine(int token, Color color, float seconds)
+    // Rise from the displayed tint to `peak`, then fall back to the live rest tint (_currentTint).
+    // The peak's alpha tracks the live rest alpha each frame so ongoing charge drain is respected.
+    private IEnumerator TintFlashRoutine(int token, Color peak, float rise, float fall)
     {
         _tintPulseActive = true;
-        float rise = seconds * 0.25f;
-        float fall = seconds - rise;
         Color startTint = _displayTint;
 
         float t = 0f;
@@ -347,7 +298,7 @@ private void ClearRainbowParticleDirtyIfNeeded()
         {
             if (token != _tintPulseToken) yield break;
             t += Time.deltaTime;
-            Color target = color;
+            Color target = peak;
             target.a = _currentTint.a;
             ApplyDisplayedTintAnimated(Color.Lerp(startTint, target, Mathf.Clamp01(t / rise)));
             yield return null;
@@ -371,8 +322,8 @@ private void ClearRainbowParticleDirtyIfNeeded()
     }
 
     // Triggered maze-wide by CosmicDustGenerator.BeginRainbowPulseAllDust on wisp consume.
-    // Same fade-in/hold/fade-out shape as TintPulseRoutine, except "hold" continuously
-    // advances an HSV hue cycle instead of holding one constant color.
+    // Fade-in / hold / fade-out, where "hold" continuously advances an HSV hue cycle, and the
+    // particles are driven too (TintFlashRoutine only drives the displayed tint).
     public void BeginRainbowPulse(float seconds, float hueCyclesPerSecond, float saturation, float value)
 {
     if (seconds <= 0f) return;
@@ -461,71 +412,6 @@ private void ClearRainbowParticleDirtyIfNeeded()
     }
 }
 
-    private IEnumerator TintPulseRoutine(int token, Color pulseColor, float seconds)
-{
-    if (seconds <= 0f) yield break;
-
-    _tintPulseActive = true;
-
-    Color denyTint = pulseColor;
-    denyTint.a = _currentTint.a;
-
-    float fadeIn  = Mathf.Clamp(seconds * 0.25f, 0.03f, 0.10f);
-    float fadeOut = Mathf.Clamp(seconds * 0.35f, 0.05f, 0.14f);
-    float hold    = Mathf.Max(0f, seconds - fadeIn - fadeOut);
-
-    Color startTint = _displayTint;
-    float t = 0f;
-
-    while (t < fadeIn)
-    {
-        if (token != _tintPulseToken) yield break;
-
-        t += Time.deltaTime;
-        float a = (fadeIn <= 0f) ? 1f : Mathf.Clamp01(t / fadeIn);
-
-        Color liveDenyTint = denyTint;
-        liveDenyTint.a = _currentTint.a;
-
-        ApplyDisplayedTintAnimated(Color.Lerp(startTint, liveDenyTint, a));
-        yield return null;
-    }
-
-    if (hold > 0f)
-    {
-        float end = Time.time + hold;
-        while (Time.time < end)
-        {
-            if (token != _tintPulseToken) yield break;
-
-            Color liveDenyTint = denyTint;
-            liveDenyTint.a = _currentTint.a;
-
-            ApplyDisplayedTintAnimated(liveDenyTint);
-            yield return null;
-        }
-    }
-
-    startTint = _displayTint;
-    t = 0f;
-
-    while (t < fadeOut)
-    {
-        if (token != _tintPulseToken) yield break;
-
-        t += Time.deltaTime;
-        float a = (fadeOut <= 0f) ? 1f : Mathf.Clamp01(t / fadeOut);
-
-        ApplyDisplayedTintAnimated(Color.Lerp(startTint, _currentTint, a));
-        yield return null;
-    }
-
-    if (token == _tintPulseToken)
-    {
-        RestoreDisplayToBaseTint();
-        _tintPulseRoutine = null;
-    }
-}
     private void CaptureBaseVisual()
     {
         if (visual.particleSystem == null) return;

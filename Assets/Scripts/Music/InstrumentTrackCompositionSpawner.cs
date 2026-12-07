@@ -187,20 +187,20 @@ public sealed class InstrumentTrackCompositionSpawner
         _spawnedCollectables = spawnedCollectables;
     }
 
-    public void SpawnBurst(
-        NoteSet noteSet,
-        int maxToSpawn,
-        int forcedBurstId,
-        Vector3? originWorld,
-        Vector3? repelFromWorld,
-        float burstImpulse,
-        float spreadAngleDeg,
-        float spawnJitterRadius,
-        InstrumentTrack.BurstPlacementMode placementMode,
-        int trapSearchRadiusCells,
-        int trapBufferCells,
-        int forcedTargetBin)
+    public void SpawnBurst(BurstRequest burst)
     {
+        var noteSet           = burst.noteSet;
+        int maxToSpawn        = burst.maxToSpawn;
+        int forcedBurstId     = burst.burstId;
+        var originWorld       = burst.originWorld;
+        var repelFromWorld    = burst.repelFromWorld;
+        float burstImpulse    = burst.burstImpulse;
+        float spreadAngleDeg  = burst.spreadAngleDeg;
+        float spawnJitterRadius = burst.spawnJitterRadius;
+        var placementMode     = burst.placementMode;
+        int trapSearchRadiusCells = burst.trapSearchRadiusCells;
+        int trapBufferCells   = burst.trapBufferCells;
+        int forcedTargetBin   = burst.targetBin;
         string name = _getName();
         var controller = _getController();
         var drumTrack = _getDrumTrack();
@@ -309,15 +309,9 @@ public sealed class InstrumentTrackCompositionSpawner
                 $"[TRK:BURST] OUTCOME=STAGE_EXPAND track={name} burstId={burstId} " +
                 $"targetBin={targetBin} loopMul={loopMultiplier} binSize={binSize} maxToSpawn={maxToSpawn}");
 
-            var stagedBurst = new TrackExpansionController.PendingBurstData
-            {
-                noteSet = noteSet, maxToSpawn = maxToSpawn, burstId = burstId,
-                originWorld = originWorld, repelFromWorld = repelFromWorld,
-                burstImpulse = burstImpulse, spreadAngleDeg = spreadAngleDeg,
-                spawnJitterRadius = spawnJitterRadius, placementMode = placementMode,
-                trapSearchRadiusCells = trapSearchRadiusCells, trapBufferCells = trapBufferCells,
-                intendedTargetBin = targetBin,
-            };
+            var stagedBurst = burst;
+            stagedBurst.burstId   = burstId;
+            stagedBurst.targetBin = targetBin;
 
             Vector3 voidPos = originWorld ?? repelFromWorld ?? _getHostPosition();
             bool staged = expansionCtrl.TryStageExpand(stagedBurst, targetBin, voidPos);
@@ -346,9 +340,7 @@ public sealed class InstrumentTrackCompositionSpawner
 
         // --- Backfill empty bins before the target so they don't stay silent after ascension ---
         if (forcedTargetBin < 0)
-            BackfillEmptyBins(noteSet, targetBin, maxToSpawn, originWorld, repelFromWorld,
-                burstImpulse, spreadAngleDeg, spawnJitterRadius, placementMode,
-                trapSearchRadiusCells, trapBufferCells);
+            BackfillEmptyBins(burst, targetBin);
 
         if (GameFlowManager.VerboseLogging) Debug.Log($"[TRK:BURST] OUTCOME=SPAWN_NOW track={name} burstId={burstId} targetBin={targetBin} loopMul={loopMultiplier} binSize={binSize} maxToSpawn={maxToSpawn}");
 
@@ -359,21 +351,17 @@ public sealed class InstrumentTrackCompositionSpawner
 
     // Spawns a collectable for each preceding empty bin so they don't stay silent after ascension.
     // Only called for top-level (non-forced) bursts to prevent infinite recursion.
-    private void BackfillEmptyBins(
-        NoteSet noteSet, int targetBin, int maxToSpawn,
-        Vector3? originWorld, Vector3? repelFromWorld,
-        float burstImpulse, float spreadAngleDeg, float spawnJitterRadius,
-        InstrumentTrack.BurstPlacementMode placementMode, int trapSearchRadiusCells, int trapBufferCells)
+    private void BackfillEmptyBins(BurstRequest burst, int targetBin)
     {
         int loopMultiplier = _getLoopMultiplier();
         for (int b = 0; b < targetBin; b++)
         {
             if (b < loopMultiplier && !_hasAnyNoteInBin(b))
             {
-                SpawnBurst(noteSet, maxToSpawn, -1,
-                    originWorld, repelFromWorld, burstImpulse, spreadAngleDeg, spawnJitterRadius,
-                    placementMode, trapSearchRadiusCells, trapBufferCells,
-                    forcedTargetBin: b);
+                var fill = burst;
+                fill.burstId   = -1;
+                fill.targetBin = b;
+                SpawnBurst(fill);
             }
         }
     }

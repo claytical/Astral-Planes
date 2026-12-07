@@ -47,19 +47,7 @@ public interface IExpansionHost
     int  GetControllerMaxLoopMultiplier();
 
     // Spawn callback (fired after expand commits)
-    void SpawnBurstNow(
-        NoteSet noteSet,
-        int maxToSpawn,
-        int burstId,
-        Vector3? originWorld,
-        Vector3? repelFromWorld,
-        float burstImpulse,
-        float spreadAngleDeg,
-        float spawnJitterRadius,
-        InstrumentTrack.BurstPlacementMode placementMode,
-        int trapSearchRadiusCells,
-        int trapBufferCells,
-        int forcedTargetBin);
+    void SpawnBurstNow(BurstRequest burst);
 }
 
 // ============================================================
@@ -86,33 +74,13 @@ public class TrackExpansionController
     private float PendingMapTimeout                  { get; set; }
     public int   OverrideNextSpawnBin               { get; private set; } = -1;
 
-    private PendingBurstData? _pendingBurstAfterExpand;
+    private BurstRequest? _pendingBurstAfterExpand;
 
     // ----------------------------------------------------------
     // Cached references
     // ----------------------------------------------------------
     private readonly IExpansionHost _host;
     private DrumTrack _drumTrack;   // set by Bind(); updated when drum changes
-
-    // ----------------------------------------------------------
-    // PendingBurstData: mirrors InstrumentTrack.PendingBurst
-    // (internal struct; kept here so IT doesn't need to expose it)
-    // ----------------------------------------------------------
-    public struct PendingBurstData
-    {
-        public NoteSet  noteSet;
-        public int      maxToSpawn;
-        public int      burstId;
-        public Vector3? originWorld;
-        public Vector3? repelFromWorld;
-        public float    burstImpulse;
-        public float    spreadAngleDeg;
-        public float    spawnJitterRadius;
-        public InstrumentTrack.BurstPlacementMode placementMode;
-        public int      trapSearchRadiusCells;
-        public int      trapBufferCells;
-        public int      intendedTargetBin;
-    }
 
     // ----------------------------------------------------------
     // Construction
@@ -140,7 +108,7 @@ public class TrackExpansionController
 
     /// <summary>Target bin of the currently staged/pending burst, if any. Used only as a
     /// cosmetic hint for the gravity void's particle-duration estimate.</summary>
-    public int? PendingIntendedTargetBin => _pendingBurstAfterExpand?.intendedTargetBin;
+    public int? PendingIntendedTargetBin => _pendingBurstAfterExpand?.targetBin;
 
     /// <summary>Read-only snapshot of the expansion-pending flags, for diagnostic logging.</summary>
     public string DebugPendingState() =>
@@ -155,7 +123,19 @@ public class TrackExpansionController
     /// Returns false if an expansion is already staged (caller should drop the new burst).
     /// Returns true if staging succeeded OR if density-injection was enqueued instead.
     /// </summary>
-    public bool TryStageExpand(PendingBurstData burst, int targetBin, Vector3 voidPos)
+    // After an expand commits, the staged burst spawns with the stock jitter/placement/trap
+    // settings (not the staged ones), into the bin it was staged for.
+    private static BurstRequest WithFreePlacementDefaults(BurstRequest req)
+    {
+        var d = BurstRequest.For(req.noteSet);
+        req.spawnJitterRadius     = d.spawnJitterRadius;
+        req.placementMode         = d.placementMode;
+        req.trapSearchRadiusCells = d.trapSearchRadiusCells;
+        req.trapBufferCells       = d.trapBufferCells;
+        return req;
+    }
+
+    public bool TryStageExpand(BurstRequest burst, int targetBin, Vector3 voidPos)
     {
         // Guard: only one staged expand at a time.
         if (PendingExpandForBurst || _pendingBurstAfterExpand.HasValue || HookedBoundaryForExpand)
@@ -185,20 +165,8 @@ public class TrackExpansionController
             int forcedBin = OverrideNextSpawnBin;
             var capBurst  = burst; // capture
 
-            _host.EnqueueNextFrame(() =>
-                _host.SpawnBurstNow(
-                    capBurst.noteSet,
-                    capBurst.maxToSpawn,
-                    capBurst.burstId,
-                    capBurst.originWorld,
-                    capBurst.repelFromWorld,
-                    capBurst.burstImpulse,
-                    capBurst.spreadAngleDeg,
-                    capBurst.spawnJitterRadius,
-                    capBurst.placementMode,
-                    capBurst.trapSearchRadiusCells,
-                    capBurst.trapBufferCells,
-                    forcedTargetBin: forcedBin));
+            capBurst.targetBin = forcedBin;
+            _host.EnqueueNextFrame(() => _host.SpawnBurstNow(capBurst));
             return true;
         }
 
@@ -347,17 +315,8 @@ public class TrackExpansionController
                     var req = _pendingBurstAfterExpand.Value;
                     _pendingBurstAfterExpand = null;
 
-                    int forcedBin = req.intendedTargetBin;
-                    _host.EnqueueNextFrame(() =>
-                        _host.SpawnBurstNow(
-                            req.noteSet, req.maxToSpawn, req.burstId,
-                            req.originWorld, req.repelFromWorld,
-                            req.burstImpulse, req.spreadAngleDeg,
-                            spawnJitterRadius: 0.25f,
-                            placementMode: InstrumentTrack.BurstPlacementMode.Free,
-                            trapSearchRadiusCells: 10,
-                            trapBufferCells: 1,
-                            forcedTargetBin: forcedBin));
+                    var postExpand = WithFreePlacementDefaults(req);
+                    _host.EnqueueNextFrame(() => _host.SpawnBurstNow(postExpand));
 
                 }
                 else
@@ -397,18 +356,8 @@ public class TrackExpansionController
                     var req = _pendingBurstAfterExpand.Value;
                     _pendingBurstAfterExpand = null;
                     OverrideNextSpawnBin = _host.PickRandomExistingBinForDensity();
-                    int forcedBin = req.intendedTargetBin;
-
-                    _host.EnqueueNextFrame(() =>
-                        _host.SpawnBurstNow(
-                            req.noteSet, req.maxToSpawn, req.burstId,
-                            req.originWorld, req.repelFromWorld,
-                            req.burstImpulse, req.spreadAngleDeg,
-                            spawnJitterRadius: 0.25f,
-                            placementMode: InstrumentTrack.BurstPlacementMode.Free,
-                            trapSearchRadiusCells: 10,
-                            trapBufferCells: 1,
-                            forcedTargetBin: forcedBin));
+                    var postExpand = WithFreePlacementDefaults(req);
+                    _host.EnqueueNextFrame(() => _host.SpawnBurstNow(postExpand));
                 }
                 else
                 {
@@ -466,16 +415,7 @@ public class TrackExpansionController
                 var req = _pendingBurstAfterExpand.Value;
                 _pendingBurstAfterExpand = null;
 
-                _host.EnqueueNextFrame(() =>
-                    _host.SpawnBurstNow(
-                        req.noteSet, req.maxToSpawn, req.burstId,
-                        req.originWorld, req.repelFromWorld,
-                        req.burstImpulse, req.spreadAngleDeg,
-                        req.spawnJitterRadius,
-                        req.placementMode,
-                        req.trapSearchRadiusCells,
-                        req.trapBufferCells,
-                        forcedTargetBin: req.intendedTargetBin));
+                _host.EnqueueNextFrame(() => _host.SpawnBurstNow(req));
             }
 
             // ---- I) Reset edge detector and unhook ----
