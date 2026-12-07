@@ -26,6 +26,11 @@ using UnityEngine;
 //  3. Kind per cell: Free, Buried (dust), SealedPocket (open, off the main area),
 //     Inaccessible (no route at all, or a hard cell).
 //
+//  4. SampleSettled (2026-12-07): what a landed note actually sits in. Its landing cell
+//     is held open, so the ship only has to touch it: cost of the cheapest position
+//     covering a neighbour. Placement, the [TRAP] prediction and the report use this;
+//     Sample (the cell as dust) stays for the raw launch-time picture.
+//
 //  N = 1 reduces to the 12-03 audit's cell-level model. Pure: inputs are sampled
 //  once through predicates; buffers are reused, nothing allocates once warm.
 // =========================================================================
@@ -189,6 +194,43 @@ public sealed class ExtractionCostField
             return new ExtractionSample(ExtractionKind.Inaccessible, 0, 0f);
         var kind = _dust[i] ? ExtractionKind.Buried : ExtractionKind.SealedPocket;
         return new ExtractionSample(kind, _depth[i], _cost[i]);
+    }
+
+    /// <summary>
+    /// What a note landing at <paramref name="cell"/> settles into (the model since 2026-12-07,
+    /// from the first trap playtest). The arrival flight carves the landing cell and the landed
+    /// note holds it open (Collectable.RegisterOccupant), so the note never sits inside dust:
+    /// it sits in a one-cell hole, and a ship reaches it by touching that hole. Settled cost =
+    /// the cheapest ship position covering any 4-neighbour of the cell. 0 (Free) when a
+    /// neighbour lies in the main open area: a note one cell deep in a wall becomes a notch
+    /// beside the corridor. Otherwise SealedPocket at that cost; Inaccessible when no neighbour
+    /// can be reached or the cell itself is hard.
+    /// A square covering the cell always covers one of its neighbours too (N ≥ 2), so this
+    /// never exceeds <see cref="Sample"/>; at N = 1 it is one carve shallower.
+    /// </summary>
+    public ExtractionSample SampleSettled(Vector2Int cell)
+    {
+        if (!IsBuilt || cell.x < 0 || cell.y < 0 || cell.x >= _w || cell.y >= _h)
+            return ExtractionSample.None;
+        int i = cell.y * _w + cell.x;
+        if (_hard[i]) return new ExtractionSample(ExtractionKind.Inaccessible, 0, 0f);
+        if (_free[i] && !_dust[i]) return ExtractionSample.None;
+
+        float best = float.PositiveInfinity;
+        int bestDepth = 0;
+        for (int k = 0; k < 4; k++)
+        {
+            int nx = cell.x + (k == 0 ? 1 : k == 1 ? -1 : 0);
+            int ny = cell.y + (k == 2 ? 1 : k == 3 ? -1 : 0);
+            if (nx < 0 || ny < 0 || nx >= _w || ny >= _h) continue;
+            int j = ny * _w + nx;
+            if (_hard[j]) continue;
+            float c = _cost[j];
+            if (c < best || (c == best && _depth[j] < bestDepth)) { best = c; bestDepth = _depth[j]; }
+        }
+        if (float.IsPositiveInfinity(best)) return new ExtractionSample(ExtractionKind.Inaccessible, 0, 0f);
+        if (best <= 0f) return ExtractionSample.None;
+        return new ExtractionSample(ExtractionKind.SealedPocket, bestDepth, best);
     }
 
     // ---- N×N squares and the main open area ----

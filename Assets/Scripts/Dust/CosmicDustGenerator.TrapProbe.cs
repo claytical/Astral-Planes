@@ -66,6 +66,20 @@ public partial class CosmicDustGenerator
         return true;
     }
 
+    /// <summary>
+    /// What a note landing at <paramref name="cell"/> settles into once its arrival tunnel
+    /// regrows: the landing cell stays open, so the ship only has to touch it
+    /// (<see cref="ExtractionCostField.SampleSettled"/>). This is what guided placement scores
+    /// and what [TRAP] predicts. False when there is no grid to measure.
+    /// </summary>
+    public bool TryMeasureSettled(Vector2Int cell, out ExtractionSample sample)
+    {
+        sample = ExtractionSample.None;
+        if (!EnsureExtractionField()) return false;
+        sample = _extractionField.SampleSettled(cell);
+        return true;
+    }
+
     private bool EnsureExtractionField()
     {
         if (_extractionFieldFrame == Time.frameCount && _extractionField.IsBuilt) return true;

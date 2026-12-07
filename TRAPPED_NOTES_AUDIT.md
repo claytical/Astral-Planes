@@ -425,7 +425,27 @@ All of it is observation only: nothing changes placement, dust or energy.
 
 **Profiler markers:** `Trap.FieldBuild` (the extraction field, at most once per frame) and `Trap.Place` (each note's placement, including the guided scoring).
 
-### 8.7 Open questions for playtest
+### 8.7 First trap playtest and the settled model (2026-12-07)
+One playthrough of the Tutorial and Phase One, with Phase One authored at tiers 1, 1, 2, 2, 3, 4. Verbose logging was off.
+
+**Findings.**
+1. **About 80% of predicted traps disappeared once the dust regrew.** Across Phase One, 40 notes were trapped at launch (163 cost) and 9 after regrowth (32 cost).
+   - Not one note was still buried after regrowth. Every surviving trap was a pocket.
+   - Cause: the arrival flight carves the landing cell, and the landed note holds it open (`RegisterOccupant`). A note placed 1 deep becomes a notch beside the corridor, which is free; a deeper note becomes a pocket one carve shallower.
+2. **7 of 11 notes still trapped after regrowth were caught with no carve spend since the ship's previous catch.** That suggests pockets are often touchable (see the open questions below).
+3. **Plow-carve energy did not follow the tiers.** Per run it was 40.9 (T1), 32.8 and 23.2 (T2), 28.2 (T3), 21.5 (T4).
+4. **Guided placement fell short live and then saturated.** Adventure Awaits reached 2.87 against a target of 4.5, and A New Discovery 4.50 against 9. Every note then asked for the maximum and counted as a fallback.
+
+**Change: the settled model.** `ExtractionCostField.SampleSettled` treats the landing cell as open. A note costs the cheapest ship position covering one of its neighbours, and is free when a neighbour is in the main open area. It is never more than the old sample, and one carve shallower or free otherwise. It is used by:
+- guided placement, both its scoring and the cost it books;
+- the `[TRAP]` prediction, so `[TRAP:SETTLE]` now checks like against like;
+- every number in the report.
+
+`[TRAP]` keeps the old dust-included figure as `rawCost=`, and the report keeps it as *Raw cost/note*. `buried=` now counts notes that landed in dust.
+
+**Consequence: the bands in §8.2 and the tier table are now in old-model units and must be recalibrated** from a fresh report run. Phase One's tiers (§8.5) should be rechecked against it.
+
+### 8.8 Open questions for playtest
 - **Can a ship grab a note in a one-cell pocket that borders open space without carving?**
   - The landing cell itself stays open (`IsRegrowBlocked`), so the note may be touchable from the corridor.
   - The model assumes not, which matches the spec's "a buried note needs carving".
