@@ -85,3 +85,63 @@ public partial class CosmicDustGenerator
         if (padded != null && padded.Count > 0) InvalidateExtractionField();
     }
 }
+
+// ── Trap bubble (change 5) ───────────────────────────────────────────────────
+// Sealed notes push the particle visuals of their 8 neighbouring dust cells away from them
+// (CosmicDust.TrapBubble.cs). Pushes from several notes add up, capped at the largest single
+// push. Re-applied when a neighbour regrows or pads grow in (solid transition).
+public partial class CosmicDustGenerator
+{
+    private readonly struct TrapBubble
+    {
+        public readonly Vector2 center;
+        public readonly float pushWorld;
+        public TrapBubble(Vector2 c, float p) { center = c; pushWorld = p; }
+    }
+
+    private readonly Dictionary<Vector2Int, TrapBubble> _trapBubbles = new();
+    private float _trapBubbleEase = 0.35f;
+
+    public void AddTrapBubble(Vector2Int cell, Vector2 noteWorld, float pushWorld, float easeSeconds)
+    {
+        if (pushWorld <= 0f) return;
+        _trapBubbles[cell] = new TrapBubble(noteWorld, pushWorld);
+        _trapBubbleEase = Mathf.Max(0f, easeSeconds);
+        RefreshTrapBubblesAround(cell, _trapBubbleEase);
+    }
+
+    public void RemoveTrapBubble(Vector2Int cell)
+    {
+        if (!_trapBubbles.Remove(cell)) return;
+        RefreshTrapBubblesAround(cell, _trapBubbleEase);
+    }
+
+    private void RefreshTrapBubblesAround(Vector2Int cell, float ease)
+    {
+        for (int dx = -1; dx <= 1; dx++)
+        for (int dy = -1; dy <= 1; dy++)
+            if (dx != 0 || dy != 0) RefreshTrapBubbleAt(new Vector2Int(cell.x + dx, cell.y + dy), ease);
+    }
+
+    private void RefreshTrapBubbleAt(Vector2Int cell, float ease)
+    {
+        if (drums == null || !IsInBounds(cell)) return;
+        if (!TryGetDustAt(cell, out var dust) || dust == null) return;
+
+        Vector2 here = drums.GridToWorldPosition(cell);
+        Vector2 sum = Vector2.zero;
+        float cap = 0f;
+        for (int dx = -1; dx <= 1; dx++)
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            if (dx == 0 && dy == 0) continue;
+            if (!_trapBubbles.TryGetValue(new Vector2Int(cell.x + dx, cell.y + dy), out var b)) continue;
+            Vector2 away = here - b.center;
+            if (away.sqrMagnitude < 1e-6f) continue;
+            sum += away.normalized * b.pushWorld;
+            cap = Mathf.Max(cap, b.pushWorld);
+        }
+        if (sum.magnitude > cap) sum = sum.normalized * cap;
+        dust.SetTrapBubbleOffset(sum, ease);
+    }
+}

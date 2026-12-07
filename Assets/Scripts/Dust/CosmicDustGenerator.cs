@@ -73,6 +73,7 @@ public partial class CosmicDustGenerator : MonoBehaviour
             if (becomesSolid)
             {
                 RefreshHardnessVisual(cell);                     // carve-resistance grain (CoreHaze.cs)
+                if (_trapBubbles.Count > 0) RefreshTrapBubbleAt(cell, 0f); // regrown beside a sealed note (TrapPad.cs)
                 if (_seeds != null) _seeds.Hide(cell);           // the flower blooms in the seed's place
             }
             // Any route to Solid (regrow commit, void growth, maze spawn) ends the pending

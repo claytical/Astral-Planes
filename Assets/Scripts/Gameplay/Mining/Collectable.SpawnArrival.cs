@@ -21,6 +21,7 @@ public partial class Collectable
     private float _sealedSince;
     private Vector2Int? _registeredExit;
     private CosmicDust _shellDust;
+    private bool _bubbleOpen;
 
     // Exit sides of notes sealed right now: padding never closes another trap's way in.
     private static readonly Dictionary<Vector2Int, int> s_sealedExitCells = new();
@@ -342,6 +343,13 @@ public partial class Collectable
         EnsureTuning();
         var p = tuning.trapShell;
         if (p == null || !p.enabled || dustGen == null || track == null) return;
+        // Bubble: neighbouring dust draws pushed away, so the note reads as in its own cell.
+        var dt = track.drumTrack;
+        if (p.bubblePushCells > 0f && dt != null)
+        {
+            dustGen.AddTrapBubble(_sealedCell, transform.position, p.bubblePushCells * dt.GetCellWorldSize(), p.bubbleEaseSeconds);
+            _bubbleOpen = true;
+        }
         if (!dustGen.TryGetDustAt(_sealedCell, out var dust) || dust == null) return;
         _shellDust = dust;
         dust.SetTrapShell(true, track.DisplayColor, p.emphasis01, p.crustTint01);
@@ -351,12 +359,14 @@ public partial class Collectable
     private void ClearSealVisuals()
     {
         // The cell may have been carved and its dust pooled: only clear a shell still on our cell.
-        if (_shellDust != null)
+        if (_shellDust != null || _bubbleOpen)
         {
             var gfm = GameFlowManager.Instance;
             var dg = gfm != null ? gfm.dustGenerator : null;
-            if (dg != null && dg.TryGetDustAt(_sealedCell, out var d) && d == _shellDust)
+            if (_shellDust != null && dg != null && dg.TryGetDustAt(_sealedCell, out var d) && d == _shellDust)
                 _shellDust.SetTrapShell(false, default, 0f, 0f);
+            if (_bubbleOpen && dg != null) dg.RemoveTrapBubble(_sealedCell);
+            _bubbleOpen = false;
         }
         _shellDust = null;
         UnregisterSealedExit();

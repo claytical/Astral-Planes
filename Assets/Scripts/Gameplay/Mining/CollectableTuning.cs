@@ -89,6 +89,13 @@ public sealed class TrapShellParams
 
     [Tooltip("How far the crust's colour leans toward the trapped note's role colour (darkened). 0 = the cell's own colour.")]
     [Range(0f, 1f)] public float crustTint01 = 0.6f;
+
+    [Tooltip("Bubble: the 8 dust cells around a sealed note draw their particles pushed away from it by this fraction of a cell, " +
+             "so the note reads as sitting in its own cell instead of the neighbour its glow overlaps. Visual only (colliders stay). 0 = off.")]
+    [Range(0f, 0.6f)] public float bubblePushCells = 0.3f;
+
+    [Tooltip("Seconds for the bubble to open when the note seals (and close when it's released).")]
+    [Min(0f)] public float bubbleEaseSeconds = 0.35f;
 }
 
 [Serializable]

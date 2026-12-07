@@ -157,6 +157,7 @@ public partial class CosmicDust
         ResetBlockFormImmediate();
         ResetPassageFormImmediate();
         ResetTrapShellImmediate();
+        ResetTrapBubbleImmediate();
         ResetHardnessGrain();
         _nonBoostClearSeconds = 0f;
         _growInOverride = -1f;

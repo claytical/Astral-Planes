@@ -85,6 +85,7 @@ public partial class CosmicDustGenerator
                 }
             }
             _permanentClearCells.Clear();
+            _trapBubbles.Clear(); // sealed notes of the old maze are gone (TrapPad.cs)
             _heldRegrowCells.Clear();
         }
         finally

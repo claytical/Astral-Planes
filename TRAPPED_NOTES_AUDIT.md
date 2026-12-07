@@ -490,6 +490,8 @@ The designer's report was that the logs overstated it:
   - `[TRAP:RUN] sealedLanded= padded=k/m`.
 - **Editor report.** The Guided table adds *Pads/trap* and *Unsealed* columns, and guided, manual and achievable sampling apply the same enclosure rule.
 
+**Change 5: a bubble around the sealed note.** Playtest 12-07, Adventure Awaits, a 2-wide column. The note sat between filler dust at (3,7) and Bass dust at (4,7), and the filler's particles and the note's black contrast disc overlapped. The note read as if it were on (3,7), not on its own cell. While a note is sealed, the 8 dust cells around it now draw their particles pushed away from it by `CollectableTuning.trapShell.bubblePushCells` (0.3 of a cell, eased over `bubbleEaseSeconds`), which opens a clear bubble around the note. The change is visual only: the particle transform moves, while colliders, grid cells and carving stay where they are (`CosmicDust.TrapBubble.cs`, and the registry in `CosmicDustGenerator.TrapPad.cs`). Pushes from neighbouring sealed notes add up, capped at one push. The bubble is re-applied when a neighbour regrows or a pad grows in, and closes when the note is released.
+
 **Still open:** A New Discovery at tier 4 is not reachable in a live, partly dug maze, and drained the ship's energy. Change 3 makes each trap cost more in real carving, so replay before deciding its tier.
 
 ### 8.8 Open questions for playtest
