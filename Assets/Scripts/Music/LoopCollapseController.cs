@@ -3,59 +3,35 @@ using System;
 // Owns the "shrink this track's loop by one bin at the next loop boundary" concern.
 // Extracted from InstrumentTrack — purely event-driven via DrumTrack.OnLoopBoundary, no
 // coroutines, so unlike GravityVoidController this needs no `host: MonoBehaviour`.
+/// <summary>The narrow view LoopCollapseController has of its track (InstrumentTrack.ExpansionHost.cs).</summary>
+public interface ICollapseHost : ITrackLoopHost
+{
+    bool IsExpansionPending { get; }
+    DrumTrack DrumTrack { get; }
+    InstrumentTrackController Controller { get; }
+    void ClearBinsAbove(int multiplier);
+    void RemoveLoopNotesAtOrAfterStep(int totalSteps);
+    void MarkLoopCacheDirtyPending();
+    void RecomputeBinsFromLoop();
+    void SyncVisualizerAfterCollapse(int totalStepsFallback);
+}
+
 public sealed class LoopCollapseController
 {
-    private readonly Func<int> _getLoopMultiplier;
-    private readonly Action<int> _setLoopMultiplier;
-    private readonly Func<int> _getBinSize;
-    private readonly Action<int> _setTotalSteps;
-    private readonly Func<bool> _isExpansionPending;
-    private readonly Action<int> _clearBinsAbove;
-    private readonly Action<int> _removeLoopNotesAtOrAfterStep;
-    private readonly Action _markLoopCacheDirtyPending;
-    private readonly Action _recomputeBinsFromLoop;
-    private readonly Action _resetStepCursors;
-    private readonly Func<DrumTrack> _getDrumTrack;
-    private readonly Func<InstrumentTrackController> _getController;
-    private readonly Action<int> _syncVisualizerAfterCollapse;
+    private readonly ICollapseHost _host;
 
     private bool _pendingCollapse;
     private int  _collapseTargetMultiplier = 1;
     private bool _hookedBoundaryForCollapse;
 
-    public LoopCollapseController(
-        Func<int> getLoopMultiplier,
-        Action<int> setLoopMultiplier,
-        Func<int> getBinSize,
-        Action<int> setTotalSteps,
-        Func<bool> isExpansionPending,
-        Action<int> clearBinsAbove,
-        Action<int> removeLoopNotesAtOrAfterStep,
-        Action markLoopCacheDirtyPending,
-        Action recomputeBinsFromLoop,
-        Action resetStepCursors,
-        Func<DrumTrack> getDrumTrack,
-        Func<InstrumentTrackController> getController,
-        Action<int> syncVisualizerAfterCollapse)
+    public LoopCollapseController(ICollapseHost host)
     {
-        _getLoopMultiplier = getLoopMultiplier;
-        _setLoopMultiplier = setLoopMultiplier;
-        _getBinSize = getBinSize;
-        _setTotalSteps = setTotalSteps;
-        _isExpansionPending = isExpansionPending;
-        _clearBinsAbove = clearBinsAbove;
-        _removeLoopNotesAtOrAfterStep = removeLoopNotesAtOrAfterStep;
-        _markLoopCacheDirtyPending = markLoopCacheDirtyPending;
-        _recomputeBinsFromLoop = recomputeBinsFromLoop;
-        _resetStepCursors = resetStepCursors;
-        _getDrumTrack = getDrumTrack;
-        _getController = getController;
-        _syncVisualizerAfterCollapse = syncVisualizerAfterCollapse;
+        _host = host ?? throw new ArgumentNullException(nameof(host));
     }
 
     private void UnhookCollapseBoundary()
     {
-        var drumTrack = _getDrumTrack();
+        var drumTrack = _host.DrumTrack;
         if (!_hookedBoundaryForCollapse || drumTrack == null) return;
         drumTrack.OnLoopBoundary -= OnDrumDownbeat_CommitCollapse;
         _hookedBoundaryForCollapse = false;
@@ -65,32 +41,32 @@ public sealed class LoopCollapseController
     {
         if (!_pendingCollapse) { UnhookCollapseBoundary(); return; }
 
-        var drumTrack = _getDrumTrack();
-        var controller = _getController();
-        int loopMultiplier = _getLoopMultiplier();
+        var drumTrack = _host.DrumTrack;
+        var controller = _host.Controller;
+        int loopMultiplier = _host.LoopMultiplier;
 
         int newMult = Math.Clamp(_collapseTargetMultiplier, 1, loopMultiplier);
         if (newMult != loopMultiplier)
         {
-            _setLoopMultiplier(newMult);
+            _host.SetLoopMultiplier(newMult);
 
             // Clear allocation/filled flags above the collapsed width so EffectiveLoopBins won't re-grow.
-            _clearBinsAbove(newMult);
+            _host.ClearBinsAbove(newMult);
 
             // Bin size (= DrumTrack.totalSteps) × the collapsed width.
-            int totalSteps = _getBinSize() * newMult;
-            _setTotalSteps(totalSteps);
+            int totalSteps = _host.BinSize * newMult;
+            _host.SetTotalSteps(totalSteps);
 
             // Remove any loop notes that are now outside the audible window
-            _removeLoopNotesAtOrAfterStep(totalSteps);
+            _host.RemoveLoopNotesAtOrAfterStep(totalSteps);
 
-            _markLoopCacheDirtyPending();
-            _recomputeBinsFromLoop();
+            _host.MarkLoopCacheDirtyPending();
+            _host.RecomputeBinsFromLoop();
 
             // ---- VISUAL AUTHORITY (subtractive-safe) ----
             // 1) snap the grid to the new leader width immediately (prevents stale X mapping)
             // 2) prune any stale loop-owned markers and re-add missing ones
-            _syncVisualizerAfterCollapse(totalSteps);
+            _host.SyncVisualizerAfterCollapse(totalSteps);
 
             // Let controller update other tracks if needed (hash-driven).
             controller?.UpdateVisualizer();
@@ -101,7 +77,7 @@ public sealed class LoopCollapseController
 
         _pendingCollapse = false;
         UnhookCollapseBoundary();
-        _resetStepCursors();
+        _host.ResetStepCursors();
     }
 
     /// <summary>
@@ -110,12 +86,12 @@ public sealed class LoopCollapseController
     /// </summary>
     public void RequestLoopCollapseByOne()
     {
-        int loopMultiplier = _getLoopMultiplier();
-        if (loopMultiplier <= 1 || _pendingCollapse || _isExpansionPending()) return;
+        int loopMultiplier = _host.LoopMultiplier;
+        if (loopMultiplier <= 1 || _pendingCollapse || _host.IsExpansionPending) return;
         _collapseTargetMultiplier = loopMultiplier - 1;
         _pendingCollapse = true;
 
-        var drumTrack = _getDrumTrack();
+        var drumTrack = _host.DrumTrack;
         if (!_hookedBoundaryForCollapse && drumTrack != null)
         {
             drumTrack.OnLoopBoundary += OnDrumDownbeat_CommitCollapse;

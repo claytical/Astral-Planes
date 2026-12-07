@@ -1,21 +1,21 @@
 using System;
 using UnityEngine;
 
-// Explicit IExpansionHost implementation — the narrow view TrackExpansionController sees of
+// Explicit IExpansionHost + ICollapseHost implementation — the narrow view TrackExpansionController sees of
 // this track. Mostly 1-line delegation to methods that live in other partials; must stay on
 // InstrumentTrack itself since explicit interface members can't be delegated to a separate class.
 public partial class InstrumentTrack
 {
     string IExpansionHost.TrackName => name;
-    int  IExpansionHost.LoopMultiplier     => loopMultiplier;
+    int  ITrackLoopHost.LoopMultiplier     => loopMultiplier;
     int  IExpansionHost.MaxLoopMultiplier  => maxLoopMultiplier;
     int  IExpansionHost.TotalSteps         => _totalSteps;
-    int  IExpansionHost.BinSize            => BinSize();
+    int  ITrackLoopHost.BinSize            => BinSize();
 
-    void IExpansionHost.SetLoopMultiplier(int v) => loopMultiplier = v;
-    void IExpansionHost.SetTotalSteps(int v)     => _totalSteps = v;
+    void ITrackLoopHost.SetLoopMultiplier(int v) => loopMultiplier = v;
+    void ITrackLoopHost.SetTotalSteps(int v)     => _totalSteps = v;
 
-    void IExpansionHost.ResetStepCursors()
+    void ITrackLoopHost.ResetStepCursors()
     {
         _lastLocalStep = -1;
         _lastBarIndex  = -1;
@@ -53,4 +53,23 @@ public partial class InstrumentTrack
         controller != null ? controller.GetMaxLoopMultiplier() : 1;
 
     void IExpansionHost.SpawnBurstNow(BurstRequest burst) => SpawnCollectableBurst(burst);
+
+    // ---- ICollapseHost (LoopCollapseController); loop geometry comes from ITrackLoopHost above ----
+    bool ICollapseHost.IsExpansionPending => IsExpansionPending;
+    DrumTrack ICollapseHost.DrumTrack => drumTrack;
+    InstrumentTrackController ICollapseHost.Controller => controller;
+    void ICollapseHost.ClearBinsAbove(int multiplier) => ClearBinsAbove(multiplier);
+    void ICollapseHost.RemoveLoopNotesAtOrAfterStep(int totalSteps) =>
+        persistentLoopNotes.RemoveAll(t => t.stepIndex >= totalSteps);
+    void ICollapseHost.MarkLoopCacheDirtyPending() => _loopCacheDirtyPending = true;
+    void ICollapseHost.RecomputeBinsFromLoop() => RecomputeBinsFromLoop();
+
+    void ICollapseHost.SyncVisualizerAfterCollapse(int totalStepsFallback)
+    {
+        if (controller == null || controller.noteVisualizer == null || drumTrack == null) return;
+        int leaderSteps = drumTrack.GetLeaderSteps();
+        if (leaderSteps <= 0) leaderSteps = totalStepsFallback;
+        controller.noteVisualizer.RequestLeaderGridChange(leaderSteps);
+        controller.noteVisualizer.ForceSyncMarkersToPersistentLoop(this);
+    }
 }

@@ -7,23 +7,24 @@ using UnityEngine;
 //  into InstrumentTrack. Keeps the controller from importing
 //  the full track API.
 // ============================================================
-public interface IExpansionHost
+/// <summary>Loop geometry both the expand and collapse controllers read and write.</summary>
+public interface ITrackLoopHost
+{
+    int  LoopMultiplier { get; }
+    int  BinSize        { get; }
+    void SetLoopMultiplier(int v);
+    void SetTotalSteps(int v);
+    void ResetStepCursors();   // called after a boundary commit
+}
+
+public interface IExpansionHost : ITrackLoopHost
 {
     // Identity / display
     string TrackName { get; }
 
-    // Loop geometry (read)
-    int  LoopMultiplier     { get; }
+    // Loop geometry (read; the shared members live on ITrackLoopHost)
     int  MaxLoopMultiplier  { get; }
     int  TotalSteps         { get; }
-    int  BinSize            { get; }
-
-    // Loop geometry (write)
-    void SetLoopMultiplier(int v);
-    void SetTotalSteps(int v);
-
-    // Step-cursor reset (called after boundary commit)
-    void ResetStepCursors();
 
     // Bin allocation / fill state
     void SetBinAllocated(int bin, bool v);
