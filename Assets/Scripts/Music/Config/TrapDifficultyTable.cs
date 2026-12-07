@@ -37,7 +37,7 @@ public class TrapDifficultyTable : ScriptableObject
     public Tier[] tiers = DefaultTiers();
 
     [Min(0f), Tooltip("Guided placement: how strongly staying near the musical cell beats a closer cost match. " +
-                      "Score = |cost − wanted| / max(1, tier target) + this × distance / radius.")]
+                      "Score = |cost − wanted| + this × distance / radius, both in filler units: a full-radius move is worth this much cost error.")]
     public float displacementWeight = 0.35f;
 
     [Min(0f), Tooltip("Guided placement: a note counts as a fallback in [TRAP] when the cost its budget wants lies outside the range of costs within the nudge radius by more than this × max(1, tier target).")]

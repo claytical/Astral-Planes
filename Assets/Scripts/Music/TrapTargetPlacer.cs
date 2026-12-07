@@ -10,7 +10,10 @@ using UnityEngine;
 /// Candidates are every cell within <c>radius</c> of the placement the music already chose
 /// (the musical cell after the spawner's collision scan). Each is scored on the extraction-cost
 /// field, cheapest first:
-///   score = |cost − wanted| / max(1, wanted) + displacementWeight × distance / radius
+///   score = |cost − wanted| + displacementWeight × distance / radius   (filler units)
+/// Both terms are absolute, so every tier trades cost against distance at the same rate: a
+/// budget far behind reaches for the deepest cell in range, and higher tiers never become
+/// more reluctant to move than lower ones.
 /// then validated in score order with the caller's placement rules (the expensive physics check
 /// runs only for the few candidates that get that far). Never picks an Inaccessible cell and
 /// never looks past the radius. If nothing in range is valid, the musical placement stands.
@@ -42,9 +45,7 @@ public static class TrapTargetPlacer
 
     /// <param name="origin">The placement the music already chose; assumed valid by the caller.</param>
     /// <param name="wanted">Cost the budget asks of this note (TrapBudgetLedger.WantedCost).</param>
-    /// <param name="scale">The tier's target cost per note: the unit cost error is measured in.
-    /// Fixed per tier, so a budget that has fallen far behind still prefers the deepest cell in
-    /// range rather than seeing every cell as equally wrong.</param>
+    /// <param name="scale">The tier's target cost per note: sets the fallback tolerance.</param>
     /// <param name="maxSingleCost">The tier's ceiling for one note: a nudge never raises a note's
     /// cost above this. (The musical placement may already be costlier; moving to any cheaper
     /// cell is always allowed.)</param>
@@ -86,7 +87,7 @@ public static class TrapTargetPlacer
                 cell = gp,
                 cost = cost,
                 d2 = d2,
-                score = Mathf.Abs(cost - wanted) / norm + displacementWeight * Mathf.Sqrt(d2) / r,
+                score = Mathf.Abs(cost - wanted) + displacementWeight * Mathf.Sqrt(d2) / r,
             });
         }
         s_scratch.Sort(s_byScore);

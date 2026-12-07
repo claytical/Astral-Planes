@@ -334,8 +334,8 @@ Each tier has two numbers:
 **How Guided works.**
 - **One budget per motif run.** `TrapBudgetLedger` is owned by `InstrumentTrackController` and shared by every track. It is reset when the maze is generated, which covers a same-motif restart.
 - **Each note asks for a cost:** target × (notes + 1) − cost so far, clamped to [0, the tier's max single cost]. A shortfall carries to the next note, on any track. That is error diffusion on cost.
-- **Choosing the cell.** `TrapTargetPlacer` scores every cell within *Trap Nudge Radius* of the musical placement on the live extraction field. The score is |cost − wanted| / max(1, tier target) + 0.35 × distance / radius. Candidates are validated in score order with the spawner's existing rules.
-  - The error is measured in the tier's own unit, not the wanted cost. A budget that has fallen far behind then still reaches for the deepest cell in range, instead of seeing every cell as equally wrong and staying put.
+- **Choosing the cell.** `TrapTargetPlacer` scores every cell within *Trap Nudge Radius* of the musical placement on the live extraction field. The score is |cost − wanted| + 0.35 × distance / radius, both in filler units. Candidates are validated in score order with the spawner's existing rules.
+  - Both terms are absolute, so every tier trades cost against distance at the same rate. A budget that has fallen far behind reaches for the deepest cell in range, and higher tiers are never more reluctant to move than lower ones.
   - A nudge never raises a note's cost above the tier's max single cost. Moving to any cheaper cell is always allowed.
 - **What it never does:**
   - pick an Inaccessible cell;
