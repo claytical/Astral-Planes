@@ -86,6 +86,18 @@ public partial class CosmicDust
         return c;
     }
 
+    /// <summary>Visual collapsed to zero scale with no grow-in running (a solid cell drawn invisible).</summary>
+    public bool IsVisuallyCollapsed =>
+        visual.particleSystem != null && _spriteScaleRoutine == null &&
+        visual.particleSystem.transform.localScale.sqrMagnitude < 1e-6f;
+
+    /// <summary>Re-runs the grow-in visuals on a solid cell that ended up invisible.</summary>
+    public void RepairCollapsedVisual()
+    {
+        if (!isActiveAndEnabled || !_visualTimingsInitialized) return;
+        RunSpawnVisuals(ResolveGrowDurationSeconds());
+    }
+
     // Pool reuse / teardown: back to rest (the generator re-applies if still near a sealed note).
     private void ResetTrapBubbleImmediate()
     {

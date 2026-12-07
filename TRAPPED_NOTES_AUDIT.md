@@ -505,6 +505,10 @@ The designer's report was that the logs overstated it:
 - **Pads.** A pad's grow-in fade is stopped when the highlight turns on, so the pad doesn't settle back to gray.
 - **Unpublished prefab fix.** Separately, the `Cosmic Potential.prefab` haze emitter had its arc set to Burst Spread with spread 1, which spawned every particle at the circle's right edge. That shifted every dust cloud right of its cell. The arc is now Random with spread 0. This prefab change has not been committed yet.
 
+**Change 8: trap notes land dead centre, and invisible solid cells are repaired.** Playtest 12-07 found one trap still off.
+- **The note sat nearly on top of the neighbouring cell (20,7).** Burst notes land with up to `spawnJitterRadius` (0.25 world units) of random offset, which can carry a sealed note most of the way toward a neighbour. Sealed notes now get no jitter.
+- **The blocking cell above it was gray with zero scale.** It was solid and colliding, but its visual had collapsed to nothing. The cause hasn't been found. Any solid cell around a sealed note that shows a zero-scale visual with no grow-in running now logs `[TRAP:PAD] invisible solid dust cell=… context=… pad= imprint= role=` and has its grow-in visuals re-run. The check runs on every bubble refresh, and at grow-in plus 0.5 s for each pad.
+
 **Still open:** A New Discovery at tier 4 is not reachable in a live, partly dug maze, and drained the ship's energy. Change 3 makes each trap cost more in real carving, so replay before deciding its tier.
 
 ### 8.8 Open questions for playtest

@@ -107,6 +107,7 @@ public partial class CosmicDustGenerator
             SetCellFlag(gp, CellFlags.VoidGrow);
             _regrow.StartVoidGrow(gp, VoidGrowCellNow(gp, MusicalRole.None, tint, config.voidDustGrowInSeconds));
             padded?.Add(gp);
+            StartCoroutine(CheckPadVisibleAfter(gp, config.voidDustGrowInSeconds + 0.5f));
         }
         if (padded != null && padded.Count > 0) InvalidateExtractionField();
     }
@@ -150,6 +151,23 @@ public partial class CosmicDustGenerator
         RefreshTrapBubblesAround(cell, _trapBubbleEase);
     }
 
+    // A solid (colliding) cell next to a sealed note must be visible: playtest 12-07 found one
+    // gray and scaled to zero while still blocking. Cause not yet found — log it and re-grow it.
+    private void RepairIfCollapsed(Vector2Int cell, CosmicDust dust, string context)
+    {
+        if (dust == null || !TryGetCellState(cell, out var st) || st != DustCellState.Solid) return;
+        if (!dust.IsVisuallyCollapsed) return;
+        Debug.LogWarning($"[TRAP:PAD] invisible solid dust cell={cell} context={context} pad={HasCellFlag(cell, CellFlags.VoidGrow)} " +
+                         $"imprint={(_imprints != null && _imprints.ContainsKey(cell))} role={dust.Role} — re-growing visuals", dust);
+        dust.RepairCollapsedVisual();
+    }
+
+    private System.Collections.IEnumerator CheckPadVisibleAfter(Vector2Int cell, float seconds)
+    {
+        yield return new WaitForSeconds(seconds);
+        if (TryGetDustAt(cell, out var dust)) RepairIfCollapsed(cell, dust, "padGrown");
+    }
+
     private void RefreshTrapBubblesAround(Vector2Int cell, float ease)
     {
         for (int dx = -1; dx <= 1; dx++)
@@ -181,5 +199,6 @@ public partial class CosmicDustGenerator
         if (sum.magnitude > cap) sum = sum.normalized * cap;
         dust.SetTrapBubbleOffset(sum, ease);
         dust.SetTrapHighlight(lit, hl);
+        RepairIfCollapsed(cell, dust, "bubble");
     }
 }

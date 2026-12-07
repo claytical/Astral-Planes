@@ -687,7 +687,9 @@ public sealed class InstrumentTrackCompositionSpawner
             }
 
             Vector3 targetWorld = drumTrack.GridToWorldPosition(cell);
-            if (originWorld.HasValue && spawnJitterRadius > 0f)
+            // Sealed trap notes land dead centre: jitter (up to 0.25 world units) pushed them toward
+            // a neighbour cell, so the note read as sitting in that cell's dust (playtest 12-07).
+            if (originWorld.HasValue && spawnJitterRadius > 0f && !seal)
                 targetWorld += (Vector3)(UnityEngine.Random.insideUnitCircle * spawnJitterRadius);
 
             _pendingCompositionLaunches.Add(new PendingCompositionLaunch
