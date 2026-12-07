@@ -30,7 +30,6 @@ public partial class CosmicDustGenerator
             ? new List<MazeRoleGeoConfig>(motif.roleGeoConfigs)
             : null;
         _activePatternType = motif?.mazePattern?.patternType ?? MazePatternType.FullFill;
-        _motifTerritoryStrategy = motif != null ? motif.territoryStrategy : TerritoryStrategy.Default;
         _motifFillerPlacement   = motif != null ? motif.fillerPlacement : FillerPlacement.Default;
         _territoryMotifName     = motif != null ? motif.name : "(none)";
         // Composed with the maze pattern's own floor (never below it, motif authoring can only add
@@ -218,13 +217,11 @@ public partial class CosmicDustGenerator
 
         var occupied = BuildOccupiedCells(cells);
 
-        // Every strategy writes a TerritoryMap; only ApplyTerritoryMap touches the imprints
-        // (ROLE_SHAPE_AUDIT.md F3/F8/F11 — lets the comparison log shadow-run the other strategy).
-        var strategy   = ResolveTerritoryStrategy();
+        // The planner writes a TerritoryMap; only ApplyTerritoryMap touches the imprints
+        // (ROLE_SHAPE_AUDIT.md F3/F8/F11).
         var fillerMode = ResolveFillerPlacement();
         var map = new TerritoryMap();
-        var territoryRoutine = CreateTerritoryPlanner().BuildRoutine(map, occupied, voicesList, starCell, strategy, fillerMode);
-        if (territoryRoutine != null) yield return territoryRoutine;
+        CreateTerritoryPlanner().Build(map, occupied, voicesList, starCell, fillerMode);
 
         ApplyTerritoryMap(map);
         ApplyHiddenColorPreview(occupied);
@@ -235,13 +232,13 @@ public partial class CosmicDustGenerator
             foreach (var kv in map.owner)
                 counts[kv.Value] = (counts.TryGetValue(kv.Value, out var n) ? n : 0) + 1;
             string summary = string.Join(", ", counts.Select(kv => $"{kv.Key}={kv.Value}"));
-            Debug.Log($"[MAZE] BuildMazeRoleImprints: strategy={strategy} filler={fillerMode}, cells={cells.Count}, " +
+            Debug.Log($"[MAZE] BuildMazeRoleImprints: filler={fillerMode}, cells={cells.Count}, " +
                       $"hidden voices={map.owner.Count}, filler={map.filler.Count}, distribution=({summary})");
         }
 
         // Own switch, independent of VerboseLogging (one block per motif maze build).
         if (config != null && config.logTerritoryComparison)
-            LogTerritoryComparison(map, strategy, fillerMode, occupied, voicesList, starCell);
+            LogTerritoryMetrics(map, fillerMode, voicesList);
     }
 
 

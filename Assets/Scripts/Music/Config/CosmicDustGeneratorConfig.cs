@@ -121,11 +121,7 @@ public class CosmicDustGeneratorConfig : ScriptableObject
     public float hiddenRoleColorDarken01 = 0.55f;
 
     [Header("Role Territory (ROLE_SHAPE_AUDIT.md F3/F8/F11)")]
-    [Tooltip("Strategy used when a motif's territoryStrategy is Default. LegacyVoronoi = straight-line nearest-seed split " +
-             "(pre-2026-11-30). BudgetedConnected = each role gets a cell budget, then grows connected through maze cells.")]
-    public TerritoryStrategy defaultTerritoryStrategy = TerritoryStrategy.LegacyVoronoi;
-    [Tooltip("A/B switch: anything but Default overrides every motif's territory strategy.")]
-    public TerritoryStrategy forceTerritoryStrategy = TerritoryStrategy.Default;
+    // Each role gets a cell budget, then grows connected through maze cells (TerritoryPlanner).
     [Tooltip("Filler placement when a motif's fillerPlacement is Default. OutsideCores = filler picked after role assignment, " +
              "weighted toward territory seams so wall cores stay solid. Random = the old up-front stipple.")]
     public FillerPlacement defaultFillerPlacement = FillerPlacement.OutsideCores;
@@ -143,7 +139,7 @@ public class CosmicDustGeneratorConfig : ScriptableObject
     public float ringAngularCost = 4f;
     [Min(0.25f), Tooltip("OutsideCores filler: weight = exp(-depth / this). Smaller = filler hugs seams more tightly.")]
     public float fillerCoreDepthCells = 2f;
-    [Tooltip("Log [MAZE:TERRITORY] metrics for every motif maze build, and also run the other territory strategy on the same maze (never applied) as a SHADOW line. Independent of VerboseLogging.")]
+    [Tooltip("Log [MAZE:TERRITORY] shape metrics and harvest supply for every motif maze build. Independent of VerboseLogging.")]
     public bool logTerritoryComparison = true;
 
     [Header("Topology")]

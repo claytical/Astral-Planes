@@ -124,7 +124,7 @@ public static class MotifTrapDifficultyReport
 
     private sealed class MotifReport
     {
-        public string phase, motif, maze, strategy, aspect;
+        public string phase, motif, maze, aspect;
         public Vector2Int grid;
         public float busyness;
         public int harvests, bins, burstCount;
@@ -296,7 +296,7 @@ public static class MotifTrapDifficultyReport
     }
 
     private static Field BuildField(MazePatternConfig pattern, Vector2Int grid, float busyness01,
-        TerritoryPlanner planner, List<RoleVoiceKey> voices, TerritoryStrategy strategy, FillerPlacement filler,
+        TerritoryPlanner planner, List<RoleVoiceKey> voices, FillerPlacement filler,
         Func<RoleVoiceKey, float> voiceResistance, float fillerResistance, Func<Vector2Int, Vector2Int> wrap)
     {
         int w = grid.x, h = grid.y;
@@ -316,7 +316,7 @@ public static class MotifTrapDifficultyReport
 
         var map = new TerritoryMap();
         if (planner != null && voices != null && voices.Count > 0)
-            planner.Build(map, occupied, voices, star, strategy, filler);
+            planner.Build(map, occupied, voices, star, filler);
 
         var f = new Field { w = w, h = h, star = star, dust = new bool[w * h], cost = new float[w * h], role = new string[w * h] };
         foreach (var c in occupied)
@@ -463,9 +463,7 @@ public static class MotifTrapDifficultyReport
         rep.busyness = density.MotifBusyness01;
         float patternFloor = Mathf.Clamp01(motif.mazePattern.minGenericFillRatio01);
         float fillRatio = Mathf.Max(Mathf.Clamp01(motif.genericFillRatio01), patternFloor);
-        var strategy = ResolveStrategy(dust, motif.territoryStrategy);
         var filler = ResolveFiller(dust, motif.fillerPlacement);
-        rep.strategy = strategy.ToString();
 
         var profileByVoice = new Dictionary<RoleVoiceKey, MusicalRoleProfile>();
         foreach (var v in voices)
@@ -490,7 +488,7 @@ public static class MotifTrapDifficultyReport
             try
             {
                 UnityEngine.Random.InitState(Params.SeedBase + s * 31);
-                f = BuildField(motif.mazePattern, grid, rep.busyness, planner, voiceList, strategy, filler,
+                f = BuildField(motif.mazePattern, grid, rep.busyness, planner, voiceList, filler,
                     VoiceResistance, fillerRes, wrap);
             }
             catch (Exception e) { rep.error = $"field failed: {e.Message}"; return rep; }
@@ -711,7 +709,7 @@ public static class MotifTrapDifficultyReport
                 {
                     UnityEngine.Random.InitState(Params.SeedBase + s * 31);
                     f = BuildField(pattern, grid, Params.BaselineBusyness01, null, null,
-                        TerritoryStrategy.LegacyVoronoi, FillerPlacement.Random, _ => 0f, 0f, null);
+                        FillerPlacement.Random, _ => 0f, 0f, null);
                 }
                 catch (Exception e) { mb.error = e.Message; break; }
 
@@ -901,7 +899,7 @@ public static class MotifTrapDifficultyReport
             float sealedShare = r.pooled.Count > 0 ? r.pooled.Count(p => p.kind == ExtractionKind.SealedPocket) / (float)r.pooled.Count : 0f;
             sb.AppendLine($"### {r.phase} / {r.motif}");
             sb.AppendLine();
-            sb.AppendLine($"- **Maze:** {r.maze}. Territory: {r.strategy}. Busyness {r.busyness:0.00}.");
+            sb.AppendLine($"- **Maze:** {r.maze}. Busyness {r.busyness:0.00}.");
             sb.AppendLine($"- **Harvests:** {r.harvests}. {r.burstCount} (voice, bin) bursts available, {r.bins} bin(s), {r.meanNotesPerBurst:0.0} notes per burst.");
             sb.AppendLine(string.Format(inv,
                 "- **Natural placement:** buried {0:P0}, in sealed pockets {1:P0}, average cell-level carves per geometrically trapped note {2:0.0}.",
@@ -1004,15 +1002,6 @@ public static class MotifTrapDifficultyReport
         if (v.Count == 0) return "-";
         string F(float x) => percent ? (x * 100f).ToString("0", CultureInfo.InvariantCulture) + "%" : x.ToString("0.00", CultureInfo.InvariantCulture);
         return $"{F(v.Average())} [{F(Pct(v, 0.1f))}–{F(Pct(v, 0.9f))}]";
-    }
-
-    private static TerritoryStrategy ResolveStrategy(CosmicDustGeneratorConfig cfg, TerritoryStrategy motifStrategy)
-    {
-        // CosmicDustGenerator.ResolveTerritoryStrategy
-        if (cfg != null && cfg.forceTerritoryStrategy != TerritoryStrategy.Default) return cfg.forceTerritoryStrategy;
-        if (motifStrategy != TerritoryStrategy.Default) return motifStrategy;
-        if (cfg != null && cfg.defaultTerritoryStrategy != TerritoryStrategy.Default) return cfg.defaultTerritoryStrategy;
-        return TerritoryStrategy.LegacyVoronoi;
     }
 
     private static FillerPlacement ResolveFiller(CosmicDustGeneratorConfig cfg, FillerPlacement motifFiller)

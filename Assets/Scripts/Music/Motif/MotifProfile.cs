@@ -69,10 +69,6 @@ public class MotifProfile : ScriptableObject
     [Tooltip("Per-role geographic feature overrides. When empty, feature defaults are derived from mazePattern.patternType (e.g. RingChokepoints → Rings, DrunkenStrokes → Archipelago). Add entries here only to break the natural pairing.")]
     public List<MazeRoleGeoConfig> roleGeoConfigs = new();
 
-    [Tooltip("How maze cells are divided among roles. Default = CosmicDustGeneratorConfig.defaultTerritoryStrategy " +
-             "(its forceTerritoryStrategy overrides this). See ROLE_SHAPE_AUDIT.md.")]
-    public TerritoryStrategy territoryStrategy = TerritoryStrategy.Default;
-
     [Tooltip("Where permanent filler goes. Default = CosmicDustGeneratorConfig.defaultFillerPlacement.")]
     public FillerPlacement fillerPlacement = FillerPlacement.Default;
 

@@ -8,8 +8,9 @@ using Random = UnityEngine.Random;
 //  CosmicDustGenerator.TerritoryConnected — role territory strategies (ROLE_SHAPE_AUDIT.md)
 //
 //  Since 2026-12-06 the assignment code lives in TerritoryPlanner.cs (pure, shared with editor
-//  tooling); this file keeps strategy resolution, the planner factory and the comparison logs.
-//  The notes below describe the strategy as implemented there.
+//  tooling); this file keeps filler resolution, the planner factory and the metrics log.
+//  The notes below describe the strategy as implemented there. (The LegacyVoronoi strategy and
+//  its SHADOW comparison were removed 2026-12-07, COMPLEXITY_AUDIT.md T2-10.)
 //
 //  F11  Budget first, shape second. Each voice gets a cell budget:
 //         exact-count voices → max(minCellCount, round(avgNotes × notesToCellsMultiplier)),
@@ -20,26 +21,16 @@ using Random = UnityEngine.Random;
 //       the star, everything else grows by path distance. Growth takes turns by fill ratio so
 //       no voice floods the maze first.
 //  F8   PickFillerOutsideCores: filler is chosen after assignment, weighted toward territory
-//       seams (shared with the legacy strategy).
+//       seams.
 //
-//  Comparison: with VerboseLogging + config.logTerritoryComparison, the strategy that ISN'T
-//  active also runs on the same cells (never applied) and both are logged as [MAZE:TERRITORY].
+//  Metrics: config.logTerritoryComparison logs [MAZE:TERRITORY] shape + harvest supply per build.
 // =========================================================================
 public partial class CosmicDustGenerator
 {
-    private TerritoryStrategy _motifTerritoryStrategy = TerritoryStrategy.Default;
     private FillerPlacement _motifFillerPlacement = FillerPlacement.Default;
     private string _territoryMotifName = "(none)";
 
     private Func<Vector2Int, Vector2Int> TerritoryWrap => toroidal ? WrapCell : (Func<Vector2Int, Vector2Int>)null;
-
-    private TerritoryStrategy ResolveTerritoryStrategy()
-    {
-        if (config != null && config.forceTerritoryStrategy != TerritoryStrategy.Default) return config.forceTerritoryStrategy;
-        if (_motifTerritoryStrategy != TerritoryStrategy.Default) return _motifTerritoryStrategy;
-        if (config != null && config.defaultTerritoryStrategy != TerritoryStrategy.Default) return config.defaultTerritoryStrategy;
-        return TerritoryStrategy.LegacyVoronoi;
-    }
 
     private FillerPlacement ResolveFillerPlacement()
     {
@@ -55,30 +46,14 @@ public partial class CosmicDustGenerator
 
 
     // ------------------------------------------------------------------
-    // Comparison log
+    // Metrics log
     // ------------------------------------------------------------------
 
-    private void LogTerritoryComparison(
-        TerritoryMap active,
-        TerritoryStrategy strategy,
-        FillerPlacement fillerMode,
-        List<Vector2Int> occupied,
-        List<RoleVoiceKey> voicesList,
-        Vector2Int starCell)
+    private void LogTerritoryMetrics(TerritoryMap map, FillerPlacement fillerMode, List<RoleVoiceKey> voicesList)
     {
-        var wrap = TerritoryWrap;
-        Debug.Log(TerritoryMetrics.Format("ACTIVE", strategy, fillerMode, _territoryMotifName,
-            TerritoryMetrics.Compute(active, wrap)));
-        LogHarvestSupply(active, voicesList);
-
-        var other = strategy == TerritoryStrategy.BudgetedConnected
-            ? TerritoryStrategy.LegacyVoronoi
-            : TerritoryStrategy.BudgetedConnected;
-        var shadow = new TerritoryMap();
-        CreateTerritoryPlanner().Build(shadow, occupied, voicesList, starCell, other, fillerMode);
-
-        Debug.Log(TerritoryMetrics.Format("SHADOW", other, fillerMode, _territoryMotifName,
-            TerritoryMetrics.Compute(shadow, wrap)));
+        Debug.Log(TerritoryMetrics.Format("ACTIVE", fillerMode, _territoryMotifName,
+            TerritoryMetrics.Compute(map, TerritoryWrap)));
+        LogHarvestSupply(map, voicesList);
     }
 
     // Per role: territory cells vs. what its biggest harvest eats. wallAfterHarvest is the rough

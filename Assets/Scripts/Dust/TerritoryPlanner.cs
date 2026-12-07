@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -11,7 +10,7 @@ using Random = UnityEngine.Random;
 //  Moved verbatim out of CosmicDustGenerator (MazeGeneration.cs + TerritoryConnected.cs) on
 //  2026-12-06 so the editor trap difficulty report can build the same territories the runtime
 //  does (trap difficulty plan, decision 1). Behaviour and UnityEngine.Random call order are
-//  unchanged: CosmicDustGenerator builds a planner from its motif state and calls BuildRoutine.
+//  unchanged: CosmicDustGenerator builds a planner from its motif state and calls Build.
 //  Strategy notes: ROLE_SHAPE_AUDIT.md (F3/F4/F5/F6/F7/F8/F10/F11).
 //
 //  Inputs: generator config, the motif's note-density snapshot, per-role geo overrides, maze
@@ -53,40 +52,19 @@ public sealed class TerritoryPlanner
         _territoryMotifName = string.IsNullOrEmpty(motifName) ? "(none)" : motifName;
     }
 
-    /// <summary>
-    /// Fills <paramref name="map"/> with the chosen strategy. BudgetedConnected runs to completion
-    /// inside this call and returns null; LegacyVoronoi returns its (frame-sliced) routine for the
-    /// caller to yield, exactly as CosmicDustGenerator did before the extraction — no extra
-    /// coroutine nesting level, so frame timing is unchanged.
-    /// </summary>
-    public IEnumerator BuildRoutine(
-        TerritoryMap map,
-        List<Vector2Int> occupied,
-        List<RoleVoiceKey> voicesList,
-        Vector2Int starCell,
-        TerritoryStrategy strategy,
-        FillerPlacement fillerMode)
-    {
-        if (strategy == TerritoryStrategy.BudgetedConnected)
-        {
-            BuildConnectedTerritory(map, occupied, voicesList, starCell, fillerMode);
-            return null;
-        }
-        return BuildLegacyTerritoryRoutine(map, occupied, voicesList, starCell, fillerMode);
-    }
 
-    /// <summary>Synchronous <see cref="BuildRoutine"/> (editor tooling, shadow comparison runs).</summary>
+    /// <summary>
+    /// Fills <paramref name="map"/>: each voice gets a cell budget, then territories grow connected
+    /// through maze cells (BudgetedConnected, ROLE_SHAPE_AUDIT.md F3/F11). Synchronous.
+    /// The pre-11-30 straight-line Voronoi strategy was removed 2026-12-07 (COMPLEXITY_AUDIT.md T2-10).
+    /// </summary>
     public void Build(
         TerritoryMap map,
         List<Vector2Int> occupied,
         List<RoleVoiceKey> voicesList,
         Vector2Int starCell,
-        TerritoryStrategy strategy,
-        FillerPlacement fillerMode)
-    {
-        var routine = BuildRoutine(map, occupied, voicesList, starCell, strategy, fillerMode);
-        if (routine != null) RunEnumeratorSync(routine);
-    }
+        FillerPlacement fillerMode) =>
+        BuildConnectedTerritory(map, occupied, voicesList, starCell, fillerMode);
 
     /// <summary>Geo feature a role grows as (authored override, else pattern/density default).</summary>
     public MazeGeoFeature GetGeoFeature(MusicalRole role, List<RoleVoiceKey> voicesList)
@@ -95,8 +73,6 @@ public sealed class TerritoryPlanner
         return ResolveGeoFeature(role, idx.TryGetValue(role, out var i) ? i : 0);
     }
 
-    private float GetWeightNorm01ByVoice(RoleVoiceKey voice) =>
-        _densitySnapshot?.GetWeightNorm01ByVoice(voice) ?? 0.5f;
 
     private float GetWeightNorm01ByRole(MusicalRole role) =>
         _densitySnapshot?.GetWeightNorm01ByRole(role) ?? 0.5f;
@@ -153,7 +129,7 @@ public sealed class TerritoryPlanner
 
     // Geo shape (Archipelago/Ridge/etc.) is authored per-ROLE, not per-voice — two voices of the
     // same role (e.g. two Bass variants) share the same shape and roleIndex, but get independently
-    // seeded/evicted territories within it (see SelectRoleSeedsWithGeo/PostProcessGeoImprints).
+    // seeded/evicted territories within it (see SelectRoleSeedsWithGeo/GrowConnectedTerritories).
     // This maps each voice's role to its first-appearance index among the distinct roles in
     // voicesList, so existing single-voice-per-role content resolves identically to before.
     private static Dictionary<MusicalRole, int> BuildRoleIndexByRole(List<RoleVoiceKey> voicesList)
@@ -167,180 +143,10 @@ public sealed class TerritoryPlanner
         return map;
     }
 
-    /// <summary>
-    /// The pre-2026-11-30 assignment, writing into <paramref name="map"/> instead of the imprints.
-    /// With FillerPlacement.Random the result is the same as before; OutsideCores skips the
-    /// up-front stipple and picks filler from territory seams afterwards (F8).
-    /// </summary>
-    private IEnumerator BuildLegacyTerritoryRoutine(
-        TerritoryMap map,
-        List<Vector2Int> occupiedAll,
-        List<RoleVoiceKey> voicesList,
-        Vector2Int starCell,
-        FillerPlacement fillerMode)
-    {
-        var occupied = occupiedAll;
-        int fillerTarget = Mathf.Clamp(Mathf.RoundToInt(occupiedAll.Count * _genericFillRatio01), 0, occupiedAll.Count);
-        int reservedFloorCount = 0;
-        if (fillerMode == FillerPlacement.Random && _genericFillRatio01 > 0f && occupied.Count > 0)
-        {
-            int preReservationCount = occupied.Count;
-            occupied = ReserveUniversalGenericFill(map, occupied);
-            reservedFloorCount = preReservationCount - occupied.Count;
-        }
 
-        List<RoleVoiceKey> exactVoices = null;
-        for (int i = 0; i < voicesList.Count; i++)
-            if (TryGetGeoConfig(voicesList[i].role, out var exactCfg) && exactCfg.useExactNoteCount)
-                (exactVoices ??= new List<RoleVoiceKey>()).Add(voicesList[i]);
-
-        if (exactVoices != null && exactVoices.Count > 0)
-        {
-            ClaimExactCountTerritoryAndFillGeneric(map, occupied, exactVoices, starCell, reservedFloorCount);
-        }
-        else if (voicesList.Count == 1)
-        {
-            RoleVoiceKey onlyVoice = voicesList[0];
-            for (int i = 0; i < occupied.Count; i++)
-                map.SetOwner(occupied[i], onlyVoice);
-        }
-        else
-        {
-            var (seedCells, seedVoices, actualSeedCount) = SelectRoleSeedsWithGeo(occupied, voicesList, starCell);
-            yield return AssignHiddenImprintsByNearestSeedRoutine(map, occupied, seedCells, seedVoices, actualSeedCount);
-            PostProcessGeoImprints(map, occupied, seedCells, seedVoices, actualSeedCount, voicesList);
-        }
-
-        // OutsideCores: exact-count leftovers already count toward the filler target.
-        if (fillerMode == FillerPlacement.OutsideCores)
-            PickFillerOutsideCores(map, fillerTarget - map.filler.Count);
-    }
-
-    // Exact-count mode: each exact-flagged voice claims exactly round(avgNoteCount * multiplier)
-    // cells nearest to a set of greedily-spread seed points, instead of Voronoi-partitioning the
-    // whole maze. Every cell left over once all exact voices have claimed their share — including
-    // whatever non-exact active roles would otherwise have taken — becomes generic None dust.
-    //
-    // Two passes, not one: if combined density-driven demand exceeds the shared pool, claiming
-    // strictly in exactVoices order would let a voice listed later come up short of even its own
-    // authored minCellCount floor. Pass 1 lets every voice claim its floor first, in list order,
-    // before any voice's (possibly much larger) multiplier-driven demand can exhaust the pool.
-    // Pass 2 then claims each voice's remaining demand from what's left, same as before.
-    private void ClaimExactCountTerritoryAndFillGeneric(
-        TerritoryMap map,
-        List<Vector2Int> occupied,
-        List<RoleVoiceKey> exactVoices,
-        Vector2Int starCell,
-        int reservedFloorCount = 0)
-    {
-        var unclaimed = new List<Vector2Int>(occupied);
-        var counts = new Dictionary<RoleVoiceKey, int>();
-        Vector2 gridCenter = ComputeBoundsCenter(occupied);
-        // ROLE_SHAPE_AUDIT.md F5: a voice keeps the seeds it picked in pass 1 for pass 2 (fresh
-        // pass-2 seeds split it into two blobs), and new seeds keep away from every seed already
-        // placed (else every voice seeded at the same far-from-star side: disc, crescent, crescent…).
-        var seedsByVoice = new Dictionary<RoleVoiceKey, List<Vector2Int>>();
-        var allSeeds = new List<Vector2Int>();
-
-        foreach (var voice in exactVoices) counts[voice] = 0;
-
-        foreach (var voice in exactVoices)
-        {
-            TryGetGeoConfig(voice.role, out var cfg);
-            int floorWant = cfg != null ? Mathf.Min(cfg.minCellCount, unclaimed.Count) : 0;
-            if (floorWant <= 0 || unclaimed.Count == 0) continue;
-
-            counts[voice] += ClaimNearestCells(map, voice, cfg, floorWant, unclaimed, gridCenter, starCell, occupied.Count, seedsByVoice, allSeeds);
-        }
-
-        foreach (var voice in exactVoices)
-        {
-            TryGetGeoConfig(voice.role, out var cfg);
-            float avgCount = _densitySnapshot?.GetAvgNoteCount(voice) ?? 0f;
-            float multiplier = cfg != null ? cfg.notesToCellsMultiplier : 1f;
-            int targetCount = Mathf.Clamp(Mathf.RoundToInt(avgCount * multiplier), 0, occupied.Count);
-            int remaining = Mathf.Min(Mathf.Max(0, targetCount - counts[voice]), unclaimed.Count);
-            if (remaining <= 0 || unclaimed.Count == 0) continue;
-
-            counts[voice] += ClaimNearestCells(map, voice, cfg, remaining, unclaimed, gridCenter, starCell, occupied.Count, seedsByVoice, allSeeds);
-        }
-
-        // Shuffle leftover order (kept from the old two-sub-type split; harmless now).
-        for (int s = unclaimed.Count - 1; s > 0; s--)
-        {
-            int r = Random.Range(0, s + 1);
-            (unclaimed[s], unclaimed[r]) = (unclaimed[r], unclaimed[s]);
-        }
-        // One filler type (LEGIBILITY_AUDIT.md A3): every leftover cell is permanent filler.
-        for (int i = 0; i < unclaimed.Count; i++)
-            map.SetFiller(unclaimed[i]);
-
-        if (GameFlowManager.VerboseLogging)
-        {
-            string summary = string.Join(", ", counts.Select(kv => $"{kv.Key}={kv.Value}"));
-            int totalCells = occupied.Count + reservedFloorCount;
-            int totalGray = unclaimed.Count + reservedFloorCount;
-            float totalGrayFrac01 = totalCells > 0 ? (float)totalGray / totalCells : 0f;
-            Debug.Log($"[MAZE] BuildMazeRoleImprints: exact-count mode, cells={occupied.Count}, claimed=({summary}), " +
-                $"generic(None, permanent)={unclaimed.Count}, " +
-                $"totalGray={totalGray}/{totalCells} ({totalGrayFrac01:P0}) [reservedFloor={reservedFloorCount}, leftover={unclaimed.Count}]");
-        }
-    }
-
-    // Shared by both ClaimExactCountTerritoryAndFillGeneric passes: claims up to wantCount cells
-    // nearest a freshly-picked seed set for one voice, removes them from unclaimed, and writes
-    // their hidden-role imprint. totalOccupiedCount is the pre-claim pool size (not unclaimed.Count,
-    // which shrinks across calls) so centerBias density reads consistently in both passes.
-    private int ClaimNearestCells(
-        TerritoryMap map,
-        RoleVoiceKey voice,
-        MazeRoleGeoConfig cfg,
-        int wantCount,
-        List<Vector2Int> unclaimed,
-        Vector2 gridCenter,
-        Vector2Int starCell,
-        int totalOccupiedCount,
-        Dictionary<RoleVoiceKey, List<Vector2Int>> seedsByVoice,
-        List<Vector2Int> allSeeds)
-    {
-        if (wantCount <= 0 || unclaimed.Count == 0) return 0;
-
-        if (!seedsByVoice.TryGetValue(voice, out var seeds))
-        {
-            int seedCount = (cfg != null && cfg.feature == MazeGeoFeature.Archipelago)
-                ? Mathf.Clamp(cfg.seedCount, 1, unclaimed.Count)
-                : 1;
-
-            var seedPool = unclaimed;
-            float density = totalOccupiedCount > 0 ? (float)wantCount / totalOccupiedCount : 0f;
-            if (cfg != null && cfg.centerBiasFraction01 > 0f && density >= cfg.centerBiasMinDensity01)
-            {
-                var byCenterDist = new List<Vector2Int>(unclaimed);
-                byCenterDist.Sort((a, b) =>
-                    ((Vector2)a - gridCenter).sqrMagnitude.CompareTo(((Vector2)b - gridCenter).sqrMagnitude));
-                int keep = Mathf.Clamp(Mathf.RoundToInt(unclaimed.Count * cfg.centerBiasFraction01), seedCount, unclaimed.Count);
-                seedPool = byCenterDist.GetRange(0, keep);
-            }
-
-            seeds = PickFarthestSeeds(seedPool, starCell, seedCount, allSeeds);
-            seedsByVoice[voice] = seeds;
-            allSeeds.AddRange(seeds);
-        }
-
-        unclaimed.Sort((a, b) => MinSqrDistToAny(a, seeds).CompareTo(MinSqrDistToAny(b, seeds)));
-
-        int claim = Mathf.Min(wantCount, unclaimed.Count);
-        for (int i = 0; i < claim; i++)
-            map.SetOwner(unclaimed[i], voice);
-        unclaimed.RemoveRange(0, claim);
-        return claim;
-    }
-
-    // Universal filler pre-step: runs before role assignment in every mode (default Voronoi,
-    // single-voice, exact-count). Uses the same Fisher-Yates-shuffle-then-take-N idiom as the
-    // exact-count leftover split (below) rather than a seed+claim scatter (PickFarthestSeeds/
-    // SelectRoleSeedsWithGeo), since those produce contiguous blob territories — the wrong shape
-    // for isolated stippled filler cells.
+    // Random-filler pre-step: runs before role assignment. A Fisher-Yates shuffle-then-take-N
+    // rather than a seed+claim scatter (SelectRoleSeedsWithGeo), since seeds produce contiguous
+    // blob territories — the wrong shape for isolated stippled filler cells.
     private List<Vector2Int> ReserveUniversalGenericFill(TerritoryMap map, List<Vector2Int> occupied)
     {
         var pool = new List<Vector2Int>(occupied);
@@ -367,117 +173,6 @@ public sealed class TerritoryPlanner
         }
 
         return remaining;
-    }
-
-    // Greedy farthest-point seeding scoped to an arbitrary cell pool: first seed is farthest from
-    // starCell, each subsequent seed maximizes its minimum distance to seeds already chosen.
-    // Mirrors the same idiom used by SelectRoleSeedsWithGeo's fallback pass, just pool-scoped.
-    // avoidSeeds: seeds other voices already placed. The first seed then maximizes its minimum
-    // distance to the star AND those seeds, and later seeds keep away from them too — so voices
-    // spread around the maze instead of all seeding on the same far side.
-    private static List<Vector2Int> PickFarthestSeeds(List<Vector2Int> pool, Vector2Int starCell, int seedCount,
-                                                      List<Vector2Int> avoidSeeds = null)
-    {
-        var chosen = new List<Vector2Int>();
-        if (pool.Count == 0) return chosen;
-        bool avoid = avoidSeeds != null && avoidSeeds.Count > 0;
-
-        int bestIdx = 0;
-        float bestDist = -1f;
-        for (int i = 0; i < pool.Count; i++)
-        {
-            float d = (pool[i] - starCell).sqrMagnitude;
-            if (avoid) d = Mathf.Min(d, MinSqrDistToAny(pool[i], avoidSeeds));
-            if (d > bestDist) { bestDist = d; bestIdx = i; }
-        }
-        chosen.Add(pool[bestIdx]);
-
-        while (chosen.Count < seedCount && chosen.Count < pool.Count)
-        {
-            int nextIdx = -1;
-            float nextBest = -1f;
-            for (int i = 0; i < pool.Count; i++)
-            {
-                var candidate = pool[i];
-                if (chosen.Contains(candidate)) continue;
-                float minDist = MinSqrDistToAny(candidate, chosen);
-                if (avoid) minDist = Mathf.Min(minDist, MinSqrDistToAny(candidate, avoidSeeds));
-                if (minDist > nextBest) { nextBest = minDist; nextIdx = i; }
-            }
-            if (nextIdx < 0) break;
-            chosen.Add(pool[nextIdx]);
-        }
-        return chosen;
-    }
-
-    private static float MinSqrDistToAny(Vector2Int cell, List<Vector2Int> seeds)
-    {
-        float best = float.MaxValue;
-        for (int i = 0; i < seeds.Count; i++)
-        {
-            float d = (cell - seeds[i]).sqrMagnitude;
-            if (d < best) best = d;
-        }
-        return best;
-    }
-
-    private static Vector2 ComputeBoundsCenter(List<Vector2Int> cells)
-    {
-        if (cells.Count == 0) return Vector2.zero;
-        int minX = cells[0].x, maxX = cells[0].x, minY = cells[0].y, maxY = cells[0].y;
-        for (int i = 1; i < cells.Count; i++)
-        {
-            if (cells[i].x < minX) minX = cells[i].x;
-            if (cells[i].x > maxX) maxX = cells[i].x;
-            if (cells[i].y < minY) minY = cells[i].y;
-            if (cells[i].y > maxY) maxY = cells[i].y;
-        }
-        return new Vector2((minX + maxX) / 2f, (minY + maxY) / 2f);
-    }
-
-    // Cells-per-frame budget for the O(occupied cells x seed count) nearest-seed scan below.
-    // Seed count scales with active-role count (2-8 seeds per Archipelago role), so with
-    // several roles active this loop can be large enough to cause a visible hitch if run
-    // as one uninterrupted block — spreading it across frames keeps each frame's slice
-    // bounded. Safe to do here specifically because the only caller
-    // (BuildMazeRoleImprintsRoutine) awaits this via `yield return` before anything reads
-    // the imprints it writes or before the staggered growth reveal coroutine is started —
-    // no cell can visually reveal with an unassigned/wrong hidden role as a result.
-    private const int kHiddenImprintCellsPerFrame = 400;
-
-    private IEnumerator AssignHiddenImprintsByNearestSeedRoutine(
-        TerritoryMap map,
-        List<Vector2Int> occupied,
-        Vector2Int[] seedCells,
-        RoleVoiceKey[] seedVoices,
-        int actualSeedCount)
-    {
-        int sinceYield = 0;
-        for (int i = 0; i < occupied.Count; i++)
-        {
-            Vector2Int gp = occupied[i];
-
-            float best = float.MaxValue;
-            int bestSeed = 0;
-
-            for (int s = 0; s < actualSeedCount; s++)
-            {
-                float d = (gp - seedCells[s]).sqrMagnitude;
-                if (d < best)
-                {
-                    best = d;
-                    bestSeed = s;
-                }
-            }
-
-            map.SetOwner(gp, seedVoices[bestSeed]);
-
-            if (++sinceYield >= kHiddenImprintCellsPerFrame)
-            {
-                sinceYield = 0;
-                yield return null;
-            }
-        }
     }
 
     // Geo-aware seed selection. Returns an expanded seed list where Archipelago voices appear
@@ -694,149 +389,6 @@ public sealed class TerritoryPlanner
         return (seedCells, seedVoices, filled);
     }
 
-    private void PostProcessGeoImprints(
-        TerritoryMap map,
-        List<Vector2Int> occupied,
-        Vector2Int[] seedCells,
-        RoleVoiceKey[] seedVoices,
-        int seedCount,
-        List<RoleVoiceKey> voicesList)
-    {
-        // Every voice's eviction/glade decision below is computed by reading _imprints, but the
-        // decision is only ever applied to cells whose ORIGINAL hidden voice equals that voice's
-        // own. So no two voices' decisions can ever target the same cell — but if writes were
-        // applied immediately, voices processed later in voicesList order would see earlier
-        // voices' evictions and could re-evict cells that were just handed to them, leaving the
-        // LAST voice in voicesList systematically starved of territory. Deferring every write
-        // until all voices have been evaluated against the same pre-loop snapshot removes that
-        // order dependency.
-        var pendingReassignments = new List<(Vector2Int cell, RoleVoiceKey newVoice)>();
-        var roleIndexByRole = BuildRoleIndexByRole(voicesList);
-
-        // Same per-role-budget-then-split rationale as SelectRoleSeedsWithGeo's desiredCounts:
-        // a Glade role's clearing count is authored/computed at role granularity, so a multi-voice
-        // (ByVoice) role must not give away that many clearings PER voice.
-        var voiceCountByRole = new Dictionary<MusicalRole, int>();
-        foreach (var v in voicesList)
-            voiceCountByRole[v.role] = voiceCountByRole.TryGetValue(v.role, out var c) ? c + 1 : 1;
-        var gladeRoleTotals = new Dictionary<MusicalRole, int>();
-        var gladeRoleOrdinal = new Dictionary<MusicalRole, int>();
-
-        // Per-voice cluster radius (squared); +inf for voices with no radius cap. Used both for a
-        // voice's own eviction and to pick where an evicted cell goes (ROLE_SHAPE_AUDIT.md F4).
-        var clusterRadiusSqByVoice = new Dictionary<RoleVoiceKey, float>();
-        for (int vi = 0; vi < voicesList.Count; vi++)
-        {
-            var v = voicesList[vi];
-            var f = ResolveGeoFeature(v.role, roleIndexByRole[v.role]);
-            if (f == MazeGeoFeature.Island || f == MazeGeoFeature.Archipelago)
-            {
-                var c = ResolveGeoConfig(v.role);
-                float r = c != null ? c.radiusCells : Mathf.Lerp(4f, 9f, GetWeightNorm01ByVoice(v));
-                clusterRadiusSqByVoice[v] = r * r;
-            }
-            else clusterRadiusSqByVoice[v] = float.PositiveInfinity;
-        }
-
-        for (int vi = 0; vi < voicesList.Count; vi++)
-        {
-            RoleVoiceKey voice = voicesList[vi];
-            MazeGeoFeature feature = ResolveGeoFeature(voice.role, roleIndexByRole[voice.role]);
-            MazeRoleGeoConfig cfg = ResolveGeoConfig(voice.role);
-
-            if (feature == MazeGeoFeature.Island || feature == MazeGeoFeature.Archipelago)
-            {
-                float radiusSq = clusterRadiusSqByVoice[voice];
-
-                for (int i = 0; i < occupied.Count; i++)
-                {
-                    Vector2Int gp = occupied[i];
-                    if (!map.TryGetOwner(gp, out var geoVoice) || !geoVoice.Equals(voice)) continue;
-
-                    float minOwnSeedDistSq = float.MaxValue;
-                    for (int s = 0; s < seedCount; s++)
-                        if (seedVoices[s].Equals(voice))
-                        {
-                            float d = (gp - seedCells[s]).sqrMagnitude;
-                            if (d < minOwnSeedDistSq) minOwnSeedDistSq = d;
-                        }
-
-                    if (minOwnSeedDistSq <= radiusSq) continue;
-
-                    // Hand the cell to the nearest other seed that can actually hold it: one whose
-                    // voice has no radius cap or whose own radius covers the cell. The old "nearest
-                    // other seed, any" rule dropped far-flung orphan fragments into capped
-                    // neighbours' territory. Plain nearest is the fallback when nothing qualifies.
-                    float bestOtherDist = float.MaxValue, bestFitDist = float.MaxValue;
-                    int bestOtherSeed = -1, bestFitSeed = -1;
-                    for (int s = 0; s < seedCount; s++)
-                    {
-                        if (seedVoices[s].Equals(voice)) continue;
-                        float d = (gp - seedCells[s]).sqrMagnitude;
-                        if (d < bestOtherDist) { bestOtherDist = d; bestOtherSeed = s; }
-                        float cap = clusterRadiusSqByVoice.TryGetValue(seedVoices[s], out var rsq) ? rsq : float.PositiveInfinity;
-                        if (d <= cap && d < bestFitDist) { bestFitDist = d; bestFitSeed = s; }
-                    }
-                    int target = bestFitSeed >= 0 ? bestFitSeed : bestOtherSeed;
-                    if (target >= 0)
-                        pendingReassignments.Add((gp, seedVoices[target]));
-                }
-            }
-            else if (feature == MazeGeoFeature.Glade)
-            {
-                RoleVoiceKey softVoice = voice;
-                float softestResistance = float.MaxValue;
-                for (int vi2 = 0; vi2 < voicesList.Count; vi2++)
-                {
-                    // Another voice of the same role isn't "another role": a clearing handed to it
-                    // would still be this role's territory (ROLE_SHAPE_AUDIT.md F10).
-                    if (voicesList[vi2].role == voice.role) continue;
-                    var prof = _resolveProfile(voicesList[vi2]);
-                    float r = prof != null ? prof.carveResistance01 : 0.5f;
-                    if (r < softestResistance) { softestResistance = r; softVoice = voicesList[vi2]; }
-                }
-
-                var territory = new List<Vector2Int>();
-                for (int i = 0; i < occupied.Count; i++)
-                    if (map.TryGetOwner(occupied[i], out var gladeVoice) && gladeVoice.Equals(voice))
-                        territory.Add(occupied[i]);
-
-                if (territory.Count == 0) continue;
-
-                // Glade means yielding territory to another role, so — inverted vs. Island/
-                // Archipelago's radius growth — a busy/dominant voice yields LESS (fewer, smaller
-                // clearings) while a sparse voice yields more.
-                if (!gladeRoleTotals.TryGetValue(voice.role, out int gladeRoleTotal))
-                {
-                    float gladeRoleWeight = GetWeightNorm01ByRole(voice.role);
-                    gladeRoleTotal = cfg != null ? cfg.gladeCount : Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(4, 1, gladeRoleWeight)), 1, 4);
-                    gladeRoleTotals[voice.role] = gladeRoleTotal;
-                }
-                int gladeVoiceCount = voiceCountByRole[voice.role];
-                int gladeOrdinal = gladeRoleOrdinal.TryGetValue(voice.role, out var go) ? go : 0;
-                gladeRoleOrdinal[voice.role] = gladeOrdinal + 1;
-                int gladeCount2 = gladeRoleTotal / gladeVoiceCount + (gladeOrdinal < gladeRoleTotal % gladeVoiceCount ? 1 : 0);
-
-                float gladeWeight = GetWeightNorm01ByVoice(voice);
-                float gladeRadius2 = cfg != null ? cfg.gladeRadius : Mathf.Lerp(4f, 2f, gladeWeight);
-                float gladeRadiusSq = gladeRadius2 * gladeRadius2;
-
-                for (int g = 0; g < gladeCount2; g++)
-                {
-                    Vector2Int center = territory[UnityEngine.Random.Range(0, territory.Count)];
-
-                    for (int i = 0; i < territory.Count; i++)
-                    {
-                        if ((territory[i] - center).sqrMagnitude <= gladeRadiusSq)
-                            pendingReassignments.Add((territory[i], softVoice));
-                    }
-                }
-            }
-        }
-
-        foreach (var (cell, newVoice) in pendingReassignments)
-            map.SetOwner(cell, newVoice);
-    }
 
     // ------------------------------------------------------------------
     // BudgetedConnected
@@ -853,7 +405,7 @@ public sealed class TerritoryPlanner
         if (total == 0 || voicesList.Count == 0) return;
         int fillerTarget = Mathf.Clamp(Mathf.RoundToInt(total * _genericFillRatio01), 0, total);
 
-        // Random filler mirrors legacy: stipple first, grow in what's left.
+        // Random filler: stipple first, grow in what's left.
         var pool = occupied;
         if (fillerMode == FillerPlacement.Random && fillerTarget > 0)
             pool = ReserveUniversalGenericFill(map, occupied);
@@ -1284,19 +836,6 @@ public sealed class TerritoryPlanner
             }
             map.SetFiller(cell);
             taken++;
-        }
-    }
-
-    // Drains a coroutine (and any IEnumerators it yields) in one go.
-    public static void RunEnumeratorSync(IEnumerator root)
-    {
-        var stack = new Stack<IEnumerator>();
-        stack.Push(root);
-        while (stack.Count > 0)
-        {
-            var top = stack.Peek();
-            if (!top.MoveNext()) { stack.Pop(); continue; }
-            if (top.Current is IEnumerator inner) stack.Push(inner);
         }
     }
 }
