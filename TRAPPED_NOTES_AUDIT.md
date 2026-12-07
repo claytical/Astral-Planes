@@ -357,6 +357,37 @@ Each tier has two numbers:
 
 **Fallback** means nothing within the radius could serve the budget: the wanted cost lies outside the range of costs on offer. Single-note costs are lumpy (0, then a whole carve), so missing one note's exact wanted cost is normal; error diffusion absorbs it.
 
+**Which tiers each motif can reach** (report of 2026-12-07, 16:9, nudge radius 3, 30 seeds). ✓ means the guided run grades at that tier: by load, or by severity for low-note motifs (marked *sev*). The range is cost per note from T1 to T5, against Natural.
+
+| Motif | Maze family | Natural | Reachable tiers | T1 → T5 cost/note |
+|---|---|---|---|---|
+| Tutorial Motif *(sev)* | — | 3 | 2 | 1.4 → 5.7 |
+| Platform Zero *(sev)* | Tunnels | 4 | 3–4 | 0.5 → 4.0 |
+| Ascending, Arrival, Adventure Awaits, A New Discovery | Tunnels | 2 | **1–4** | 0.5 → 7–10 |
+| Space | Tunnels | 2 | 1–3 (1–4 at 21:9) | 0.5 → 6.6 |
+| Switchyard | Lanes | 1 | 1–2 | 0.5 → 2.9 |
+| Last Light Boogie | Lanes | 1 | 1–2 (1–3 at 21:9) | 0.4 → 3.1 |
+| Platform Zero Remix | Lanes | 1 | 1–3 | 0.5 → 3.0 |
+| Assembly Line Shuffle | Lanes | 1 | 1–3 | 0.5 → 4.7 |
+| Phantom Strut | — | 2 | 2–3 | 1.1 → 5.2 |
+| Midnight Junction | Lattice | 2 | 2–3 | 1.9 → 4.5 |
+| Rooftop Hop | Starburst | 3 | 3–4 | 3.5 → 8.2 |
+| Opalite | Rings | 3 | 2–4 | 2.2 → 9.4 |
+| Machine Room | — | 4 | 3–4 (4–5 at 21:9) | 4.3 → 10.9 |
+| Curiosities, Picking Up, Grand Entrance, The View, Reminisce | Nested Boxes | 4 | 4–5 | 4.7–6.3 → 12–14 |
+| Funhouse Stumble | Rings | 4 | 4–5 | 7.0 → 13.5 |
+| Parallax Garden | Boxes | 5 | 4–5 | 5.6 → 15.9 |
+| Silhouette Ballroom | Boxes | 5 | 5 | 11.0 → 17.5 |
+
+**What this means for authoring.**
+- **Guided placement shifts a motif about two tiers around its Natural tier, not five.** Within radius 3, the maze still sets the floor and the ceiling.
+- **Phase One is the most flexible phase.** Four motifs reach T1–T4, so a per-motif ramp (for example T1 → T2 → T2 → T3 → T4) is achievable without touching the music.
+- **Platform Zero can't be made gentle by tier.** Its notes sit in the Bass ridge, and nothing softer is within 3 cells. Its floor is T3 by severity. The levers are a larger nudge radius for that motif or softer Bass.
+- **New World can be given contrast only upward** (T4 or T5). Nested Boxes leaves nothing cheap near the music, so T1–T3 collapse to about 5–8 per note.
+- **Lanes motifs top out at T2–T3.** Their walls are thin, so there is no deep dust to steer into.
+- **Ultrawide shifts every motif's range up by roughly half a tier.** Guided runs measure the live grid, so a target set at 16:9 lands closer at 21:9 than Natural does.
+- **Fallback at the top reachable tier and beyond is 80–100%.** That is the budget saying the maze can't go deeper; it doesn't indicate an error.
+
 **`[TRAP]` burst line.** It now ends in `mode=`. Guided bursts add:
 - `tier=`;
 - `wanted=` / `decided=`: this burst's cost sums;
