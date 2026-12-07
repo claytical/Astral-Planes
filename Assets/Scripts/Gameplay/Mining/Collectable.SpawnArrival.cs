@@ -363,9 +363,10 @@ public partial class Collectable
         if (p == null || !p.enabled || dustGen == null || track == null) return;
         // Bubble: neighbouring dust draws pushed away, so the note reads as in its own cell.
         var dt = track.drumTrack;
-        if (p.bubblePushCells > 0f && dt != null)
+        if (dt != null)
         {
-            dustGen.AddTrapBubble(_sealedCell, transform.position, p.bubblePushCells * dt.GetCellWorldSize(), p.bubbleEaseSeconds);
+            dustGen.AddTrapBubble(_sealedCell, transform.position, p.bubblePushCells * dt.GetCellWorldSize(), p.bubbleEaseSeconds,
+                track.DisplayColor);
             _bubbleOpen = true;
         }
         if (!dustGen.TryGetDustAt(_sealedCell, out var dust) || dust == null) return;

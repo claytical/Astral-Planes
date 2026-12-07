@@ -4,8 +4,8 @@ using UnityEngine;
 // cell, the dust reads as a hardened crust around it rather than leftover filler:
 //   texture — the core grain held toward "packed" (the hardness-grain emphasis the ship's
 //             scouting pulse uses, CosmicDust.CoreHaze.cs), so the cell looks dense;
-//   colour  — tinted toward the trapped note's role colour, always darkened (brightness means
-//             "ripe star food", CosmicDust.Legibility.cs), so it can't read as drainable.
+//   colour  — the cell's role colour at full brightness (else the trapped note's), so the dust
+//             holding the note is highly visible (playtest 12-07; display only, not star food).
 // Set by Collectable on seal, cleared on release; PrepareForReuse wipes it with the cell.
 public partial class CosmicDust
 {
@@ -29,9 +29,12 @@ public partial class CosmicDust
     // Resting grain emphasis: the scouting preview pulses on top of it and settles back to it.
     private float TrapShellEmphasis => IsTrapShell ? _trapShellEmphasis01 : 0f;
 
+    // Bright, not darkened (playtest 12-07: trap dust must be highly visible): the cell's own role
+    // colour, else the trapped note's. Display only — role, bloom and star food are unchanged.
     private Color TrapShellRgb(Color legible)
     {
-        Color crust = Color.Lerp(legible, DarkenLatent(_trapShellRole), _trapShellTint01);
+        Color role = TryGetRoleRgbRaw(out var rc) ? rc : _trapShellRole;
+        Color crust = Color.Lerp(legible, role, _trapShellTint01);
         crust.a = legible.a;
         return crust;
     }

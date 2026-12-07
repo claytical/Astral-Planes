@@ -87,8 +87,8 @@ public sealed class TrapShellParams
     [Tooltip("How packed the cell's core grain looks while sealed. 0 = the cell's own hardness, 1 = fully packed.")]
     [Range(0f, 1f)] public float emphasis01 = 0.8f;
 
-    [Tooltip("How far the crust's colour leans toward the trapped note's role colour (darkened). 0 = the cell's own colour.")]
-    [Range(0f, 1f)] public float crustTint01 = 0.6f;
+    [Tooltip("How far the sealed cell's colour moves to its bright role colour (the note's if the cell has none). 0 = its usual colour.")]
+    [Range(0f, 1f)] public float crustTint01 = 1f;
 
     [Tooltip("Bubble: the 8 dust cells around a sealed note draw their particles pushed away from it by this fraction of a cell, " +
              "so the note reads as sitting in its own cell instead of the neighbour its glow overlaps. Visual only (colliders stay). 0 = off.")]

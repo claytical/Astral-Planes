@@ -497,6 +497,14 @@ The designer's report was that the logs overstated it:
 - **Cost.** Padding the cheapest side shut is booked as one extra filler carve (`padCostBump`, decided cost and `[TRAP]` prediction; the report does the same).
 - **Diagnostics.** `[TRAP:SEAL] padded … refused=[cell:reason]` and `[TRAP:SEAL] open sides=k cell=… (cell:reason)` name why a side stayed open. The reasons are mazeCell, claim, keepClear, note, ship, spawnGrid, border, trapExit and growing.
 
+**Change 7: trap dust is bright.**
+- **What the playtest showed.** Playtest 12-07: some correctly placed trap dust still read as gray or darkened. Two effects caused it. The legibility rule darkens role dust that hasn't bloomed. And the pads and the crust were plain filler or darkened.
+- **The ring.** The 8 cells around a sealed note, pads included, now show their role colour at full brightness: the cell's own role, else its hidden-role hint, else the colour of the dust the note is sealed in, else the note's colour. They get no bud and no flower (`CosmicDust.SetTrapHighlight`, driven by the bubble registry).
+- **The sealed cell.** Its crust is also its bright role colour (`trapShell.crustTint01` = 1).
+- **Display only.** Role, bloom, star food and drain are unchanged. Cosmic Blocks and doorway cells keep their own look.
+- **Pads.** A pad's grow-in fade is stopped when the highlight turns on, so the pad doesn't settle back to gray.
+- **Unpublished prefab fix.** Separately, the `Cosmic Potential.prefab` haze emitter had its arc set to Burst Spread with spread 1, which spawned every particle at the circle's right edge. That shifted every dust cloud right of its cell. The arc is now Random with spread 0. This prefab change has not been committed yet.
+
 **Still open:** A New Discovery at tier 4 is not reachable in a live, partly dug maze, and drained the ship's energy. Change 3 makes each trap cost more in real carving, so replay before deciding its tier.
 
 ### 8.8 Open questions for playtest

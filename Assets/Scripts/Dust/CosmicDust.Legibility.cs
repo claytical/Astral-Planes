@@ -37,6 +37,8 @@ public partial class CosmicDust
 
     private Color ResolveLegibleRgb(Color raw)
     {
+        // Ring around a sealed note: its role colour at full brightness (walls/doorways keep their look).
+        if (IsTrapHighlight && !IsPassageForm && !IsBlockForm) return TrapHighlightRgb(raw);
         Color c = ResolveLegibleRgbBase(raw);
         return IsTrapShell ? TrapShellRgb(c) : c; // sealed trap note inside: darkened role crust
     }

@@ -55,10 +55,42 @@ public partial class CosmicDust
         if (ps != null && _noseAtRest) ps.transform.localPosition = _dustSpriteBaseLocalPos;
     }
 
+    // ── Highlight ── the ring around a sealed note shows its role colour at full brightness
+    // (CosmicDust.Legibility.cs). Display only: role, bloom, buds and star food are unchanged.
+    public bool IsTrapHighlight { get; private set; }
+    private Color _trapHighlightFallback;
+
+    public void SetTrapHighlight(bool on, Color fallbackRgb)
+    {
+        if (on == IsTrapHighlight && (!on || _trapHighlightFallback == fallbackRgb)) return;
+        IsTrapHighlight = on;
+        _trapHighlightFallback = fallbackRgb;
+        // A pad still in its grow-in fade would finish on the gray it started toward: end it here.
+        if (_tintFadeInRoutine != null) { StopCoroutine(_tintFadeInRoutine); _tintFadeInRoutine = null; }
+        RefreshLegibleRestTint();
+    }
+
+    /// <summary>This cell's role colour, undarkened: its role, else its hidden-role hint. False for plain filler.</summary>
+    public bool TryGetRoleRgbRaw(out Color rgb)
+    {
+        if (Role != MusicalRole.None) { rgb = _restRgbRaw; return true; }
+        if (_hiddenHintColor.a > 0f) { rgb = _hiddenHintColor; return true; }
+        rgb = default;
+        return false;
+    }
+
+    private Color TrapHighlightRgb(Color raw)
+    {
+        Color c = TryGetRoleRgbRaw(out var rc) ? rc : _trapHighlightFallback;
+        c.a = raw.a;
+        return c;
+    }
+
     // Pool reuse / teardown: back to rest (the generator re-applies if still near a sealed note).
     private void ResetTrapBubbleImmediate()
     {
         if (_bubbleRoutine != null) { StopCoroutine(_bubbleRoutine); _bubbleRoutine = null; }
+        IsTrapHighlight = false;
         if (!_bubbleRestCaptured) return;
         _bubbleOffsetLocal = Vector3.zero;
         _dustSpriteBaseLocalPos = _bubbleRestLocalPos;

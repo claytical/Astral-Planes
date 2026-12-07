@@ -116,22 +116,30 @@ public partial class CosmicDustGenerator
 // Sealed notes push the particle visuals of their 8 neighbouring dust cells away from them
 // (CosmicDust.TrapBubble.cs). Pushes from several notes add up, capped at the largest single
 // push. Re-applied when a neighbour regrows or pads grow in (solid transition).
+// The same ring is highlighted: each cell shows its role colour at full brightness (no bud), so
+// the dust holding a trapped note is unmistakable rather than gray leftover filler (playtest
+// 12-07). Role-less cells (filler, pads) take the colour of the dust the note is sealed in.
 public partial class CosmicDustGenerator
 {
     private readonly struct TrapBubble
     {
         public readonly Vector2 center;
         public readonly float pushWorld;
-        public TrapBubble(Vector2 c, float p) { center = c; pushWorld = p; }
+        public readonly Color highlight;
+        public TrapBubble(Vector2 c, float p, Color h) { center = c; pushWorld = p; highlight = h; }
     }
 
     private readonly Dictionary<Vector2Int, TrapBubble> _trapBubbles = new();
     private float _trapBubbleEase = 0.35f;
 
-    public void AddTrapBubble(Vector2Int cell, Vector2 noteWorld, float pushWorld, float easeSeconds)
+    /// <param name="noteColor">Highlight for role-less neighbours when the sealed cell has no role either.</param>
+    public void AddTrapBubble(Vector2Int cell, Vector2 noteWorld, float pushWorld, float easeSeconds, Color noteColor)
     {
-        if (pushWorld <= 0f) return;
-        _trapBubbles[cell] = new TrapBubble(noteWorld, pushWorld);
+        // Role-less neighbours borrow the sealed cell's role colour (the strip the note is in).
+        Color hl = noteColor;
+        if (TryGetDustAt(cell, out var sealedDust) && sealedDust != null && sealedDust.TryGetRoleRgbRaw(out var rc)) hl = rc;
+        hl.a = 1f;
+        _trapBubbles[cell] = new TrapBubble(noteWorld, Mathf.Max(0f, pushWorld), hl);
         _trapBubbleEase = Mathf.Max(0f, easeSeconds);
         RefreshTrapBubblesAround(cell, _trapBubbleEase);
     }
@@ -157,11 +165,14 @@ public partial class CosmicDustGenerator
         Vector2 here = drums.GridToWorldPosition(cell);
         Vector2 sum = Vector2.zero;
         float cap = 0f;
+        bool lit = false;
+        Color hl = default;
         for (int dx = -1; dx <= 1; dx++)
         for (int dy = -1; dy <= 1; dy++)
         {
             if (dx == 0 && dy == 0) continue;
             if (!_trapBubbles.TryGetValue(new Vector2Int(cell.x + dx, cell.y + dy), out var b)) continue;
+            if (!lit) { lit = true; hl = b.highlight; }
             Vector2 away = here - b.center;
             if (away.sqrMagnitude < 1e-6f) continue;
             sum += away.normalized * b.pushWorld;
@@ -169,5 +180,6 @@ public partial class CosmicDustGenerator
         }
         if (sum.magnitude > cap) sum = sum.normalized * cap;
         dust.SetTrapBubbleOffset(sum, ease);
+        dust.SetTrapHighlight(lit, hl);
     }
 }
