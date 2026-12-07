@@ -408,7 +408,6 @@ public sealed partial class PhaseStarMotion2D
         return d;
     }
 
-    private static readonly Vector2Int[] kFaceDirs = { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
 
     /// <summary>
     /// Removes the velocity component heading into an orthogonally adjacent dust cell when the
@@ -424,9 +423,9 @@ public sealed partial class PhaseStarMotion2D
         float reach = BodyRadiusWorld() + cell * 0.05f;
         Vector2Int my = drum.WorldToGridPosition(pos);
         Vector2 centre = drum.GridToWorldPosition(my);
-        for (int i = 0; i < kFaceDirs.Length; i++)
+        for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
         {
-            Vector2Int f = kFaceDirs[i];
+            Vector2Int f = DustGridMath.Dirs4[i];
             Vector2 n = new Vector2(f.x, f.y);
             float intoN = Vector2.Dot(vel, n);
             if (intoN <= 0f) continue;

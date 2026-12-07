@@ -133,48 +133,33 @@ public sealed partial class StarPool
         return candidates[UnityEngine.Random.Range(0, candidates.Count)];
     }
 
-    private static readonly Vector2Int[] kSpawnNeighbours4 =
-    {
-        new(1, 0), new(-1, 0), new(0, 1), new(0, -1)
-    };
 
     // Keeps candidates a ship can eventually reach (carving dust is fine; Cosmic Blocks and the
     // sealed vault shell are not) that also sit in an open pocket big enough to swim in.
     // Falls back to reachable-only, then to everything, so a spawn is never refused here.
+    private readonly DustReachability _spawnReach = new DustReachability();
+    private readonly List<Vector2Int> _spawnReachSeeds = new List<Vector2Int>(4);
+
     private List<Vector2Int> FilterReachableWithRoom(List<Vector2Int> candidates, int w, int h)
     {
         if (w <= 0 || h <= 0 || candidates.Count <= 1) return candidates;
         int n = w * h;
 
-        // 1) Ship reachability through anything but impassable walls.
-        bool[] reach = null;
+        // 1) Ship reachability through anything but impassable walls (no clearance: a cell counts
+        //    if any route of single cells reaches it; seeds count even if wedged).
+        bool haveReach = false;
         var vehicles = Gfm?.GetVehicles();
         if (vehicles != null && vehicles.Count > 0 && _dustGen != null)
         {
-            reach = new bool[n];
-            var q = new Queue<Vector2Int>();
+            _spawnReachSeeds.Clear();
             foreach (var v in vehicles)
             {
                 if (v == null) continue;
                 var c = _drum.WorldToGridPosition(v.transform.position);
-                c.x = Mathf.Clamp(c.x, 0, w - 1); c.y = Mathf.Clamp(c.y, 0, h - 1);
-                if (reach[c.y * w + c.x]) continue;
-                reach[c.y * w + c.x] = true;
-                q.Enqueue(c);
+                _spawnReachSeeds.Add(new Vector2Int(Mathf.Clamp(c.x, 0, w - 1), Mathf.Clamp(c.y, 0, h - 1)));
             }
-            while (q.Count > 0)
-            {
-                var c = q.Dequeue();
-                foreach (var d in kSpawnNeighbours4)
-                {
-                    var nb = c + d;
-                    if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
-                    int i = nb.y * w + nb.x;
-                    if (reach[i] || _dustGen.IsStarImpassable(nb)) continue;
-                    reach[i] = true;
-                    q.Enqueue(nb);
-                }
-            }
+            _spawnReach.Run(w, h, 0, _spawnReachSeeds, _dustGen.IsStarImpassable);
+            haveReach = true;
         }
 
         // 2) Open-pocket size: connected dust-free cells (DrumTrack.HasDustAt counts blocks).
@@ -195,7 +180,7 @@ public sealed partial class StarPool
             {
                 var c = cq.Dequeue();
                 size++;
-                foreach (var d in kSpawnNeighbours4)
+                foreach (var d in DustGridMath.Dirs4)
                 {
                     var nb = c + d;
                     if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
@@ -213,7 +198,7 @@ public sealed partial class StarPool
         var roomy = new List<Vector2Int>(candidates.Count);
         foreach (var c in candidates)
         {
-            if (reach != null && !reach[c.y * w + c.x]) continue;
+            if (haveReach && !_spawnReach.IsReached(c)) continue;
             reachable.Add(c);
             if (RoomOf(c) >= minRoom) roomy.Add(c);
         }
