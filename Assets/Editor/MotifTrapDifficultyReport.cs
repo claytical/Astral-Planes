@@ -21,7 +21,8 @@ using UnityEngine;
 ///   hole (radius 3) carved afterwards, per-voice role-profile resistance.
 /// Placement per burst (InstrumentTrackCompositionSpawner): MusicalLandingMapper cell, outward
 ///   scan past cells used earlier in the burst, border dust only as a last resort.
-/// Measurement: ExtractionCostField (the runtime [TRAP] probe), clearance = Params.ClearanceCells.
+/// Measurement: ExtractionCostField (the runtime [TRAP] probe): ship = Params.ShipFootprintCells²
+/// footprint; main open area = largest open region + the Star's (same rule as runtime).
 ///
 /// NOT modelled (state at the moment of a burst in play): carving already done, Cosmic Blocks,
 /// the record vault, ship holes, notes from other bursts, chord/octave retuning of pitches
@@ -35,8 +36,9 @@ public static class MotifTrapDifficultyReport
     {
         public const int Seeds = 30;
         public const int SeedBase = 20261206;
-        // Widest ship ≈ 0.35 world radius / ≈ 0.45 world cell → 1 (ComputeShipClearanceCells).
-        public const int ClearanceCells = 1;
+        // Ship footprint N = ceil(hull diameter / cell): default hull 0.35 radius → 0.70 wide on a
+        // ~0.44 cell (40 columns) → 2. Runtime computes it from the widest live ship.
+        public const int ShipFootprintCells = 2;
         public const int StarHoleRadiusCells = 3;     // GenerateMazeForPhaseWithPaths
         public const float ReferenceHeightPx = 1080f;
         // Standardized input for the maze-baseline table: every shipping motif's musical cells.
@@ -315,8 +317,8 @@ public static class MotifTrapDifficultyReport
         f.wallCoverage = dustCount / (float)(w * h);
 
         var seeds = new List<Vector2Int> { star };
-        f.weighted.Build(w, h, Params.ClearanceCells, seeds, _ => false, p => f.dust[p.y * w + p.x], p => f.cost[p.y * w + p.x]);
-        f.geometric.Build(w, h, Params.ClearanceCells, seeds, _ => false, p => f.dust[p.y * w + p.x], _ => 1f);
+        f.weighted.Build(w, h, Params.ShipFootprintCells, seeds, _ => false, p => f.dust[p.y * w + p.x], p => f.cost[p.y * w + p.x]);
+        f.geometric.Build(w, h, Params.ShipFootprintCells, seeds, _ => false, p => f.dust[p.y * w + p.x], _ => 1f);
         return f;
     }
 
@@ -642,7 +644,8 @@ public static class MotifTrapDifficultyReport
         sb.AppendLine($"- {Params.Seeds} seeds per motif and aspect.");
         sb.AppendLine($"- Each seed builds the real maze (`MazeTopologyService`) at the motif's busyness, assigns territories with `TerritoryPlanner`, and carves the Star hole at a random Star cell.");
         sb.AppendLine("- Notes land via `MusicalLandingMapper` plus the spawner's outward scan.");
-        sb.AppendLine($"- Each note's cost comes from `ExtractionCostField` (the runtime `[TRAP]` probe), with ship clearance {Params.ClearanceCells}.");
+        sb.AppendLine($"- Each note's cost comes from `ExtractionCostField` (the runtime `[TRAP]` probe). The ship is a {Params.ShipFootprintCells}×{Params.ShipFootprintCells} footprint; gaps narrower than that cost a carve to widen.");
+        sb.AppendLine("- **Main open area** = the largest open region plus the Star's. A note anywhere else in open space counts as a *sealed pocket*.");
         sb.AppendLine($"- Landing inset: {(ctx.avoidBorder ? "on" : "off")}. Bins per voice: {ctx.maxBins}.");
         sb.AppendLine();
         sb.AppendLine("**Not modelled.**");

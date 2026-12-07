@@ -789,7 +789,7 @@ public sealed class InstrumentTrackCompositionSpawner
             $"avgDepth={(stats.trapped > 0 ? (float)stats.depthSum / stats.trapped : 0f):0.0} " +
             $"carveCost={stats.costSum:0.0} roles=[{stats.roles}] " +
             $"buried={stats.buried} sealed={stats.sealedPocket} inaccessible={stats.inaccessible} " +
-            $"maxCost={stats.maxCost:0.0} clearance={dustGen.ExtractionClearanceCells}");
+            $"maxCost={stats.maxCost:0.0} footprint={dustGen.ExtractionFootprintCells}");
     }
 
     /// <summary>

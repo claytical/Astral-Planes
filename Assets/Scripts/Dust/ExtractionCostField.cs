@@ -3,27 +3,34 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // =========================================================================
-//  ExtractionCostField  (TRAPPED_NOTES_AUDIT.md §8, trap difficulty Layer B)
+//  ExtractionCostField  (TRAPPED_NOTES_AUDIT.md, trap difficulty Layer B)
 //
 //  Whole-grid answer to "what does it cost a ship to reach a note at cell X?",
 //  in filler-cell units (a cell of resistance r costs 1 / (1 − r)).
 //
-//  1. Main open region: open cells a ship of the given clearance can touch
-//     from the seeds (ship cells, Star cells) without carving. Uses
-//     DustReachability with dust treated as a wall, so a 1-cell gap a ship
-//     can't fit through does not connect a pocket to the main region.
-//  2. Multi-source Dijkstra from that region. Entering
+//  Ship footprint: an N×N square of cells, N = ceil(ship diameter / cell size)
+//  (2 for the default 0.35-radius hull on a ~0.44 cell). A cell is "roomy" when
+//  some N×N all-open square covers it — the ship fits there without carving.
+//
+//  1. Main open area (approved 2026-12-06): the largest connected region of roomy
+//     squares, plus any region holding a seed (the Star). Same rule in the editor
+//     report and the runtime [TRAP] probe, so predictions and play logs compare.
+//     Free = open cells covered by the main area, or touching it (a ship can reach
+//     into a one-cell notch it borders).
+//  2. Multi-source Dijkstra from the Free cells. Entering
 //       • a dust cell costs its carve weight (one carve);
-//       • an open cell the ship can't stand in (its clearance disk holds dust)
-//         costs the cheapest dust cell in that disk (widening the gap; one carve);
+//       • an open cell no N×N open square covers (a gap narrower than the ship)
+//         costs the cheapest way to widen it: the least dust weight over the N×N
+//         squares containing it, divided by N — sliding the footprint one cell only
+//         uncovers one new row/column of the square (a 1-wide channel at N = 2 costs
+//         one flank cell per step, not two);
 //       • a roomy open cell costs 0.
 //     Hard cells (Cosmic Blocks, uncarveable dust, the record vault) never pass.
-//  3. Kind per cell: Free (main region), Buried (dust), SealedPocket (open but
-//     off the main region), Inaccessible (no route at all, or a hard cell).
+//  3. Kind per cell: Free, Buried (dust), SealedPocket (open, off the main area),
+//     Inaccessible (no route at all, or a hard cell).
 //
-//  Pure: all inputs are sampled once through predicates, so the editor's trap
-//  difficulty report can run it on generated fields. ~40×18 grid → one build is
-//  a flood plus a small heap Dijkstra; buffers are reused, nothing allocates once warm.
+//  N = 1 reduces to the 12-03 audit's cell-level model. Pure: inputs are sampled
+//  once through predicates; buffers are reused, nothing allocates once warm.
 // =========================================================================
 public enum ExtractionKind : byte { Free = 0, Buried = 1, SealedPocket = 2, Inaccessible = 3 }
 
@@ -48,13 +55,18 @@ public readonly struct ExtractionSample
 
 public sealed class ExtractionCostField
 {
-    private int _w, _h, _rc;
-    private bool[] _hard, _dust, _free;
+    private int _w, _h, _n;
+    private bool[] _hard, _dust, _free, _roomy;
     private float[] _cellCost, _enterCost, _cost;
     private int[] _depth;
-    private readonly DustReachability _touch = new DustReachability();
-    private readonly List<Vector2Int> _disk = new List<Vector2Int>();
-    private int _diskRc = -1;
+
+    // N×N squares, indexed by their bottom-left anchor (aw × ah anchors).
+    private int _aw, _ah;
+    private bool[] _squareOpen;
+    private int[] _squareComp;
+    private readonly List<int> _compSize = new List<int>();
+    private readonly List<bool> _compMain = new List<bool>();
+    private int[] _queue;
 
     // Binary min-heap of (cost, index) with lazy deletion.
     private float[] _heapCost;
@@ -63,24 +75,29 @@ public sealed class ExtractionCostField
 
     public int Width => _w;
     public int Height => _h;
-    public int ClearanceCells => _rc;
+    /// <summary>Ship footprint side, in cells.</summary>
+    public int FootprintCells => _n;
     public bool IsBuilt { get; private set; }
 
-    /// <param name="seeds">Cells ships start from (ship cells, Star cells). Seeds always count.</param>
+    /// <summary>N = ceil(ship diameter / cell size), at least 1.</summary>
+    public static int FootprintFromRadius(float shipRadiusWorld, float cellWorld) =>
+        Mathf.Max(1, Mathf.CeilToInt(2f * Mathf.Max(0f, shipRadiusWorld) / Mathf.Max(0.01f, cellWorld) - 1e-3f));
+
+    /// <param name="footprintCells">Ship footprint side N (≥ 1).</param>
+    /// <param name="seeds">Cells whose open region always counts as main (the Star). May be empty.</param>
     /// <param name="isHard">Never carvable: Cosmic Blocks, uncarveable dust, the record vault.</param>
     /// <param name="isDust">Carvable dust.</param>
     /// <param name="dustCellCost">Carve weight of a dust cell, 1 / (1 − resistance).</param>
-    public void Build(int w, int h, int clearanceCells, IReadOnlyList<Vector2Int> seeds,
+    public void Build(int w, int h, int footprintCells, IReadOnlyList<Vector2Int> seeds,
                       Func<Vector2Int, bool> isHard, Func<Vector2Int, bool> isDust,
                       Func<Vector2Int, float> dustCellCost)
     {
         _w = Mathf.Max(0, w); _h = Mathf.Max(0, h);
-        _rc = Mathf.Max(0, clearanceCells);
-        int n = _w * _h;
-        EnsureBuffers(n);
-        BuildDisk(_rc);
+        _n = Mathf.Clamp(footprintCells, 1, Mathf.Max(1, Mathf.Min(_w, _h)));
+        int cells = _w * _h;
+        EnsureBuffers(cells);
         IsBuilt = true;
-        if (n == 0) return;
+        if (cells == 0) return;
 
         for (int y = 0; y < _h; y++)
         for (int x = 0; x < _w; x++)
@@ -92,24 +109,24 @@ public sealed class ExtractionCostField
             _cellCost[i] = _dust[i] && dustCellCost != null ? Mathf.Max(1f, dustCellCost(p)) : 1f;
             _cost[i] = float.PositiveInfinity;
             _depth[i] = 0;
+            _free[i] = false;
+            _roomy[i] = false;
         }
 
-        // 1. Main open region (no carving): dust is a wall here.
-        _touch.Run(_w, _h, _rc, seeds, p => { int i = p.y * _w + p.x; return _hard[i] || _dust[i]; });
+        BuildSquares();
+        MarkMainArea(seeds);
 
         // Cost to enter each cell from a neighbour.
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < cells; i++)
         {
-            var p = new Vector2Int(i % _w, i / _w);
-            _free[i] = !_hard[i] && !_dust[i] && _touch.IsReachableNear(p);
             if (_hard[i]) { _enterCost[i] = float.PositiveInfinity; continue; }
             if (_dust[i]) { _enterCost[i] = _cellCost[i]; continue; }
-            _enterCost[i] = NarrowWidenCost(p); // 0 when roomy
+            _enterCost[i] = _roomy[i] ? 0f : WidenCost(i % _w, i / _w);
         }
 
-        // 2. Dijkstra from the main region.
+        // Dijkstra from the Free cells.
         _heapCount = 0;
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < cells; i++)
             if (_free[i]) { _cost[i] = 0f; _depth[i] = 0; HeapPush(0f, i); }
 
         while (_heapCount > 0)
@@ -141,48 +158,154 @@ public sealed class ExtractionCostField
         if (!IsBuilt || cell.x < 0 || cell.y < 0 || cell.x >= _w || cell.y >= _h)
             return ExtractionSample.None;
         int i = cell.y * _w + cell.x;
+        if (_free[i]) return ExtractionSample.None;
         if (_hard[i] || float.IsPositiveInfinity(_cost[i]))
             return new ExtractionSample(ExtractionKind.Inaccessible, 0, 0f);
-        if (_free[i]) return ExtractionSample.None;
         var kind = _dust[i] ? ExtractionKind.Buried : ExtractionKind.SealedPocket;
         return new ExtractionSample(kind, _depth[i], _cost[i]);
     }
 
-    // An open cell whose clearance disk holds dust or hard cells: a ship has to widen the gap
-    // to stand there, which costs the cheapest dust cell in the disk. Only hard cells → never.
-    private float NarrowWidenCost(Vector2Int p)
+    // ---- N×N squares and the main open area ----
+
+    private bool CellOpen(int x, int y) { int i = y * _w + x; return !_hard[i] && !_dust[i]; }
+
+    private void BuildSquares()
     {
-        bool narrow = false;
-        float cheapest = float.PositiveInfinity;
-        for (int d = 0; d < _disk.Count; d++)
+        _aw = _w - _n + 1; _ah = _h - _n + 1;
+        int squares = Mathf.Max(0, _aw) * Mathf.Max(0, _ah);
+        if (_squareOpen == null || _squareOpen.Length < squares)
         {
-            var q = p + _disk[d];
-            if (q.x < 0 || q.y < 0 || q.x >= _w || q.y >= _h) continue; // play-area edge isn't a wall
-            int qi = q.y * _w + q.x;
-            if (_dust[qi]) { narrow = true; cheapest = Mathf.Min(cheapest, _cellCost[qi]); }
-            else if (_hard[qi]) narrow = true;
+            _squareOpen = new bool[squares];
+            _squareComp = new int[squares];
         }
-        return narrow ? cheapest : 0f;
+        if (_queue == null || _queue.Length < Mathf.Max(squares, _w * _h)) _queue = new int[Mathf.Max(squares, _w * _h)];
+
+        for (int ay = 0; ay < _ah; ay++)
+        for (int ax = 0; ax < _aw; ax++)
+        {
+            bool open = true;
+            for (int dy = 0; dy < _n && open; dy++)
+            for (int dx = 0; dx < _n && open; dx++)
+                open = CellOpen(ax + dx, ay + dy);
+            int s = ay * _aw + ax;
+            _squareOpen[s] = open;
+            _squareComp[s] = -1;
+            if (!open) continue;
+            for (int dy = 0; dy < _n; dy++)
+            for (int dx = 0; dx < _n; dx++)
+                _roomy[(ay + dy) * _w + ax + dx] = true;
+        }
+
+        // Connected regions of open squares (4-adjacent anchors overlap, so the ship can slide).
+        _compSize.Clear();
+        _compMain.Clear();
+        for (int s0 = 0; s0 < _aw * _ah; s0++)
+        {
+            if (!_squareOpen[s0] || _squareComp[s0] >= 0) continue;
+            int comp = _compSize.Count;
+            int head = 0, tail = 0, size = 0;
+            _queue[tail++] = s0; _squareComp[s0] = comp;
+            while (head < tail)
+            {
+                int s = _queue[head++]; size++;
+                int ax = s % _aw, ay = s / _aw;
+                for (int k = 0; k < 4; k++)
+                {
+                    int nx = ax + (k == 0 ? 1 : k == 1 ? -1 : 0);
+                    int ny = ay + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                    if (nx < 0 || ny < 0 || nx >= _aw || ny >= _ah) continue;
+                    int ns = ny * _aw + nx;
+                    if (!_squareOpen[ns] || _squareComp[ns] >= 0) continue;
+                    _squareComp[ns] = comp;
+                    _queue[tail++] = ns;
+                }
+            }
+            _compSize.Add(size);
+            _compMain.Add(false);
+        }
     }
 
-    private void EnsureBuffers(int n)
+    private void MarkMainArea(IReadOnlyList<Vector2Int> seeds)
     {
-        if (_hard != null && _hard.Length == n) return;
-        _hard = new bool[n]; _dust = new bool[n]; _free = new bool[n];
-        _cellCost = new float[n]; _enterCost = new float[n]; _cost = new float[n];
-        _depth = new int[n];
-        _heapCost = new float[Mathf.Max(16, n * 2)];
-        _heapIdx = new int[Mathf.Max(16, n * 2)];
+        int largest = -1;
+        for (int c = 0; c < _compSize.Count; c++)
+            if (largest < 0 || _compSize[c] > _compSize[largest]) largest = c;
+        if (largest >= 0) _compMain[largest] = true;
+
+        // Seed regions: every square covering a seed cell.
+        if (seeds != null)
+            for (int k = 0; k < seeds.Count; k++)
+            {
+                var sd = seeds[k];
+                for (int dy = 0; dy < _n; dy++)
+                for (int dx = 0; dx < _n; dx++)
+                {
+                    int ax = sd.x - dx, ay = sd.y - dy;
+                    if (ax < 0 || ay < 0 || ax >= _aw || ay >= _ah) continue;
+                    int s = ay * _aw + ax;
+                    if (_squareOpen[s] && _squareComp[s] >= 0) _compMain[_squareComp[s]] = true;
+                }
+            }
+
+        // Cells covered by a main square are Free…
+        for (int s = 0; s < _aw * _ah; s++)
+        {
+            if (!_squareOpen[s] || !_compMain[_squareComp[s]]) continue;
+            int ax = s % _aw, ay = s / _aw;
+            for (int dy = 0; dy < _n; dy++)
+            for (int dx = 0; dx < _n; dx++)
+                _free[(ay + dy) * _w + ax + dx] = true;
+        }
+        // …and so are open cells touching them (a notch the ship can reach into).
+        // Collected first and applied after, so it reaches exactly one cell out (no cascade).
+        int cells = _w * _h, added = 0;
+        for (int i = 0; i < cells; i++)
+        {
+            int x = i % _w, y = i / _w;
+            if (_free[i] || !CellOpen(x, y)) continue;
+            for (int k = 0; k < 4; k++)
+            {
+                int nx = x + (k == 0 ? 1 : k == 1 ? -1 : 0);
+                int ny = y + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                if (nx < 0 || ny < 0 || nx >= _w || ny >= _h) continue;
+                if (_free[ny * _w + nx]) { _queue[added++] = i; break; }
+            }
+        }
+        for (int k = 0; k < added; k++) _free[_queue[k]] = true;
     }
 
-    private void BuildDisk(int rc)
+    // Least dust weight among the N×N squares containing (x, y), per step (÷ N: consecutive
+    // squares share N − 1 of their columns). Squares with a hard cell or off the grid don't count.
+    // +inf when no square can ever be opened.
+    private float WidenCost(int x, int y)
     {
-        if (rc == _diskRc) return;
-        _diskRc = rc;
-        _disk.Clear();
-        for (int dy = -rc; dy <= rc; dy++)
-        for (int dx = -rc; dx <= rc; dx++)
-            if (dx * dx + dy * dy <= rc * rc) _disk.Add(new Vector2Int(dx, dy));
+        float best = float.PositiveInfinity;
+        for (int ay = y - _n + 1; ay <= y; ay++)
+        for (int ax = x - _n + 1; ax <= x; ax++)
+        {
+            if (ax < 0 || ay < 0 || ax + _n > _w || ay + _n > _h) continue;
+            float sum = 0f;
+            bool ok = true;
+            for (int dy = 0; dy < _n && ok; dy++)
+            for (int dx = 0; dx < _n && ok; dx++)
+            {
+                int i = (ay + dy) * _w + ax + dx;
+                if (_hard[i]) ok = false;
+                else if (_dust[i]) sum += _cellCost[i];
+            }
+            if (ok && sum < best) best = sum;
+        }
+        return float.IsPositiveInfinity(best) ? best : best / _n;
+    }
+
+    private void EnsureBuffers(int cells)
+    {
+        if (_hard != null && _hard.Length == cells) return;
+        _hard = new bool[cells]; _dust = new bool[cells]; _free = new bool[cells]; _roomy = new bool[cells];
+        _cellCost = new float[cells]; _enterCost = new float[cells]; _cost = new float[cells];
+        _depth = new int[cells];
+        _heapCost = new float[Mathf.Max(16, cells * 2)];
+        _heapIdx = new int[Mathf.Max(16, cells * 2)];
     }
 
     private void HeapPush(float c, int idx)
