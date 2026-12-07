@@ -109,6 +109,9 @@ public sealed class NoteContrastParams
     [Tooltip("Core mote size multiplier, on top of the prefab's authored core size.")]
     [Range(0.2f, 2f)] public float coreSizeMul = 0.65f;
 
+    [Tooltip("Peak opacity of the fountain/trail motes (rim included), so the trail sits quietly behind the note body. 1 = the old near-opaque trail.")]
+    [Range(0f, 1f)] public float trailAlpha = 0.4f;
+
     [Tooltip("Particle count multiplier for the fountain (rate and short-note burst) and the core's emission rate. Solid motes read as more numerous than soft ones.")]
     [Range(0.1f, 2f)] public float moteCountMul = 0.5f;
 

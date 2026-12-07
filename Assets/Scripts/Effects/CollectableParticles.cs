@@ -173,6 +173,7 @@ public class CollectableParticles : MonoBehaviour
         ParticleSystem.MainModule main = particleSystem.main;
         main.startColor = new ParticleSystem.MinMaxGradient(pick) { mode = ParticleSystemGradientMode.RandomColor };
 
+        float trailAlpha = Mathf.Clamp01(p.trailAlpha); // trail sits behind the body, subdued
         var g = new Gradient();
         g.SetKeys(
             new [] {
@@ -181,8 +182,8 @@ public class CollectableParticles : MonoBehaviour
             },
             new [] {
                 new GradientAlphaKey(0f, 0f),
-                new GradientAlphaKey(0.9f, 0.12f),
-                new GradientAlphaKey(0.75f, 0.85f),
+                new GradientAlphaKey(0.9f * trailAlpha, 0.12f),
+                new GradientAlphaKey(0.75f * trailAlpha, 0.85f),
                 new GradientAlphaKey(0f, 1f)
             }
         );
