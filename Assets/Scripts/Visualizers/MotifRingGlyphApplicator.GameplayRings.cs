@@ -494,24 +494,11 @@ public partial class MotifRingGlyphApplicator
     private IEnumerator HideGameplayRingStackAfterLoopBoundary()
     {
         var drum = Drum;
+        // Routinely stopped mid-wait (BeginBinRingDeformation, ClearGameplayRings); the helper's
+        // finally unhooks its handler when that happens.
         if (drum != null)
-        {
-            bool boundaryHit = false;
-            System.Action onBoundary = () => boundaryHit = true;
-            drum.OnLoopBoundary += onBoundary;
-            // try/finally: this coroutine is routinely stopped mid-wait (BeginBinRingDeformation,
-            // ClearGameplayRings), and Dispose runs the finally so the handler can't leak.
-            try
-            {
-                while (!boundaryHit && !_superNodeMode && !_gameplayFadingOut
-                       && !HoldVisible && _pendingDeformationCount == 0)
-                    yield return null;
-            }
-            finally
-            {
-                drum.OnLoopBoundary -= onBoundary;
-            }
-        }
+            yield return drum.WaitForNextLoopBoundary(() =>
+                _superNodeMode || _gameplayFadingOut || HoldVisible || _pendingDeformationCount != 0);
 
         if (_superNodeMode || _gameplayFadingOut || HoldVisible
             || _pendingDeformationCount != 0)

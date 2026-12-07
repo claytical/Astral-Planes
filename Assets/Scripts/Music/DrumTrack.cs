@@ -81,6 +81,27 @@ public partial class DrumTrack : MonoBehaviour
     private AudioClip _currentDrumClip;
 
     public event System.Action OnLoopBoundary; // fire in LoopRoutines()
+
+    /// <summary>
+    /// Coroutine: waits for the next <see cref="OnLoopBoundary"/>, or until <paramref name="abort"/>
+    /// returns true. The handler is removed in a finally, so stopping the calling coroutine
+    /// mid-wait can't leak it.
+    /// </summary>
+    public System.Collections.IEnumerator WaitForNextLoopBoundary(System.Func<bool> abort = null)
+    {
+        bool fired = false;
+        System.Action onBoundary = () => fired = true;
+        OnLoopBoundary += onBoundary;
+        try
+        {
+            while (!fired && (abort == null || !abort()))
+                yield return null;
+        }
+        finally
+        {
+            OnLoopBoundary -= onBoundary;
+        }
+    }
     public event System.Action<int, int> OnStepChanged; // (stepIndex, leaderSteps)
 
     private int _lastStepIdx = -1;

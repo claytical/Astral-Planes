@@ -96,7 +96,7 @@ public partial class InstrumentTrackController
     private IEnumerator SuperNodeCompletionCoroutine(InstrumentTrack track, int fromBin, int toBin,
                                                       int ascendLoopsOverride, int binSz, DrumTrack drum)
     {
-        yield return WaitForNextLoopBoundary(drum);
+        if (drum != null) yield return drum.WaitForNextLoopBoundary();
 
         // N+1 boundary: visual cleanup loop — explode remaining gameplay objects and fade dust
         // before the record appears next loop.
@@ -117,21 +117,11 @@ public partial class InstrumentTrackController
 
         noteVisualizer?.TriggerStepRangeAscend(track, fromBin * binSz, toBin * binSz, ascendLoopsOverride);
 
-        yield return WaitForNextLoopBoundary(drum);
+        if (drum != null) yield return drum.WaitForNextLoopBoundary();
 
         // N+2 boundary: record appears with alt chord.
         _pendingSuperNodeCompletions = Mathf.Max(0, _pendingSuperNodeCompletions - 1);
         CheckAndTriggerAllTracksMaxed();
         TryCompleteFullSweepHarvestIfReady();
-    }
-
-    private IEnumerator WaitForNextLoopBoundary(DrumTrack drum)
-    {
-        if (drum == null) yield break;
-        bool fired = false;
-        System.Action onBoundary = () => fired = true;
-        drum.OnLoopBoundary += onBoundary;
-        yield return new WaitUntil(() => fired);
-        drum.OnLoopBoundary -= onBoundary;
     }
 }
