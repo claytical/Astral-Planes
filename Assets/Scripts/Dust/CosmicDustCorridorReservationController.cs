@@ -10,32 +10,28 @@ using UnityEngine;
 /// on them, the same diff-then-release pattern CosmicDustVehicleReservationController uses for its
 /// moving keep-clear pockets.
 /// </summary>
+/// <summary>What the reservation controllers need from the dust generator (CosmicDustGenerator.ReservationHost.cs).</summary>
+public interface IDustReservationHost
+{
+    int GridWidth { get; }
+    int GridHeight { get; }
+    DustClaimManager Claims { get; }
+    bool IsPermanentClearCell(Vector2Int cell);
+    void RequestRegrowCellAt(Vector2Int cell);
+    bool IsRecordVaultCell(Vector2Int cell);   // the vault: a corridor through it promises nothing
+}
+
 public sealed class CosmicDustCorridorReservationController
 {
-    private readonly Func<int> _drumsWidth;
-    private readonly Func<int> _drumsHeight;
-    private readonly Func<DustClaimManager> _dustClaims;
-    private readonly Func<Vector2Int, bool> _isPermanentClearCell;
-    private readonly Action<Vector2Int> _requestRegrowCellAt;
-    private readonly Func<Vector2Int, bool> _isExcludedCell; // the record vault: a lane through it promises nothing
 
     private const string kClaimOwner = "Corridor";
     private readonly HashSet<Vector2Int> _currentCorridorCells = new HashSet<Vector2Int>();
 
-    public CosmicDustCorridorReservationController(
-        Func<int> drumsWidth,
-        Func<int> drumsHeight,
-        Func<DustClaimManager> dustClaims,
-        Func<Vector2Int, bool> isPermanentClearCell,
-        Action<Vector2Int> requestRegrowCellAt,
-        Func<Vector2Int, bool> isExcludedCell = null)
+    private readonly IDustReservationHost _host;
+
+    public CosmicDustCorridorReservationController(IDustReservationHost host)
     {
-        _isExcludedCell = isExcludedCell;
-        _drumsWidth = drumsWidth;
-        _drumsHeight = drumsHeight;
-        _dustClaims = dustClaims;
-        _isPermanentClearCell = isPermanentClearCell;
-        _requestRegrowCellAt = requestRegrowCellAt;
+        _host = host ?? throw new ArgumentNullException(nameof(host));
     }
 
     // fromCells: one anchor per vehicle (spawn/current cell). toCell: the phase objective
@@ -50,8 +46,8 @@ public sealed class CosmicDustCorridorReservationController
     // several destinations (e.g. multiple path-choice exits) simultaneously reachable.
     public void SetCorridors(IReadOnlyList<Vector2Int> fromCells, IReadOnlyList<Vector2Int> toCells, int radiusCells)
     {
-        int w = _drumsWidth();
-        int h = _drumsHeight();
+        int w = _host.GridWidth;
+        int h = _host.GridHeight;
         if (w <= 0 || h <= 0 || fromCells == null || fromCells.Count == 0 || toCells == null || toCells.Count == 0) return;
 
         int r = Mathf.Max(1, radiusCells);
@@ -64,9 +60,9 @@ public sealed class CosmicDustCorridorReservationController
         // The record vault's chamber and shell are never part of a lane. A straight lane through
         // the sealed shell can't be travelled anyway, and a claim on a shell cell used to stop the
         // shell regrowing there.
-        if (_isExcludedCell != null) next.RemoveWhere(c => _isExcludedCell(c));
+        next.RemoveWhere(_host.IsRecordVaultCell);
 
-        var dustClaims = _dustClaims();
+        var dustClaims = _host.Claims;
         if (dustClaims == null) { _currentCorridorCells.Clear(); return; }
 
         // Release cells that left the corridor and let them regrow again.
@@ -74,7 +70,7 @@ public sealed class CosmicDustCorridorReservationController
         {
             if (next.Contains(cell)) continue;
             dustClaims.ReleaseCell(kClaimOwner, cell, DustClaimType.CorridorReserved);
-            if (!_isPermanentClearCell(cell)) _requestRegrowCellAt(cell);
+            if (!_host.IsPermanentClearCell(cell)) _host.RequestRegrowCellAt(cell);
         }
 
         // Claim (or refresh) every cell in the new corridor.
@@ -89,11 +85,11 @@ public sealed class CosmicDustCorridorReservationController
     // there would grow a stray cell into the next maze at the old lane's coordinates.
     public void ReleaseCorridors(bool requestRegrow = true)
     {
-        var dustClaims = _dustClaims();
+        var dustClaims = _host.Claims;
         foreach (var cell in _currentCorridorCells)
         {
             dustClaims?.ReleaseCell(kClaimOwner, cell, DustClaimType.CorridorReserved);
-            if (requestRegrow && !_isPermanentClearCell(cell)) _requestRegrowCellAt(cell);
+            if (requestRegrow && !_host.IsPermanentClearCell(cell)) _host.RequestRegrowCellAt(cell);
         }
         _currentCorridorCells.Clear();
     }

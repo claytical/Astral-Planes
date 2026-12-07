@@ -44,7 +44,7 @@ public readonly struct DustClearRequest
     }
 }
 
-public partial class CosmicDustGenerator : MonoBehaviour
+public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHost
 {
     private GameFlowManager _gfm;
     // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
@@ -119,26 +119,10 @@ public partial class CosmicDustGenerator : MonoBehaviour
     private CosmicDustTintDiffusionSystem _tintDiffusionSystem;
 
     private CosmicDustVehicleReservationController _vehicleReservationBacking;
-    private CosmicDustVehicleReservationController _vehicleReservation => _vehicleReservationBacking ??= new CosmicDustVehicleReservationController(
-        _exclusions,
-        () => drums != null ? drums.GetSpawnGridWidth() : 0,
-        () => drums != null ? drums.GetSpawnGridHeight() : 0,
-        () => dustClaims,
-        cell => _permanentClearCells.Contains(cell),
-        cell => RequestRegrowCellAt(cell, -1f, true),
-        HasDustAt,
-        (cell, fade) => CarveDustByVehicle(cell, fade),
-        cell => { TryGetCellGo(cell, out var go); return go; },
-        (cell, mode, fade, scheduleRegrow) => ClearCell(cell, mode, fade, scheduleRegrow));
+    private CosmicDustVehicleReservationController _vehicleReservation => _vehicleReservationBacking ??= new CosmicDustVehicleReservationController(_exclusions, this);
 
     private CosmicDustCorridorReservationController _corridorReservationBacking;
-    private CosmicDustCorridorReservationController _corridorReservation => _corridorReservationBacking ??= new CosmicDustCorridorReservationController(
-        () => drums != null ? drums.GetSpawnGridWidth() : 0,
-        () => drums != null ? drums.GetSpawnGridHeight() : 0,
-        () => dustClaims,
-        cell => _permanentClearCells.Contains(cell),
-        cell => RequestRegrowCellAt(cell, -1f, true),
-        IsRecordVaultCell);
+    private CosmicDustCorridorReservationController _corridorReservation => _corridorReservationBacking ??= new CosmicDustCorridorReservationController(this);
 
     private CosmicDustColliderSuppressionController _colliderSuppressionBacking;
     private CosmicDustColliderSuppressionController _colliderSuppression => _colliderSuppressionBacking ??= new CosmicDustColliderSuppressionController(
