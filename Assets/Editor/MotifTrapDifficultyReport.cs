@@ -21,8 +21,10 @@ using UnityEngine;
 ///   hole (radius 3) carved afterwards, per-voice role-profile resistance.
 /// Placement per burst (InstrumentTrackCompositionSpawner): MusicalLandingMapper cell, outward
 ///   scan past cells used earlier in the burst, border dust only as a last resort.
-/// Measurement: ExtractionCostField (the runtime [TRAP] probe): ship = Params.ShipFootprintCells²
-/// footprint; main open area = largest open region + the Star's (same rule as runtime).
+/// Measurement: ExtractionCostField (the runtime [TRAP] probe); main open area = largest open
+/// region + the Star's (same rule as runtime). Layer A (geometric) is cell-level (footprint 1),
+/// matching the spec's provisional tier thresholds and the 12-03 audit; Layer B (weighted) uses the
+/// real hull, a Params.ShipFootprintCells² footprint.
 ///
 /// NOT modelled (state at the moment of a burst in play): carving already done, Cosmic Blocks,
 /// the record vault, ship holes, notes from other bursts, chord/octave retuning of pitches
@@ -318,7 +320,7 @@ public static class MotifTrapDifficultyReport
 
         var seeds = new List<Vector2Int> { star };
         f.weighted.Build(w, h, Params.ShipFootprintCells, seeds, _ => false, p => f.dust[p.y * w + p.x], p => f.cost[p.y * w + p.x]);
-        f.geometric.Build(w, h, Params.ShipFootprintCells, seeds, _ => false, p => f.dust[p.y * w + p.x], _ => 1f);
+        f.geometric.Build(w, h, 1, seeds, _ => false, p => f.dust[p.y * w + p.x], _ => 1f);
         return f;
     }
 
@@ -453,7 +455,7 @@ public static class MotifTrapDifficultyReport
 
             var bursts = s == 0 ? bursts0 : BuildBursts(motif, ctx.maxBins, s);
             var st = new SeedStats { wallCoverage = f.wallCoverage };
-            int buried = 0, trapped = 0, geoSum = 0, geoTrappedSum = 0, manualTrapped = 0;
+            int buried = 0, trapped = 0, geoSum = 0, geoTrappedSum = 0, geoTrapped = 0, manualTrapped = 0;
             float costSum = 0f, dispSum = 0f, achMin = 0f, achMax = 0f, manualCost = 0f;
             var rng = new System.Random(Params.SeedBase ^ (s * 7919));
 
@@ -492,12 +494,12 @@ public static class MotifTrapDifficultyReport
                         trapped++;
                         costSum += ws.cost;
                         st.maxCost = Mathf.Max(st.maxCost, ws.cost);
-                        geoTrappedSum += nr.geoCarves;
                         var key = nr.role;
                         rep.byRole.TryGetValue(key, out var acc);
                         rep.byRole[key] = (acc.n + 1, acc.cost + ws.cost);
                     }
                     geoSum += nr.geoCarves;
+                    if (nr.geoCarves > 0) { geoTrapped++; geoTrappedSum += nr.geoCarves; }
                     dispSum += nr.displacement;
                     st.maxDisp = Mathf.Max(st.maxDisp, nr.displacement);
                     achMin += aMin; achMax += aMax;
@@ -521,7 +523,7 @@ public static class MotifTrapDifficultyReport
             st.buriedShare = buried / (float)n;
             st.trapShare = trapped / (float)n;
             st.geoPerNote = geoSum / (float)n;
-            st.avgGeoDepth = trapped > 0 ? geoTrappedSum / (float)trapped : 0f;
+            st.avgGeoDepth = geoTrapped > 0 ? geoTrappedSum / (float)geoTrapped : 0f;
             st.costPerNote = costSum / n;
             st.costPerTrapped = trapped > 0 ? costSum / trapped : 0f;
             st.meanDisp = dispSum / n;
@@ -653,8 +655,9 @@ public static class MotifTrapDifficultyReport
         sb.AppendLine("- So these are **fresh-maze** numbers. Read them as relative, not absolute.");
         sb.AppendLine();
         sb.AppendLine("**Units.**");
-        sb.AppendLine("- *Geo* = carves per note, ignoring hardness (Layer A).");
-        sb.AppendLine("- *Cost* = weighted carve cost in filler-cell units: 1/(1−resistance), so Bass ≈ 4.5 (Layer B).");
+        sb.AppendLine("- *Geo* = carves per note, ignoring hardness and ship width (Layer A, cell-level, as in the 12-03 audit).");
+        sb.AppendLine($"- *Cost* = weighted carve cost in filler-cell units, 1/(1−resistance) so Bass ≈ 4.5, for the real {Params.ShipFootprintCells}×{Params.ShipFootprintCells} hull (Layer B).");
+        sb.AppendLine("- *Trapped* % uses the hull (Layer B), so it can exceed what *Geo* implies: a gap the hull can't fit through traps a note at zero cell-level depth.");
         sb.AppendLine("- Free notes count as 0.");
         sb.AppendLine("- Values are mean [p10–p90] across seeds.");
         sb.AppendLine();
@@ -706,7 +709,7 @@ public static class MotifTrapDifficultyReport
             sb.AppendLine($"- **Maze:** {r.maze}. Territory: {r.strategy}. Busyness {r.busyness:0.00}.");
             sb.AppendLine($"- **Harvests:** {r.harvests}. {r.burstCount} (voice, bin) bursts available, {r.bins} bin(s), {r.meanNotesPerBurst:0.0} notes per burst.");
             sb.AppendLine(string.Format(inv,
-                "- **Natural placement:** buried {0:P0}, in sealed pockets {1:P0}, average carves per trapped note {2:0.0}.",
+                "- **Natural placement:** buried {0:P0}, in sealed pockets {1:P0}, average cell-level carves per geometrically trapped note {2:0.0}.",
                 S.Average(s => s.buriedShare), sealedShare, S.Average(s => s.avgGeoDepth)));
             sb.AppendLine(string.Format(inv,
                 "- **Musical displacement:** mean {0:0.00} cells, max {1:0.0}.",
