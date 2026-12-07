@@ -9,7 +9,8 @@ public partial class Collectable
     // Intentional trap (tier-guided or Trapped Note Share "want"; set by the spawner before
     // launch): the flight carves nothing (it passes over the dust, no tunnel to chase it down)
     // and the note settles INSIDE its landing cell's dust, held Kinematic so physics can't
-    // squeeze it out, until that cell is carved open (TickSealedInDust).
+    // squeeze it out and with its pickup trigger OFF, until that cell is carved open
+    // (TickSealedInDust → ReleaseSeal).
     public bool SealInDustOnLanding { get; set; }
     private bool _sealedInDust;
     private Vector2Int _sealedCell;
@@ -214,7 +215,9 @@ public partial class Collectable
                     // Trap notes don't carve a tunnel at all: they fly over the dust and land straight
                     // into their sealed cell, so there's no open corridor to chase them down before
                     // it regrows. Every other note carves its path as before.
-                    if (!SealInDustOnLanding && arrivalDustGen.HasDustAt(cell))
+                    // Nor does any flight carve a cell holding a landed note: that would free a
+                    // sealed trap note (landed notes elsewhere sit in open cells, so no-op for them).
+                    if (!SealInDustOnLanding && arrivalDustGen.HasDustAt(cell) && IsCellFreeStatic(cell))
                         arrivalDustGen.CarveCellPreserveGray(cell, arrivalCarveFadeSeconds, DustClearSource.CollectableArrival, runPreExplode: true);
                 }
             }
@@ -233,6 +236,9 @@ public partial class Collectable
                         && arrivalDustGen.HasDustAt(landCell) && !arrivalDustGen.IsBlockAt(landCell);
         _sealedCell = landCell;
         _sealedSince = Time.time;
+        // Trapped means trapped: no pickup until the cell is dug out. Without this a ship
+        // touching the dust wall could grab a note sealed one cell deep (playtest 12-07).
+        SetPickupEnabled(!_sealedInDust);
         if (SealInDustOnLanding)
         {
             // [TRAP:SEAL] diagnostics (always on): did an intended trap actually seal?
@@ -276,17 +282,26 @@ public partial class Collectable
     // in, or the escape guarantee for a note no ship can ever reach), then move normally.
     private void TickSealedInDust(CosmicDustGenerator dustGen, float dt)
     {
-        if (_isBomb || _handled) { _sealedInDust = false; return; }
+        if (_isBomb || _handled) { _sealedInDust = false; if (!_handled) SetPickupEnabled(true); return; }
         if (dustGen == null) return;
         TickEscapeCheck(dustGen, dt);
         if (dustGen.HasDustAt(_sealedCell)) return;
         ReleaseSeal("carved");
     }
 
+    // The root pickup trigger. Re-enabling it while a ship overlaps fires OnTriggerEnter2D, so
+    // a ship that has just dug the cell out catches the note without backing off and returning.
+    private void SetPickupEnabled(bool on)
+    {
+        if (_pickupCollider == null) TryGetComponent(out _pickupCollider);
+        if (_pickupCollider != null) _pickupCollider.enabled = on;
+    }
+
     private void ReleaseSeal(string reason)
     {
         if (!_sealedInDust) return;
         _sealedInDust = false;
+        if (!_handled) SetPickupEnabled(true);
         Debug.Log($"[TRAP:SEAL] released cell={_sealedCell} after={Time.time - _sealedSince:0.0}s reason={reason}");
         if (_rb != null && _rb.bodyType == RigidbodyType2D.Kinematic && !_isBomb)
             _rb.bodyType = RigidbodyType2D.Dynamic;

@@ -44,7 +44,7 @@ public static class TrapTelemetry
     private sealed class RunStats
     {
         public string motif;
-        public int launched, predTrapped, settledN, settledTrapped, settledSealed, caught, caughtTrapped, caughtTrappedNoCarve;
+        public int launched, predTrapped, settledN, settledTrapped, settledSealed, caught, caughtTrapped, caughtTrappedNoCarve, caughtThroughDust;
         public float predCost, settledCost, caughtPredCost;
         public readonly float[] spent = new float[6];
         public float refunded;
@@ -145,6 +145,16 @@ public static class TrapTelemetry
             s_lastCatchRefund[v] = refundNow;
         }
 
+        // Was the note's cell still dust at the moment of the catch? True = the ship reached it
+        // through dust without digging it out (sealed notes have pickup off, so expect 0).
+        bool throughDust = false;
+        var gfm = GameFlowManager.Instance;
+        var dust = gfm != null ? gfm.dustGenerator : null;
+        var drums = c.assignedInstrumentTrack != null ? c.assignedInstrumentTrack.drumTrack : null;
+        if (dust != null && drums != null)
+            throughDust = dust.HasDustAt(drums.WorldToGridPosition(c.transform.position));
+        if (throughDust) s_run.caughtThroughDust++;
+
         // Settled state if sampled, else the launch prediction.
         var kind = r.settled ? r.settledKind : r.predKind;
         float cost = r.settled ? r.settledCost : r.predCost;
@@ -166,7 +176,7 @@ public static class TrapTelemetry
             sb.Append(r.settled ? $"settledKind={r.settledKind} settledCost={r.settledCost:0.0} " : "settled=no ");
             sb.Append($"sinceLand={(r.landTime >= 0f ? Time.time - r.landTime : -1f):0.0}s ship={(v != null ? v.name : "?")} spent[");
             for (int i = 0; i < SourceCount; i++) sb.Append($"{(i > 0 ? " " : "")}{(EnergySource)i}={delta[i]:0.00}");
-            sb.Append($"] carveRefund={refundDelta:0.00} carveSpend={carveSpend:0.00}");
+            sb.Append($"] carveRefund={refundDelta:0.00} carveSpend={carveSpend:0.00} throughDust={throughDust}");
             Debug.Log(sb.ToString());
         }
 
@@ -216,7 +226,7 @@ public static class TrapTelemetry
             sb.Append($"[TRAP:RUN] motif={r.motif ?? "?"} reason={reason} launched={r.launched} ");
             sb.Append($"predTrapped={r.predTrapped} predCost={r.predCost:0.0} ");
             sb.Append($"settled={r.settledN} settledTrapped={r.settledTrapped} settledSealed={r.settledSealed} settledCost={r.settledCost:0.0} ");
-            sb.Append($"caught={r.caught} caughtTrapped={r.caughtTrapped} caughtTrappedNoCarve={r.caughtTrappedNoCarve} caughtPredCost={r.caughtPredCost:0.0} spent[");
+            sb.Append($"caught={r.caught} caughtTrapped={r.caughtTrapped} caughtTrappedNoCarve={r.caughtTrappedNoCarve} caughtThroughDust={r.caughtThroughDust} caughtPredCost={r.caughtPredCost:0.0} spent[");
             for (int i = 0; i < SourceCount; i++) sb.Append($"{(i > 0 ? " " : "")}{(EnergySource)i}={r.spent[i]:0.0}");
             sb.Append($"] carveRefund={r.refunded:0.0}");
             Debug.Log(sb.ToString());

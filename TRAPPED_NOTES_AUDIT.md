@@ -464,6 +464,23 @@ One playthrough of the Tutorial and Phase One, with Phase One authored at tiers 
 - **Logs.** The `[TRAP]` burst line gains `sealedIn=`. Per-note lines gain `sealIn=`.
 - **Bands.** With sealing, a guided note's cost is the dust-included cost the 12-06 bands were calibrated in, so the bands and Phase One's tiers should hold for guided motifs. Natural motifs now grade lower, because their traps are shallower in play. Confirm on the next report run.
 
+**Playtest 3 (2026-12-07, solo; Adventure Awaits and A New Discovery).** Every planned trap sealed: no `lost` lines, and `[TRAP:SETTLE]` matched its prediction. Plow-carve energy in Adventure Awaits rose from 28.2 to 51.9.
+
+The designer's report was that the logs overstated it:
+- Lead notes, sealed 3 cells deep on average, felt trapped.
+- **Bass notes, sealed 1 deep, did not.** They could be grabbed from the corridor without plowing, because the ship's and the note's catch circles overlap across one dust cell.
+- The ship ran out of energy on A New Discovery (tier 4, 9 of 10 notes were fallbacks).
+
+**Change 3: a sealed note can't be caught until its cell is dug out.**
+- While sealed, its pickup trigger is off. `ReleaseSeal` turns it back on, and because a ship that has just dug the cell out is still overlapping it, the catch happens at once.
+- A trap then costs what the model charges (the full route into the note's own cell), so the bands need no change.
+
+**Fixes.**
+- An arrival flight never carves a cell holding a landed note, so it can't free a sealed neighbour. One trap had been freed 0.2 s after landing.
+- The catch records whether the note's cell still held dust at that moment: `throughDust=` on `[TRAP:CATCH]` and `caughtThroughDust=` on `[TRAP:RUN]`. Expect 0.
+
+**Still open:** A New Discovery at tier 4 is not reachable in a live, partly dug maze, and drained the ship's energy. Change 3 makes each trap cost more in real carving, so replay before deciding its tier.
+
 ### 8.8 Open questions for playtest
 - **Can a ship grab a note in a one-cell pocket that borders open space without carving?**
   - The landing cell itself stays open (`IsRegrowBlocked`), so the note may be touchable from the corridor.
