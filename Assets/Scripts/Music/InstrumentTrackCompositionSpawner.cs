@@ -32,8 +32,8 @@ public sealed class InstrumentTrackCompositionSpawner
     // [TRAP] telemetry: per-burst landing stats, logged once the burst's last note launches.
     private sealed class TrapBurstStats
     {
-        public int notes, trapped, border, depthSum;
-        public float costSum;
+        public int notes, trapped, border, depthSum, buried, sealedPocket, inaccessible;
+        public float costSum, maxCost;
         public string roles = "";
     }
     private readonly Dictionary<int, TrapBurstStats> _trapStatsByBurst = new();
@@ -378,17 +378,9 @@ public sealed class InstrumentTrackCompositionSpawner
         // Landing inset: map into the interior so step 0 doesn't land in the left border wall
         // and a riff's top pitch doesn't land in the top border wall (TRAPPED_NOTES_AUDIT.md).
         // The bottom row has no border wall, so it stays in range.
-        bool inset = avoidBorder && w >= 4 && h >= 3;
-        int xMin = inset ? 1 : 0, xMax = inset ? w - 2 : w - 1;
-        int yMin = 0,             yMax = inset ? h - 2 : h - 1;
-
-        float xNorm = finalStep > 0 ? Mathf.Clamp01((float)absStep / finalStep) : 0f;
-        int cx = Mathf.Clamp(xMin + Mathf.RoundToInt(xNorm * (xMax - xMin)), 0, w - 1);
-
-        float yNorm = 0.5f;
-        if (noteSet != null && noteSet.TryGetNoteRange(out int minNote, out int maxNote) && maxNote > minNote)
-            yNorm = Mathf.InverseLerp(minNote, maxNote, note);
-        int cy = Mathf.Clamp(yMin + Mathf.RoundToInt(yNorm * (yMax - yMin)), 0, h - 1);
+        bool inset = MusicalLandingMapper.UsesInset(avoidBorder, w, h);
+        var musicalCell = MusicalLandingMapper.Map(absStep, finalStep, note, noteSet, w, h, avoidBorder);
+        int cx = musicalCell.x, cy = musicalCell.y;
 
         var spawnBlockedMask = _getSpawnBlockedMask();
 
@@ -739,21 +731,29 @@ public sealed class InstrumentTrackCompositionSpawner
         var cell = launch.targetCell;
         bool border = dustGen.IsBorderCell(cell);
         bool trapped = dustGen.TryMeasureTrap(cell, 12, out int depth, out float cost);
-        var role = trapped ? dustGen.GetCellTerritoryRole(cell) : MusicalRole.None;
+        // Kind: Buried (in dust) vs SealedPocket (open, cut off from the main open region).
+        var kind = dustGen.TryMeasureExtraction(cell, out var sample) ? sample.kind
+                 : (trapped ? ExtractionKind.Buried : ExtractionKind.Free);
+        var role = kind == ExtractionKind.Buried ? dustGen.GetCellTerritoryRole(cell) : MusicalRole.None;
 
         stats.notes++;
+        if (kind == ExtractionKind.Inaccessible) stats.inaccessible++;
         if (trapped)
         {
             stats.trapped++;
             stats.depthSum += depth;
             stats.costSum += cost;
+            stats.maxCost = Mathf.Max(stats.maxCost, cost);
             if (border) stats.border++;
-            stats.roles += (stats.roles.Length > 0 ? "," : "") + (role == MusicalRole.None ? "Filler" : role.ToString());
+            if (kind == ExtractionKind.SealedPocket) stats.sealedPocket++; else stats.buried++;
+            string label = kind == ExtractionKind.SealedPocket ? "Pocket"
+                         : role == MusicalRole.None ? "Filler" : role.ToString();
+            stats.roles += (stats.roles.Length > 0 ? "," : "") + label;
         }
 
         if (GameFlowManager.VerboseLogging) Debug.Log(
             $"[TRAP] track={_getName()} burstId={launch.burstId} step={launch.absStep} cell={cell} " +
-            $"trapped={trapped} border={border} role={(trapped ? role.ToString() : "-")} depth={depth} cost={cost:0.0}");
+            $"trapped={trapped} kind={kind} border={border} role={(trapped ? role.ToString() : "-")} depth={depth} cost={cost:0.0}");
 
         for (int i = 0; i < _pendingCompositionLaunches.Count; i++)
             if (_pendingCompositionLaunches[i].burstId == launch.burstId) return; // more to come
@@ -764,7 +764,9 @@ public sealed class InstrumentTrackCompositionSpawner
             $"[TRAP] burst motif={(motif != null ? motif.motifId : "?")} track={_getName()} burstId={launch.burstId} " +
             $"notes={stats.notes} trapped={stats.trapped} border={stats.border} " +
             $"avgDepth={(stats.trapped > 0 ? (float)stats.depthSum / stats.trapped : 0f):0.0} " +
-            $"carveCost={stats.costSum:0.0} roles=[{stats.roles}]");
+            $"carveCost={stats.costSum:0.0} roles=[{stats.roles}] " +
+            $"buried={stats.buried} sealed={stats.sealedPocket} inaccessible={stats.inaccessible} " +
+            $"maxCost={stats.maxCost:0.0} clearance={dustGen.ExtractionClearanceCells}");
     }
 
     /// <summary>

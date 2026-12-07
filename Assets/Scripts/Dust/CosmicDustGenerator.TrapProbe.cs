@@ -4,8 +4,17 @@ using UnityEngine;
 // ── Trapped-note probe (TRAPPED_NOTES_AUDIT.md) ──────────────────────────────
 // Read-only measurements of how buried a cell is, used by the note spawner's [TRAP]
 // telemetry and its trap-share nudge. Never changes dust state.
+//
+// Since 2026-12-06 the measurement is a whole-grid ExtractionCostField (built at most once a
+// frame, shared by every caller): it counts notes in sealed open pockets as trapped, respects
+// ship width, and reports the true cheapest weighted route. The old single-cell probe remains
+// only as a fallback for when no ship or Star exists to seed the field.
 public partial class CosmicDustGenerator
 {
+    private readonly ExtractionCostField _extractionField = new ExtractionCostField();
+    private readonly List<Vector2Int> _extractionSeeds = new List<Vector2Int>(8);
+    private int _extractionFieldFrame = -1;
+
     private readonly struct TrapProbeNode
     {
         public readonly Vector2Int cell;
@@ -31,14 +40,83 @@ public partial class CosmicDustGenerator
     /// <summary>Territory role of a dust cell (None for generic filler / unpainted).</summary>
     public MusicalRole GetCellTerritoryRole(Vector2Int cell) => GetTerritoryRole(cell);
 
+    /// <summary>Forces the next <see cref="MeasureExtraction"/> to rebuild (blocks or dust changed mid-frame).</summary>
+    public void InvalidateExtractionField()
+    {
+        _extractionFieldFrame = -1;
+        _extractionField.Invalidate();
+    }
+
+    /// <summary>Clearance (cells) the extraction field was last built with; -1 if not built.</summary>
+    public int ExtractionClearanceCells => _extractionField.IsBuilt ? _extractionField.ClearanceCells : -1;
+
     /// <summary>
-    /// Measures how buried <paramref name="cell"/> is: the cheapest carve route (4-neighbour,
-    /// through dust only, never through Cosmic Blocks) from the cell to the nearest open in-bounds
-    /// cell. <paramref name="depthCells"/> counts the dust cells on that route (including the cell
-    /// itself); <paramref name="carveCost"/> sums 1/(1 − resistance) over them, so filler = 1,
-    /// Bass ≈ 4.5. Returns false (depth 0) when the cell isn't dust.
+    /// What it costs a ship to reach <paramref name="cell"/>: Free (main open region), Buried
+    /// (in dust), SealedPocket (open, but cut off from the main region, gaps narrower than the
+    /// widest ship included), or Inaccessible. Cost is the cheapest weighted carve route in
+    /// filler-cell units. Returns false when no ship or Star exists to measure from.
+    /// </summary>
+    public bool TryMeasureExtraction(Vector2Int cell, out ExtractionSample sample)
+    {
+        sample = ExtractionSample.None;
+        if (!EnsureExtractionField()) return false;
+        sample = _extractionField.Sample(cell);
+        return true;
+    }
+
+    private bool EnsureExtractionField()
+    {
+        if (_extractionFieldFrame == Time.frameCount && _extractionField.IsBuilt) return true;
+        int w = _gridState.Width, h = _gridState.Height;
+        if (w <= 0 || h <= 0 || drums == null) return false;
+
+        _extractionSeeds.Clear();
+        var gfm = GameFlowManager.Instance;
+        var vehicles = gfm != null ? gfm.GetVehicles() : null;
+        if (vehicles != null)
+            foreach (var v in vehicles)
+            {
+                if (v == null || !v.isActiveAndEnabled) continue;
+                var c = drums.WorldToGridPosition(v.transform.position);
+                if (IsInBounds(c)) _extractionSeeds.Add(c);
+            }
+        foreach (var star in PhaseStar.Live)
+        {
+            if (star == null || !star.isActiveAndEnabled || star.IsParkedOffScreen) continue;
+            var sc = drums.WorldToGridPosition(star.transform.position);
+            if (IsInBounds(sc)) _extractionSeeds.Add(sc);
+        }
+        if (_extractionSeeds.Count == 0) return false;
+
+        _extractionField.Build(w, h, ComputeShipClearanceCells(), _extractionSeeds,
+            gp => IsBlockAt(gp) || HardWallForShips(gp) || IsSealedVaultShell(gp),
+            HasDustAt,
+            CellCarveCost);
+        _extractionFieldFrame = Time.frameCount;
+        return true;
+    }
+
+    /// <summary>
+    /// Legacy entry point for [TRAP]: true when the cell is trapped (Buried or SealedPocket).
+    /// <paramref name="depthCells"/> counts carves on the cheapest route (capped at
+    /// <paramref name="maxDepth"/> for display); <paramref name="carveCost"/> is that route's
+    /// weighted cost (filler = 1, Bass ≈ 4.5). Falls back to the old dust-only probe when the
+    /// field can't be built (no ships or Stars yet).
     /// </summary>
     public bool TryMeasureTrap(Vector2Int cell, int maxDepth, out int depthCells, out float carveCost)
+    {
+        if (TryMeasureExtraction(cell, out var s))
+        {
+            depthCells = s.IsTrapped ? Mathf.Min(s.depthCells, Mathf.Max(1, maxDepth)) : 0;
+            carveCost = s.IsTrapped ? s.cost : 0f;
+            return s.IsTrapped;
+        }
+        return TryMeasureTrapLocal(cell, maxDepth, out depthCells, out carveCost);
+    }
+
+    // Pre-2026-12-06 probe: cheapest 4-neighbour carve route from a dust cell to the first open
+    // in-bounds cell. Misses sealed pockets and ignores ship width; fallback only.
+    private bool TryMeasureTrapLocal(Vector2Int cell, int maxDepth, out int depthCells, out float carveCost)
     {
         depthCells = 0;
         carveCost = 0f;
@@ -78,7 +156,7 @@ public partial class CosmicDustGenerator
             }
         }
 
-        // Nothing open within maxDepth: report the cap.
+        // Nothing open within maxDepth: report the cap (approximate; fallback path only).
         depthCells = maxDepth;
         carveCost = maxDepth * CellCarveCost(cell);
         return true;

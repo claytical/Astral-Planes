@@ -366,7 +366,7 @@ public partial class Vehicle : MonoBehaviour
                 float spoolUp01 = Mathf.Clamp01(_boostHeldSeconds / profile.boostSpoolUpSeconds);
                 flatBoostCost *= Mathf.Lerp(0.25f, 1f, spoolUp01);
             }
-            ConsumeEnergy(flatBoostCost);
+            ConsumeEnergy(flatBoostCost, EnergySource.Boost);
         }
     }
 

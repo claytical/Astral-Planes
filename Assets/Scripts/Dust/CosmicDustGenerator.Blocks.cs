@@ -173,7 +173,7 @@ public partial class CosmicDustGenerator
         _roleBlockedCells.Clear();
         _rolePassageCells.Clear();
         _blockedRole = MusicalRole.None;
-        _reachCacheFrame = -1;
+        _reachCacheFrame = -1; InvalidateExtractionField();
     }
 
     /// <summary>
@@ -208,7 +208,7 @@ public partial class CosmicDustGenerator
         foreach (var gp in _doorwayScratch) MakePassage(gp);
         foreach (var gp in candidates) BlockCell(gp);
 
-        _reachCacheFrame = -1;
+        _reachCacheFrame = -1; InvalidateExtractionField();
         if (logRoleBlocks)
             Debug.Log($"[ROLE_BLOCK] {role}: blocked={candidates.Count} doorway cells={doorways} passages={_rolePassageCells.Count} clearance={_reach.ClearanceCells}", this);
     }
@@ -243,7 +243,7 @@ public partial class CosmicDustGenerator
         ClearCellFlag(gp, CellFlags.RoleBlocked);
         if (TryGetDustAt(gp, out var dust)) dust.SetBlockForm(false);
         MakePassage(gp);
-        _reachCacheFrame = -1;
+        _reachCacheFrame = -1; InvalidateExtractionField();
     }
 
     private void MakePassage(Vector2Int gp)
@@ -277,7 +277,7 @@ public partial class CosmicDustGenerator
         if (!IsBlockCandidateRole(gp, _blockedRole)) return;
         if (!CanBlockWithoutTrapping(gp)) { MakePassage(gp); return; }
         BlockCell(gp);
-        _reachCacheFrame = -1;
+        _reachCacheFrame = -1; InvalidateExtractionField();
     }
 
     // ------------------------------------------------------------------
@@ -431,7 +431,7 @@ public partial class CosmicDustGenerator
         _reach.Run(_gridState.Width, _gridState.Height, ComputeShipClearanceCells(), _reachSeeds,
             c => IsSealedVaultShell(c) && TryGetCellState(c, out var st) && st == DustCellState.Solid,
             HardWallForShips);
-        _reachCacheFrame = -1;
+        _reachCacheFrame = -1; InvalidateExtractionField();
         if (!_reach.TryGetBestNear(gp, out var node, out int cost) || cost <= 0) return false;
 
         var toOpen = _noteEscapeScratch;

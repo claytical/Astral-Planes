@@ -230,6 +230,6 @@ public partial class Vehicle
 
         _plowVelocityDrain = totalVelocityDrain;
         // Role energy: one summed delta per tick so the fuel bar reads it as a single gain/drain.
-        ApplyCarveFuel(_tickCarveFuel);
+        ApplyCarveFuel(_tickCarveFuel, EnergySource.PlowCarve);
     }
 }

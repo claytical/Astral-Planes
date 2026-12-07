@@ -50,7 +50,7 @@ public partial class CosmicDust
         }
         // drainResistance01: 0 = full drain rate, 1 = no drain (see MusicalRoleProfile.cs) — Lerp
         // must run from full (1.0) down to minimal (0.1) as drainRes rises, not the reverse.
-        vehicle.DrainEnergy(drainPerSec * Mathf.Lerp(1.0f, 0.1f, drainRes) * energyCostMul * dt);
+        vehicle.DrainEnergy(drainPerSec * Mathf.Lerp(1.0f, 0.1f, drainRes) * energyCostMul * dt, EnergySource.BoostContact);
 
         if (effectiveResistance >= 1f) return;
 
@@ -60,7 +60,7 @@ public partial class CosmicDust
         // Progress shares ChipDustByVehicle's per-cell accumulator with the plow.
         int chipAmount = vehicle.profile != null ? Mathf.Max(1, vehicle.profile.plowChipAmount) : 1;
         TriggerCarveEmissionSpike();
-        vehicle.ApplyCarveFuel(gen.ChipDustByVehicle(gp, chipAmount, _timings.clearFadeOutSeconds, bypass, vehicle.profile, vehicle.Config));
+        vehicle.ApplyCarveFuel(gen.ChipDustByVehicle(gp, chipAmount, _timings.clearFadeOutSeconds, bypass, vehicle.profile, vehicle.Config), EnergySource.HullChip);
         TriggerChargeTintPulse();
     }
 

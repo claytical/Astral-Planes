@@ -1,7 +1,18 @@
 using UnityEngine;
 
+/// <summary>Where a vehicle's energy went (trap difficulty Layer C, observation only).</summary>
+public enum EnergySource { Other = 0, Boost, PlowCarve, HullChip, BoostContact, Bomb }
+
 public partial class Vehicle
 {
+    // Running totals per EnergySource since spawn: observational telemetry for trapped-note
+    // extraction cost ([TRAP:CATCH], TRAPPED_NOTES_AUDIT.md). Never read by gameplay.
+    private readonly float[] _energySpentBySource = new float[6];
+    private float _energyRefundedByCarve;
+
+    public float GetEnergySpent(EnergySource src) => _energySpentBySource[(int)src];
+    public float EnergyRefundedByCarve => _energyRefundedByCarve;
+
     public void CollectEnergy(float amount)
     {
         energyLevel += amount;
@@ -31,10 +42,10 @@ public partial class Vehicle
     }
 
     /// <summary>Applies a role-energy carve delta (ENERGY_AUDIT.md §7): negative drains, positive refuels.</summary>
-    public void ApplyCarveFuel(float delta)
+    public void ApplyCarveFuel(float delta, EnergySource source = EnergySource.PlowCarve)
     {
-        if (delta < 0f) ConsumeEnergy(-delta);
-        else if (delta > 0f) RecoverEnergy(delta);
+        if (delta < 0f) ConsumeEnergy(-delta, source);
+        else if (delta > 0f) { _energyRefundedByCarve += delta; RecoverEnergy(delta); }
     }
 
     /// <summary>Fuel this collectable pays when caught: by its track's role hardness, else its flat amount.</summary>
@@ -46,10 +57,16 @@ public partial class Vehicle
     }
 
     public void DrainEnergy(float amount, string source = "Unknown")
-{
-    if (amount <= 0f) return;
-    ConsumeEnergy(amount);
-}
+    {
+        if (amount <= 0f) return;
+        ConsumeEnergy(amount, source == "TimeBombCollectable" ? EnergySource.Bomb : EnergySource.Other);
+    }
+
+    public void DrainEnergy(float amount, EnergySource source)
+    {
+        if (amount <= 0f) return;
+        ConsumeEnergy(amount, source);
+    }
 
     public void ReportCollisionResistance(float resistance01) =>
         _dustResistance01 = Mathf.Max(_dustResistance01, Mathf.Clamp01(resistance01));
@@ -111,10 +128,11 @@ public partial class Vehicle
         return ptm != null && ptm.CurrentPhaseIndex == 0;
     }
 
-    private void ConsumeEnergy(float amount)
+    private void ConsumeEnergy(float amount, EnergySource source = EnergySource.Other)
         {
             // Competitive match over: gameplay is frozen, so survivors must not drain or die while results show.
             if (GameFlowManager.Instance != null && GameFlowManager.Instance.MatchEnded) return;
+            if (amount > 0f) _energySpentBySource[(int)source] += Mathf.Min(amount, energyLevel);
             energyLevel -= amount;
             energyLevel = Mathf.Max(0, energyLevel);
 
