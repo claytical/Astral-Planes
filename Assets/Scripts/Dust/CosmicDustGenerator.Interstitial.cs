@@ -395,6 +395,8 @@ public partial class CosmicDustGenerator
             fixedTargets++;
         }
 
+        _reachCacheFrame = -1; // runs above used interstitial predicates, not the spawn cache's
+        if (carvedCells > 0) InvalidateExtractionField();
         Debug.Log($"[MAZE] interstitial-passable clearance={rc} targets={targets.Count} fixed={fixedTargets} " +
                   $"carved={carvedCells} unreachable={unreachable}");
     }

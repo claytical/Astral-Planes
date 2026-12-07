@@ -539,6 +539,9 @@ public partial class CosmicDustGenerator
         _reach.Run(_gridState.Width, _gridState.Height, ComputeShipClearanceCells(), _reachSeeds,
             c => HasCellFlag(c, CellFlags.Solid) && TryGetCellState(c, out var st) && st == DustCellState.Solid,
             c => _roleBlockedCells.Contains(c));
+        // This run uses doorway predicates (blocks passable at a cost), so it must never be read
+        // as the frame's spawn-reachability cache — even when nothing ends up opening.
+        _reachCacheFrame = -1;
         if (!_reach.TryGetBestNear(gp, out var node, out int cost) || cost <= 0) return false;
 
         var toOpen = _openDoorwayScratch;
