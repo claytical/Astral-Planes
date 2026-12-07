@@ -122,7 +122,7 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
             float fraction = config.exhaustEnergyFraction * Mathf.Clamp01(speed / 3f) * skim;
             if (fraction < 0.02f) continue;
             //NOTE: Removed to see affect on design with other features. Probably not needed anymore.
-//            gen.PaintDustExhaust(neighbor, role, fraction);
+//            gen.PaintDustExhaust(neighbor, role);
         }
     }
 
@@ -151,7 +151,7 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
         dust.ApplyRoleAndCharge(role, roleColor, 1f, 1); // every dust cell is 1 HP (see CommitRegrowCell)
         dust.clearing.drainResistance01 = prof.drainResistance01;
 
-//        gen.PaintDustExhaust(cell, role, 1f);
+//        gen.PaintDustExhaust(cell, role);
     }
 
     private Vector2 SumNeighborDirections(Vector2Int center, bool requireDust)

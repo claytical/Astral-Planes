@@ -944,18 +944,18 @@ public partial class CosmicDustGenerator : MonoBehaviour
 
     public int FlowerCount(MusicalRole role) => _registry.FlowerCount(role);
 
-    // Paints existing dust with a role at reduced energy (DiscoveryTrackNode exhaust trail).
-    // Does NOT create new dust — only paints cells that already have solid terrain.
-    // energyFraction: 0-1, fraction of the role's maxEnergyUnits to assign (e.g. 0.4 = 40% charge).
-    public void PaintDustExhaust(Vector2Int cell, MusicalRole role, float energyFraction = 0.4f)
+    // Paints existing dust with a role (DiscoveryTrackNode exhaust trail; both callers are
+    // currently commented out). Does NOT create new dust — only paints cells that already have
+    // solid terrain. Exhaust cells are 1 unit, full charge, like every other role cell (the
+    // 2026-11-23 1-HP rule), so a painted cell carves the same as a grown one.
+    public void PaintDustExhaust(Vector2Int cell, MusicalRole role)
     {
         if (!TryGetCellState(cell, out var st) || st != DustCellState.Solid) return;
         var profile = _roleDensity.GetResolvedRoleProfile(role);
         if (profile == null) return;
 
         Color color = profile.GetBaseColor();
-        int maxUnits = profile.maxEnergyUnits;
-        int exhaustUnits = Mathf.Max(1, Mathf.RoundToInt(maxUnits * Mathf.Clamp01(energyFraction)));
+        const int maxUnits = 1;
 
         // Update imprint so regrowth remembers the role assignment. Keep the cell's permanent
         // hidden (Voronoi) role; a bare new DustImprint would reset it to default(MusicalRole) = Bass.
@@ -976,7 +976,7 @@ public partial class CosmicDustGenerator : MonoBehaviour
         {
             var resistance = ResolveResistanceProfile(cell, role, context: "PaintDustExhaust");
             dust.clearing.drainResistance01 = resistance.drainResistance01;
-            dust.ApplyRoleAndCharge(role, color, (float)exhaustUnits / maxUnits, maxUnits);
+            dust.ApplyRoleAndCharge(role, color, 1f, maxUnits);
             dust.SyncParticleColor();
             dust.SetHardness01(resistance.carveResistance01);
         }

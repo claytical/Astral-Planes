@@ -10,7 +10,7 @@ This pass looks at **complexity**: duplicated logic, systems that overlap, god c
 
 **Result (12-07):** 7 commits on `complexity-audit`. 115 files changed, about 1,690 lines removed and 710 added. Both `Assembly-CSharp` and `Assembly-CSharp-Editor` compile with msbuild. Nothing is playtested yet.
 
-**Corrections made while implementing:** three items in the scan were wrong. Each one is noted in its row: A7 (one of the two events has a subscriber), A11 (the field is still read) and C5 (most of the "near copies" are not disks).
+**Corrections made while implementing:** three items in the scan were wrong. Each one is noted in its row: A7 (one of the two events has a subscriber), A11 (the field was still read; now pinned) and C5 (most of the "near copies" are not disks).
 
 **New files without `.meta` files yet:**
 - `Utilities/MathUtil.cs`, `ColorExt.cs`, `Tween.cs`, `LineRendererFactory.cs`, `SaveIO.cs`
@@ -59,7 +59,7 @@ Line numbers drift, so methods are named and can be found with grep. Sizes are r
 | A8 | `CosmicDustGenerator.TrapProbe.TryMeasureTrapLocal` | The pre-12-06 fallback probe. It only ran with no grid, which also means no dust. | FIXED: returns false instead (about 65 lines) |
 | A9 | `CosmicDustGenerator.IsDustSpawnBlocked` | The same check as `IsKeepClearCell`. VoidGrowth ran the same claim check 3 times in a row. | FIXED |
 | A10 | Hex direction tables | `BulkSpawn.GetHexDirections` (allocated a List per call) and copies in `MotifEnergyReport` and `MotifTrapDifficultyReport` duplicated `HexGrid.Directions`. | FIXED: `HexGrid` is the one table, and maze builders call it directly |
-| A11 | `MusicalRoleProfile.maxEnergyUnits`, tooltip "UNUSED since 2026-11-23" | **Correction: not unused.** `CosmicDustGenerator.PaintDustExhaust` (the DiscoveryTrackNode exhaust trail) still reads it, and assets hold values from 1 to 10. Exhaust-painted cells therefore don't follow the "every cell is 1 HP" rule. | OPEN: **needs a decision.** Either pin exhaust to 1 unit, or correct the tooltip. |
+| A11 | `MusicalRoleProfile.maxEnergyUnits`, tooltip "UNUSED since 2026-11-23" | **Correction: it was not unused.** `CosmicDustGenerator.PaintDustExhaust` (the DiscoveryTrackNode exhaust trail) read it, so painted cells could hold 1–10 units. Both of its callers are currently commented out. | FIXED: exhaust is pinned to 1 unit at full charge (the `energyFraction` parameter was dropped), and the tooltip now says truthfully that nothing reads the field. |
 | A12 | `drumTrack != null ? drumTrack.totalSteps : BinSize()` | `BinSize()` already returns that. | FIXED: 4 sites, plus the stale `LoopCollapseController` comment |
 | A13 | `Effects/GlowPulseText.cs` | Does nothing (its material is never assigned), but it is placed in Main and TrackSelection. | OPEN (needs scene edit) |
 | A14 | `ModeSelectPanel`, `SettingsPanelController` | Shims kept so scene references still resolve. | OPEN (needs scene edit) |
