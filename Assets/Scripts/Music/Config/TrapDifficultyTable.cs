@@ -27,7 +27,7 @@ public class TrapDifficultyTable : ScriptableObject
         public float severityMax;
         [Tooltip("What guided placement aims for: mean extraction cost per note across the whole motif run.")]
         public float targetCostPerNote;
-        [Tooltip("Soft ceiling for any single note in guided placement: the budget never asks one note for more than this.")]
+        [Tooltip("Ceiling for any single note in guided placement: the budget never asks one note for more than this, and a note is never moved into a cell costlier than this.")]
         public float maxSingleCost;
     }
 
@@ -37,10 +37,10 @@ public class TrapDifficultyTable : ScriptableObject
     public Tier[] tiers = DefaultTiers();
 
     [Min(0f), Tooltip("Guided placement: how strongly staying near the musical cell beats a closer cost match. " +
-                      "Score = |cost − wanted| / max(1, wanted) + this × distance / radius.")]
+                      "Score = |cost − wanted| / max(1, tier target) + this × distance / radius.")]
     public float displacementWeight = 0.35f;
 
-    [Min(0f), Tooltip("Guided placement: a note whose chosen cost misses the wanted cost by more than this × max(1, wanted) counts as a fallback in [TRAP].")]
+    [Min(0f), Tooltip("Guided placement: a note counts as a fallback in [TRAP] when the cost its budget wants lies outside the range of costs within the nudge radius by more than this × max(1, tier target).")]
     public float fallbackTolerance = 0.5f;
 
     public static Tier[] DefaultTiers() => new[]

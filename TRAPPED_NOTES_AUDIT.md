@@ -334,7 +334,9 @@ Each tier has two numbers:
 **How Guided works.**
 - **One budget per motif run.** `TrapBudgetLedger` is owned by `InstrumentTrackController` and shared by every track. It is reset when the maze is generated, which covers a same-motif restart.
 - **Each note asks for a cost:** target × (notes + 1) − cost so far, clamped to [0, the tier's max single cost]. A shortfall carries to the next note, on any track. That is error diffusion on cost.
-- **Choosing the cell.** `TrapTargetPlacer` scores every cell within *Trap Nudge Radius* of the musical placement on the live extraction field. The score is |cost − wanted| / max(1, wanted) + 0.35 × distance / radius. Candidates are validated in score order with the spawner's existing rules.
+- **Choosing the cell.** `TrapTargetPlacer` scores every cell within *Trap Nudge Radius* of the musical placement on the live extraction field. The score is |cost − wanted| / max(1, tier target) + 0.35 × distance / radius. Candidates are validated in score order with the spawner's existing rules.
+  - The error is measured in the tier's own unit, not the wanted cost. A budget that has fallen far behind then still reaches for the deepest cell in range, instead of seeing every cell as equally wrong and staying put.
+  - A nudge never raises a note's cost above the tier's max single cost. Moving to any cheaper cell is always allowed.
 - **What it never does:**
   - pick an Inaccessible cell;
   - look past the radius;
@@ -352,6 +354,8 @@ Each tier has two numbers:
 | 5 Maelstrom | 16 | 60 |
 
 **Check before setting one.** The report's *Guided placement* table simulates every tier on each motif's own maze, with the same budget and scorer, and marks which tiers the maze can actually reach (✓). A tier the maze can't reach falls back gracefully; it is not forced.
+
+**Fallback** means nothing within the radius could serve the budget: the wanted cost lies outside the range of costs on offer. Single-note costs are lumpy (0, then a whole carve), so missing one note's exact wanted cost is normal; error diffusion absorbs it.
 
 **`[TRAP]` burst line.** It now ends in `mode=`. Guided bursts add:
 - `tier=`;

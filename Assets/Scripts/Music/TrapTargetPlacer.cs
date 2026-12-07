@@ -41,19 +41,32 @@ public static class TrapTargetPlacer
     public static float CostOf(in ExtractionSample s) => s.IsTrapped ? s.cost : 0f;
 
     /// <param name="origin">The placement the music already chose; assumed valid by the caller.</param>
+    /// <param name="wanted">Cost the budget asks of this note (TrapBudgetLedger.WantedCost).</param>
+    /// <param name="scale">The tier's target cost per note: the unit cost error is measured in.
+    /// Fixed per tier, so a budget that has fallen far behind still prefers the deepest cell in
+    /// range rather than seeing every cell as equally wrong.</param>
+    /// <param name="maxSingleCost">The tier's ceiling for one note: a nudge never raises a note's
+    /// cost above this. (The musical placement may already be costlier; moving to any cheaper
+    /// cell is always allowed.)</param>
     /// <param name="sample">Extraction sample for a cell (the live or editor field).</param>
     /// <param name="isValid">The caller's placement rules for a cell other than <paramref name="origin"/>.</param>
     /// <param name="chosen">Best valid cell (origin when nothing better is valid).</param>
     /// <param name="chosenCost">Its booked cost (see <see cref="CostOf"/>).</param>
-    /// <param name="fallback">True when the chosen cost misses <paramref name="wanted"/> by more than the tolerance.</param>
+    /// <param name="fallback">True when nothing in range can serve the budget: the wanted cost lies
+    /// outside the range of costs the radius offers by more than the tolerance × scale. Costs inside
+    /// that range are lumpy (0, then a whole carve), so missing a single note's wanted cost is normal
+    /// and the budget's error diffusion absorbs it; that is not a fallback.</param>
     public static void Choose(
         Vector2Int origin, int radius, int gridW, int gridH,
-        float wanted, float displacementWeight, float fallbackTolerance,
+        float wanted, float scale, float maxSingleCost, float displacementWeight, float fallbackTolerance,
         Func<Vector2Int, ExtractionSample> sample, Func<Vector2Int, bool> isValid,
         out Vector2Int chosen, out float chosenCost, out bool fallback)
     {
         int r = Mathf.Max(1, radius);
-        float norm = Mathf.Max(1f, wanted);
+        float norm = Mathf.Max(1f, scale);
+        float originCost = CostOf(sample(origin));
+        float cap = Mathf.Max(maxSingleCost > 0f ? maxSingleCost : float.PositiveInfinity, originCost);
+        float minCost = float.PositiveInfinity, maxCost = float.NegativeInfinity;
         s_scratch.Clear();
         for (int dx = -r; dx <= r; dx++)
         for (int dy = -r; dy <= r; dy++)
@@ -65,6 +78,9 @@ public static class TrapTargetPlacer
             var s = sample(gp);
             if (s.kind == ExtractionKind.Inaccessible) continue;
             float cost = CostOf(s);
+            if (d2 > 0 && cost > cap) continue;
+            minCost = Mathf.Min(minCost, cost);
+            maxCost = Mathf.Max(maxCost, cost);
             s_scratch.Add(new Candidate
             {
                 cell = gp,
@@ -76,7 +92,7 @@ public static class TrapTargetPlacer
         s_scratch.Sort(s_byScore);
 
         chosen = origin;
-        chosenCost = CostOf(sample(origin));
+        chosenCost = originCost;
         bool found = false;
         for (int i = 0; i < s_scratch.Count; i++)
         {
@@ -87,7 +103,8 @@ public static class TrapTargetPlacer
             found = true;
             break;
         }
-        fallback = !found || Mathf.Abs(chosenCost - wanted) > fallbackTolerance * norm;
+        float tol = fallbackTolerance * norm;
+        fallback = !found || wanted < minCost - tol || wanted > maxCost + tol;
         s_scratch.Clear();
     }
 }

@@ -372,7 +372,7 @@ public sealed class InstrumentTrackCompositionSpawner
         TrapIntent trapIntent,
         int trapRadiusCells,
         bool avoidBorder,
-        float guidedWantedCost,
+        TrapBudgetLedger guidedLedger,
         out Vector2Int chosenCell,
         out Vector2Int musicalCellOut)
     {
@@ -440,7 +440,7 @@ public sealed class InstrumentTrackCompositionSpawner
                         if (IsHardBlocked(gp)) continue;
                         if (!IsReachable(gp)) { fallback ??= gp; continue; }
                         if (IsAvoidedBorder(gp)) { borderFallback ??= gp; continue; }
-                        chosenCell = guidedWantedCost >= 0f ? ApplyTrapTarget(gp) : ApplyTrapIntent(gp);
+                        chosenCell = guidedLedger != null ? ApplyTrapTarget(gp) : ApplyTrapIntent(gp);
                         return true;
                     }
                 }
@@ -489,11 +489,13 @@ public sealed class InstrumentTrackCompositionSpawner
         {
             if (dustGen == null) return musical;
             var table = TrapDifficultyTable.Instance;
-            TrapTargetPlacer.Choose(musical, trapRadiusCells, w, h, guidedWantedCost,
+            TrapTargetPlacer.Choose(musical, trapRadiusCells, w, h, guidedLedger.WantedCost(),
+                guidedLedger.TargetPerNote, guidedLedger.MaxSingleCost,
                 table.displacementWeight, table.fallbackTolerance,
                 gp => dustGen.TryMeasureExtraction(gp, out var s) ? s : ExtractionSample.None,
                 gp => !IsHardBlocked(gp) && !IsAvoidedBorder(gp) && IsReachable(gp),
-                out var chosen, out _, out _);
+                out var chosen, out _, out bool fallback);
+            _lastGuidedFallback = fallback;
             return chosen;
         }
 
@@ -606,9 +608,10 @@ public sealed class InstrumentTrackCompositionSpawner
             }
 
             float wanted = ledger != null ? ledger.WantedCost() : -1f;
+            _lastGuidedFallback = true; // stays true if placement never reached the guided nudge
             Vector2Int cell, musicalCell;
             if (!TryResolveSpawnDestinationCell(drumTrack, usedCells, absStep, finalStep, note, noteSet,
-                    intent, trapRadius, avoidBorder, wanted, out cell, out musicalCell)) continue;
+                    intent, trapRadius, avoidBorder, ledger, out cell, out musicalCell)) continue;
             usedCells.Add(cell);
 
             // Book the decision-time extraction cost (the budget's error diffusion runs on it).
@@ -616,8 +619,7 @@ public sealed class InstrumentTrackCompositionSpawner
             bool guidedFallback = false;
             if (ledger != null)
             {
-                guidedFallback = Mathf.Abs(decidedCost - wanted) >
-                                 TrapDifficultyTable.Instance.fallbackTolerance * Mathf.Max(1f, wanted);
+                guidedFallback = _lastGuidedFallback;
                 ledger.Record(decidedCost, guidedFallback);
             }
 
@@ -678,6 +680,9 @@ public sealed class InstrumentTrackCompositionSpawner
 
         if (GameFlowManager.VerboseLogging) Debug.Log($"[TRK:COMP] QUEUED track={name} burstId={burstId} count={queued} targetBin={targetBin}");
     }
+
+    // Set by the guided nudge (TrapTargetPlacer's verdict) for the note being placed.
+    private bool _lastGuidedFallback;
 
     private readonly List<Vector2Int> _reservedScratch = new List<Vector2Int>(32);
 

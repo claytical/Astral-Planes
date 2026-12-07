@@ -562,6 +562,7 @@ public static class MotifTrapDifficultyReport
                         float wanted = ledgers[t].WantedCost();
                         bool inset = MusicalLandingMapper.UsesInset(ctx.avoidBorder, w, h);
                         TrapTargetPlacer.Choose(gOrigin, rep.nudgeRadius, w, h, wanted,
+                            ledgers[t].TargetPerNote, ledgers[t].MaxSingleCost,
                             Table.displacementWeight, Table.fallbackTolerance,
                             f.weighted.Sample,
                             gp => !ug.Contains(gp) && !(inset && (gp.x == 0 || gp.x == w - 1 || gp.y == h - 1) && IsBuried(f, gp)),
@@ -574,7 +575,9 @@ public static class MotifTrapDifficultyReport
                         if (gSample.IsTrapped) gs2.trappedCosts.Add(gSample.cost);
                         if (gFallback) gs2.fallbacks++;
                         gs2.notes++;
-                        float gd = Vector2Int.Distance(musical, gCell);
+                        // Nudge distance from the spawner's own placement (the scan-adjusted musical
+                        // cell), which is what the radius bounds — as in Manual mode.
+                        float gd = Vector2Int.Distance(gOrigin, gCell);
                         gs2.dispSum += gd;
                         gs2.maxDisp = Mathf.Max(gs2.maxDisp, gd);
                         guidedCost[t] += gCost;
@@ -797,7 +800,8 @@ public static class MotifTrapDifficultyReport
             sb.AppendLine("- Each cell shows cost per note and the tier it grades at (load, or severity for low-note motifs). ✓ = graded tier equals the target.");
             sb.AppendLine($"- Targets per note: " + string.Join(", ", Enumerable.Range(1, Tiers).Select(t => string.Format(inv, "{0} {1:0.#}", Table.Get(t).name, Table.Get(t).targetCostPerNote))) +
                           $". Displacement weight {Table.displacementWeight:0.##}; nudge radius per motif.");
-            sb.AppendLine("- *Fallback* = share of notes whose cost missed what the budget wanted by more than the tolerance (nothing suitable within the radius).");
+            sb.AppendLine("- *Fallback* = share of notes where nothing within the radius could serve the budget: the wanted cost lay outside the range of costs on offer by more than the tolerance.");
+            sb.AppendLine("- *Max disp* = the furthest a guided nudge moved a note from the spawner's own placement (bounded by the radius).");
             sb.AppendLine();
             sb.AppendLine("| Phase | Motif | Set | Natural | " + string.Join(" | ", Enumerable.Range(1, Tiers).Select(t => Table.Label(t))) + " | Fallback (T1→T5) | Max disp | Notes |");
             sb.AppendLine("|---|---|---|---|" + string.Concat(Enumerable.Repeat("---|", Tiers)) + "---|---|---|");
