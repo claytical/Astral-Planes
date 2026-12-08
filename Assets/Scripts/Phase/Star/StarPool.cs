@@ -92,7 +92,7 @@ public sealed partial class StarPool : MonoBehaviour
         _activeMotif = motif;
         _behaviorProfile = profile;
         _tracks = tracks?.Where(t => t != null).ToArray() ?? System.Array.Empty<InstrumentTrack>();
-        _dustGen = Gfm?.dustGenerator;
+        _dustGen = GameRefs.Dust;
 
         BuildPhasePlan();
         SubscribeToTracks();

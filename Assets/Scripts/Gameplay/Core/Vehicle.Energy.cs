@@ -165,7 +165,7 @@ public partial class Vehicle
     private static bool IsTutorialMotif()
     {
         if (GameFlowManager.SandboxActive) return true; // control sandbox: charging can never kill you
-        var ptm = GameFlowManager.Instance != null ? GameFlowManager.Instance.phaseTransitionManager : null;
+        var ptm = GameRefs.Phases;
         return ptm != null && ptm.CurrentPhaseIndex == 0;
     }
 

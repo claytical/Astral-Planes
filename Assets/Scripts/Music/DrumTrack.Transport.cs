@@ -51,7 +51,7 @@ public partial class DrumTrack
 
         if (_motif != null) return;
 
-        var ptm = _phaseTransitionManager != null ? _phaseTransitionManager : GameFlowManager.Instance?.phaseTransitionManager;
+        var ptm = _phaseTransitionManager != null ? _phaseTransitionManager : GameRefs.Phases;
         var m = ptm != null ? ptm.currentMotif : null;
         if (m != null)
         {

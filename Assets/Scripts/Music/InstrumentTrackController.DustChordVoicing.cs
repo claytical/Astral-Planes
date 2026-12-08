@@ -38,7 +38,7 @@ public partial class InstrumentTrackController
             if (track == null)
                 return;
 
-            var harmony = Gfm?.harmony;
+            var harmony = GameRefs.Harmony;
             if (harmony == null)
                 return;
 

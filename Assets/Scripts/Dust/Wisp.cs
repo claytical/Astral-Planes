@@ -431,7 +431,7 @@ public class Wisp : MonoBehaviour
 
     private static void RefillAllLivingVehicles(Vehicle grabber)
     {
-        var vehicles = GameFlowManager.Instance != null ? GameFlowManager.Instance.GetVehicles() : null;
+        var vehicles = GameRefs.Vehicles;
         bool grabberDone = false;
         if (vehicles != null)
             foreach (var v in vehicles)
@@ -539,7 +539,7 @@ public class Wisp : MonoBehaviour
     {
         if (config == null) return;
 
-        var dustGen = GameFlowManager.Instance?.dustGenerator;
+        var dustGen = GameRefs.Dust;
         if (dustGen == null) return;
 
         dustGen.BeginRainbowPulseAllDust(

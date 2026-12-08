@@ -406,10 +406,10 @@ public class PhaseTransitionManager : MonoBehaviour
         if (oldMotif != newMotif)
             OnMotifChanged?.Invoke(oldMotif, newMotif);
 
-        var drums = GameFlowManager.Instance?.activeDrumTrack;
+        var drums = GameRefs.Drums;
         if (drums != null)
             drums.SetMotifBeatSequence(newMotif, armAtNextBoundary, who, restartTransport);
-//        GameFlowManager.Instance.harmony.SetActiveProfile(newMotif.chordProgression, applyImmediately: true);
+//        GameRefs.Harmony.SetActiveProfile(newMotif.chordProgression, applyImmediately: true);
 
         ConfigureTracksForCurrentPhaseAndMotif();
     }

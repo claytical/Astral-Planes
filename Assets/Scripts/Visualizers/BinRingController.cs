@@ -28,12 +28,12 @@ public class BinRingController : MonoBehaviour
 
         _drumTrack      = drumTrack;
         _tracks         = tracks;
-        _ringApplicator = GameFlowManager.Instance?.GetMotifRingGlyphApplicator();
+        _ringApplicator = GameRefs.RingGlyphs;
 
         _ringApplicator?.ClearGameplayRings();
 
         if (_blockField == null)
-            _blockField = GameFlowManager.Instance?.dustGenerator?.BlockField;
+            _blockField = GameRefs.Dust?.BlockField;
         _blockField?.BindRingApplicator(_ringApplicator);
 
         if (_tracks != null)
@@ -68,10 +68,10 @@ public class BinRingController : MonoBehaviour
     public void ShowInitialRecord()
     {
         if (_ringApplicator == null)
-            _ringApplicator = GameFlowManager.Instance?.GetMotifRingGlyphApplicator();
+            _ringApplicator = GameRefs.RingGlyphs;
         if (_ringApplicator == null) return;
 
-        var motif = GameFlowManager.Instance?.phaseTransitionManager?.currentMotif;
+        var motif = GameRefs.CurrentMotif;
         int total = Mathf.Max(1, motif?.nodesPerStar ?? 1);
         _ringApplicator.SetRemainingProgressRings(total);
     }
@@ -81,7 +81,7 @@ public class BinRingController : MonoBehaviour
     public void FadeInitialRecordOut(float? duration = null)
     {
         if (_ringApplicator == null)
-            _ringApplicator = GameFlowManager.Instance?.GetMotifRingGlyphApplicator();
+            _ringApplicator = GameRefs.RingGlyphs;
         _ringApplicator?.FadeRecordOut(duration);
     }
 
@@ -89,7 +89,7 @@ public class BinRingController : MonoBehaviour
     public float GetRecordHoldDuration(float fallback = 1.5f)
     {
         if (_ringApplicator == null)
-            _ringApplicator = GameFlowManager.Instance?.GetMotifRingGlyphApplicator();
+            _ringApplicator = GameRefs.RingGlyphs;
         return _ringApplicator?.config != null ? _ringApplicator.config.recordHoldDuration : fallback;
     }
 
@@ -100,11 +100,11 @@ public class BinRingController : MonoBehaviour
         // A ring completed: the previous role's Cosmic Blocks revert and this role's dust
         // becomes the new wall (CosmicBlockField / CosmicDustGenerator.Blocks.cs).
         if (_blockField == null)
-            _blockField = GameFlowManager.Instance?.dustGenerator?.BlockField;
+            _blockField = GameRefs.Dust?.BlockField;
         _blockField?.OnRingCompleted(track);
 
         if (_ringApplicator == null)
-            _ringApplicator = GameFlowManager.Instance?.GetMotifRingGlyphApplicator();
+            _ringApplicator = GameRefs.RingGlyphs;
         if (_ringApplicator == null) return;
 
         int totalSteps = (_drumTrack != null && _drumTrack.totalSteps > 0)

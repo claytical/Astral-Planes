@@ -30,8 +30,8 @@ public partial class PhaseStarDustAffect
         if (Time.time < _nextAcquisitionScanAt)
             return;
 
-        var drum = Gfm?.activeDrumTrack;
-        var gen = Gfm?.dustGenerator;
+        var drum = GameRefs.Drums;
+        var gen = GameRefs.Dust;
         if (drum == null || gen == null) return;
 
         // Nothing of this role has bloomed yet: skip the exclusion set and reach BFS entirely
@@ -126,7 +126,7 @@ public partial class PhaseStarDustAffect
 
     private bool IsTargetValid(Vector2Int cell, MusicalRole role, Tentacle requester, out string reason)
     {
-        var gen = Gfm?.dustGenerator;
+        var gen = GameRefs.Dust;
         if (gen == null)
         {
             reason = "missing generator";

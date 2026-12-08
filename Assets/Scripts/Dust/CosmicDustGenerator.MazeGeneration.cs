@@ -299,7 +299,7 @@ public partial class CosmicDustGenerator
     {
         var pattern = patternOverride != null ? patternOverride : _activeMazePattern;
         int solid = 0, spawnOccupied = 0, permClear = 0, keepClear = 0, dustThere = 0, voidGrow = 0;
-        var grid = Gfm != null ? Gfm.spawnGrid : null;
+        var grid = GameRefs.SpawnGrid;
         for (int x = 0; x < w; x++)
         for (int y = 0; y < h; y++)
         {

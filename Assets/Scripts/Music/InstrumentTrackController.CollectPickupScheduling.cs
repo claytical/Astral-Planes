@@ -34,7 +34,7 @@ public partial class InstrumentTrackController
     private IEnumerator QuantizedThrottledPickupRoutine(
         Vehicle vehicle, Dictionary<Vehicle, double> lastFireDsp, Action fire, float minGapSeconds = 0f)
     {
-        var drum = Gfm?.activeDrumTrack;
+        var drum = GameRefs.Drums;
         if (drum == null || !drum.TryGetNextBaseStepDsp(out double nextStepDsp, out float stepSec, stepOffset: 1))
             yield break;
 

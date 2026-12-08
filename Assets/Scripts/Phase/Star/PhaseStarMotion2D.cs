@@ -97,9 +97,6 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         }
     }
 
-    private GameFlowManager _gfm;
-    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
-    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private Rigidbody2D _rb;
     private PhaseStarBehaviorProfile _profile;
     private bool _enabled;
@@ -185,11 +182,11 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
     private IReadOnlyList<Vector2> DefaultVehiclePositionsProvider()
     {
         _vehiclePositionsScratch.Clear();
-        if (Gfm == null || Gfm.localPlayers == null) return _vehiclePositionsScratch;
+        if (GameRefs.Players == null) return _vehiclePositionsScratch;
 
-        for (int i = 0; i < Gfm.localPlayers.Count; i++)
+        for (int i = 0; i < GameRefs.Players.Count; i++)
         {
-            var lp = Gfm.localPlayers[i];
+            var lp = GameRefs.Players[i];
             if (lp == null) continue;
             var v = lp.plane;
             if (v == null) continue;
@@ -560,7 +557,7 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
     // neighbour's centre instead of sitting inside the wall.
     private Vector2 NearestOpenCellIfDust(Vector2 pos)
     {
-        var drum = Gfm != null ? Gfm.activeDrumTrack : null;
+        var drum = GameRefs.Drums;
         if (drum == null) return pos;
         Vector2Int cell = drum.WorldToGridPosition(pos);
         if (!drum.HasDustAt(cell)) return pos;
@@ -678,10 +675,10 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
     private void CollectVehicleColliders()
     {
         _vehicleColScratch.Clear();
-        if (Gfm == null || Gfm.localPlayers == null) return;
-        for (int i = 0; i < Gfm.localPlayers.Count; i++)
+        if (GameRefs.Players == null) return;
+        for (int i = 0; i < GameRefs.Players.Count; i++)
         {
-            var lp = Gfm.localPlayers[i];
+            var lp = GameRefs.Players[i];
             var v = lp != null ? lp.plane : null;
             if (v == null) continue;
             v.GetComponentsInChildren(true, _tmpCols);

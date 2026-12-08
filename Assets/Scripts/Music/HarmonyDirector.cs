@@ -11,9 +11,9 @@ public class HarmonyDirector : MonoBehaviour
     // Live scene refs. Looked up each time (not cached from Initialize, which is also called
     // with nulls on teardown) so a scene reload can't leave them stale.
     private static GameFlowManager Gfm => GameFlowManager.Instance;
-    private static InstrumentTrackController Controller => Gfm != null ? Gfm.controller : null;
-    private static PhaseTransitionManager Ptm => Gfm != null ? Gfm.phaseTransitionManager : null;
-    private static DrumTrack Drum => Gfm != null ? Gfm.activeDrumTrack : null;
+    private static InstrumentTrackController Controller => GameRefs.Tracks;
+    private static PhaseTransitionManager Ptm => GameRefs.Phases;
+    private static DrumTrack Drum => GameRefs.Drums;
     [SerializeField] private int cursor = 0;
 
     // Rotation applied to per-bin chord-index resolution (InstrumentTrack.ResolveChordRegionIndex),

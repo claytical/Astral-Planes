@@ -48,9 +48,6 @@ public partial class CosmicDust : MonoBehaviour {
     private bool _isBreaking;
     [SerializeField] private float _baseEmission = 1;
 
-private GameFlowManager _gfm;
-// Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
-private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     void Awake() {
         if (!_cachedInitialScale)
         {

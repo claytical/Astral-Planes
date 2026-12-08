@@ -56,7 +56,7 @@ public partial class LocalPlayer
                 return;
             }
 
-            int joined = GameFlowManager.Instance?.SessionState?.Players?.Count ?? 1;
+            int joined = GameRefs.Session?.Players?.Count ?? 1;
             if (joined >= 2)
             {
                 // Swallow the tap so Esc doesn't pop the quit modal; leaving needs a hold.

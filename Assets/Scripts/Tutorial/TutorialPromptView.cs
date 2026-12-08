@@ -106,11 +106,11 @@ public class TutorialPromptView : MonoBehaviour
         if (string.IsNullOrEmpty(text)) return text;
         if (text.Contains("{s}"))
         {
-            int players = GameFlowManager.Instance?.SessionState?.Players?.Count ?? 1;
+            int players = GameRefs.Session?.Players?.Count ?? 1;
             text = text.Replace("{s}", players >= 2 ? "s" : "");
         }
         if (text.Contains("{button}"))
-            text = text.Replace("{button}", ControlLabels.PlaceLabelForAll(GameFlowManager.Instance?.localPlayers));
+            text = text.Replace("{button}", ControlLabels.PlaceLabelForAll(GameRefs.Players));
         return text;
     }
 

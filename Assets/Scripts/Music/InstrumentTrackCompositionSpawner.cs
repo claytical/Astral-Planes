@@ -359,7 +359,7 @@ public sealed class InstrumentTrackCompositionSpawner
 
         var spawnBlockedMask = _host.GetSpawnBlockedMask();
 
-        var dustGen = GameFlowManager.Instance != null ? GameFlowManager.Instance.dustGenerator : null;
+        var dustGen = GameRefs.Dust;
 
         bool IsHardBlocked(Vector2Int gp)
         {
@@ -824,7 +824,7 @@ public sealed class InstrumentTrackCompositionSpawner
     private bool LogTrapLanding(PendingCompositionLaunch launch, out ExtractionSample launchSample)
     {
         launchSample = ExtractionSample.None;
-        var dustGen = GameFlowManager.Instance != null ? GameFlowManager.Instance.dustGenerator : null;
+        var dustGen = GameRefs.Dust;
         if (dustGen == null) return false;
 
         if (!_trapStatsByBurst.TryGetValue(launch.burstId, out var stats))
@@ -885,7 +885,7 @@ public sealed class InstrumentTrackCompositionSpawner
             if (_pendingCompositionLaunches[i].burstId == launch.burstId) return false; // more to come
 
         _trapStatsByBurst.Remove(launch.burstId);
-        var motif = GameFlowManager.Instance.phaseTransitionManager != null ? GameFlowManager.Instance.phaseTransitionManager.currentMotif : null;
+        var motif = GameRefs.Phases != null ? GameRefs.Phases.currentMotif : null;
         Debug.Log(
             $"[TRAP] burst motif={(motif != null ? motif.motifId : "?")} track={_host.GetName()} burstId={launch.burstId} " +
             $"notes={stats.notes} trapped={stats.trapped} border={stats.border} " +

@@ -289,7 +289,7 @@ public partial class MotifRingGlyphApplicator
     private void PhaseVehiclesInsideRing()
     {
         if (_ringCollider == null || !_ringCollider.enabled) return;
-        var vehicles = GameFlowManager.Instance?.GetVehicles();
+        var vehicles = GameRefs.Vehicles;
         if (vehicles == null) return;
 
         Vector2 center = _ringCollider.bounds.center;

@@ -219,7 +219,7 @@ public class SoloVoice : MonoBehaviour
     private bool EnsureAuthority()
     {
         if (drumTrack == null)
-            drumTrack = GameFlowManager.Instance ? GameFlowManager.Instance.activeDrumTrack : null;
+            drumTrack = GameFlowManager.Instance ? GameRefs.Drums : null;
 
         if (drumTrack == null || midiVoice == null)
             return false;

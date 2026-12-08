@@ -91,9 +91,6 @@ public partial class Collectable : MonoBehaviour
     private float lockFlashSeconds => tuning.absorbVfx.lockFlashSeconds;
     private float capturedTintAmount => tuning.absorbVfx.capturedTintAmount;
 
-    private GameFlowManager _gfm;
-    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
-    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private Transform _carryParent;
     // Idempotency flags
     private bool _handled;            // prevents double processing on trigger

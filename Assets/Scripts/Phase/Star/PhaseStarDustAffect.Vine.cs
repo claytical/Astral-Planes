@@ -21,7 +21,7 @@ public partial class PhaseStarDustAffect
 
         // Wall predicates are cached delegates over these fields (planning is synchronous), so a
         // tentacle start doesn't allocate closures.
-        _planGen = Gfm != null ? Gfm.dustGenerator : null;
+        _planGen = GameRefs.Dust;
         _planTentacle = tentacle;
         _hardCommon ??= HardCommon;
         _hardProtectRole ??= HardProtectRole;

@@ -70,7 +70,7 @@ public class NarratedTutorialController : MonoBehaviour
         {
             var t = _instance;
             if (t == null || !t.enabled) return false;
-            var ptm = GameFlowManager.Instance != null ? GameFlowManager.Instance.phaseTransitionManager : null;
+            var ptm = GameRefs.Phases;
             return ptm != null && ptm.CurrentPhaseIndex == 0;
         }
     }
@@ -346,7 +346,7 @@ public class NarratedTutorialController : MonoBehaviour
     // mixed -> whichever mode the last note-catching vehicle uses (original until someone has caught a note).
     bool UseAutoCopy()
     {
-        var vehicles = GameFlowManager.Instance != null ? GameFlowManager.Instance.GetVehicles() : null;
+        var vehicles = GameRefs.Vehicles;
         if (vehicles == null || vehicles.Count == 0) return false;
         bool anyAuto = false, anyManual = false;
         for (int i = 0; i < vehicles.Count; i++)
@@ -616,7 +616,7 @@ public class NarratedTutorialController : MonoBehaviour
 
     void PulseTargetPlaceholder(Vehicle.ReleaseWindowState ws)
     {
-        var viz = GameFlowManager.Instance != null ? GameFlowManager.Instance.noteViz : null;
+        var viz = GameRefs.NoteViz;
         if (viz == null || ws.track == null) return;
         if (viz.noteMarkers.TryGetValue((ws.track, ws.targetAbsStep), out var marker) && marker != null)
             Pulse(marker);

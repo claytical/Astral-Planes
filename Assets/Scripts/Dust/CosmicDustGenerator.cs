@@ -370,12 +370,12 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
 
         if (Gfm == null) return;
 
-        if (drums == null) drums = Gfm.activeDrumTrack;
-        if (phaseTransitionManager == null) phaseTransitionManager = Gfm.phaseTransitionManager;
+        if (drums == null) drums = GameRefs.Drums;
+        if (phaseTransitionManager == null) phaseTransitionManager = GameRefs.Phases;
     }
     public void ManualStart()
     {
-        drums = Gfm.activeDrumTrack;
+        drums = GameRefs.Drums;
         TryEnsureRefs();
         if (dustClaims == null) dustClaims = FindAnyObjectByType<DustClaimManager>();
         if (_tintDiffusionSystem == null)

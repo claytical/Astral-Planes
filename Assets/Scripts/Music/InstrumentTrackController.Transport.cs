@@ -9,7 +9,7 @@ public partial class InstrumentTrackController
     /// </summary>
     public TransportFrame GetTransportFrame()
     {
-        var drum = Gfm?.activeDrumTrack;
+        var drum = GameRefs.Drums;
         if (drum == null) return default;
 
         double dspNow = AudioSettings.dspTime;
@@ -82,7 +82,7 @@ public partial class InstrumentTrackController
         floorAbsStep = 0;
         totalAbsSteps = 0;
 
-        var drum = Gfm?.activeDrumTrack;
+        var drum = GameRefs.Drums;
         if (drum == null) return false;
 
         // Manual release timing is evaluated on the *leader* loop timeline (all bins), not one bar.
@@ -104,7 +104,7 @@ public partial class InstrumentTrackController
     /// </summary>
     public void ResyncLeaderBinsNow()
     {
-        var drum = Gfm?.activeDrumTrack;
+        var drum = GameRefs.Drums;
         if (drum == null) return;
 
         int bins = Mathf.Max(1, GetMaxActiveLoopMultiplier());
@@ -119,7 +119,7 @@ public partial class InstrumentTrackController
 
     public int GetCommittedLeaderBins()
     {
-        var drum = Gfm?.activeDrumTrack;
+        var drum = GameRefs.Drums;
         if (drum == null) { if (GameFlowManager.VerboseLogging) Debug.Log("[ITC:GET_LEADER_BINS] drum=NULL → returning 1"); return 1; }
         int count = drum.GetCommittedBinCount();
         return Mathf.Max(1, count);
@@ -127,7 +127,7 @@ public partial class InstrumentTrackController
 
     public float GetEffectiveLoopLengthInSeconds()
     {
-        var drum = Gfm != null ? Gfm.activeDrumTrack : null;
+        var drum = GameRefs.Drums;
         if (drum == null)
             return 0f;
 

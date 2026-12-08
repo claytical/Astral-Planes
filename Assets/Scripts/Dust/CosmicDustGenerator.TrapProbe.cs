@@ -127,7 +127,7 @@ public partial class CosmicDustGenerator
     {
         float cellWorld = drums != null ? Mathf.Max(0.01f, drums.GetCellWorldSize()) : 1f;
         float widest = 0f;
-        var vehicles = GameFlowManager.Instance != null ? GameFlowManager.Instance.GetVehicles() : null;
+        var vehicles = GameRefs.Vehicles;
         if (vehicles != null)
             foreach (var v in vehicles)
                 if (v != null && v.isActiveAndEnabled)

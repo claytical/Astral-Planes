@@ -41,7 +41,7 @@ public partial class PhaseStarDustAffect
 
     private void RebuildVineCurve(Tentacle tentacle, Vector2 starPos, float dt)
     {
-        float cell = CellWorld(Gfm?.activeDrumTrack);
+        float cell = CellWorld(GameRefs.Drums);
         float z = transform.position.z;
         var route = tentacle.route;
         const int sub = kVineSubdivisions;
@@ -172,7 +172,7 @@ public partial class PhaseStarDustAffect
             float dustCharge01 = 1f;
             if (tentacle.state == TentacleState.Draining || tentacle.state == TentacleState.Dissolving)
             {
-                var gen = Gfm?.dustGenerator;
+                var gen = GameRefs.Dust;
                 if (gen != null && gen.TryGetDustAt(tentacle.targetCell, out var dustRef) && dustRef != null)
                     dustCharge01 = dustRef.Charge01;
             }

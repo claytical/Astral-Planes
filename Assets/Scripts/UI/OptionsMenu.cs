@@ -134,7 +134,7 @@ public static class OptionsMenu
         if (_inRun)
         {
             // Stop any boost already in progress; input is locked until the menu closes.
-            var vehicles = GameFlowManager.Instance.GetVehicles();
+            var vehicles = GameRefs.Vehicles;
             if (vehicles != null)
                 for (int i = 0; i < vehicles.Count; i++)
                     if (vehicles[i] != null) vehicles[i].TurnOffBoost();

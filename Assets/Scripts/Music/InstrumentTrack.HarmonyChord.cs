@@ -72,7 +72,7 @@ public partial class InstrumentTrack
     }
     public int Harmony_GetChordIndexForBin(int binIndex)
     {
-        var hd = Gfm?.harmony;
+        var hd = GameRefs.Harmony;
         if (hd == null) return -1;
 
         int progLen = Mathf.Max(1, hd.ProgressionLength);
@@ -101,7 +101,7 @@ public partial class InstrumentTrack
         regionCount = Mathf.Max(1, regionCount);
         if (_activeProfile != null && _activeProfile.sameRootAcrossBins) return 0;
 
-        int offset = Gfm?.harmony != null ? Gfm.harmony.ProgressionOffset : 0;
+        int offset = GameRefs.Harmony != null ? GameRefs.Harmony.ProgressionOffset : 0;
 
         return MathUtil.PosMod(bin + offset, regionCount);
     }
@@ -198,7 +198,7 @@ public partial class InstrumentTrack
         {
             int chordIdx = Harmony_GetChordIndexForBin(bin);
             if (chordIdx < 0) return midiNote;
-            var hd = Gfm?.harmony;
+            var hd = GameRefs.Harmony;
             if (hd == null || !hd.TryGetChordAt(chordIdx, out chord)) return midiNote;
         }
 
@@ -231,7 +231,7 @@ public partial class InstrumentTrack
         // Fallback: try HarmonyDirector (works when chordRegion is absent)
         int chordIdx = Harmony_GetChordIndexForBin(bin);
         if (chordIdx < 0) return midiNote;
-        var hd = Gfm?.harmony;
+        var hd = GameRefs.Harmony;
         if (hd == null) return midiNote;
         if (!hd.TryGetChordAt(chordIdx, out chord)) return midiNote;
         if (!hd.TryGetChordAt(0, out baseChord)) baseChord = chord;
@@ -358,7 +358,7 @@ public partial class InstrumentTrack
                 // the NEW progression's chord-0 rather than staying frozen to the old root —
                 // intentional: "same root across bins", not "same root forever".
                 int chordIdx = Harmony_GetChordIndexForBin(bin);
-                var hd = Gfm?.harmony;
+                var hd = GameRefs.Harmony;
                 if (chordIdx < 0 || hd == null || !hd.TryGetChordAt(chordIdx, out chord))
                 {
                     modified.Add((step, note, dur, vel, authoredRoot));

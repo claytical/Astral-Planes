@@ -63,9 +63,6 @@ public class SuperNodeTrackNode : TrackNode
     private Rigidbody2D         _rb;
     private DrumTrack           _drum;
     private CosmicDustGenerator _dustGen;
-    private GameFlowManager     _gfm;
-    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
-    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
 
     private bool  _isInBurst;
     private float _burstTimer;
@@ -344,7 +341,7 @@ public class SuperNodeTrackNode : TrackNode
         // Physics2D.OverlapCircle query plus a GetComponentInParent walk per hit — same
         // idiom as Collectable.Movement.cs TryGetFleeThreat. Runs every FixedUpdate per
         // active SuperNodeTrackNode (up to one per role).
-        var vehicles = Gfm != null ? Gfm.GetVehicles() : null;
+        var vehicles = GameRefs.Vehicles;
         if (vehicles == null || vehicles.Count == 0) return null;
 
         Vehicle nearest   = null;
@@ -386,7 +383,7 @@ public class SuperNodeTrackNode : TrackNode
 
         if (AssignedTrack != null)
         {
-            var rings = GameFlowManager.Instance?.GetMotifRingGlyphApplicator();
+            var rings = GameRefs.RingGlyphs;
             rings?.SetSuperNodeMode(true);
             var (fromBin, toBin) = AssignedTrack.InstantFillAllBins(toMaxCapacity: true);
 

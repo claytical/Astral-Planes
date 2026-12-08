@@ -155,7 +155,7 @@ public partial class DiscoveryTrackNode
         {
             heldRole = _role;
             if (heldRole == MusicalRole.None) return;
-            GameFlowManager.Instance?.dustGenerator?.AcquireRoleRegrowthHold(heldRole);
+            GameRefs.Dust?.AcquireRoleRegrowthHold(heldRole);
         }
         _regrowHoldRole = heldRole;
     }
@@ -165,7 +165,7 @@ public partial class DiscoveryTrackNode
         var role = _regrowHoldRole;
         if (role == MusicalRole.None) return;
         _regrowHoldRole = MusicalRole.None;
-        GameFlowManager.Instance?.dustGenerator?.ReleaseRoleRegrowthHold(role, captured);
+        GameRefs.Dust?.ReleaseRoleRegrowthHold(role, captured);
     }
 
     public void AttachHeldDustBatch(List<Vector2Int> cells)
@@ -180,7 +180,7 @@ public partial class DiscoveryTrackNode
         if (_heldDustReleased) return;
         _heldDustReleased = true;
         if (_heldDustCells == null || _heldDustCells.Count == 0) return;
-        GameFlowManager.Instance?.dustGenerator?.ReleaseHeldCells(_heldDustCells);
+        GameRefs.Dust?.ReleaseHeldCells(_heldDustCells);
         _heldDustCells.Clear();
     }
 

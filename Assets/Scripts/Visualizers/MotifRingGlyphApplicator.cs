@@ -188,7 +188,7 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
 
     // The live drum track (null outside a run, e.g. the carousel preview). Used by every partial.
     private static DrumTrack Drum =>
-        GameFlowManager.Instance != null ? GameFlowManager.Instance.activeDrumTrack : null;
+        GameRefs.Drums;
 
     /// <summary>Destroy every child (rings, background discs, selection backdrop) and null the cached refs.
     /// Destroy is deferred to end of frame, so the refs must be nulled here — otherwise a same-frame

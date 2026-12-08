@@ -33,7 +33,7 @@ public sealed partial class StarPool
 
     private bool AnyVehicleCapturedCollectablesPendingRelease()
     {
-        var vehicles = Gfm?.GetVehicles();
+        var vehicles = GameRefs.Vehicles;
         if (vehicles == null) return false;
 
         for (int i = 0; i < vehicles.Count; i++)

@@ -393,7 +393,7 @@ public partial class Collectable
 
     private bool AnyVehicleCanTakeThis()
     {
-        var vehicles = Gfm != null ? Gfm.GetVehicles() : null;
+        var vehicles = GameRefs.Vehicles;
         if (vehicles == null || vehicles.Count == 0 || assignedInstrumentTrack == null) return true; // nothing to compare — stay solid
         for (int i = 0; i < vehicles.Count; i++)
             if (vehicles[i] != null && vehicles[i].CanTakeNoteNow(assignedInstrumentTrack)) return true;

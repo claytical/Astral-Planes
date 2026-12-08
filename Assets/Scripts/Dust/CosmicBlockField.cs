@@ -64,7 +64,7 @@ public class CosmicBlockField : MonoBehaviour
     private readonly List<Vector2Int> _shimmerScratch = new List<Vector2Int>(256);
     private readonly Queue<float> _shimmerFlashEnds = new Queue<float>(32);
 
-    private CosmicDustGenerator Gen => GameFlowManager.Instance != null ? GameFlowManager.Instance.dustGenerator : null;
+    private CosmicDustGenerator Gen => GameRefs.Dust;
 
     public bool IsBlockAt(Vector2Int cell)
     {

@@ -188,7 +188,7 @@ public partial class Collectable
 
         // Carve dust along the flight path (quick regrow). Per-cell-change dedupe only,
         // so re-crossing an already-regrown cell carves it again.
-        var arrivalDustGen = Gfm != null ? Gfm.dustGenerator : null;
+        var arrivalDustGen = GameRefs.Dust;
         Vector2Int lastCarvedCell = new Vector2Int(int.MinValue, int.MinValue);
 
         Vector2 start = (Vector2)(Vector3)originWorld;
@@ -415,7 +415,7 @@ public partial class Collectable
         yield return new WaitForSeconds(TrapTelemetry.SettleDelaySeconds);
         if (_handled || ReportedCollected) yield break;
         var dt = track != null ? track.drumTrack : null;
-        var dust = Gfm != null ? Gfm.dustGenerator : null;
+        var dust = GameRefs.Dust;
         if (dt == null || dust == null) yield break;
         var cell = dt.WorldToGridPosition(transform.position);
         if (dust.TryMeasureExtraction(cell, out var s)) TrapTelemetry.OnSettled(this, cell, s);

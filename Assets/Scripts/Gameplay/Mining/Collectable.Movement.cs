@@ -47,13 +47,13 @@ public partial class Collectable
             // Sealed inside its landing cell's dust (intentional trap): hold until carved open.
             if (_sealedInDust)
             {
-                TickSealedInDust(Gfm != null ? Gfm.dustGenerator : null, Time.fixedDeltaTime);
+                TickSealedInDust(GameRefs.Dust, Time.fixedDeltaTime);
                 continue;
             }
             // Spawn arrival (Kinematic) and deposit/carry paths own the body.
             if (_rb.bodyType != RigidbodyType2D.Dynamic) continue;
 
-            var dustGen = (Gfm != null) ? Gfm.dustGenerator : null;
+            var dustGen = GameRefs.Dust;
             var drums = (assignedInstrumentTrack != null) ? assignedInstrumentTrack.drumTrack : null;
             float fdt = Time.fixedDeltaTime;
 
@@ -224,7 +224,7 @@ public partial class Collectable
     {
         threatPos = default;
         if (_fleeRadiusWorld <= 0f) { _isFleeing = false; return false; }
-        var vehicles = Gfm != null ? Gfm.GetVehicles() : null;
+        var vehicles = GameRefs.Vehicles;
         if (vehicles == null || vehicles.Count == 0) { _isFleeing = false; return false; }
 
         // Hysteresis: once fleeing, stay fleeing until the vehicle is 1.5× the trigger away.

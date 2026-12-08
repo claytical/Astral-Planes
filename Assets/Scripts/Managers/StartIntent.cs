@@ -48,7 +48,7 @@ public static class StartIntent
     /// <summary>Pushes <see cref="SessionMode"/> into the live session (also re-applied on TrackSelection load).</summary>
     public static void ApplyMode()
     {
-        var session = GameFlowManager.Instance != null ? GameFlowManager.Instance.SessionState : null;
+        var session = GameRefs.Session;
         session?.SetMode(SessionMode);
     }
 

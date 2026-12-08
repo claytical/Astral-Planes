@@ -284,7 +284,7 @@ public partial class PhaseStar : MonoBehaviour
         var nav = maze != null && maze.starNavigation != null ? maze.starNavigation : StarNavigationParams.Default;
         var navMode = nav.ResolveMode(maze != null ? maze.patternType : MazePatternType.FullFill);
         if (maze == null && nav.mode == PhaseStarNavMode.Auto) navMode = PhaseStarNavMode.Direct;
-        var navGeom = MazeNavGeometry.Build(maze, drum, GameFlowManager.Instance?.dustGenerator);
+        var navGeom = MazeNavGeometry.Build(maze, drum, GameRefs.Dust);
         Trace($"Initialize: nav mode={navMode} maze={(maze != null ? maze.name : "none")}");
 
         EnsureSubcomponents();

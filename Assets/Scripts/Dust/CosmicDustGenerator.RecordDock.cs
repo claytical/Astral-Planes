@@ -156,7 +156,7 @@ public partial class CosmicDustGenerator
         _vaultTint  = config.inertBlockTint;
 
         var shipCells = new List<Vector2Int>();
-        var vehicles = GameFlowManager.Instance != null ? GameFlowManager.Instance.GetVehicles() : null;
+        var vehicles = GameRefs.Vehicles;
         if (vehicles != null)
             foreach (var v in vehicles)
                 if (v != null && v.isActiveAndEnabled)

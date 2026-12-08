@@ -29,14 +29,14 @@ public partial class MotifRingGlyphApplicator
         var ringKeys = BuildRingKeys(snapshot);
         if (ringKeys.Count == 0) return;
 
-        var noteViz = GameFlowManager.Instance?.controller?.noteVisualizer;
+        var noteViz = GameRefs.Tracks?.noteVisualizer;
 
         // Only the replayed last ring fires travel dots, so only it needs the track lookup.
         Dictionary<Color, InstrumentTrack> trackByQColor = null;
         if (replayLastRing)
         {
             trackByQColor = new Dictionary<Color, InstrumentTrack>();
-            var tracks = GameFlowManager.Instance?.controller?.tracks;
+            var tracks = GameRefs.Tracks?.tracks;
             if (tracks != null)
                 foreach (var tr in tracks)
                     if (tr != null) { Color32 q = tr.DisplayColor; trackByQColor[(Color)q] = tr; }

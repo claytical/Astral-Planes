@@ -12,7 +12,7 @@ public partial class InstrumentTrack
 
     public void ClearRoleDustUntilAscension()
     {
-        var dust = GameFlowManager.Instance?.dustGenerator;
+        var dust = GameRefs.Dust;
         if (dust == null) return;
 
         var held = dust.ClearAndHoldRoleCells(assignedRole);
@@ -34,7 +34,7 @@ public partial class InstrumentTrack
         UnsubscribeFromDustReleaseAscension();
 
         if (_heldDustCellsFromFill == null || _heldDustCellsFromFill.Count == 0) return;
-        GameFlowManager.Instance?.dustGenerator?.ReleaseHeldCells(_heldDustCellsFromFill, DustClearSource.TrackFilled);
+        GameRefs.Dust?.ReleaseHeldCells(_heldDustCellsFromFill, DustClearSource.TrackFilled);
         _heldDustCellsFromFill.Clear();
     }
 

@@ -44,9 +44,6 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
     public bool rootShiftNotesByChord => config != null ? config.rootShiftNotesByChord : true;
     private NoteSet[] _binNoteSets;
     public List<GameObject> spawnedCollectables = new List<GameObject>(); // Track all spawned Collectables
-    private GameFlowManager _gfm;
-    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
-    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private int _currentBurstRemaining = 0;
     private bool _currentBurstArmed = false;
     private NoteSet _currentNoteSet;
@@ -373,7 +370,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
         if (localStep == 0)
         {
             int chordIdx = Harmony_GetChordIndexForBin(globalBin);
-            var hd = Gfm?.harmony;
+            var hd = GameRefs.Harmony;
             if (hd != null && hd.TryGetChordAt(chordIdx, out var c))
                 if (GameFlowManager.VerboseLogging) Debug.Log($"[CHORD][TRK][Play] track={name} playheadBin={playheadBin} trackBin={trackBin} loopMul={loopMultiplier} chordIdx={chordIdx} chordRoot={c.rootNote}");
             else
@@ -532,7 +529,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
 
     private int ResolveAscendLoopsFromMotif()
     {
-        var motif = GameFlowManager.Instance?.phaseTransitionManager?.currentMotif;
+        var motif = GameRefs.CurrentMotif;
         if (motif?.roleNoteConfigs == null) return -1;
         foreach (var cfg in motif.roleNoteConfigs)
             if (cfg != null && cfg.ascendLoops > 0 && cfg.role == assignedRole)

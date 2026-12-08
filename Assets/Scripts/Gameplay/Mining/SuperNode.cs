@@ -97,7 +97,7 @@ public class SuperNode : MonoBehaviour
     {
         if (_resolvedFired) return;
         _resolvedFired = true;
-        Gfm?.controller?.UpdateVisualizer();
+        GameRefs.Tracks?.UpdateVisualizer();
         OnResolved?.Invoke();
     }
 }

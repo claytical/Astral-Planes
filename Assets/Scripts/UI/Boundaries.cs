@@ -121,16 +121,16 @@ public class Boundaries : MonoBehaviour
     private System.Collections.IEnumerator AlignBottomToNoteVisualizerWhenReady()
     {
         while (GameFlowManager.Instance == null ||
-               GameFlowManager.Instance.noteViz == null)
+               GameRefs.NoteViz == null)
         {
             yield return null;
         }
 
         yield return null;
         if (GameFlowManager.VerboseLogging) Debug.Log("[BOUNDARIES] Aligning to NoteViz");
-        AlignBottomToVisualizer(GameFlowManager.Instance.noteViz);
+        AlignBottomToVisualizer(GameRefs.NoteViz);
         // Re-lock DrumTrack play area now that Canvas layout is final and the anchor Y is valid.
-        GameFlowManager.Instance?.activeDrumTrack?.RefreshPlayAreaLock();
+        GameRefs.Drums?.RefreshPlayAreaLock();
     }
 
     private void AlignBottomToVisualizer(NoteVisualizer viz)
@@ -167,7 +167,7 @@ public class Boundaries : MonoBehaviour
         if (GameFlowManager.VerboseLogging) Debug.Log("[BOUNDARIES] Aligning to PlayerStatsGrid");
         AlignTopToPlayerStatsGrid(GameFlowManager.Instance.PlayerStatsGrid as RectTransform);
         // Re-lock DrumTrack play area now that Canvas layout is final and the anchor Y is valid.
-        GameFlowManager.Instance?.activeDrumTrack?.RefreshPlayAreaLock();
+        GameRefs.Drums?.RefreshPlayAreaLock();
     }
 
     private void AlignTopToPlayerStatsGrid(RectTransform grid)

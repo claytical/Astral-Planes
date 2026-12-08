@@ -32,7 +32,7 @@ public sealed partial class StarPool
 
     private void Tick()
     {
-        if (_dustGen == null) _dustGen = Gfm?.dustGenerator;
+        if (_dustGen == null) _dustGen = GameRefs.Dust;
         if (_dustGen == null || _drum == null) return;
         if (_remainingEjectionsTotal <= 0) return;
 
@@ -115,7 +115,7 @@ public sealed partial class StarPool
 
         // Bias toward cells reachable through the player's already-carved corridors, so
         // deliberate carving pays off on average without ever guaranteeing a reachable spawn.
-        var vehicles = Gfm?.GetVehicles();
+        var vehicles = GameRefs.Vehicles;
         if (vehicles != null && vehicles.Count > 0)
         {
             var vehicleCells = new List<Vector2Int>(vehicles.Count);
@@ -148,7 +148,7 @@ public sealed partial class StarPool
         // 1) Ship reachability through anything but impassable walls (no clearance: a cell counts
         //    if any route of single cells reaches it; seeds count even if wedged).
         bool haveReach = false;
-        var vehicles = Gfm?.GetVehicles();
+        var vehicles = GameRefs.Vehicles;
         if (vehicles != null && vehicles.Count > 0 && _dustGen != null)
         {
             _spawnReachSeeds.Clear();
@@ -291,7 +291,7 @@ public sealed partial class StarPool
         }
 
         // Apply dust profile.
-        var dustGen = Gfm?.dustGenerator;
+        var dustGen = GameRefs.Dust;
         if (dustGen && _behaviorProfile) dustGen.ApplyProfile(_behaviorProfile);
 
         // Wire events before Initialize so subscriptions are in place.

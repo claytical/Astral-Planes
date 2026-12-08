@@ -99,9 +99,9 @@ public partial class LocalPlayer
         yield return new WaitUntil(() =>
                 GameFlowManager.Instance &&
                 GameFlowManager.Instance.PlayerStatsGrid &&               // UI parent exists
-                GameFlowManager.Instance.activeDrumTrack &&               // drums ready
-                GameFlowManager.Instance.controller &&                    // tracks configured
-                GameFlowManager.Instance.harmony                          // HarmonyDirector bound
+                GameRefs.Drums &&               // drums ready
+                GameRefs.Tracks &&                    // tracks configured
+                GameRefs.Harmony                          // HarmonyDirector bound
         );
 
         if (GameFlowManager.VerboseLogging) Debug.Log("[CRASH TEST] Track Ready");

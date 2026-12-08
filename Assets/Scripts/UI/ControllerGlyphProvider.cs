@@ -35,7 +35,7 @@ public class ControllerGlyphProvider : MonoBehaviour
     // skipped, so under Steam Input this is a SteamInputGamepad).
     private static Gamepad ResolvePad()
     {
-        var players = GameFlowManager.Instance != null ? GameFlowManager.Instance.localPlayers : null;
+        var players = GameRefs.Players;
         if (players != null)
         {
             foreach (var player in players)
