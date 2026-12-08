@@ -99,6 +99,7 @@ public partial class NoteVisualizer
 
     // 4) Relayout after removals/additions.
     RecomputeTrackLayout(track);
+    CheckMarkerConsistency(track, "force-sync");
 }
 
     public void CanonicalizeTrackMarkers(InstrumentTrack track, int currentBurstId)
@@ -118,11 +119,13 @@ public partial class NoteVisualizer
 
         RemoveStaleMarkerEntries(track);
         NormalizeTagsOnRow(row, track, loopSteps, currentBurstId);
-        PruneStaleMarkerDictEntries(track);
+        // (A second dead-entry prune used to run here. SafeDestroy now drops a marker's registry
+        // entry as it destroys it, so NormalizeTagsOnRow can't leave one behind.)
 
         RecomputeTrackLayout(track);
         int activeBurst = (currentBurstId >= 0) ? currentBurstId : track.currentBurstId;
         DestroyOrphanRowMarkers(track, activeBurst);
+        CheckMarkerConsistency(track, "canonicalize");
     }
 
     private void RemoveStaleMarkerEntries(InstrumentTrack track)
@@ -216,17 +219,6 @@ public partial class NoteVisualizer
         }
     }
 
-    private void PruneStaleMarkerDictEntries(InstrumentTrack track)
-    {
-        var toRemove = _syncKeyScratch;
-        toRemove.Clear();
-        foreach (var kv in noteMarkers)
-        {
-            if (kv.Key.Item1 != track) continue;
-            if (kv.Value == null || kv.Value.gameObject == null) toRemove.Add(kv.Key);
-        }
-        foreach (var k in toRemove) noteMarkers.Remove(k);
-    }
 
     private static bool SafeIsStepInFilledBin(InstrumentTrack track, int stepIndex)
     {
@@ -305,6 +297,9 @@ public partial class NoteVisualizer
                 duplicateForKey = false;
         }
 
+        if (duplicateForKey && GameFlowManager.VerboseLogging)
+            Debug.Log($"[MARKER:DRIFT] duplicate-for-step destroyed after relayout: {track.name} step={tag.step} " +
+                      $"tagTrack={(tag.track ? tag.track.name : "null")}");
         if (stalePlaceholder || duplicateForKey)
             toDestroy.Add(child.gameObject);
 
@@ -315,4 +310,29 @@ public partial class NoteVisualizer
     toDestroy.Clear();
     owned.Clear();
 }
+
+    // [MARKER:DRIFT] (VerboseLogging only): after a sync, every non-ascending marker this track's
+    // row holds should be the registry's marker for its step, one per step. A line here means a
+    // pass left the row and noteMarkers disagreeing. If playtests show none, the defensive passes
+    // (DestroyOrphanRowMarkers' duplicate rule, TryAdoptMarker) can be deleted.
+    private readonly HashSet<int> _driftSeenSteps = new HashSet<int>();
+
+    private void CheckMarkerConsistency(InstrumentTrack track, string where)
+    {
+        if (!GameFlowManager.VerboseLogging || track == null || _ctrl?.tracks == null) return;
+        int trackIndex = Array.IndexOf(_ctrl.tracks, track);
+        if (trackIndex < 0 || trackIndex >= trackRows.Count) return;
+        var row = trackRows[trackIndex];
+        _driftSeenSteps.Clear();
+        for (int i = 0; i < row.childCount; i++)
+        {
+            var child = row.GetChild(i);
+            if (!child || !child.gameObject.activeSelf) continue;
+            if (!child.TryGetComponent<MarkerTag>(out var tag) || tag.track != track || tag.isAscending) continue;
+            if (!_driftSeenSteps.Add(tag.step))
+                Debug.Log($"[MARKER:DRIFT] {where}: two markers for {track.name} step={tag.step}");
+            if (!noteMarkers.TryGetValue((track, tag.step), out var tr) || tr != child)
+                Debug.Log($"[MARKER:DRIFT] {where}: {track.name} step={tag.step} marker in row is not the registry's ({(tr ? tr.name : "none")})");
+        }
+    }
 }

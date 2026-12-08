@@ -133,7 +133,7 @@ public partial class NoteVisualizer
         var adopt = TryAdoptExistingAt(track, stepIndex, row);
         if (!adopt) return false;
 
-        if (GameFlowManager.VerboseLogging) Debug.Log($"[NoteViz] Found note to adopt. This shouldn’t happen.");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[MARKER:DRIFT] adopted an unregistered marker: {track.name} step={stepIndex}");
         noteMarkers[key] = adopt;
         UpdateMarkerXPreserveYIfAscending(rowRect, row, track, stepIndex, adopt);
 

@@ -199,12 +199,35 @@ public partial class NoteVisualizer : MonoBehaviour
     private void SafeDestroy(GameObject go)
     {
         if (!go) return;
+        RetireFromTimeline(go);
 #if UNITY_EDITOR
         if (!Application.isPlaying) DestroyImmediate(go);
         else Destroy(go);
 #else
         Destroy(go);
 #endif
+    }
+
+    // A marker on its way out leaves the registry and its track row at once. Destroy() only takes
+    // effect at the end of the frame, and until then every row-scanning pass in the same call
+    // (ReconcileDuplicateMarkersInRow, NormalizeTagsOnRow, DestroyOrphanRowMarkers,
+    // TryAdoptExistingAt) still saw it. It could be re-chosen as a step's canonical marker, leaving
+    // noteMarkers pointing at a destroyed object next frame: the row/registry drift the extra
+    // reconcile passes were added to patch (COMPLEXITY_AUDIT.md T3-8). Record departure already
+    // takes markers out of the rows for the same reason.
+    private void RetireFromTimeline(GameObject go)
+    {
+        if (go.TryGetComponent<MarkerTag>(out var tag) && tag.track != null && noteMarkers != null)
+        {
+            var key = (tag.track, tag.step);
+            if (noteMarkers.TryGetValue(key, out var tr) && tr == go.transform) noteMarkers.Remove(key);
+        }
+        var parent = go.transform.parent as RectTransform;
+        if (parent != null && trackRows != null && trackRows.Contains(parent))
+        {
+            go.SetActive(false);
+            go.transform.SetParent(null, worldPositionStays: true);
+        }
     }
 
     private void Awake()
