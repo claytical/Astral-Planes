@@ -138,7 +138,8 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 - The splits T3-1, T3-2, T3-3 and T3-5 are done.
 - T3-4 and T3-9 were declined; the reasons are in their rows.
 - T3-7 (PhaseStar state model) is done, scoped as described in its row.
-- The redesigns T3-6, T3-8, T3-10, T3-11 and T3-12 remain OPEN.
+- T3-8 (marker sync) root cause is fixed; phase 2 depends on a playtest.
+- The redesigns T3-6, T3-10, T3-11 and T3-12 remain OPEN.
 
 
 | # | Class | Split |
@@ -150,7 +151,7 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 | T3-5 | `RingPreviewPlayer` (760) | **FIXED** (→ 535). **`PreviewDrumDeck`** holds the two decks, the loop list, the high-intensity pick, decode-then-schedule and the drum side of the continuous switch. The public drum API stays as forwarders, and the deck is created lazily. |
 | T3-6 | Cell reservation stores (DustClaimManager, ExclusionMap, the two reservation controllers, `_permanentClearCells` / `_heldRegrowCells`, the CravingNavigator and vine reservations) | One `CellReservations` facade over `DustClaimManager`. The reservation controllers share a diff-then-release base. |
 | T3-7 | `PhaseStar` lifecycle | **FIXED (scoped).** The flags are *not* one hidden enum. They split into two axes, lifecycle (`_state`) and charge (`ZapProgressState`, already an enum), plus overlays that legitimately stack: a Dormant star can be SiblingActive; burst-hidden and awaiting-clear combine; and `_pendingDormantActivation` deliberately survives a dormant re-entry. Folding them all would change behaviour. **Done:** (1) `_isArmed` + `_disarmReason` merged into one `PhaseStarArm` value. They were never both set, and now can't be, with all writes through `ArmNext` / `Disarm` / `SetUnarmed` / `ClearDisarmReason`. (2) The single-implementation `IPhaseStarStateController` and `IPhaseStarBurstCoordinator`, plus the snapshot struct that fed the controller, are inlined as `CanArm` / `ShouldDisarmForGlobalGates` / `TryEnter`/`ExitBurstHidden`. (3) The state model is documented at the top of PhaseStar.cs. **One edge change:** the gate check used `_stateController?.` and was skipped if a loop boundary fired between `Initialize` and `Start`; it now always runs. **Not done:** `_ejectionInFlight` is only true inside the synchronous `SpawnNodeCommon`, so it is effectively never observed; left in place. |
-| T3-8 | NoteVisualizer marker sync | About 11 reconcile/prune/adopt passes. Replace them with one `SyncTrack` diff of desired steps against the registry. |
+| T3-8 | NoteVisualizer marker sync | **FIXED, root cause; phase 2 pending a playtest.** The 11 passes were patches for one cause: `SafeDestroy`'s `Destroy()` is deferred to frame end, so a doomed marker stayed in its row, and later passes in the same call could re-pick it as a step's canonical marker. That left `noteMarkers` pointing at a destroyed object. Record departure already worked around this by unparenting. **Done:** `RetireFromTimeline` drops the registry entry and takes the marker out of its row before `Destroy`, and every marker destroy goes through it. The duplicate `PruneStaleMarkerDictEntries` is removed. **Not done:** a single `SyncTrack` diff. The passes encode rules a diff would have to restate exactly (ascending markers untouchable, current-burst placeholders kept, the density-injection guard, 'neutralize, don't destroy'). Instead, verbose-only `[MARKER:DRIFT]` logs now sit on the defensive paths (stray adopt, duplicate-for-step destroy) with a consistency check after each sync. If a playtest with VerboseLogging shows none, those passes can be deleted. |
 | T3-9 | `Vehicle` (701 + 9 partials) | **Not split.** Movement, fuel, carve bite, heading and turbulence all read and write the same core state (rb, profile, boost, input, movement lock, carve pressure). A `VehicleLocomotion` would take nearly the whole vehicle and risk handling feel with no test coverage. |
 | T3-10 | Note shapes | A `LoopNote` struct replaces the 5-tuple, which is written out inline in about 8 places. `StepCursor` replaces the 3 hand-rolled sequencers. Velocity remapping moves to `MusicalRoleProfile.MapVelocity`. |
 | T3-11 | DrumTrack motif application | A `MotifApplyMode` enum plus a `MotifDelta` struct replace the boolean flags. DrumTrack's 17 grid forwarders become `DrumTrack.Grid`. |
@@ -195,6 +196,10 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 - [ ] **PhaseStar (T3-7):**
   - A star charges, wakes, arms and ejects a node.
   - It hides during the burst, re-arms afterwards, and goes dim and paused while a sibling resolves, then resumes.
+- [ ] **Note markers (T3-8), with VerboseLogging on:**
+  - Play through bursts, collects, discards, a loop expand and collapse, and a chord retune.
+  - Markers appear, light, grey out and ascend as before, and tethers still find their ends.
+  - Report any `[MARKER:DRIFT]` lines. None means the defensive passes can be deleted.
 - [x] **TransportClock (T2-3), clean 12-07; compare logs removed:**
   - Play one motif through an expand (2+ bins), a collapse, a seamless motif handoff and a tempo change, and check for `[CLOCK]` lines.
   - Expected: none at all, now that the bar uses the committed step count. Also watch for the `[DRUM] Deferred timing still pending` warning.
