@@ -218,7 +218,7 @@ public partial class CosmicDustGenerator
     {
         var gfm = GameFlowManager.Instance;
         if (gfm == null || drums == null) return false;
-        if (!gfm.TryGetRecordVaultSpec(out int r, out int minShipDist, out int thickness)) return false;
+        if (!gfm.Records.TryGetRecordVaultSpec(out int r, out int minShipDist, out int thickness)) return false;
 
         int w = drums.GetSpawnGridWidth();
         int h = drums.GetSpawnGridHeight();
@@ -273,7 +273,7 @@ public partial class CosmicDustGenerator
 
         Debug.Log($"[VAULT] Built with the maze at {layout.Center} thickness={layout.Thickness} " +
                   $"walls={_vaultWalls.Count}", this);
-        GameFlowManager.Instance?.OnRecordVaultBuilt(layout.Center);
+        GameFlowManager.Instance?.Records.OnRecordVaultBuilt(layout.Center);
     }
 
     // The part of the grid that is actually on screen (inclusive cell bounds, as RectInt min/max).

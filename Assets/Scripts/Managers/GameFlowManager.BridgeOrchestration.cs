@@ -11,7 +11,7 @@ public partial class GameFlowManager
         if (GhostCycleInProgress || BridgePending) return;
         // Co-op/solo arrive here from TryCollectRecord (RecordRecovery.cs); clear any leftover state,
         // but keep the collected record's exit spotlight up.
-        ResetRecordRecovery(keepExitZoom: true);
+        Records.ResetRecordRecovery(keepExitZoom: true);
         OnMotifCompleted?.Invoke();
 
         // Competitive motif mode: the run ends here. The bridge still plays the ring's spin-off, then

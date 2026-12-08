@@ -13,6 +13,7 @@ public partial class GameFlowManager
             vehicles = new List<Vehicle>();
             SessionState = new SessionStateCoordinator();
             BridgeFlow = new BridgeCoordinator(this, SessionState);
+            Records = new RecordRecoveryCoordinator(this, SessionState, recordRecovery);
             SceneFlow = new SceneFlowCoordinator(this, SessionState, BridgeFlow);
             PathChoice = new PathChoiceCoordinator(this, SessionState, SceneFlow);
             localPlayers = SessionState.MutablePlayers;

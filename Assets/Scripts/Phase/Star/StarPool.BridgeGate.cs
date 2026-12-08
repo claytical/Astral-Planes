@@ -93,7 +93,7 @@ public sealed partial class StarPool
         if (GameFlowManager.VerboseLogging) Debug.Log($"[StarPool] CheckBridgeGate: PASS remainingTotal=0 captured={_nodesCapturedThisMotif} — motif complete.");
         // Co-op/solo: the record docks and the bridge waits for a ship to collect it.
         // Competitive: bridges immediately (GameFlowManager.RecordRecovery.cs).
-        gfm.OnMotifHarvestComplete("StarPool");
+        gfm.Records.OnMotifHarvestComplete("StarPool");
     }
 
     private bool AllTracksEmpty()

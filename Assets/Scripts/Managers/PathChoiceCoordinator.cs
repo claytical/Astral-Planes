@@ -41,7 +41,7 @@ public sealed class PathChoiceCoordinator
         var ascension = Object.FindAnyObjectByType<NoteAscensionDirector>();
         ascension?.SetAscentLineVisible(false);
         yield return _gameFlow.StartCoroutine(RunPathChoiceAndAdvanceInner());
-        _gameFlow.ReleaseRecordExitZoom("path choice over"); // idempotent backstop
+        _gameFlow.Records.ReleaseRecordExitZoom("path choice over"); // idempotent backstop
         DestroyLockedStubs(); // idempotent; covers every exit path out of the inner routine
         ascension?.SetAscentLineVisible(true);
     }
@@ -54,7 +54,7 @@ public sealed class PathChoiceCoordinator
 
         if (ptm == null || dust == null || drums == null)
         {
-            _gameFlow.ReleaseRecordExitZoom("no interstitial");
+            _gameFlow.Records.ReleaseRecordExitZoom("no interstitial");
             yield return _gameFlow.StartCoroutine(_sceneFlow.StartNextMotifInPhase());
             yield break;
         }
@@ -198,7 +198,7 @@ public sealed class PathChoiceCoordinator
 
         // The players now stand in the interstitial maze: the collected record's exit spotlight
         // lifts and everything fades back in (RecordRecovery.cs).
-        _gameFlow.ReleaseRecordExitZoom("interstitial maze grown");
+        _gameFlow.Records.ReleaseRecordExitZoom("interstitial maze grown");
 
         Object.Destroy(pattern);
 

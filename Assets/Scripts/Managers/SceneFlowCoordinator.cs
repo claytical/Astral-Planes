@@ -276,7 +276,7 @@ public sealed class SceneFlowCoordinator
     public IEnumerator StartNextMotifInPhase()
     {
         // A collected record's exit spotlight never outlives the motif it belonged to.
-        _gameFlow.ReleaseRecordExitZoom("next motif");
+        _gameFlow.Records.ReleaseRecordExitZoom("next motif");
 
         const string kWho = "GFM/StartNextMotifInPhase";
         var ptm = _gameFlow.phaseTransitionManager;
@@ -312,7 +312,7 @@ public sealed class SceneFlowCoordinator
 
         // Co-op/solo: the record appears trapped in its vault in the field and the camera zooms in
         // on it, then out (GameFlowManager.IntroduceRecord). Competitive: full-size, hold, fade.
-        yield return _gameFlow.IntroduceRecord();
+        yield return _gameFlow.Records.IntroduceRecord();
     }
 
     public void HandleTrackFinishedSceneSetup()
@@ -347,7 +347,7 @@ public sealed class SceneFlowCoordinator
         Banner.HideFeedbackPanel();
 
         _bridge.ClearSessionMotifs();
-        _gameFlow.ResetRecordRecovery();
+        _gameFlow.Records.ResetRecordRecovery();
 
         float hardTimeout = 8f;
         float startTime = Time.time;
@@ -494,7 +494,7 @@ public sealed class SceneFlowCoordinator
         }
 
         yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar());
-        if (dockIntro) _gameFlow.StartCoroutine(_gameFlow.IntroduceRecord());
+        if (dockIntro) _gameFlow.StartCoroutine(_gameFlow.Records.IntroduceRecord());
         if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginMotifTransport(transportReason);
         yield return null;
     }

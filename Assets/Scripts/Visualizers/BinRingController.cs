@@ -118,7 +118,7 @@ public class BinRingController : MonoBehaviour
             binIndex, notes, totalSteps, track, track.assignedRole, track.DisplayColor);
 
         // Co-op/solo: the camera zooms in on the docked record while this ring's notes land.
-        GameFlowManager.Instance?.FocusRecordForRing(track.DisplayColor);
+        GameFlowManager.Instance?.Records.FocusRecordForRing(track.DisplayColor);
     }
 
     // Placeholder rings after each harvest: GameFlowManager.OnMotifHarvestCounted (from StarPool),

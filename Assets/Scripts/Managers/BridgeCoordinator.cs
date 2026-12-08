@@ -132,7 +132,7 @@ public sealed class BridgeCoordinator
             // A collected record exits at once, under the camera's spotlight (RecordRecovery.cs);
             // the camera pulls back once the interstitial maze has grown (PathChoiceCoordinator).
             yield return _gameFlow.StartCoroutine(rings.SpinAndRollOffActiveRings(
-                spinDur, rollDur, skipLoopWait: _gameFlow.RecordExitZoomActive));
+                spinDur, rollDur, skipLoopWait: _gameFlow.Records.RecordExitZoomActive));
             if (caption != null) rings.OnRecordShrinkStarted -= caption;
         }
         else
@@ -150,7 +150,7 @@ public sealed class BridgeCoordinator
         // If the ring animation already outlasted the loop, this is a no-op.
         // A collected record goes straight on to the interstitial maze: the loop keeps playing
         // unseen until BeginNewMotif clears it, so there's no need to hold a dim, empty screen.
-        if (loopBoundaryDsp > 0 && !_gameFlow.RecordExitZoomActive)
+        if (loopBoundaryDsp > 0 && !_gameFlow.Records.RecordExitZoomActive)
             while (AudioSettings.dspTime < loopBoundaryDsp)
                 yield return null;
 
@@ -159,7 +159,7 @@ public sealed class BridgeCoordinator
             // Clear the ghost-cycle guard first: TryBeginMatchEnd refuses while it is set.
             _session.SetGhostCycleInProgress(false);
             _session.SetBridgePending(false);
-            _gameFlow.ReleaseRecordExitZoom("match end");
+            _gameFlow.Records.ReleaseRecordExitZoom("match end");
             _gameFlow.BeginCompetitiveMatchEnd(MatchEndReason.MotifComplete);
             yield break;
         }

@@ -106,7 +106,7 @@ public class CosmicBlockField : MonoBehaviour
         _swapPending = false;
         _pendingTrack = null;
         Gen?.ReleaseRoleBlock();
-        GameFlowManager.Instance?.RefreshNextUpRingPalette(); // the walled role is available again
+        GameFlowManager.Instance?.Records.RefreshNextUpRingPalette(); // the walled role is available again
     }
 
     // True from the moment the motif is complete (record docking, then the bridge) until the
@@ -116,7 +116,7 @@ public class CosmicBlockField : MonoBehaviour
         get
         {
             var gfm = GameFlowManager.Instance;
-            return gfm != null && (gfm.BridgePending || gfm.GhostCycleInProgress || gfm.RecordReady);
+            return gfm != null && (gfm.BridgePending || gfm.GhostCycleInProgress || gfm.Records.RecordReady);
         }
     }
 
@@ -133,7 +133,7 @@ public class CosmicBlockField : MonoBehaviour
         if (!_swapPending) return;
         ApplyPendingSwap();
         // The record's next-up ring cycles the roles that can fill it now (minus the walled one).
-        GameFlowManager.Instance?.RefreshNextUpRingPalette();
+        GameFlowManager.Instance?.Records.RefreshNextUpRingPalette();
     }
 
     private void ApplyPendingSwap()
@@ -185,7 +185,7 @@ public class CosmicBlockField : MonoBehaviour
         foreach (var t in tracks)
         {
             if (t == null || t.assignedRole == completed.assignedRole) continue;
-            if (GameFlowManager.TrackCanStillProgress(t, activeRoles)) return true;
+            if (RecordRecoveryCoordinator.TrackCanStillProgress(t, activeRoles)) return true;
         }
         return false;
     }
