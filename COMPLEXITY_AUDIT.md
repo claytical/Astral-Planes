@@ -19,6 +19,7 @@ This pass looks at **complexity**: duplicated logic, systems that overlap, god c
 - `Music/BurstRequest.cs`
 - `Music/InstrumentTrack.SpawnHost.cs`, `Dust/CosmicDustGenerator.ReservationHost.cs` (second pass)
 - `Music/TransportClock.cs`, `Managers/GameRefs.cs`, `Managers/BoundaryEdge.cs`, `Managers/PathEntrySequence.cs`, `Managers/IntroBannerPresenter.cs` (third pass)
+- `Dust/RecordVaultPlanner.cs`, `Music/SpawnCellResolver.cs`, `UI/PreviewDrumDeck.cs`, `Managers/RecordRecoveryCoordinator.cs` (Tier 3)
 
 Unity creates the `.meta` files the first time the project opens. Commit them then. They were added by hand to the gitignored `Assembly-CSharp.csproj` so msbuild could compile.
 
@@ -133,17 +134,23 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 
 ## Tier 3: god-class splits, higher risk, gated on playtest
 
+**Pass 12-07:**
+- The splits T3-1, T3-2, T3-3 and T3-5 are done.
+- T3-4 and T3-9 were declined; the reasons are in their rows.
+- The redesigns T3-6, T3-7, T3-8, T3-10, T3-11 and T3-12 remain OPEN.
+
+
 | # | Class | Split |
 |---|---|---|
-| T3-1 | `GameFlowManager.RecordRecovery` (783) | A `RecordRecoveryCoordinator` (plain C#, like `BridgeCoordinator`). Its 15 camera fields move into a `RecordCameraConfig` SO (needs serialized-field migration). `RecordExitRoutine` splits into two-shot / push-in / exit. |
-| T3-2 | `CosmicDustGenerator.RecordDock` (1124) | `RecordVaultPlanner` (pure layout geometry, ~400 lines) + `RecordVaultFx` (retint, explode chain) |
-| T3-3 | `InstrumentTrackCompositionSpawner` (1003) | Extract `SpawnCellResolver` (trap/guided ledger, mostly pure). The launch queue would be next. |
-| T3-4 | `PhaseLibraryCarousel` (1163) | `OrbitLayout` (pure math), `CarouselAutoplay`; its input goes through `MenuNav` |
-| T3-5 | `RingPreviewPlayer` (760) | `DrumDeckScheduler` |
+| T3-1 | `GameFlowManager.RecordRecovery` (783) | **FIXED.** Now a `RecordRecoveryCoordinator`, owned as `GameFlowManager.Records` like `BridgeFlow`; callers use `Records.X`. Its 15 tuning fields are a serialized `RecordRecoveryTuning` group on GameFlowManager, not an SO: a new SO asset can't be created without Unity. Defaults equal the scene's current values (`recordSizeInChamber` 0.5), and the old top-level keys in Main.unity are ignored. The `RecordExitRoutine` phase split is OPEN. |
+| T3-2 | `CosmicDustGenerator.RecordDock` (1124) | **FIXED** (1124 → 788). A static **`RecordVaultPlanner`** holds the shape templates, anchor scoring and the edge/interior/pattern-anchor placement search. Its request carries the grid size, visible bounds, an occupancy check and the reach run. Retint and explode (`RecordVaultFx`) is OPEN; it's small and shares the shell state. |
+| T3-3 | `InstrumentTrackCompositionSpawner` (1003) | **FIXED** (→ 760). **`SpawnCellResolver`** holds the destination search and the burst's trap-enclosure state. The launch queue stays. |
+| T3-4 | `PhaseLibraryCarousel` (1163) | **Not split.** The input poll is deliberately its own (horizontal axis, confirm and a same-frame modal guard, as its comment explains). Autoplay drives `TurnRing`, the preview's queued switch, the entries and the phase/motif state. The orbit math reads the component's serialized fields. Each extraction would need most of the class passed back in. |
+| T3-5 | `RingPreviewPlayer` (760) | **FIXED** (→ 535). **`PreviewDrumDeck`** holds the two decks, the loop list, the high-intensity pick, decode-then-schedule and the drum side of the continuous switch. The public drum API stays as forwarders, and the deck is created lazily. |
 | T3-6 | Cell reservation stores (DustClaimManager, ExclusionMap, the two reservation controllers, `_permanentClearCells` / `_heldRegrowCells`, the CravingNavigator and vine reservations) | One `CellReservations` facade over `DustClaimManager`. The reservation controllers share a diff-then-release base. |
 | T3-7 | `PhaseStar` lifecycle | `PhaseStarState` has 2 values while 17 bools hold the real state. Fold them into the enum. `IPhaseStarStateController` has one implementation, so inline it. |
 | T3-8 | NoteVisualizer marker sync | About 11 reconcile/prune/adopt passes. Replace them with one `SyncTrack` diff of desired steps against the registry. |
-| T3-9 | `Vehicle` (701 + 9 partials) | A plain `VehicleLocomotion` class for movement, carve and turbulence |
+| T3-9 | `Vehicle` (701 + 9 partials) | **Not split.** Movement, fuel, carve bite, heading and turbulence all read and write the same core state (rb, profile, boost, input, movement lock, carve pressure). A `VehicleLocomotion` would take nearly the whole vehicle and risk handling feel with no test coverage. |
 | T3-10 | Note shapes | A `LoopNote` struct replaces the 5-tuple, which is written out inline in about 8 places. `StepCursor` replaces the 3 hand-rolled sequencers. Velocity remapping moves to `MusicalRoleProfile.MapVelocity`. |
 | T3-11 | DrumTrack motif application | A `MotifApplyMode` enum plus a `MotifDelta` struct replace the boolean flags. DrumTrack's 17 grid forwarders become `DrumTrack.Grid`. |
 | T3-12 | Legacy snapshot fallbacks (`RingPlaybackPlan.Build`, `RecordRings` `seenLegacy`) | Migrate old snapshots once on load in `RingSessionStore`, then delete both fallbacks |
@@ -174,6 +181,16 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 - [ ] SuperNode completion and gameplay-ring hide still wait for the loop boundary (T2-4).
 - [ ] Loop expand and collapse, and dust keep-clear around ships and travel corridors (T2-5).
 - [ ] Stars still spawn in reachable, roomy pockets (T2-6).
+- [ ] **Tier 3 splits:**
+  - Record vaults still place correctly and in every shape: edge, interior and pattern anchor.
+  - Trapped notes still seal, with padding.
+  - The carousel's beat toggle, drum loop picker (D panel) and idle autoplay handoff behave as before.
+  - Record recovery:
+    - The vault builds.
+    - Tutorial zooms play.
+    - The record reaches its ring-complete state.
+    - Collecting it gives the close-up and the exit.
+    - The record still sits at 0.5 of its chamber.
 - [x] **TransportClock (T2-3), clean 12-07; compare logs removed:**
   - Play one motif through an expand (2+ bins), a collapse, a seamless motif handoff and a tempo change, and check for `[CLOCK]` lines.
   - Expected: none at all, now that the bar uses the committed step count. Also watch for the `[DRUM] Deferred timing still pending` warning.
