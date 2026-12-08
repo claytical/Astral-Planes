@@ -118,12 +118,12 @@ public sealed class BridgeCoordinator
                 if (!string.IsNullOrEmpty(motifName))
                 {
                     string captionText = string.IsNullOrEmpty(phaseName)
-                        ? SceneFlowCoordinator.LibraryCaptionHeader + "\n" + motifName
-                        : string.Format(SceneFlowCoordinator.LibraryCaptionFormat, phaseName, motifName);
+                        ? IntroBannerPresenter.LibraryCaptionHeader + "\n" + motifName
+                        : string.Format(IntroBannerPresenter.LibraryCaptionFormat, phaseName, motifName);
                     caption = () =>
                     {
                         rings.OnRecordShrinkStarted -= caption;
-                        _gameFlow.SceneFlow?.ShowCaption(captionText);
+                        _gameFlow.SceneFlow?.Banner.ShowCaption(captionText);
                     };
                     rings.OnRecordShrinkStarted += caption;
                 }

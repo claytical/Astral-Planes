@@ -387,7 +387,7 @@ public class Wisp : MonoBehaviour
         }
         else
         {
-            Vector2 outward = SceneFlowCoordinator.OutwardDirection(entryEdge);
+            Vector2 outward = BoundaryEdge.OutwardDirection(entryEdge);
             pos = (Vector2)drum.GridToWorldPosition(entryCell) - outward * (drum.GetCellWorldSize() * 3f);
         }
         _rb.position = pos;

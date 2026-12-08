@@ -605,7 +605,7 @@ public sealed class PathChoiceCoordinator
             // Losers converging from elsewhere in the maze align first, then get carried.
             if (v == winnerVehicle)
             {
-                SceneFlowCoordinator.SetVehicleSolid(v, false);
+                BoundaryEdge.SetVehicleSolid(v, false);
                 carrying.Add(v);
                 continue;
             }
@@ -637,7 +637,7 @@ public sealed class PathChoiceCoordinator
                 {
                     aligning.RemoveAt(i);
                     carrying.Add(v);
-                    SceneFlowCoordinator.SetVehicleSolid(v, false);
+                    BoundaryEdge.SetVehicleSolid(v, false);
                     continue;
                 }
                 v.Move(tangentialAxis * Mathf.Sign(tangentialOffset));
@@ -648,7 +648,7 @@ public sealed class PathChoiceCoordinator
                 var v = carrying[i];
                 if (v == null) { carrying.RemoveAt(i); continue; }
 
-                if (SceneFlowCoordinator.IsPastOffscreenThreshold(v.transform.position, side, offscreenMargin))
+                if (BoundaryEdge.IsPastOffscreenThreshold(v.transform.position, side, offscreenMargin))
                 {
                     VehicleSwallowScale.Apply(v, VehicleSwallowScale.Swallowed);
                     v.ClearTrailForWrap();
@@ -667,7 +667,7 @@ public sealed class PathChoiceCoordinator
 
                 // Locked onto the middle of the road, driving straight down it, accelerating as
                 // it's sucked out (collider is already off, so nothing pushes back).
-                SceneFlowCoordinator.PullOntoRoadCenter(v, geo.Center, tangentialAxis, centerPull);
+                BoundaryEdge.PullOntoRoadCenter(v, geo.Center, tangentialAxis, centerPull);
                 v.Move(outward);
                 if (v.rb != null)
                     v.rb.linearVelocity += outward * (pullAccel * (0.3f + progress) * Time.deltaTime);
@@ -704,7 +704,7 @@ public sealed class PathChoiceCoordinator
         int chosenPhase = winnerExit.TargetPhaseIndex;
         int chosenMotif = winnerExit.TargetMotifIndex;
         var chosenKind = winnerExit.Kind;
-        var mirroredEdge = SceneFlowCoordinator.MirrorSide(winnerExit.Side);
+        var mirroredEdge = BoundaryEdge.MirrorSide(winnerExit.Side);
         var exitAnchorCell = winnerExit.AnchorCell;
 
         ResolveWispAtMazeEnd(winnerExit);
@@ -728,8 +728,8 @@ public sealed class PathChoiceCoordinator
 
         Vector2 pos = v.transform.position;
         pos += geo.Tangent * geo.OffsetToCenter(pos);   // onto the lane center line
-        pos = SceneFlowCoordinator.OffscreenPointAlong(pos, geo.Side, margin);
-        SceneFlowCoordinator.SetVehicleSolid(v, false);
+        pos = BoundaryEdge.OffscreenPointAlong(pos, geo.Side, margin);
+        BoundaryEdge.SetVehicleSolid(v, false);
         if (v.rb != null)
         {
             v.rb.position = pos;

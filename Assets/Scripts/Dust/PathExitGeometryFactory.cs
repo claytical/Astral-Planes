@@ -20,7 +20,7 @@ public static class PathExitGeometryFactory
     {
         Vector2 center = SnapToPhysicalBoundary(alongWallWorld, side);
 
-        Vector2 outward = SceneFlowCoordinator.OutwardDirection(side);
+        Vector2 outward = BoundaryEdge.OutwardDirection(side);
         bool leftRight = side == BoundaryWrap.BoundarySide.Left || side == BoundaryWrap.BoundarySide.Right;
         if (leftRight && leftRightInset > 0f)
             center -= outward * leftRightInset;
@@ -28,7 +28,7 @@ public static class PathExitGeometryFactory
         // Distance from the (possibly inset) exit face to the true screen edge: the inset on
         // Left/Right, the UI-bar band on Top/Bottom.
         float edgeDist = Mathf.Clamp(
-            Vector2.Dot(SceneFlowCoordinator.OffscreenPointAlong(center, side, 0f) - center, outward), 0f, 20f);
+            Vector2.Dot(BoundaryEdge.OffscreenPointAlong(center, side, 0f) - center, outward), 0f, 20f);
 
         return new PathExitGeometry(side, center, openingWidth, captureDepth, edgeDist);
     }
