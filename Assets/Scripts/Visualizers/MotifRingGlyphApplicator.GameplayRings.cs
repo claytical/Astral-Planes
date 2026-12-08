@@ -135,7 +135,7 @@ public partial class MotifRingGlyphApplicator
 
         // Same placement math as DeformBinRingCoroutine's tugLocal.
         binSteps = Mathf.Max(1, binSteps);
-        int   localStep = ((stepAbs % binSteps) + binSteps) % binSteps;
+        int   localStep = MathUtil.PosMod(stepAbs, binSteps);
         float outerR    = RingInnerRadius(ringIdx) + config.ringThickness;
         float tugR      = outerR * (1f - config.tugDepthFraction);
         float angle     = localStep / (float)binSteps * Mathf.PI * 2f
@@ -242,7 +242,7 @@ public partial class MotifRingGlyphApplicator
         if (existingIdx >= 0) _gameplayRings[existingIdx] = entry;
         else _gameplayRings.Add(entry);
 
-        var   drum            = GameFlowManager.Instance?.activeDrumTrack;
+        var   drum            = Drum;
         float stepDurationSec = 0f;
         drum?.TryGetNextBaseStepDsp(out _, out stepDurationSec);
         int   drumTotalSteps  = drum != null ? drum.totalSteps : totalSteps;
@@ -289,7 +289,7 @@ public partial class MotifRingGlyphApplicator
     private void PhaseVehiclesInsideRing()
     {
         if (_ringCollider == null || !_ringCollider.enabled) return;
-        var vehicles = GameFlowManager.Instance?.GetVehicles();
+        var vehicles = GameRefs.Vehicles;
         if (vehicles == null) return;
 
         Vector2 center = _ringCollider.bounds.center;
@@ -332,7 +332,7 @@ public partial class MotifRingGlyphApplicator
         if (ring.Root == null) { _pendingDeformationCount--; yield break; }
 
         int   binSteps    = Mathf.Max(1, totalSteps);
-        var   drumRef     = GameFlowManager.Instance?.activeDrumTrack;
+        var   drumRef     = Drum;
         int   leaderSteps = drumRef != null ? drumRef.GetLeaderSteps() : binSteps;
 
         float stepDur = 0f;
@@ -493,25 +493,12 @@ public partial class MotifRingGlyphApplicator
     // BeginBinRingDeformation cancels this coroutine directly.
     private IEnumerator HideGameplayRingStackAfterLoopBoundary()
     {
-        var drum = GameFlowManager.Instance?.activeDrumTrack;
+        var drum = Drum;
+        // Routinely stopped mid-wait (BeginBinRingDeformation, ClearGameplayRings); the helper's
+        // finally unhooks its handler when that happens.
         if (drum != null)
-        {
-            bool boundaryHit = false;
-            System.Action onBoundary = () => boundaryHit = true;
-            drum.OnLoopBoundary += onBoundary;
-            // try/finally: this coroutine is routinely stopped mid-wait (BeginBinRingDeformation,
-            // ClearGameplayRings), and Dispose runs the finally so the handler can't leak.
-            try
-            {
-                while (!boundaryHit && !_superNodeMode && !_gameplayFadingOut
-                       && !HoldVisible && _pendingDeformationCount == 0)
-                    yield return null;
-            }
-            finally
-            {
-                drum.OnLoopBoundary -= onBoundary;
-            }
-        }
+            yield return drum.WaitForNextLoopBoundary(() =>
+                _superNodeMode || _gameplayFadingOut || HoldVisible || _pendingDeformationCount != 0);
 
         if (_superNodeMode || _gameplayFadingOut || HoldVisible
             || _pendingDeformationCount != 0)
@@ -697,7 +684,7 @@ public partial class MotifRingGlyphApplicator
             // Ring-complete ripple passing through (RingCompleteFlare.cs).
             var   rgb   = Color.Lerp(baseColor, _nextUpFlareColor, _nextUpFlareK);
             float alpha = Mathf.Lerp(config.nextUpRingAlpha, config.ringCompleteFlareAlpha, _nextUpFlareK);
-            SetFillColor(ring.Fill, new Color(rgb.r, rgb.g, rgb.b, alpha), ScratchMpb);
+            SetFillColor(ring.Fill, rgb.WithAlpha(alpha), ScratchMpb);
         }
     }
 
@@ -792,10 +779,10 @@ public partial class MotifRingGlyphApplicator
     private void FadeEntry(RingEntry ring, Color rgb, float fillAlpha, float contourAlpha)
     {
         if (ring.Fill != null)
-            SetFillColor(ring.Fill, new Color(rgb.r, rgb.g, rgb.b, fillAlpha), ScratchMpb);
+            SetFillColor(ring.Fill, rgb.WithAlpha(fillAlpha), ScratchMpb);
         if (ring.Contour != null)
         {
-            var lc = new Color(rgb.r, rgb.g, rgb.b, contourAlpha);
+            var lc = rgb.WithAlpha(contourAlpha);
             ring.Contour.startColor = lc;
             ring.Contour.endColor   = lc;
         }
@@ -805,11 +792,11 @@ public partial class MotifRingGlyphApplicator
     {
         if (_placedBgDisc != null)
             SetFillColor(_placedBgDisc,
-                new Color(config.backgroundDiscColor.r, config.backgroundDiscColor.g, config.backgroundDiscColor.b, config.placedBackgroundAlpha * k),
+                config.backgroundDiscColor.WithAlpha(config.placedBackgroundAlpha * k),
                 _placedBgMpb);
         if (_fullBgDisc != null)
             SetFillColor(_fullBgDisc,
-                new Color(config.backgroundDiscColor.r, config.backgroundDiscColor.g, config.backgroundDiscColor.b, config.fullBackgroundAlpha * k),
+                config.backgroundDiscColor.WithAlpha(config.fullBackgroundAlpha * k),
                 _fullBgMpb);
     }
 }

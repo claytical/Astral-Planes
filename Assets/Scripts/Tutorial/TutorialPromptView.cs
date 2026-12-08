@@ -106,11 +106,11 @@ public class TutorialPromptView : MonoBehaviour
         if (string.IsNullOrEmpty(text)) return text;
         if (text.Contains("{s}"))
         {
-            int players = GameFlowManager.Instance?.SessionState?.Players?.Count ?? 1;
+            int players = GameRefs.Session?.Players?.Count ?? 1;
             text = text.Replace("{s}", players >= 2 ? "s" : "");
         }
         if (text.Contains("{button}"))
-            text = text.Replace("{button}", ControlLabels.PlaceLabelForAll(GameFlowManager.Instance?.localPlayers));
+            text = text.Replace("{button}", ControlLabels.PlaceLabelForAll(GameRefs.Players));
         return text;
     }
 
@@ -171,14 +171,8 @@ public class TutorialPromptView : MonoBehaviour
 
     IEnumerator FadeTo(float a, float seconds)
     {
-        float from = GetAlpha(), t = 0f;
+        float from = GetAlpha();
         if (seconds <= 0f || Mathf.Approximately(from, a)) { SetAlpha(a); yield break; }
-        while (t < seconds)
-        {
-            t += Time.unscaledDeltaTime;
-            SetAlpha(Mathf.Lerp(from, a, t / seconds));
-            yield return null;
-        }
-        SetAlpha(a);
+        yield return Tween.Run(seconds, k => SetAlpha(Mathf.Lerp(from, a, k)));
     }
 }

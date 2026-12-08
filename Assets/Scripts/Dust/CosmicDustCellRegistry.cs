@@ -91,8 +91,8 @@ public sealed class CosmicDustCellRegistry
     {
         if (!_toroidal() || _gridState.Width <= 0 || _gridState.Height <= 0) return gp;
         return new Vector2Int(
-            ((gp.x % _gridState.Width) + _gridState.Width) % _gridState.Width,
-            ((gp.y % _gridState.Height) + _gridState.Height) % _gridState.Height);
+            MathUtil.PosMod(gp.x, _gridState.Width),
+            MathUtil.PosMod(gp.y, _gridState.Height));
     }
 
     public bool TryGetCellGo(Vector2Int gp, out GameObject go)

@@ -13,7 +13,6 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
     };
 
     private Rigidbody2D _rb;
-    private GameFlowManager _gfm;
     private DrumTrack   _drumTrack;
     private DiscoveryTrackNode    _node;
     private bool _prevInDust;
@@ -102,8 +101,7 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
         if (speed < 0.05f) return;
         Vector2 velN = _rb.linearVelocity / speed;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen = _gfm?.dustGenerator;
+        var gen = GameRefs.Dust;
         if (gen == null) return;
 
         MusicalRole role = _node.GetImprintRole();
@@ -121,7 +119,7 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
             float fraction = config.exhaustEnergyFraction * Mathf.Clamp01(speed / 3f) * skim;
             if (fraction < 0.02f) continue;
             //NOTE: Removed to see affect on design with other features. Probably not needed anymore.
-//            gen.PaintDustExhaust(neighbor, role, fraction);
+//            gen.PaintDustExhaust(neighbor, role);
         }
     }
 
@@ -133,8 +131,7 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
     {
         if (_node == null || _drumTrack == null) return;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen = _gfm?.dustGenerator;
+        var gen = GameRefs.Dust;
         if (gen == null) return;
         // A Cosmic Block reads as "dust" to the grid (wall) but the pooled dust GO under it is
         // hidden/non-solid — recoloring it would corrupt that cell's later regrow.
@@ -151,7 +148,7 @@ public class DiscoveryTrackNodeDustInteractor : MonoBehaviour
         dust.ApplyRoleAndCharge(role, roleColor, 1f, 1); // every dust cell is 1 HP (see CommitRegrowCell)
         dust.clearing.drainResistance01 = prof.drainResistance01;
 
-//        gen.PaintDustExhaust(cell, role, 1f);
+//        gen.PaintDustExhaust(cell, role);
     }
 
     private Vector2 SumNeighborDirections(Vector2Int center, bool requireDust)

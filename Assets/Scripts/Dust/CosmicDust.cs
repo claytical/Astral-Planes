@@ -48,7 +48,6 @@ public partial class CosmicDust : MonoBehaviour {
     private bool _isBreaking;
     [SerializeField] private float _baseEmission = 1;
 
-private GameFlowManager _gfm;
     void Awake() {
         if (!_cachedInitialScale)
         {

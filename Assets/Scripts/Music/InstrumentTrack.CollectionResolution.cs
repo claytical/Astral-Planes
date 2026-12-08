@@ -84,7 +84,7 @@ public partial class InstrumentTrack
             return authoredStep;
 
         var claimed = new HashSet<int>(_autoClaims.Values);
-        int effectiveTotal = Mathf.Max(GetTotalSteps(), loopMultiplier * Mathf.Max(1, drumTrack != null ? drumTrack.totalSteps : BinSize()));
+        int effectiveTotal = Mathf.Max(GetTotalSteps(), loopMultiplier * Mathf.Max(1, BinSize()));
         if (viz.TryGetNextUnlitStepExcluding(this, rawAbs, effectiveTotal, claimed, out int step))
             return step;
         return authoredStep;
@@ -97,16 +97,16 @@ public partial class InstrumentTrack
     /// <summary>Snapshot a caught collectable as a PendingCollectedNote (authored step identity, pitch, root).</summary>
     private Vehicle.PendingCollectedNote BuildPendingNote(Collectable collectable, int reportedBaseStep, int durationTicks, float velocity127)
     {
-        int binSize = Mathf.Max(1, drumTrack != null ? drumTrack.totalSteps : BinSize());
+        int binSize = Mathf.Max(1, BinSize());
 
         // Determine authored abs/local step identity.
         int authoredAbs = -1;
         if (collectable.intendedStep >= 0)
             authoredAbs = collectable.intendedStep;
         else if (collectable.intendedBin >= 0 && reportedBaseStep >= 0)
-            authoredAbs = collectable.intendedBin * binSize + (((reportedBaseStep % binSize) + binSize) % binSize);
+            authoredAbs = collectable.intendedBin * binSize + (MathUtil.PosMod(reportedBaseStep, binSize));
 
-        int authoredLocal = (authoredAbs >= 0) ? (((authoredAbs % binSize) + binSize) % binSize) : (((reportedBaseStep % binSize) + binSize) % binSize);
+        int authoredLocal = (authoredAbs >= 0) ? (MathUtil.PosMod(authoredAbs, binSize)) : (MathUtil.PosMod(reportedBaseStep, binSize));
 
         int collectedMidi = collectable.GetNote();
 
@@ -123,8 +123,7 @@ public partial class InstrumentTrack
         }
         if (rootInRegister == int.MinValue && rootShiftNotesByChord && authoredAbs >= 0)
         {
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            var hd = _gfm?.harmony;
+            var hd = GameRefs.Harmony;
             if (hd != null)
             {
                 int authoredBin = BinIndexForStep(authoredAbs);
@@ -158,7 +157,7 @@ public partial class InstrumentTrack
     public int ResolveTemplateDuration(int atStep, int fallbackTicks)
     {
         int binSize   = Mathf.Max(1, BinSize());
-        int localStep = ((atStep % binSize) + binSize) % binSize;
+        int localStep = MathUtil.PosMod(atStep, binSize);
         var noteSet   = GetNoteSetForBin(BinIndexForStep(atStep));
         if (noteSet != null && noteSet.TryGetTemplateTimingAtStep(localStep, out int authoredDur, out _))
             return authoredDur;
@@ -393,8 +392,7 @@ public partial class InstrumentTrack
         if (hadNotes)
         {
             SetBinFilled(filledBin, true);
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            Harmony_OnBinFilled(filledBin, _gfm?.harmony?.ProgressionLength ?? 0);
+            Harmony_OnBinFilled(filledBin, GameRefs.Harmony?.ProgressionLength ?? 0);
             controller?.NotifyBinFilled(this, filledBin);
             controller?.ResyncLeaderBinsNow();
 
@@ -467,23 +465,19 @@ public partial class InstrumentTrack
         if (drumTrack == null)
             return AudioSettings.dspTime + 0.05;
 
-        int leaderSteps = Mathf.Max(1, drumTrack.GetLeaderSteps());
-        int targetLeaderStep = ((finalTargetStep % leaderSteps) + leaderSteps) % leaderSteps;
+        var clk = drumTrack.Clock;
+        int leaderSteps = clk.LeaderSteps;
+        int targetLeaderStep = MathUtil.PosMod(finalTargetStep, leaderSteps);
 
-        double effLen = System.Math.Max(0.0001, drumTrack.GetLoopLengthInSeconds());
-        double stepDur = effLen / leaderSteps;
+        double stepDur = clk.StepSec;
         double dspNow = AudioSettings.dspTime;
-        double elapsed = dspNow - drumTrack.leaderStartDspTime;
-        if (elapsed < 0) elapsed = 0;
-
-        double tInLoop = elapsed % effLen;
-        int curLeaderStep = Mathf.FloorToInt((float)(tInLoop / stepDur));
+        int curLeaderStep = clk.Elapsed(dspNow) < 0 ? 0 : clk.StepInLeader(dspNow);
         int deltaSteps = targetLeaderStep - curLeaderStep;
 
         // IMPORTANT: if already at/past the step this frame, push to NEXT occurrence.
         if (deltaSteps <= 0) deltaSteps += leaderSteps;
 
-        double depositDsp = drumTrack.leaderStartDspTime + (curLeaderStep + deltaSteps) * stepDur;
+        double depositDsp = clk.DspOfStep(curLeaderStep + deltaSteps);
 
         const double kMinLead = 0.005;
         if (depositDsp <= dspNow + kMinLead)
@@ -503,7 +497,7 @@ public partial class InstrumentTrack
         {
             Debug.LogWarning($"[COLLECT:FALLBACK] {name} using reportedStep={reportedStep} because intendedStep was missing. burstId={collectable.burstId}");
             int binSize = Mathf.Max(1, BinSize());
-            int local = ((reportedStep % binSize) + binSize) % binSize;
+            int local = MathUtil.PosMod(reportedStep, binSize);
             int bin = collectable.intendedBin;
             if (bin < 0)
             {

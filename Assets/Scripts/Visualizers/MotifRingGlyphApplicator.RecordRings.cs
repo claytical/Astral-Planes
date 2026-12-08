@@ -29,14 +29,14 @@ public partial class MotifRingGlyphApplicator
         var ringKeys = BuildRingKeys(snapshot);
         if (ringKeys.Count == 0) return;
 
-        var noteViz = GameFlowManager.Instance?.controller?.noteVisualizer;
+        var noteViz = GameRefs.Tracks?.noteVisualizer;
 
         // Only the replayed last ring fires travel dots, so only it needs the track lookup.
         Dictionary<Color, InstrumentTrack> trackByQColor = null;
         if (replayLastRing)
         {
             trackByQColor = new Dictionary<Color, InstrumentTrack>();
-            var tracks = GameFlowManager.Instance?.controller?.tracks;
+            var tracks = GameRefs.Tracks?.tracks;
             if (tracks != null)
                 foreach (var tr in tracks)
                     if (tr != null) { Color32 q = tr.DisplayColor; trackByQColor[(Color)q] = tr; }
@@ -392,10 +392,10 @@ public partial class MotifRingGlyphApplicator
         foreach (var e in _recordRings)
         {
             Color c = e.BaseColor;
-            if (e.Fill != null) SetFillColor(e.Fill, new Color(c.r, c.g, c.b, fillA * alphaScale), ScratchMpb);
+            if (e.Fill != null) SetFillColor(e.Fill, c.WithAlpha(fillA * alphaScale), ScratchMpb);
             if (e.Contour != null)
             {
-                var lc = new Color(c.r, c.g, c.b, contourA * alphaScale);
+                var lc = c.WithAlpha(contourA * alphaScale);
                 e.Contour.startColor = lc;
                 e.Contour.endColor   = lc;
             }
@@ -693,9 +693,10 @@ public partial class MotifRingGlyphApplicator
         Mathf.Lerp(config.rotSpeedBase, config.rotSpeedMax,
             Mathf.Clamp01(0.5f * densityNorm + 0.5f * matchRatio));
 
-    // Builds ordered ring keys (ascending BinIndex, then MusicalRole) from a motif snapshot,
-    // with a fallback for legacy snapshots saved before TrackBins serialization was added
-    // (derives keys directly from CollectedNotes grouped by (binIndex, trackColor)).
+    // Builds ordered ring keys (ascending BinIndex, then MusicalRole) from a motif snapshot's
+    // filled bins. With no filled bin (an unfinished record, e.g. the game-over snapshot) the keys
+    // come from CollectedNotes grouped by (binIndex, trackColor). That branch is live, not legacy.
+    // (TrackBinData.CollectedSteps is never written, so the filter below only sees IsFilled.)
     private static List<(int binIndex, MusicalRole role, Color color, float matchRatio, int noteCount)>
         BuildRingKeys(MotifSnapshot snapshot)
     {
@@ -734,8 +735,7 @@ public partial class MotifRingGlyphApplicator
                 Color c = n.TrackColor;
                 var   ck = (n.BinIndex, c.r, c.g, c.b);
                 if (!seenLegacy.Add(ck)) continue;
-                // No TrackBinData to read for legacy snapshots — default to base speed / forward
-                // direction (matchRatio 1f, noteCount 0), matching pre-change behavior.
+                // No filled bin to read stats from: base speed / forward direction (matchRatio 1f, noteCount 0).
                 ringKeys.Add((n.BinIndex, MusicalRole.None, c, 1f, 0));
             }
         }

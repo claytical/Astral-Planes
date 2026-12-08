@@ -3,10 +3,31 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+// =========================================================================
+//  PhaseStar state model (COMPLEXITY_AUDIT.md T3-7). Two independent axes, plus overlays that
+//  can stack on either of them. They are deliberately NOT one enum, because the overlays combine.
+//
+//  Lifecycle (_state):  Dormant ──(zap-ready + tentacles retracted)──► WaitingForPoke
+//      Dormant: charging. Tentacles drain role dust; the ship passes through (ghost drift).
+//      _pendingDormantActivation: Dormant but committed to waking (retracting). It deliberately
+//        survives a dormant re-entry (ExecuteRearmPath relies on it).
+//      WaitingForPoke: awake. A poke ejects a DiscoveryTrackNode/SuperNode when armed.
+//
+//  Charge (_zapProgressState, ZapState.cs): Seeking → Zapping → WaitingForRetract → ReadyLatched → Ejecting
+//
+//  Arm (_arm, one value): Unarmed | Armed | Disarmed for NodeResolving / CollectablesInFlight /
+//      ExpansionPending / SiblingActive. Armed only in WaitingForPoke (ArmNext). A Dormant star
+//      can still be SiblingActive (paused for a sibling's node cycle).
+//
+//  Overlays:
+//      _burstOffScreen: hidden in place while a burst's notes are in flight (any lifecycle).
+//      _awaitingCollectableClear: a node resolved; hold disarmed until its burst clears or
+//        times out (implies hidden + NodeResolving).
+// =========================================================================
 public enum PhaseStarState
 {
-    Dormant        = -1,    // on-screen but inert, waiting for colored dust
-    WaitingForPoke   = 0
+    Dormant        = -1,    // charging: inert, draining dust
+    WaitingForPoke   = 0    // awake: pokeable once armed
 }
 public partial class PhaseStar : MonoBehaviour
 {
@@ -81,17 +102,38 @@ public partial class PhaseStar : MonoBehaviour
     const float MaxImpactStrength = 40f;
     private bool _awaitingCollectableClear { get => _interactionState.Interaction.AwaitingCollectableClear; set => _interactionState.Interaction.AwaitingCollectableClear = value; }
     private bool _hasReceivedEnergy { get => _interactionState.ChargeVisual.HasReceivedEnergy; set => _interactionState.ChargeVisual.HasReceivedEnergy = value; }   // set true on first drain delivery; drives gray→role color lerp
-    private PhaseStarDisarmReason _disarmReason
+    // Armed, or why not (see the state model above). One value, so "armed with a disarm reason"
+    // can't happen. Read through _isArmed / _disarmReason; write through ArmNext / Disarm /
+    // SetUnarmed / ClearDisarmReason.
+    private PhaseStarArm _arm { get => _interactionState.Interaction.Arm; set => _interactionState.Interaction.Arm = value; }
+    private bool _isArmed => _arm == PhaseStarArm.Armed;
+    private PhaseStarDisarmReason _disarmReason => _arm switch
     {
-        get => (PhaseStarDisarmReason)_interactionState.Interaction.DisarmReason;
-        set => _interactionState.Interaction.DisarmReason = (int)value;
-    }
+        PhaseStarArm.NodeResolving        => PhaseStarDisarmReason.NodeResolving,
+        PhaseStarArm.CollectablesInFlight => PhaseStarDisarmReason.CollectablesInFlight,
+        PhaseStarArm.ExpansionPending     => PhaseStarDisarmReason.ExpansionPending,
+        PhaseStarArm.SiblingActive        => PhaseStarDisarmReason.SiblingActive,
+        _                                 => PhaseStarDisarmReason.None,
+    };
 
-    // True while the star is parked off-screen during a collectable burst.
-    // Cleared in TryExitBurstHidden() when all burst notes have been committed.
-    // All mutations should go through TryEnterBurstHidden() / TryExitBurstHidden()
-    // so the coordinator is the single write path. The one exception is the hard
-    // reset in EnterInMaze(), which resets all interaction state together.
+    private static PhaseStarArm ArmFor(PhaseStarDisarmReason reason) => reason switch
+    {
+        PhaseStarDisarmReason.NodeResolving        => PhaseStarArm.NodeResolving,
+        PhaseStarDisarmReason.CollectablesInFlight => PhaseStarArm.CollectablesInFlight,
+        PhaseStarDisarmReason.ExpansionPending     => PhaseStarArm.ExpansionPending,
+        PhaseStarDisarmReason.SiblingActive        => PhaseStarArm.SiblingActive,
+        _                                          => PhaseStarArm.Unarmed,
+    };
+
+    /// <summary>Not armed, and no gate holding it (charging, or a reset).</summary>
+    private void SetUnarmed() => _arm = PhaseStarArm.Unarmed;
+
+    /// <summary>Drops a disarm reason; an armed star stays armed.</summary>
+    private void ClearDisarmReason() { if (_arm != PhaseStarArm.Armed) _arm = PhaseStarArm.Unarmed; }
+
+    // True while the star is hidden in place during a collectable burst. Mutated through
+    // TryEnterBurstHidden() / TryExitBurstHidden(), except the hard reset in EnterInMaze(),
+    // which resets all interaction state together.
     private bool _burstOffScreen { get => _interactionState.Interaction.BurstOffScreen; set => _interactionState.Interaction.BurstOffScreen = value; }
 
     [SerializeField] private bool _tracePhaseStar = true;
@@ -136,13 +178,10 @@ public partial class PhaseStar : MonoBehaviour
     // Fired when the Vehicle destroys the DiscoveryTrackNode/SuperNode — the burst is now spawning.
     // Safe to fire from a destroyed star (C# delegate, not Unity message).
     public event Action<PhaseStar, MusicalRole> OnMineNodeResolved;
-    private bool _isArmed { get => _interactionState.Interaction.IsArmed; set => _interactionState.Interaction.IsArmed = value; }
 
     // -------------------- Lifecycle --------------------
     void Start()
     {
-        _stateController ??= new PhaseStarStateController();
-        _burstCoordinator ??= new PhaseStarBurstCoordinator();
         EnsurePreviewRing();
     }
 
@@ -284,7 +323,7 @@ public partial class PhaseStar : MonoBehaviour
         var nav = maze != null && maze.starNavigation != null ? maze.starNavigation : StarNavigationParams.Default;
         var navMode = nav.ResolveMode(maze != null ? maze.patternType : MazePatternType.FullFill);
         if (maze == null && nav.mode == PhaseStarNavMode.Auto) navMode = PhaseStarNavMode.Direct;
-        var navGeom = MazeNavGeometry.Build(maze, drum, GameFlowManager.Instance?.dustGenerator);
+        var navGeom = MazeNavGeometry.Build(maze, drum, GameRefs.Dust);
         Trace($"Initialize: nav mode={navMode} maze={(maze != null ? maze.name : "none")}");
 
         EnsureSubcomponents();

@@ -9,10 +9,6 @@ public class WispExitPathfinder
 {
     private const int kBfsBudget = 4000;
 
-    private static readonly Vector2Int[] kNeighbours4 =
-    {
-        new(1, 0), new(-1, 0), new(0, 1), new(0, -1)
-    };
 
     public IReadOnlyList<Vector2Int> Waypoints { get; private set; }
     public bool HasPath { get; private set; }
@@ -70,9 +66,9 @@ public class WispExitPathfinder
             var cell = queue.Dequeue();
             visited++;
 
-            for (int i = 0; i < kNeighbours4.Length; i++)
+            for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
             {
-                var nb = cell + kNeighbours4[i];
+                var nb = cell + DustGridMath.Dirs4[i];
                 if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
                 if (parents.ContainsKey(nb)) continue;
                 // The target cell itself (a maze exit's anchor) is always walkable even
@@ -130,9 +126,9 @@ public class WispExitPathfinder
             if (d > farthestDist) { farthestDist = d; farthest = cur; }
             if (d >= maxSteps) continue;
 
-            for (int i = 0; i < kNeighbours4.Length; i++)
+            for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
             {
-                var nb = cur + kNeighbours4[i];
+                var nb = cur + DustGridMath.Dirs4[i];
                 if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
                 if (dist.ContainsKey(nb) || drumTrack.HasDustAt(nb)) continue;
                 dist[nb] = d + 1;

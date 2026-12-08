@@ -28,14 +28,12 @@ public sealed partial class StarPool
 
     private bool AnyCollectablesInFlight()
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        return _gfm != null && _gfm.AnyCollectablesInFlightGlobal();
+        return Gfm != null && Gfm.AnyCollectablesInFlightGlobal();
     }
 
     private bool AnyVehicleCapturedCollectablesPendingRelease()
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var vehicles = _gfm?.GetVehicles();
+        var vehicles = GameRefs.Vehicles;
         if (vehicles == null) return false;
 
         for (int i = 0; i < vehicles.Count; i++)
@@ -80,8 +78,7 @@ public sealed partial class StarPool
         if (_pausedStars.Any(s => s != null)) { if (GameFlowManager.VerboseLogging) Debug.Log($"[StarPool] CheckBridgeGate: pausedStars still live — blocked"); return; }
         if (HasUnresolvedMineNodeSequence()) { if (GameFlowManager.VerboseLogging) Debug.Log($"[StarPool] CheckBridgeGate: CIF — blocked"); return; }
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gfm = _gfm;
+        var gfm = Gfm;
         if (gfm == null) return;
 
         // If no nodes were captured this motif and all track loops are still empty,
@@ -96,7 +93,7 @@ public sealed partial class StarPool
         if (GameFlowManager.VerboseLogging) Debug.Log($"[StarPool] CheckBridgeGate: PASS remainingTotal=0 captured={_nodesCapturedThisMotif} — motif complete.");
         // Co-op/solo: the record docks and the bridge waits for a ship to collect it.
         // Competitive: bridges immediately (GameFlowManager.RecordRecovery.cs).
-        gfm.OnMotifHarvestComplete("StarPool");
+        gfm.Records.OnMotifHarvestComplete("StarPool");
     }
 
     private bool AllTracksEmpty()

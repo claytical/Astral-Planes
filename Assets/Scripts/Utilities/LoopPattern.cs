@@ -10,6 +10,13 @@ using UnityEngine;
 public class LoopPattern : MonoBehaviour
 {
     /// <summary>
+    /// A stored note velocity (1..127) remapped, not clamped, into a role's [min, max] velocity
+    /// range, so the range always shapes the audible dynamics. Shared with CarryoverLoopPlayer.
+    /// </summary>
+    public static float RemapVelocity(float velocity, float minVel127, float maxVel127) =>
+        Mathf.Lerp(minVel127, maxVel127, Mathf.InverseLerp(1f, 127f, velocity));
+
+    /// <summary>
     /// Rebuild the track's loop cache if the track marked it dirty.
     /// This is essentially your existing RebuildLoopCacheIfDirty moved out.
     /// </summary>
@@ -101,8 +108,7 @@ public class LoopPattern : MonoBehaviour
             // n.velocity is 0..127. Remap (not just clamp) into the role's [minVel127, maxVel127]
             // range so that range always shapes the audible dynamics, even when the source
             // velocity (vehicle-pickup-speed-derived) rarely reaches the extremes of 1..127.
-            float t = Mathf.InverseLerp(1f, 127f, n.velocity);
-            float vel127 = Mathf.Lerp(minVel127, maxVel127, t) * Mathf.Clamp01(gain);
+            float vel127 = RemapVelocity(n.velocity, minVel127, maxVel127) * Mathf.Clamp01(gain);
 
             outNotes.Add((n.note, n.duration, vel127));
         }

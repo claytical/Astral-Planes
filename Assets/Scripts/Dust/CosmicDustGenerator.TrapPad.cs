@@ -17,19 +17,32 @@ public partial class CosmicDustGenerator
     /// (Star / ship pockets, trails, corridors), notes, the vault / blocks / nodes (spawn grid),
     /// ships — nor a permanent clear, a claim, or a cell already growing.
     /// </summary>
-    public bool CanPadCell(Vector2Int gp)
+    public bool CanPadCell(Vector2Int gp) => PadVetoAt(gp) == PadVeto.None;
+
+    private enum PadVeto { None, Oob, Border, Dust, Block, Vault, Regrowing, PermClear, MazeCell, Claim, Growing, TrapExit, KeepClear, Note, SpawnGrid, Ship }
+
+    // The one list of pad vetoes; CanPadCell and PadBlockReason both read it.
+    private PadVeto PadVetoAt(Vector2Int gp)
     {
-        if (!IsInBounds(gp) || IsBorderCell(gp)) return false;
-        if (HasDustAt(gp) || IsBlockAt(gp) || IsSealedVaultShell(gp)) return false;
-        if (TryGetCellState(gp, out var st) && st == DustCellState.Regrowing) return false;
-        if (_permanentClearCells.Contains(gp)) return false;
+        if (!IsInBounds(gp)) return PadVeto.Oob;
+        if (IsBorderCell(gp)) return PadVeto.Border;
+        if (HasDustAt(gp)) return PadVeto.Dust;
+        if (IsBlockAt(gp)) return PadVeto.Block;
+        if (IsSealedVaultShell(gp)) return PadVeto.Vault;
+        if (TryGetCellState(gp, out var st) && st == DustCellState.Regrowing) return PadVeto.Regrowing;
+        if (_permanentClearCells.Contains(gp)) return PadVeto.PermClear;
         // Only cells the maze never filled: a carved maze cell keeps its imprint for regrow, and
         // padding over it would overwrite its role territory.
-        if (_imprints != null && _imprints.ContainsKey(gp)) return false;
-        if (dustClaims != null && dustClaims.IsBlocked(gp)) return false;
-        if (_regrow.IsVoidGrowing(gp) || HasCellFlag(gp, CellFlags.VoidGrow)) return false;
-        if (Collectable.IsSealedExitCell(gp)) return false; // another trap's way in
-        return !IsRegrowBlocked(gp);
+        if (_imprints != null && _imprints.ContainsKey(gp)) return PadVeto.MazeCell;
+        if (dustClaims != null && dustClaims.IsBlocked(gp)) return PadVeto.Claim;
+        if (_regrow.IsVoidGrowing(gp) || HasCellFlag(gp, CellFlags.VoidGrow)) return PadVeto.Growing;
+        if (Collectable.IsSealedExitCell(gp)) return PadVeto.TrapExit; // another trap's way in
+        // The rest is IsRegrowBlocked, split out for the diagnostic reason.
+        if (IsKeepClearCell(gp)) return PadVeto.KeepClear;
+        if (!Collectable.IsCellFreeStatic(gp)) return PadVeto.Note;
+        if (drums == null || !drums.IsSpawnCellAvailable(gp.x, gp.y)) return PadVeto.SpawnGrid;
+        if (IsVehicleOverlappingCell(gp)) return PadVeto.Ship;
+        return PadVeto.None;
     }
 
     /// <summary>
@@ -55,22 +68,13 @@ public partial class CosmicDustGenerator
     /// <summary>Why <see cref="CanPadCell"/> refuses a cell (diagnostics; null when it can be padded).</summary>
     public string PadBlockReason(Vector2Int gp)
     {
-        if (!IsInBounds(gp)) return "oob";
-        if (IsBorderCell(gp)) return "border";
-        if (HasDustAt(gp)) return "dust";
-        if (IsBlockAt(gp)) return "block";
-        if (IsSealedVaultShell(gp)) return "vault";
-        if (TryGetCellState(gp, out var st) && st == DustCellState.Regrowing) return "regrowing";
-        if (_permanentClearCells.Contains(gp)) return "permClear";
-        if (_imprints != null && _imprints.ContainsKey(gp)) return "mazeCell";
-        if (dustClaims != null && dustClaims.IsBlocked(gp)) return $"claim({dustClaims.DescribeClaims(gp)})";
-        if (_regrow.IsVoidGrowing(gp) || HasCellFlag(gp, CellFlags.VoidGrow)) return "growing";
-        if (Collectable.IsSealedExitCell(gp)) return "trapExit";
-        if (IsKeepClearCell(gp)) return "keepClear";
-        if (!Collectable.IsCellFreeStatic(gp)) return "note";
-        if (drums == null || !drums.IsSpawnCellAvailable(gp.x, gp.y)) return "spawnGrid";
-        if (IsVehicleOverlappingCell(gp)) return "ship";
-        return null;
+        var veto = PadVetoAt(gp);
+        return veto switch
+        {
+            PadVeto.None  => null,
+            PadVeto.Claim => $"claim({dustClaims.DescribeClaims(gp)})",
+            _             => char.ToLowerInvariant(veto.ToString()[0]) + veto.ToString().Substring(1),
+        };
     }
 
     /// <summary>

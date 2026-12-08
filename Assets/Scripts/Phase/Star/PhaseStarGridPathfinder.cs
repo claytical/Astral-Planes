@@ -13,10 +13,6 @@ public sealed class PhaseStarGridPathfinder
 {
     private const int kBfsBudget = 4000;
 
-    private static readonly Vector2Int[] kNeighbours4 =
-    {
-        new(1, 0), new(-1, 0), new(0, 1), new(0, -1)
-    };
 
     private readonly Queue<Vector2Int> _queue = new(256);
     private readonly Dictionary<Vector2Int, Vector2Int> _parents = new(512);
@@ -66,9 +62,9 @@ public sealed class PhaseStarGridPathfinder
             visited++;
 
             // Check targets adjacent to this open cell first so the nearest-by-path wins.
-            for (int i = 0; i < kNeighbours4.Length; i++)
+            for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
             {
-                var nb = cell + kNeighbours4[i];
+                var nb = cell + DustGridMath.Dirs4[i];
                 if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
                 if (!isTarget(nb)) continue;
 
@@ -78,9 +74,9 @@ public sealed class PhaseStarGridPathfinder
                 return true;
             }
 
-            for (int i = 0; i < kNeighbours4.Length; i++)
+            for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
             {
-                var nb = cell + kNeighbours4[i];
+                var nb = cell + DustGridMath.Dirs4[i];
                 if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
                 if (_parents.ContainsKey(nb)) continue;
                 if (!IsPassable(drum, nb, extraPassable)) continue;
@@ -129,9 +125,9 @@ public sealed class PhaseStarGridPathfinder
             if (d >= minHops) _wanderCandidates.Add(cell);
             if (d > farthestD) { farthestD = d; farthest = cell; }
 
-            for (int i = 0; i < kNeighbours4.Length; i++)
+            for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
             {
-                var nb = cell + kNeighbours4[i];
+                var nb = cell + DustGridMath.Dirs4[i];
                 if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
                 if (_parents.ContainsKey(nb)) continue;
                 if (drum.HasDustAt(nb)) continue;

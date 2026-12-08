@@ -419,19 +419,13 @@ public class MotifOrbitLineRenderer : MonoBehaviour
 
     private LineRenderer CreateLine()
     {
-        var go = new GameObject("OrbitLine");
-        go.transform.SetParent(transform, worldPositionStays: false);
-        var lr = go.AddComponent<LineRenderer>();
+        var lr = LineRendererFactory.Create(transform, "OrbitLine", useWorldSpace: true, sortingOrder: sortingOrder);
         if (lineMaterial != null) lr.material = lineMaterial;
-        lr.useWorldSpace     = true;
         lr.textureMode       = LineTextureMode.Stretch; // RingUnlit's edge softness reads V across the width
         lr.alignment         = LineAlignment.View;
         lr.widthMultiplier   = lineWidth;
         lr.numCornerVertices = 4;
         lr.numCapVertices    = 4;
-        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        lr.receiveShadows    = false;
-        lr.sortingOrder      = sortingOrder;
         return lr;
     }
 }

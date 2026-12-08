@@ -212,30 +212,6 @@ public class MotifSnapshot
     /// Construct a MotifSnapshot from runtime types. Use this instead of
     /// setting fields directly so Color and TrackScores serialize correctly.
     /// </summary>
-    public static MotifSnapshot Build(
-        MazeArchetype pattern,
-        Color color,
-        float timestamp,
-        int totalSteps,
-        int motifKeyRootMidi,
-        Dictionary<MusicalRole, float> trackScores = null)
-    {
-        var snap = new MotifSnapshot
-        {
-            Pattern          = pattern,
-            Timestamp        = timestamp,
-            TotalSteps       = totalSteps,
-            MotifKeyRootMidi = motifKeyRootMidi,
-        };
-
-        snap.Color = color; // writes through to SerializedColor
-
-        if (trackScores != null)
-            foreach (var kv in trackScores)
-                snap.SetTrackScore(kv.Key, kv.Value);
-
-        return snap;
-    }
 
     // =========================================================================
     // NoteEntry

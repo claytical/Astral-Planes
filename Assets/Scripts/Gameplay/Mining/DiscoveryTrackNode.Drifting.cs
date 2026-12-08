@@ -72,12 +72,13 @@ public partial class DiscoveryTrackNode
         if (_burstPauseTimer > 0f) return;
 
         // Schedule transition at next DSP beat-step boundary
-        if (_drumTrack != null && _drumTrack.leaderStartDspTime > 0)
+        var clk = _drumTrack != null ? _drumTrack.Clock : default;
+        if (clk.IsValid)
         {
-            double dspNow     = AudioSettings.dspTime;
-            double loopLen    = _drumTrack.GetAuthoredBaseLoopSeconds();
-            double stepDur    = _stepsPerLoop > 0 ? loopLen / _stepsPerLoop : 0.1;
-            double timeInStep = (dspNow - _drumTrack.leaderStartDspTime) % stepDur;
+            double dspNow  = AudioSettings.dspTime;
+            // The node's own pattern grid: _stepsPerLoop steps across one bar.
+            double stepDur = _stepsPerLoop > 0 ? clk.BarSec / _stepsPerLoop : 0.1;
+            double timeInStep = clk.PosInBar(dspNow) % stepDur;
             _burstPauseSnapAt = Time.time + (float)(stepDur - timeInStep);
         }
         else

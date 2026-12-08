@@ -155,8 +155,7 @@ public partial class CosmicDustGenerator
         if (vehicleCells != null)
             foreach (var vehCell in vehicleCells)
                 AddInteriorHoleCell(holeCells, vehCell, w, h);
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var liveVehicles = _gfm != null ? _gfm.GetVehicles() : null;
+        var liveVehicles = GameRefs.Vehicles;
         if (liveVehicles != null)
             foreach (var v in liveVehicles)
                 if (v != null && v.isActiveAndEnabled)
@@ -223,10 +222,6 @@ public partial class CosmicDustGenerator
         return BoundaryWrap.BoundarySide.Bottom;
     }
 
-    private static readonly Vector2Int[] kCardinalDirs =
-    {
-        new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1)
-    };
 
     private static void AddInteriorHoleCell(List<Vector2Int> list, Vector2Int c, int w, int h)
     {
@@ -255,7 +250,7 @@ public partial class CosmicDustGenerator
         while (queue.Count > 0)
         {
             var cur = queue.Dequeue();
-            foreach (var d in kCardinalDirs)
+            foreach (var d in DustGridMath.Dirs4)
             {
                 var nb = cur + d;
                 if (!IsStrictInterior(nb, w, h) || !IsOpenCell(nb)) continue;
@@ -293,7 +288,7 @@ public partial class CosmicDustGenerator
             if (reachable.Contains(cur)) { goal = cur; break; }
 
             int curCost = cost[cur];
-            foreach (var d in kCardinalDirs)
+            foreach (var d in DustGridMath.Dirs4)
             {
                 var nb = cur + d;
                 if (nb.x < 0 || nb.x >= w || nb.y < 0 || nb.y >= h) continue;
@@ -343,7 +338,7 @@ public partial class CosmicDustGenerator
         int rc = ComputeShipClearanceCells();
 
         var seeds = new List<Vector2Int>();
-        var liveVehicles = _gfm != null ? _gfm.GetVehicles() : null;
+        var liveVehicles = GameRefs.Vehicles;
         if (liveVehicles != null)
             foreach (var v in liveVehicles)
                 if (v != null && v.isActiveAndEnabled)

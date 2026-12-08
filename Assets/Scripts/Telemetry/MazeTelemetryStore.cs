@@ -7,7 +7,7 @@ using UnityEngine;
 // history intended for later offline aggregation into the public "greater maze" graph.
 public static class MazeTelemetryStore
 {
-    private static string SaveDirectory => Application.persistentDataPath + "/GreaterMazeTelemetry/";
+    private static string SaveDirectory => SaveIO.TelemetryDir;
 
     public static string SaveRun(MazeRunRecord record)
     {

@@ -100,11 +100,10 @@ public partial class CosmicDust
         if (HasBloomedFlower) vel127 = RegisterFlowerBumpVelocity(vel127);
         float cooldown = Mathf.Lerp(pluck.maxCooldownSeconds, pluck.minCooldownSeconds, bloom01);
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
         // Passing cooldown as minGapSeconds makes InstrumentTrackController's per-vehicle gate
         // authoritative over this cell's own cooldown, closing the cross-cell race where several
         // adjacent cells touching the same vehicle each independently re-arm on staggered clocks.
-        _gfm?.controller?.PlayDustChordPluck(vehicle, Role, bloom01, 4, durTicks, vel127, cooldown);
+        GameRefs.Tracks?.PlayDustChordPluck(vehicle, Role, bloom01, 4, durTicks, vel127, cooldown);
         // minCooldownSeconds must exceed the max single quantization step, or a cell could
         // re-arm and fire again before its first (now-delayed) pluck actually sounds.
         _nextDustPluckTime = Time.time + cooldown;

@@ -10,7 +10,7 @@ public partial class NoteVisualizer
         if (noteMarkers.TryGetValue((track, step), out var existing) && existing && existing.gameObject != markerGo)
         {
             if (GameFlowManager.VerboseLogging) Debug.Log($"  → DESTROYING old marker at step {step}, was at y={existing.position.y:F1}");
-            Destroy(existing.gameObject);
+            SafeDestroy(existing.gameObject);
         }
 
         noteMarkers[(track, step)] = markerGo.transform;
@@ -131,7 +131,7 @@ public partial class NoteVisualizer
         if (track != null && track.IsPersistentStepOccupied(stepAbs)) return;
 
         noteMarkers.Remove(key);
-        Destroy(tr.gameObject);
+        SafeDestroy(tr.gameObject);
     }
 
     /// <summary>
@@ -157,7 +157,7 @@ public partial class NoteVisualizer
         }
 
         noteMarkers.Remove(key);
-        Destroy(tr.gameObject);
+        SafeDestroy(tr.gameObject);
     }
 
     /// <summary>
@@ -176,7 +176,7 @@ public partial class NoteVisualizer
         foreach (var key in toRemove)
         {
             if (noteMarkers.TryGetValue(key, out var tr) && tr != null)
-                Destroy(tr.gameObject);
+                SafeDestroy(tr.gameObject);
             noteMarkers.Remove(key);
         }
     }

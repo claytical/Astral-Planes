@@ -12,6 +12,8 @@ public partial class DrumTrack : MonoBehaviour
     private float _pendingBpm;
     private int _pendingTotalSteps;
     private bool _pendingTimingValid;
+    private int  _pendingTimingSinceSerial = -1;   // boundary serial when pending timing was first seen
+    private bool _pendingTimingStuckLogged;
     [SerializeField] private bool logBeatSeqGates = false;
     private int _motifSetSerial = 0;
     private float _lateBindMotifTimer = 0f;
@@ -81,6 +83,27 @@ public partial class DrumTrack : MonoBehaviour
     private AudioClip _currentDrumClip;
 
     public event System.Action OnLoopBoundary; // fire in LoopRoutines()
+
+    /// <summary>
+    /// Coroutine: waits for the next <see cref="OnLoopBoundary"/>, or until <paramref name="abort"/>
+    /// returns true. The handler is removed in a finally, so stopping the calling coroutine
+    /// mid-wait can't leak it.
+    /// </summary>
+    public System.Collections.IEnumerator WaitForNextLoopBoundary(System.Func<bool> abort = null)
+    {
+        bool fired = false;
+        System.Action onBoundary = () => fired = true;
+        OnLoopBoundary += onBoundary;
+        try
+        {
+            while (!fired && (abort == null || !abort()))
+                yield return null;
+        }
+        finally
+        {
+            OnLoopBoundary -= onBoundary;
+        }
+    }
     public event System.Action<int, int> OnStepChanged; // (stepIndex, leaderSteps)
 
     private int _lastStepIdx = -1;
@@ -246,12 +269,12 @@ public partial class DrumTrack : MonoBehaviour
             }
             else
             {
-                ApplyMotif(bootMotif, armAtNextBoundary: false, who: "DrumTrack/ManualStart", restartTransport: false);
+                ApplyMotif(bootMotif, MotifApplyMode.Immediate, "DrumTrack/ManualStart");
             }
         }
         else if (bootMotif != null)
         {
-            ApplyMotif(bootMotif, armAtNextBoundary: false, who: "DrumTrack/ManualStart", restartTransport: false);
+            ApplyMotif(bootMotif, MotifApplyMode.Immediate, "DrumTrack/ManualStart");
         }
 
         // Prevent hearing the inspector/default loop. Playback itself waits for

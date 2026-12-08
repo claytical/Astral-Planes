@@ -62,7 +62,7 @@ public static class TrapTelemetry
     {
         get
         {
-            var dust = GameFlowManager.Instance != null ? GameFlowManager.Instance.dustGenerator : null;
+            var dust = GameRefs.Dust;
             float regrow = dust != null && dust.config != null ? dust.config.regrowDelaySeconds : 3f;
             return regrow + 1f;
         }

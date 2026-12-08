@@ -10,10 +10,6 @@ public class DiscoveryTrackNodeFleeGapFinder
     private const int   kBfsBudget      = 600;
     private const float kRetargetPeriod = 0.5f;
     private const int   kWaypointStride = 3;
-    private static readonly Vector2Int[] kNeighbours4 =
-    {
-        new( 1, 0), new(-1, 0), new( 0, 1), new( 0,-1)
-    };
 
     private readonly Queue<Vector2Int>                  _bfsQueue   = new Queue<Vector2Int>(256);
     private readonly Dictionary<Vector2Int, Vector2Int> _bfsParents = new Dictionary<Vector2Int, Vector2Int>(256);
@@ -68,9 +64,9 @@ public class DiscoveryTrackNodeFleeGapFinder
                 return;
             }
 
-            for (int i = 0; i < kNeighbours4.Length; i++)
+            for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
             {
-                var nb = cell + kNeighbours4[i];
+                var nb = cell + DustGridMath.Dirs4[i];
                 // No wrap: the perimeter must act as a boundary for escape pathing.
                 if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
                 if (_bfsParents.ContainsKey(nb)) continue;

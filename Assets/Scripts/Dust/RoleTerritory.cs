@@ -12,16 +12,6 @@ using UnityEngine;
 //  without touching the live grid.
 // =========================================================================
 
-/// <summary>How maze cells are divided among roles. Default = defer (motif → config).</summary>
-public enum TerritoryStrategy
-{
-    Default = 0,
-    /// <summary>Straight-line nearest-seed split + post-process (the pre-2026-11-30 behaviour).</summary>
-    LegacyVoronoi = 1,
-    /// <summary>Per-role cell budget (density share / exact count), then connected growth through maze cells shaped by feature.</summary>
-    BudgetedConnected = 2,
-}
-
 /// <summary>Where permanent filler cells go. Default = defer (motif → config).</summary>
 public enum FillerPlacement
 {
@@ -37,7 +27,7 @@ public sealed class TerritoryMap
 {
     public readonly Dictionary<Vector2Int, RoleVoiceKey> owner = new Dictionary<Vector2Int, RoleVoiceKey>();
     public readonly HashSet<Vector2Int> filler = new HashSet<Vector2Int>();
-    /// <summary>Planned cell budget per voice (BudgetedConnected only; empty for legacy).</summary>
+    /// <summary>Planned cell budget per voice.</summary>
     public readonly Dictionary<RoleVoiceKey, int> budget = new Dictionary<RoleVoiceKey, int>();
     /// <summary>Harvest floor per voice (BudgetedConnected density mode): filler never takes a voice below it.</summary>
     public readonly Dictionary<RoleVoiceKey, int> floor = new Dictionary<RoleVoiceKey, int>();
@@ -49,7 +39,7 @@ public sealed class TerritoryMap
     public bool TryGetOwner(Vector2Int c, out RoleVoiceKey v) => owner.TryGetValue(c, out v);
 }
 
-/// <summary>Hex neighbours for the dust grid (even-q offset, same table as CosmicDustGenerator.GetHexDirections).</summary>
+/// <summary>Hex neighbours for the dust grid (even-q offset). The one shared table: maze builders, territory and editor reports all use it..</summary>
 public static class HexGrid
 {
     private static readonly Vector2Int[] EvenRow =
@@ -286,11 +276,11 @@ public static class TerritoryMetrics
         return depth;
     }
 
-    public static string Format(string label, TerritoryStrategy strategy, FillerPlacement filler, string motif, Result r)
+    public static string Format(string label, FillerPlacement filler, string motif, Result r)
     {
         var sb = new StringBuilder();
         float holes = r.filler > 0 ? 100f * r.wallHoles / r.filler : 0f;
-        sb.Append($"[MAZE:TERRITORY] {label}={strategy} motif='{motif}' filler={filler} total={r.total} " +
+        sb.Append($"[MAZE:TERRITORY] {label}=BudgetedConnected motif='{motif}' filler={filler} total={r.total} " +
                   $"fillerCells={r.filler} ({(r.total > 0 ? 100f * r.filler / r.total : 0f):F0}%) wallHoles={holes:F0}%");
         var roleKeys = new List<MusicalRole>(r.roles.Keys);
         roleKeys.Sort();

@@ -30,7 +30,6 @@ public partial class CosmicDustGenerator
             ? new List<MazeRoleGeoConfig>(motif.roleGeoConfigs)
             : null;
         _activePatternType = motif?.mazePattern?.patternType ?? MazePatternType.FullFill;
-        _motifTerritoryStrategy = motif != null ? motif.territoryStrategy : TerritoryStrategy.Default;
         _motifFillerPlacement   = motif != null ? motif.fillerPlacement : FillerPlacement.Default;
         _territoryMotifName     = motif != null ? motif.name : "(none)";
         // Composed with the maze pattern's own floor (never below it, motif authoring can only add
@@ -135,14 +134,12 @@ public partial class CosmicDustGenerator
         int h = drums.GetSpawnGridHeight();
         if (w <= 0 || h <= 0) { gapGroupsOut = new List<List<Vector2Int>>(); return new List<(Vector2Int, Vector3)>(); }
 
-        Func<int, List<Vector2Int>> getDirsByRow = row => GetHexDirections(row);
         Func<int, int, bool> isCellAvailable = (x, y) => drums.IsSpawnCellAvailable(x, y);
         var context = new MazeTopologyService.Context
         {
             Width = w,
             Height = h,
             StarCell = starCell,
-            GetHexDirectionsByRow = getDirsByRow,
             IsCellAvailable = isCellAvailable,
             IsBlocked = cell =>
             {
@@ -220,13 +217,11 @@ public partial class CosmicDustGenerator
 
         var occupied = BuildOccupiedCells(cells);
 
-        // Every strategy writes a TerritoryMap; only ApplyTerritoryMap touches the imprints
-        // (ROLE_SHAPE_AUDIT.md F3/F8/F11 — lets the comparison log shadow-run the other strategy).
-        var strategy   = ResolveTerritoryStrategy();
+        // The planner writes a TerritoryMap; only ApplyTerritoryMap touches the imprints
+        // (ROLE_SHAPE_AUDIT.md F3/F8/F11).
         var fillerMode = ResolveFillerPlacement();
         var map = new TerritoryMap();
-        var territoryRoutine = CreateTerritoryPlanner().BuildRoutine(map, occupied, voicesList, starCell, strategy, fillerMode);
-        if (territoryRoutine != null) yield return territoryRoutine;
+        CreateTerritoryPlanner().Build(map, occupied, voicesList, starCell, fillerMode);
 
         ApplyTerritoryMap(map);
         ApplyHiddenColorPreview(occupied);
@@ -237,13 +232,13 @@ public partial class CosmicDustGenerator
             foreach (var kv in map.owner)
                 counts[kv.Value] = (counts.TryGetValue(kv.Value, out var n) ? n : 0) + 1;
             string summary = string.Join(", ", counts.Select(kv => $"{kv.Key}={kv.Value}"));
-            Debug.Log($"[MAZE] BuildMazeRoleImprints: strategy={strategy} filler={fillerMode}, cells={cells.Count}, " +
+            Debug.Log($"[MAZE] BuildMazeRoleImprints: filler={fillerMode}, cells={cells.Count}, " +
                       $"hidden voices={map.owner.Count}, filler={map.filler.Count}, distribution=({summary})");
         }
 
         // Own switch, independent of VerboseLogging (one block per motif maze build).
         if (config != null && config.logTerritoryComparison)
-            LogTerritoryComparison(map, strategy, fillerMode, occupied, voicesList, starCell);
+            LogTerritoryMetrics(map, fillerMode, voicesList);
     }
 
 
@@ -304,7 +299,7 @@ public partial class CosmicDustGenerator
     {
         var pattern = patternOverride != null ? patternOverride : _activeMazePattern;
         int solid = 0, spawnOccupied = 0, permClear = 0, keepClear = 0, dustThere = 0, voidGrow = 0;
-        var grid = _gfm != null ? _gfm.spawnGrid : null;
+        var grid = GameRefs.SpawnGrid;
         for (int x = 0; x < w; x++)
         for (int y = 0; y < h; y++)
         {
@@ -319,7 +314,7 @@ public partial class CosmicDustGenerator
                   $"pattern='{pattern?.name}' type={pattern?.patternType} grid={w}x{h} star={starCell} " +
                   $"busy={(_densitySnapshot != null ? _densitySnapshot.MotifBusyness01 : -1f):F2} mazeCells={mazeCount} preinject={preinject} " +
                   $"solid={solid} spawnGridOccupied={spawnOccupied} permClear={permClear} keepClear={keepClear} voidGrow={voidGrow} " +
-                  $"sandbox={GameFlowManager.SandboxActive} bridge={_gfm?.BridgePending} rootActive={(activeDustRoot != null && activeDustRoot.gameObject.activeInHierarchy)} " +
+                  $"sandbox={GameFlowManager.SandboxActive} bridge={Gfm?.BridgePending} rootActive={(activeDustRoot != null && activeDustRoot.gameObject.activeInHierarchy)} " +
                   $"claimsByOwner=({DescribeClaimOwners()})");
     }
 

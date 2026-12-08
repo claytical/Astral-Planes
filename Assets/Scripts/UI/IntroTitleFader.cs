@@ -49,14 +49,7 @@ public class IntroTitleFader : MonoBehaviour
         float start = group.alpha;
         if (delay > 0f) yield return new WaitForSecondsRealtime(delay * 0.2f);
 
-        float t = 0f;
-        while (t < duration)
-        {
-            t += Time.unscaledDeltaTime;
-            group.alpha = Mathf.Lerp(start, target, t / duration);
-            yield return null;
-        }
-        group.alpha = target;
+        yield return Tween.Run(duration, k => group.alpha = Mathf.Lerp(start, target, k));
         _fade = null;
         onDone?.Invoke();
     }

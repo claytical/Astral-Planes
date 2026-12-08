@@ -38,7 +38,7 @@ public partial class InstrumentTrackController
             var loop = t.GetPersistentLoopNotes();
             if (loop == null) return h;
 
-            foreach (var (step, _, _, _, _) in loop.OrderBy(n => n.Item1))
+            foreach (var (step, _, _, _, _) in loop.OrderBy(n => n.stepIndex))
                 h = h * 31 + step;
 
             return h;

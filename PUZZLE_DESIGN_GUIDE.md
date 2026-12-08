@@ -139,7 +139,7 @@ Simulated over 300 seeds with the real algorithm (est.):
 
 ## 3. Layer 2: Territories (who owns which wall)
 
-After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell with a role or with filler. All shipping motifs use `territoryStrategy: BudgetedConnected` (ROLE_SHAPE_AUDIT.md §7).
+After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell with a role or with filler. Every motif uses BudgetedConnected (ROLE_SHAPE_AUDIT.md §7); it has been the only strategy since 2026-12-07.
 
 ### How BudgetedConnected works
 
@@ -182,17 +182,15 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 - The Bass Ridge splits the hardest dust across the two far ends. Feeding the Bass Star means a long boulevard run to one side.
 
 **Checking it.**
-- `logTerritoryComparison` (default on) prints `[MAZE:TERRITORY] ACTIVE=…` (the maze you play), a `harvest supply` block, and `SHADOW=LegacyVoronoi`.
+- `logTerritoryComparison` (default on) prints `[MAZE:TERRITORY] ACTIVE=…` (the maze you play) and a `harvest supply` block.
 - `harvest supply` lists `cells`, `maxBinNotes`, `floor` and `wallAfterHarvest≈` per role, with a WARN when a role falls short.
-- `SHADOW` is the other strategy run on the same cells **for comparison only; it is never applied**. Turn `logTerritoryComparison` off to skip it.
 
 **Overrides.**
 - Add `roleGeoConfigs` entries to pin a feature per role.
 - **Exact-count mode** (`useExactNoteCount`, `notesToCellsMultiplier`, `minCellCount`), as Switchyard uses, sizes territories as round(average notes × multiplier), with `minCellCount` as the floor. Unclaimed cells become filler.
 
-### Legacy path (`LegacyVoronoi`, selectable, not used by shipping motifs)
-1. Filler is stippled first, at random, across all wall cells.
-2. Each role gets seeds from its feature, and every remaining wall cell goes to the nearest seed. This produces fragmented territories; the log's `SHADOW` lines show it. In the 12-01 run it gave Lead only 11 cells and Rhythm 6.
+### Former legacy path (removed 2026-12-07)
+`LegacyVoronoi` gave every wall cell to the nearest seed, which produced fragmented territories (in the 12-01 run, Lead got only 11 cells and Rhythm 6). The Tutorial motif was the last one using it. It was removed in COMPLEXITY_AUDIT.md T2-10.
 
 ---
 

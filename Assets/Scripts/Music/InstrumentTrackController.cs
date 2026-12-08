@@ -45,6 +45,8 @@ public partial class InstrumentTrackController : MonoBehaviour
     private TransportFrame _lastTransport;
     private double _lastTransportLeaderDsp; // leaderStartDspTime when the cache was written
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
 
     private GravityVoidController _gravityVoid;
     private BinFrontierAllocator _binAllocator;
@@ -57,8 +59,7 @@ public partial class InstrumentTrackController : MonoBehaviour
     // if it runs after PhaseTransitionManager has already applied one.
     private MusicalRoleProfile ResolveMotifRoleProfile(InstrumentTrack t)
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var motif = _gfm?.phaseTransitionManager?.currentMotif;
+        var motif = GameRefs.CurrentMotif;
         return motif?.GetInstrumentProfileForVoice(t.assignedRole, t.voiceIndex);
     }
 
@@ -66,8 +67,7 @@ public partial class InstrumentTrackController : MonoBehaviour
     {
         get
         {
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            return _gfm != null && _gfm.dustGenerator != null ? _gfm.dustGenerator.config : null;
+            return GameRefs.Dust != null ? GameRefs.Dust.config : null;
         }
     }
 
@@ -76,7 +76,7 @@ public partial class InstrumentTrackController : MonoBehaviour
         if (_gravityVoid != null) return;
         _gravityVoid = new GravityVoidController(
             host: this,
-            getGfm: () => { if (_gfm == null) _gfm = GameFlowManager.Instance; return _gfm; },
+            getGfm: () => Gfm,
             getPrefab: () => gravityVoidPrefab,
             getParent: () => gravityVoidParent,
             // Gravity void tuning lives on CosmicDustGeneratorConfig → "Gravity Void".
@@ -148,8 +148,7 @@ public partial class InstrumentTrackController : MonoBehaviour
     // NoteSet bins are configured for the (now-existing) tracks.
     public void RebuildTracksForMotif(MotifProfile motif)
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm?.activeDrumTrack;
+        var drum = GameRefs.Drums;
 
         UnsubscribeChordEvents();
         if (tracks != null)
@@ -205,14 +204,14 @@ public partial class InstrumentTrackController : MonoBehaviour
         TrySubscribeChordEvents();
         noteVisualizer?.Initialize();
         UpdateVisualizer();
-        _gfm?.SetupBinRingController();
+        Gfm?.SetupBinRingController();
         OnTracksRebuilt?.Invoke(tracks);
     }
 
     void Start()
     {
         _gfm = GameFlowManager.Instance;
-        if (_gfm == null || !_gfm.ReadyToPlay()) return;
+        if (Gfm == null || !Gfm.ReadyToPlay()) return;
         EnsureGravityVoid();
         EnsureBinAllocator();
         noteVisualizer?.Initialize(); // ← ensures playhead + mapping are active
@@ -224,7 +223,7 @@ public partial class InstrumentTrackController : MonoBehaviour
             if (t != null)
                 WireTrack(t);
         // Subscribe to the drum’s loop boundary so we (re)arm each loop
-        var drum = _gfm.activeDrumTrack;
+        var drum = GameRefs.Drums;
         TrySubscribeChordEvents();
         if (drum != null)
             drum.OnLoopBoundary += ArmCohortsOnLoopBoundary;
@@ -250,8 +249,7 @@ public partial class InstrumentTrackController : MonoBehaviour
     private void OnDestroy()
     {
         // tidy subscriptions
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm ? _gfm.activeDrumTrack : null;
+        var drum = GameRefs.Drums;
         if (drum != null) drum.OnLoopBoundary -= ArmCohortsOnLoopBoundary;
     }
     private void TrySubscribeChordEvents()
@@ -260,8 +258,7 @@ public partial class InstrumentTrackController : MonoBehaviour
         var src = tracks;
         if (src == null || src.Length == 0)
         {
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            var ctrl = _gfm ? _gfm.controller : null;
+            var ctrl = GameRefs.Tracks;
             if (ctrl != null && ctrl.tracks != null && ctrl.tracks.Length > 0)
                 src = ctrl.tracks;
         }
@@ -288,7 +285,7 @@ public partial class InstrumentTrackController : MonoBehaviour
         // StarPool subscribes directly to each track's OnCollectableBurstCleared event and
         // handles re-arming and bridge-gate logic. Here: a captured harvest whose burst ends
         // without filling its ring releases the role (CosmicDustGenerator.RoleRegrowth.cs).
-        GameFlowManager.Instance?.dustGenerator?.NotifyRoleBurstCleared(track);
+        GameRefs.Dust?.NotifyRoleBurstCleared(track);
     }
     private void UnsubscribeChordEvents()
     {
@@ -302,8 +299,7 @@ public partial class InstrumentTrackController : MonoBehaviour
     }
     private void ArmCohortsOnLoopBoundary()
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm?.activeDrumTrack;
+        var drum = GameRefs.Drums;
 
         // Keep the drum's binning logic and the UI timebase aligned to the *committed* leader bins.
         // This is the primary place we re-sync, because it is guaranteed to run on loop boundaries.

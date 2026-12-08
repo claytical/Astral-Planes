@@ -62,7 +62,7 @@ public sealed class PhaseStarVisuals2D : MonoBehaviour
     public Color ApplySleepTint(Color c)
     {
         if (!Sleeping) return c;
-        Color grey = new Color(dimShardTint.r, dimShardTint.g, dimShardTint.b, 1f);
+        Color grey = dimShardTint.WithAlpha(1f);
         float a = c.a * sleepAlphaMul;
         c = Color.Lerp(c, grey, sleepDesaturate01);
         c.a = a;

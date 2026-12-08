@@ -23,7 +23,7 @@ public static class PublisherIdentity
     private const int TokenBytes = 32;
 
     private static string FilePath =>
-        Application.persistentDataPath + "/GreaterMazeTelemetry/publisher_identity.json";
+        SaveIO.TelemetryDir + "publisher_identity.json";
 
     private static PublisherIdentityFile _cached;
 

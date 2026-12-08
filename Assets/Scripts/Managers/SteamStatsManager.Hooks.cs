@@ -62,7 +62,7 @@ public partial class SteamStatsManager
     private void WireTracksHook()
     {
         if (_firstCommitDone) return;
-        var controller = GameFlowManager.Instance?.controller;
+        var controller = GameRefs.Tracks;
         if (controller == null) return;
 
         controller.OnTracksRebuilt -= HandleTracksRebuilt;

@@ -28,8 +28,13 @@ public partial class DiscoveryTrackNode
         if (_heldDustCells != null && _heldDustCells.Count > 0)
             _track.EnqueueOriginCells(_heldDustCells);
 
-        _track.SpawnCollectableBurst(_noteSet, -1, -1, origin, repelFrom, 1.0f, 140f, 0.18f, InstrumentTrack.BurstPlacementMode.Free, 10,
-            multiplierOwner: vehicle);
+        var burst = BurstRequest.For(_noteSet);
+        burst.originWorld       = origin;
+        burst.repelFromWorld    = repelFrom;
+        burst.burstImpulse      = 1.0f;
+        burst.spreadAngleDeg    = 140f;
+        burst.spawnJitterRadius = 0.18f;
+        _track.SpawnCollectableBurst(burst, multiplierOwner: vehicle);
         TutorialEvents.RaiseDiscoveryBurst();
         TriggerExplosion();
     }
@@ -150,7 +155,7 @@ public partial class DiscoveryTrackNode
         {
             heldRole = _role;
             if (heldRole == MusicalRole.None) return;
-            GameFlowManager.Instance?.dustGenerator?.AcquireRoleRegrowthHold(heldRole);
+            GameRefs.Dust?.AcquireRoleRegrowthHold(heldRole);
         }
         _regrowHoldRole = heldRole;
     }
@@ -160,7 +165,7 @@ public partial class DiscoveryTrackNode
         var role = _regrowHoldRole;
         if (role == MusicalRole.None) return;
         _regrowHoldRole = MusicalRole.None;
-        GameFlowManager.Instance?.dustGenerator?.ReleaseRoleRegrowthHold(role, captured);
+        GameRefs.Dust?.ReleaseRoleRegrowthHold(role, captured);
     }
 
     public void AttachHeldDustBatch(List<Vector2Int> cells)
@@ -175,7 +180,7 @@ public partial class DiscoveryTrackNode
         if (_heldDustReleased) return;
         _heldDustReleased = true;
         if (_heldDustCells == null || _heldDustCells.Count == 0) return;
-        GameFlowManager.Instance?.dustGenerator?.ReleaseHeldCells(_heldDustCells);
+        GameRefs.Dust?.ReleaseHeldCells(_heldDustCells);
         _heldDustCells.Clear();
     }
 

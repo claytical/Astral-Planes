@@ -387,7 +387,7 @@ public class Wisp : MonoBehaviour
         }
         else
         {
-            Vector2 outward = SceneFlowCoordinator.OutwardDirection(entryEdge);
+            Vector2 outward = BoundaryEdge.OutwardDirection(entryEdge);
             pos = (Vector2)drum.GridToWorldPosition(entryCell) - outward * (drum.GetCellWorldSize() * 3f);
         }
         _rb.position = pos;
@@ -431,7 +431,7 @@ public class Wisp : MonoBehaviour
 
     private static void RefillAllLivingVehicles(Vehicle grabber)
     {
-        var vehicles = GameFlowManager.Instance != null ? GameFlowManager.Instance.GetVehicles() : null;
+        var vehicles = GameRefs.Vehicles;
         bool grabberDone = false;
         if (vehicles != null)
             foreach (var v in vehicles)
@@ -539,7 +539,7 @@ public class Wisp : MonoBehaviour
     {
         if (config == null) return;
 
-        var dustGen = GameFlowManager.Instance?.dustGenerator;
+        var dustGen = GameRefs.Dust;
         if (dustGen == null) return;
 
         dustGen.BeginRainbowPulseAllDust(

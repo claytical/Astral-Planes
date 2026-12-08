@@ -27,7 +27,7 @@ public class ModeSelectPanel : MonoBehaviour
 
     private void Update()
     {
-        var session = GameFlowManager.Instance != null ? GameFlowManager.Instance.SessionState : null;
+        var session = GameRefs.Session;
         bool show = session != null && session.CurrentState == GameState.Selection && StartIntent.IsVersus;
         if (root != null && root.activeSelf != show) root.SetActive(show);
         if (!show) return;

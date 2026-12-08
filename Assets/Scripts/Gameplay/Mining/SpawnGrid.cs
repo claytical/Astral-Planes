@@ -18,6 +18,8 @@ using System.Collections.Generic;
     public GridCell[,] GridCells;
     public float cellSize = 1f; // Adjust to match the world space size
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private DrumTrack _drums;
 
     private void Awake()
@@ -25,8 +27,7 @@ using System.Collections.Generic;
         if (_drums == null)
         {
             // Prefer the active drum track from the GameFlowManager
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            _drums = _gfm != null ? _gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
+            _drums = Gfm != null ? Gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
         }
 
         if (GridCells == null || GridCells.Length == 0)

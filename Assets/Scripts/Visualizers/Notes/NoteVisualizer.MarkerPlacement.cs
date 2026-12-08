@@ -76,9 +76,6 @@ public partial class NoteVisualizer
         if (TryReuseExistingMarker(key, row, rowRect, track, stepIndex, shouldLight, burstId, out var reused))
             return reused;
 
-        if (TryAdoptMarker(key, row, rowRect, track, stepIndex, shouldLight, lit, burstId, out var adopted))
-            return adopted;
-
         return SpawnNewPersistentMarker(key, row, rowRect, track, stepIndex, shouldLight, burstId);
     }
 
@@ -102,7 +99,7 @@ public partial class NoteVisualizer
 
         if (shouldLight)
         {
-            bool inLoop = track.GetPersistentLoopNotes().Any(n => n.Item1 == stepIndex);
+            bool inLoop = track.GetPersistentLoopNotes().Any(n => n.stepIndex == stepIndex);
             if (inLoop)
             {
                 var existingTag = existing.gameObject.GetOrAddComponent<MarkerTag>();
@@ -124,40 +121,6 @@ public partial class NoteVisualizer
         return true;
     }
 
-    private bool TryAdoptMarker(
-        (InstrumentTrack, int) key, RectTransform row, Rect rowRect,
-        InstrumentTrack track, int stepIndex, bool shouldLight, bool lit, int burstId,
-        out GameObject result)
-    {
-        result = null;
-        var adopt = TryAdoptExistingAt(track, stepIndex, row);
-        if (!adopt) return false;
-
-        if (GameFlowManager.VerboseLogging) Debug.Log($"[NoteViz] Found note to adopt. This shouldn’t happen.");
-        noteMarkers[key] = adopt;
-        UpdateMarkerXPreserveYIfAscending(rowRect, row, track, stepIndex, adopt);
-
-        var tag = adopt.gameObject.GetOrAddComponent<MarkerTag>();
-        tag.track = track;
-        tag.step = stepIndex;
-
-        if (shouldLight)
-        {
-            tag.isPlaceholder = false;
-            if (burstId >= 0) tag.burstId = burstId;
-        }
-        else
-        {
-            tag.isPlaceholder = true;
-            if (burstId >= 0) tag.burstId = burstId;
-
-            var ml = adopt.gameObject.GetOrAddComponent<MarkerLight>();
-            ml.SetGrey(track.DisplayColor);
-        }
-
-        result = adopt.gameObject;
-        return true;
-    }
 
     private GameObject SpawnNewPersistentMarker(
         (InstrumentTrack, int) key, RectTransform row, Rect rowRect,
@@ -264,11 +227,4 @@ public partial class NoteVisualizer
         return Mathf.Lerp(rowRect.xMin, rowRect.xMax, u);
     }
 
-    private Transform TryAdoptExistingAt(InstrumentTrack track, int stepIndex, RectTransform row)
-    {
-        // Look in the row for any marker with the same (track,step)
-        var tag = row.GetComponentsInChildren<MarkerTag>(includeInactive: true)
-            .FirstOrDefault(t => t && t.track == track && t.step == stepIndex);
-        return tag ? tag.transform : null;
-    }
 }

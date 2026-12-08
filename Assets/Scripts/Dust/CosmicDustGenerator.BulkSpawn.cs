@@ -12,8 +12,7 @@ public partial class CosmicDustGenerator
         {
             if (drums == null)
             {
-                if (_gfm == null) _gfm = GameFlowManager.Instance;
-                drums = _gfm != null ? _gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
+                drums = Gfm != null ? Gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
             }
             if (drums == null || dustPrefab == null) yield break;
 
@@ -52,7 +51,6 @@ public partial class CosmicDustGenerator
                     if (HasCellFlag(grid, CellFlags.VoidGrow)) continue;
                     if (TryGetCellState(grid, out var existSt) &&
                         (existSt == DustCellState.Solid || existSt == DustCellState.Regrowing)) continue;
-                    if (IsDustSpawnBlocked(grid)) continue;
                     // IMPORTANT
                     // // During startup maze bootstrap, cells blocked by a vehicle should remain
                     // unspawned/neutral, not be pushed into the generic regrow pipeline.
@@ -184,7 +182,7 @@ public partial class CosmicDustGenerator
                         continue;
 
 // Respect DustClaimManager / exclusion vetoes (PhaseStar pocket, etc.)
-                    if (IsKeepClearCell(gp) || IsDustSpawnBlocked(gp))
+                    if (IsKeepClearCell(gp))
                         continue;
 
 // Never enable a collider on top of a vehicle — hand off to the step-gate retry path.
@@ -245,17 +243,4 @@ public partial class CosmicDustGenerator
         // No composite collider rebuild (per-cell terrain only).
     }
 
-    private List<Vector2Int> GetHexDirections(int row)
-    {
-        // Even-q offset coordinates
-        return row % 2 == 0 ? new List<Vector2Int>
-        {
-            new(1, 0), new(0, 1), new(-1, 1),
-            new(-1, 0), new(-1, -1), new(0, -1)
-        } : new List<Vector2Int>
-        {
-            new(1, 0), new(1, 1), new(0, 1),
-            new(-1, 0), new(0, -1), new(1, -1)
-        };
-    }
 }

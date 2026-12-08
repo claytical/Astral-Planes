@@ -114,11 +114,12 @@ public partial class NoteVisualizer
         loopSteps.Clear();
         var loopNotes = track.GetPersistentLoopNotes();
         if (loopNotes != null)
-            foreach (var n in loopNotes) loopSteps.Add(n.Item1);
+            foreach (var n in loopNotes) loopSteps.Add(n.stepIndex);
 
         RemoveStaleMarkerEntries(track);
         NormalizeTagsOnRow(row, track, loopSteps, currentBurstId);
-        PruneStaleMarkerDictEntries(track);
+        // (A second dead-entry prune used to run here. SafeDestroy now drops a marker's registry
+        // entry as it destroys it, so NormalizeTagsOnRow can't leave one behind.)
 
         RecomputeTrackLayout(track);
         int activeBurst = (currentBurstId >= 0) ? currentBurstId : track.currentBurstId;
@@ -216,17 +217,6 @@ public partial class NoteVisualizer
         }
     }
 
-    private void PruneStaleMarkerDictEntries(InstrumentTrack track)
-    {
-        var toRemove = _syncKeyScratch;
-        toRemove.Clear();
-        foreach (var kv in noteMarkers)
-        {
-            if (kv.Key.Item1 != track) continue;
-            if (kv.Value == null || kv.Value.gameObject == null) toRemove.Add(kv.Key);
-        }
-        foreach (var k in toRemove) noteMarkers.Remove(k);
-    }
 
     private static bool SafeIsStepInFilledBin(InstrumentTrack track, int stepIndex)
     {
@@ -285,27 +275,12 @@ public partial class NoteVisualizer
         if (tag.isAscending)
             continue;
 
-        var key = (track, tag.step);
-
-        bool hasKey = noteMarkers.TryGetValue(key, out var tr) && tr;
-        bool sameObject = hasKey && tr.gameObject == child.gameObject;
-
+        // A stale placeholder from an older burst, once its bin is filled. (Duplicates per step are
+        // already gone: RecomputeTrackLayout keeps one canonical marker per step, and retired
+        // markers leave the row immediately; the duplicate-for-step rule here never fired.)
         bool inFilledBin = SafeIsStepInFilledBin(track, tag.step);
-
-        // Only consider destroying placeholders if their bin is filled.
         bool stalePlaceholder = tag.isPlaceholder && inFilledBin && (tag.burstId >= 0) && (tag.burstId != activeBurstId);
-
-        // Duplicate object (dict has key, but points to a different GO)
-        bool duplicateForKey = hasKey && !sameObject;
-
-        // Extra safety: if the dict-owned marker is ascending, do not destroy anything for this key.
-        if (duplicateForKey)
-        {
-            if (tr.TryGetComponent<MarkerTag>(out var dictTag) && dictTag.isAscending)
-                duplicateForKey = false;
-        }
-
-        if (stalePlaceholder || duplicateForKey)
+        if (stalePlaceholder)
             toDestroy.Add(child.gameObject);
 
     }

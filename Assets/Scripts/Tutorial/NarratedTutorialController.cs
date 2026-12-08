@@ -70,7 +70,7 @@ public class NarratedTutorialController : MonoBehaviour
         {
             var t = _instance;
             if (t == null || !t.enabled) return false;
-            var ptm = GameFlowManager.Instance != null ? GameFlowManager.Instance.phaseTransitionManager : null;
+            var ptm = GameRefs.Phases;
             return ptm != null && ptm.CurrentPhaseIndex == 0;
         }
     }
@@ -346,7 +346,7 @@ public class NarratedTutorialController : MonoBehaviour
     // mixed -> whichever mode the last note-catching vehicle uses (original until someone has caught a note).
     bool UseAutoCopy()
     {
-        var vehicles = GameFlowManager.Instance != null ? GameFlowManager.Instance.GetVehicles() : null;
+        var vehicles = GameRefs.Vehicles;
         if (vehicles == null || vehicles.Count == 0) return false;
         bool anyAuto = false, anyManual = false;
         for (int i = 0; i < vehicles.Count; i++)
@@ -616,7 +616,7 @@ public class NarratedTutorialController : MonoBehaviour
 
     void PulseTargetPlaceholder(Vehicle.ReleaseWindowState ws)
     {
-        var viz = GameFlowManager.Instance != null ? GameFlowManager.Instance.noteViz : null;
+        var viz = GameRefs.NoteViz;
         if (viz == null || ws.track == null) return;
         if (viz.noteMarkers.TryGetValue((ws.track, ws.targetAbsStep), out var marker) && marker != null)
             Pulse(marker);
@@ -628,12 +628,12 @@ public class NarratedTutorialController : MonoBehaviour
         _spotlightStage = _stage; // once per stage, even if there is nothing to show
         var gfm = GameFlowManager.Instance;
         if (gfm == null) yield break;
-        _spotlightId = gfm.BeginNarrationSpotlight();
+        _spotlightId = gfm.Records.BeginNarrationSpotlight();
         if (_spotlightId == 0) yield break;
         // Let the zoom start moving before testing for arrival (it reads settled at rest).
         yield return null;
         yield return null;
-        for (float t = 0f; t < SpotlightSettleTimeout && !gfm.IsSpotlightSettled && !Superseded(); t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < SpotlightSettleTimeout && !gfm.Records.IsSpotlightSettled && !Superseded(); t += Time.unscaledDeltaTime)
             yield return null;
     }
 
@@ -649,7 +649,7 @@ public class NarratedTutorialController : MonoBehaviour
         var gfm = GameFlowManager.Instance;
         if (gfm == null) yield break;
         yield return null; // let the release start easing before testing for home
-        for (float t = 0f; t < SpotlightSettleTimeout && !gfm.IsCameraHome && !Superseded(); t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < SpotlightSettleTimeout && !gfm.Records.IsCameraHome && !Superseded(); t += Time.unscaledDeltaTime)
             yield return null;
     }
 
@@ -657,7 +657,7 @@ public class NarratedTutorialController : MonoBehaviour
     {
         if (_spotlightId == 0) return;
         var gfm = GameFlowManager.Instance;
-        if (gfm != null) gfm.EndNarrationSpotlight(_spotlightId);
+        if (gfm != null) gfm.Records.EndNarrationSpotlight(_spotlightId);
         _spotlightId = 0;
     }
 

@@ -23,9 +23,6 @@ public sealed class SceneFlowCoordinator
     private bool _setupInFlight;
     private bool _setupDone;
 
-    private const float IntroFadeInDuration  = 1.0f;
-    private const float IntroHoldDuration    = 2.0f;
-    private const float IntroFadeOutDuration = 0.8f;
 
     // Maze staggered-spawn duration — shared so the first-motif record fade-out
     // (concurrent with maze generation) can't drift out of sync with the maze itself.
@@ -36,15 +33,18 @@ public sealed class SceneFlowCoordinator
     private const float RecordHoldDurationFallback = 1.5f;
 
     private CanvasGroup _screenFadeOverlay;
-    private Coroutine _motifBannerRoutine;
-    private Coroutine _feedbackRoutine;
-    private readonly List<GameObject> _bannerHidden = new();
+
+    /// <summary>Intro screen, motif-name banner and captions.</summary>
+    public IntroBannerPresenter Banner { get; }
+    private readonly PathEntrySequence _entry;
 
     public SceneFlowCoordinator(GameFlowManager gameFlow, SessionStateCoordinator session, BridgeCoordinator bridge)
     {
         _gameFlow = gameFlow;
         _session = session;
         _bridge = bridge;
+        Banner = new IntroBannerPresenter(gameFlow);
+        _entry = new PathEntrySequence(gameFlow, session);
 
         _sceneHandlers = new()
         {
@@ -66,8 +66,7 @@ public sealed class SceneFlowCoordinator
     public void ResetAfterAbortedFlows()
     {
         _setupInFlight = false;
-        _motifBannerRoutine = null;
-        _feedbackRoutine = null;
+        Banner.ResetAfterAbortedFlows();
         _gameFlow.RunControlSandbox = false;
         GameFlowManager.SandboxActive = false;
         _enteringTrackThroughBlack = false;
@@ -80,11 +79,10 @@ public sealed class SceneFlowCoordinator
 
     public IEnumerator QuitToSelection()
     {
-        if (GameFlowManager.VerboseLogging) Debug.Log($"[GFM] QuitToSelection: destroying players and resetting state (demoMode={_gameFlow.demoMode})");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[GFM] QuitToSelection: destroying players and resetting state");
         yield return _session.DestroyPlayersForSelection();
 
         _gameFlow.ClearVehicles();
-        _gameFlow.ClearActiveTracks();
         _session.ResetForNewRun();
 
         _gameFlow.phaseTransitionManager = null;
@@ -201,17 +199,9 @@ public sealed class SceneFlowCoordinator
         EnsureScreenFadeOverlay();
         if (toBlack) _screenFadeOverlay.gameObject.SetActive(true);
 
-        float from = toBlack ? 0f : 1f;
-        float to = toBlack ? 1f : 0f;
-        float elapsed = 0f;
-        while (elapsed < duration)
-        {
-            // Unscaled: a paused/slowed timeScale must never strand the screen half-black.
-            elapsed += Time.unscaledDeltaTime;
-            _screenFadeOverlay.alpha = Mathf.Lerp(from, to, Mathf.Clamp01(elapsed / duration));
-            yield return null;
-        }
-        _screenFadeOverlay.alpha = to;
+        // Unscaled (Tween default): a paused/slowed timeScale must never strand the screen half-black.
+        _screenFadeOverlay.alpha = toBlack ? 0f : 1f;
+        yield return Tween.Alpha(_screenFadeOverlay, toBlack ? 1f : 0f, duration);
         if (!toBlack) _screenFadeOverlay.gameObject.SetActive(false);
     }
 
@@ -263,40 +253,48 @@ public sealed class SceneFlowCoordinator
         if (drums != null) drums.PrepareContinuousHandoff(next, who);
     }
 
-    public IEnumerator StartNextMotifInPhase()
+    // Shared start of every motif change (next-in-phase and path-choice): regrowth back on, the
+    // motif clock stamped, the drum handoff armed for `next`, and the tracks reset. False when
+    // there is no PhaseTransitionManager to advance.
+    private bool BeginMotifChange(MotifProfile next, string who)
     {
-        // A collected record's exit spotlight never outlives the motif it belonged to.
-        _gameFlow.ReleaseRecordExitZoom("next motif");
         if (_gameFlow.dustGenerator != null)
             _gameFlow.dustGenerator.ResumeRegrowthAfterBridge();
 
         _bridge.StampMotifStartTime();
-        var ptmNext = _gameFlow.phaseTransitionManager;
-        PrepareDrumHandoff(ptmNext != null ? ptmNext.PeekMotif(ptmNext.CurrentPhaseIndex, ptmNext.currentMotifIndex + 1) : null,
-                           "GFM/StartNextMotifInPhase");
+        PrepareDrumHandoff(next, who);
         if (_gameFlow.controller != null) _gameFlow.controller.BeginNewMotif("MotifBridge");
 
         if (_gameFlow.phaseTransitionManager == null)
         {
-            Debug.LogWarning("[GFM] No PhaseTransitionManager; cannot advance motif.");
-            yield break;
+            Debug.LogWarning($"[GFM] No PhaseTransitionManager; cannot start the next motif ({who}).");
+            return false;
         }
+        return true;
+    }
 
-        var newMotif = _gameFlow.phaseTransitionManager.AdvanceMotif("GFM/StartNextMotifInPhase");
+    public IEnumerator StartNextMotifInPhase()
+    {
+        // A collected record's exit spotlight never outlives the motif it belonged to.
+        _gameFlow.Records.ReleaseRecordExitZoom("next motif");
 
-        if (newMotif == null)
+        const string kWho = "GFM/StartNextMotifInPhase";
+        var ptm = _gameFlow.phaseTransitionManager;
+        if (!BeginMotifChange(ptm != null ? ptm.PeekMotif(ptm.CurrentPhaseIndex, ptm.currentMotifIndex + 1) : null, kWho))
+            yield break;
+
+        // Out of motifs in this phase → move on to the next phase's first motif.
+        string who = kWho;
+        if (ptm.AdvanceMotif(kWho) == null)
         {
-            _gameFlow.phaseTransitionManager.AdvancePhase("GFM/StartNextMotifInPhase(Exhausted)");
-            yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(doHardReset: false));
-            if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginOrContinueMotifTransport("GFM/StartNextMotifInPhase(Exhausted)");
-            _gameFlow.StartCoroutine(RevealAndFadeRecordAfterMaze());
-            yield break;
+            who = kWho + "(Exhausted)";
+            ptm.AdvancePhase(who);
         }
 
-        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(doHardReset: false));
+        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar());
         // Play begins now: restart the drums so the playhead's step 0 lines up with it — unless the
         // tempo carried straight across, in which case the drums just keep going.
-        if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginOrContinueMotifTransport("GFM/StartNextMotifInPhase");
+        if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginOrContinueMotifTransport(who);
         // Not yielded — mirrors StartChosenMotifOrPhase: the name → record sequence plays
         // over gameplay instead of holding up the bridge.
         _gameFlow.StartCoroutine(RevealAndFadeRecordAfterMaze());
@@ -309,12 +307,12 @@ public sealed class SceneFlowCoordinator
     private IEnumerator RevealAndFadeRecordAfterMaze()
     {
         // Name fades in, holds, and fades out first; the record ring only appears after.
-        var banner = ShowMotifNameBanner();
+        var banner = Banner.ShowMotifNameBanner();
         if (banner != null) yield return banner;
 
         // Co-op/solo: the record appears trapped in its vault in the field and the camera zooms in
         // on it, then out (GameFlowManager.IntroduceRecord). Competitive: full-size, hold, fade.
-        yield return _gameFlow.IntroduceRecord();
+        yield return _gameFlow.Records.IntroduceRecord();
     }
 
     public void HandleTrackFinishedSceneSetup()
@@ -346,12 +344,10 @@ public sealed class SceneFlowCoordinator
             yield break;
         }
 
-        // The Feedback Message panel is authored visible with placeholder text; it only shows for a caption.
-        var feedbackPanel = FindFeedbackPanel();
-        if (feedbackPanel != null) feedbackPanel.SetActive(false);
+        Banner.HideFeedbackPanel();
 
         _bridge.ClearSessionMotifs();
-        _gameFlow.ResetRecordRecovery();
+        _gameFlow.Records.ResetRecordRecovery();
 
         float hardTimeout = 8f;
         float startTime = Time.time;
@@ -407,7 +403,7 @@ public sealed class SceneFlowCoordinator
         // Runs after the chapter/motif is resolved so the intro shows the actual starting
         // motif's name. Transport hasn't started yet (BeginMotifTransport after the maze
         // below), so nothing plays underneath it.
-        yield return _gameFlow.StartCoroutine(PlayIntroScreenSequenceAsync());
+        yield return _gameFlow.StartCoroutine(Banner.PlayIntroScreenSequenceAsync());
 
         _gameFlow.noteViz.Initialize();
         _gameFlow.harmony.Initialize(_gameFlow.activeDrumTrack, _gameFlow.controller);
@@ -465,7 +461,7 @@ public sealed class SceneFlowCoordinator
         // multiplayer) grows in right around the ships. SandboxActive stays on through the grow-in
         // (fuel rescue, narration hold-off) and drops once play begins.
         _bridge.StampMotifStartTime();
-        ShowMotifNameBanner();
+        Banner.ShowMotifNameBanner();
         yield return _gameFlow.StartCoroutine(ShowCompetitiveFirstRecordAndHold());
         yield return _gameFlow.StartCoroutine(GrowFirstMotifInPlace("GFM/Sandbox"));
 
@@ -497,237 +493,10 @@ public sealed class SceneFlowCoordinator
             if (ringsToFade != null) ringsToFade.FadeInitialRecordOut(MazeSpawnDuration);
         }
 
-        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(doHardReset: false));
-        if (dockIntro) _gameFlow.StartCoroutine(_gameFlow.IntroduceRecord());
+        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar());
+        if (dockIntro) _gameFlow.StartCoroutine(_gameFlow.Records.IntroduceRecord());
         if (_gameFlow.activeDrumTrack != null) _gameFlow.activeDrumTrack.BeginMotifTransport(transportReason);
         yield return null;
-    }
-
-    private IEnumerator PlayIntroScreenSequenceAsync()
-    {
-        var introGo = FindIntroScreen();
-        if (introGo == null)
-        {
-            Debug.LogWarning("[SceneFlow] 'Intro Screen' not found — skipping intro sequence.");
-            yield break;
-        }
-
-        ApplyCurrentMotifName(introGo);
-        yield return FadeIntroScreen(introGo, motifNameOnly: false);
-    }
-
-    /// <summary>
-    /// Mid-session motif start: fades the Intro Screen's "Motif Name" text in with the new
-    /// motif's name, holds, and fades it out. Other Intro Screen children stay hidden so only
-    /// the name shows over gameplay. Not yielded by callers; a newer banner cancels an older one.
-    /// </summary>
-    private Coroutine ShowMotifNameBanner()
-    {
-        // Tutorial motif: no name/phase banner. It only shows at the start and fights the
-        // record-zoom animation that plays then.
-        if (IsTutorialMotif()) return null;
-        var introGo = FindIntroScreen();
-        if (introGo == null) return null;
-        if (ApplyCurrentMotifName(introGo) == null) return null;
-        return StartBanner(introGo);
-    }
-
-    /// <summary>Header line of the caption shown as the collected record shrinks away.</summary>
-    public const string LibraryCaptionHeader = "Discography Updated";
-
-    /// <summary>"{0}" is the phase name, "{1}" the motif name. Shown as the collected record shrinks away.</summary>
-    public const string LibraryCaptionFormat = LibraryCaptionHeader + "\n{0}: {1}";
-
-    /// <summary>
-    /// Shows <paramref name="text"/> in the top-right "Feedback Message" panel (progress messages),
-    /// fading in, holding and fading out. A newer caption cancels an older one; independent of the
-    /// motif-name banner. Not yielded by callers.
-    /// </summary>
-    public Coroutine ShowCaption(string text)
-    {
-        var panel = FindFeedbackPanel();
-        if (panel == null)
-        {
-            Debug.LogWarning("[SceneFlow] 'Feedback Message' panel not found for a caption.");
-            return null;
-        }
-        var label = panel.GetComponentInChildren<TMP_Text>(includeInactive: true);
-        if (label == null)
-        {
-            Debug.LogWarning("[SceneFlow] No TMP text under 'Feedback Message' for a caption.");
-            return null;
-        }
-        label.text = text;
-
-        // Captions play under a record zoom (the library caption always does), and the zoom's dim
-        // covers camera-space UI. Anchors are preserved, so the panel stays top-right.
-        CameraZoomDirector.MoveToOverlay(panel.transform as RectTransform);
-        if (_feedbackRoutine != null) _gameFlow.StopCoroutine(_feedbackRoutine);
-        _feedbackRoutine = _gameFlow.StartCoroutine(FadeFeedbackPanel(panel));
-        return _feedbackRoutine;
-    }
-
-    private IEnumerator FadeFeedbackPanel(GameObject panel)
-    {
-        var cg = panel.GetOrAddComponent<CanvasGroup>();
-        cg.blocksRaycasts = false;
-        panel.SetActive(true);
-        cg.alpha = 0f;
-
-        float elapsed = 0f;
-        while (elapsed < IntroFadeInDuration)
-        {
-            if (!panel) yield break;
-            elapsed += Time.deltaTime;
-            cg.alpha = Mathf.Clamp01(elapsed / IntroFadeInDuration);
-            yield return null;
-        }
-        cg.alpha = 1f;
-
-        yield return new WaitForSeconds(IntroHoldDuration);
-
-        elapsed = 0f;
-        while (elapsed < IntroFadeOutDuration)
-        {
-            if (!panel) yield break;
-            elapsed += Time.deltaTime;
-            cg.alpha = 1f - Mathf.Clamp01(elapsed / IntroFadeOutDuration);
-            yield return null;
-        }
-        if (!panel) yield break;
-        cg.alpha = 0f;
-        panel.SetActive(false);
-        _feedbackRoutine = null;
-    }
-
-    private static GameObject FindFeedbackPanel()
-    {
-        foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
-        {
-            var match = root.GetComponentsInChildren<Transform>(includeInactive: true)
-                            .FirstOrDefault(t => t.name == "Feedback Message");
-            if (match != null) return match.gameObject;
-        }
-        return null;
-    }
-
-    private Coroutine StartBanner(GameObject introGo)
-    {
-        // Banners can play under a record zoom, and the zoom's dim covers camera-space UI.
-        CameraZoomDirector.MoveToOverlay(introGo.transform as RectTransform);
-        if (_motifBannerRoutine != null)
-        {
-            _gameFlow.StopCoroutine(_motifBannerRoutine);
-            RestoreBannerHidden();
-        }
-        _motifBannerRoutine = _gameFlow.StartCoroutine(FadeIntroScreen(introGo, motifNameOnly: true));
-        return _motifBannerRoutine;
-    }
-
-    private IEnumerator FadeIntroScreen(GameObject introGo, bool motifNameOnly)
-    {
-        var cg = introGo.GetOrAddComponent<CanvasGroup>();
-
-        // When showing just the name, temporarily hide every Intro Screen child that isn't on
-        // the Motif Name branch, restoring their prior active state afterwards.
-        var hidden = _bannerHidden;
-        hidden.Clear();
-        var nameText = FindMotifNameText(introGo);
-        if (motifNameOnly && nameText != null)
-        {
-            foreach (Transform child in introGo.transform)
-            {
-                if (!child.gameObject.activeSelf) continue;
-                if (nameText.transform == child || nameText.transform.IsChildOf(child)) continue;
-                child.gameObject.SetActive(false);
-                hidden.Add(child.gameObject);
-            }
-        }
-        if (nameText != null) nameText.gameObject.SetActive(true);
-
-        introGo.SetActive(true);
-        cg.alpha = 0f;
-
-        float elapsed = 0f;
-        while (elapsed < IntroFadeInDuration)
-        {
-            if (!introGo) yield break;
-            elapsed += Time.deltaTime;
-            cg.alpha = Mathf.Clamp01(elapsed / IntroFadeInDuration);
-            yield return null;
-        }
-        cg.alpha = 1f;
-
-        yield return new WaitForSeconds(IntroHoldDuration);
-
-        elapsed = 0f;
-        while (elapsed < IntroFadeOutDuration)
-        {
-            if (!introGo) yield break;
-            elapsed += Time.deltaTime;
-            cg.alpha = 1f - Mathf.Clamp01(elapsed / IntroFadeOutDuration);
-            yield return null;
-        }
-        if (!introGo) yield break;
-        cg.alpha = 0f;
-        introGo.SetActive(false);
-
-        RestoreBannerHidden();
-        if (motifNameOnly) _motifBannerRoutine = null;
-    }
-
-    private void RestoreBannerHidden()
-    {
-        foreach (var go in _bannerHidden)
-            if (go) go.SetActive(true);
-        _bannerHidden.Clear();
-    }
-
-    private static GameObject FindIntroScreen()
-    {
-        foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
-        {
-            var match = root.GetComponentsInChildren<Transform>(includeInactive: true)
-                            .FirstOrDefault(t => t.name == "Intro Screen");
-            if (match != null) return match.gameObject;
-        }
-        return null;
-    }
-
-    // Prefers a TMP text named "Motif Name"; falls back to the first TMP text under Intro Screen.
-    private static TMP_Text FindMotifNameText(GameObject introGo)
-    {
-        var texts = introGo.GetComponentsInChildren<TMP_Text>(includeInactive: true);
-        return texts.FirstOrDefault(t => t.name == "Motif Name") ?? texts.FirstOrDefault();
-    }
-
-    private TMP_Text ApplyCurrentMotifName(GameObject introGo)
-    {
-        var text = FindMotifNameText(introGo);
-        if (text == null)
-        {
-            Debug.LogWarning("[SceneFlow] No 'Motif Name' TMP text under 'Intro Screen'.");
-            return null;
-        }
-
-        var ptm = _gameFlow.phaseTransitionManager;
-        var motif = ptm != null ? ptm.currentMotif : null;
-        if (IsTutorialMotif()) text.text = string.Empty; // full intro screen still plays, minus the name
-        else if (motif != null)
-        {
-            string motifName = !string.IsNullOrEmpty(motif.displayName) ? motif.displayName : motif.motifId;
-            string phaseName = ptm.CurrentPhaseName;
-            if (string.IsNullOrEmpty(phaseName)) phaseName = ptm.CurrentPhaseId;
-            text.text = string.IsNullOrEmpty(phaseName) ? motifName : $"{motifName}\n{phaseName}";
-        }
-        return text;
-    }
-
-    // Phase 0 is the tutorial motif (same test Vehicle.Energy / NarratedTutorialController use).
-    private bool IsTutorialMotif()
-    {
-        var ptm = _gameFlow != null ? _gameFlow.phaseTransitionManager : null;
-        return ptm != null && ptm.currentMotif != null && ptm.CurrentPhaseIndex == 0;
     }
 
     private void BindSceneVoicesToTimingAuthority()
@@ -797,8 +566,8 @@ public sealed class SceneFlowCoordinator
     /// <summary>
     /// Applies a path-choice interstitial's outcome: starts PhaseTransitionManager at the chosen
     /// phase and motif, repositions every vehicle to the mirrored entry edge of wherever they
-    /// exited the interstitial, then runs the ordinary maze/star regeneration. Mirrors
-    /// StartNextMotifInPhase line-for-line except for the PTM call and the edge reposition.
+    /// exited the interstitial, then runs the ordinary maze/star regeneration. Shares
+    /// BeginMotifChange with StartNextMotifInPhase; differs in the PTM call and the edge entry.
     /// </summary>
     /// <param name="exitAnchorCell">
     /// The winning exit's grid cell in the interstitial maze. Its along-edge coordinate (row for
@@ -808,38 +577,27 @@ public sealed class SceneFlowCoordinator
     /// </param>
     public IEnumerator StartChosenMotifOrPhase(int phaseIndex, int motifIndex, BoundaryWrap.BoundarySide entryEdge, Vector2Int exitAnchorCell, PathExitKind entryKind = PathExitKind.NewMotif)
     {
-        if (_gameFlow.dustGenerator != null)
-            _gameFlow.dustGenerator.ResumeRegrowthAfterBridge();
-
-        _bridge.StampMotifStartTime();
-        PrepareDrumHandoff(_gameFlow.phaseTransitionManager != null
-                               ? _gameFlow.phaseTransitionManager.PeekMotif(phaseIndex, motifIndex) : null,
-                           "GFM/PathChoice");
-        if (_gameFlow.controller != null) _gameFlow.controller.BeginNewMotif("MotifBridge");
-
-        if (_gameFlow.phaseTransitionManager == null)
-        {
-            Debug.LogWarning("[GFM] No PhaseTransitionManager; cannot start chosen motif/phase.");
+        var ptmPeek = _gameFlow.phaseTransitionManager;
+        if (!BeginMotifChange(ptmPeek != null ? ptmPeek.PeekMotif(phaseIndex, motifIndex) : null, "GFM/PathChoice"))
             yield break;
-        }
 
         // Every motif-maze move changes phase (inward, outward, or the outer-ring loop), so this
         // always enters a chapter directly at the chosen motif.
         _gameFlow.phaseTransitionManager.StartChapter(phaseIndex, "GFM/PathChoice", motifIndex);
 
         var lockedOwners = new List<LocalPlayer>();
-        var entryCells = StageVehiclesOffscreenAtEdge(entryEdge, exitAnchorCell, lockedOwners);
+        var entryCells = _entry.StageVehiclesOffscreenAtEdge(entryEdge, exitAnchorCell, lockedOwners);
 
         // A matching rainbow road opens on the mirrored edge while the new maze grows; the
         // vehicles ride in on it and are spat out of its inner end into the new motif.
-        var entryPortal = SpawnEntryPortal(entryEdge, entryCells, phaseIndex, motifIndex, entryKind, out var entryGeo);
+        var entryPortal = _entry.SpawnEntryPortal(entryEdge, entryCells, phaseIndex, motifIndex, entryKind, out var entryGeo);
 
-        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(doHardReset: false, vehicleCellOverrides: entryCells));
+        yield return _gameFlow.StartCoroutine(StartNextPhaseMazeAndStar(vehicleCellOverrides: entryCells));
         if (entryPortal != null) entryPortal.Swallow();   // road surges to life as the vehicles come through
-        yield return _gameFlow.StartCoroutine(DriveVehiclesInFromOffscreen(entryCells, entryPortal, entryGeo));
+        yield return _gameFlow.StartCoroutine(_entry.DriveVehiclesInFromOffscreen(entryCells, entryPortal, entryGeo));
 
         if (entryPortal != null)
-            entryPortal.CloseAndDestroy(_gameFlow.PathEntryPortalCloseSeconds);
+            entryPortal.CloseAndDestroy(_gameFlow.PathExitConfig.entryRoadCloseSeconds);
 
         // Play begins now. Same tempo as the motif left behind → the drums never stopped and keep
         // their grid (crossing to the new motif's matching intensity clip); otherwise restart on the
@@ -861,352 +619,15 @@ public sealed class SceneFlowCoordinator
         // attention on the play field, so the hold+fade window is actually visible instead of
         // ticking down while the vehicle is still off-screen and input is locked.
         _gameFlow.StartCoroutine(RevealAndFadeRecordAfterMaze());
-        if (_gameFlow.GetVehiclePhaseInDelaySeconds() > 0f)
-            yield return new WaitForSeconds(_gameFlow.GetVehiclePhaseInDelaySeconds());
-    }
-
-    // Mirror of the boundary side a vehicle exited from: right<->left, top<->bottom.
-    public static BoundaryWrap.BoundarySide MirrorSide(BoundaryWrap.BoundarySide side) => side switch
-    {
-        BoundaryWrap.BoundarySide.Left  => BoundaryWrap.BoundarySide.Right,
-        BoundaryWrap.BoundarySide.Right => BoundaryWrap.BoundarySide.Left,
-        BoundaryWrap.BoundarySide.Top   => BoundaryWrap.BoundarySide.Bottom,
-        _                                => BoundaryWrap.BoundarySide.Top,
-    };
-
-    // Disables/enables a vehicle's own collider so it can be pulled straight through a solid
-    // boundary wall during the scripted exit/entry transition. Move()-driven physics otherwise
-    // collides with the wall like any other obstacle and bounces the vehicle back onto the
-    // screen instead of carrying it through — this is what actually lets the "grab and pull
-    // off-screen" / "sucked into the new maze" motion cross the boundary at all.
-    public static void SetVehicleSolid(Vehicle v, bool solid)
-    {
-        if (v == null) return;
-        var col = v.GetComponent<Collider2D>();
-        if (col != null) col.enabled = solid;
-    }
-
-    /// <summary>
-    /// Snaps a vehicle toward a road's centre line (the line through <paramref name="linePoint"/>
-    /// along the road, i.e. perpendicular to <paramref name="tangent"/>): its sideways offset and
-    /// sideways velocity both decay at <paramref name="strength"/> per second, so it locks onto
-    /// the middle of the road without fighting its motion along it. Used both while being sucked
-    /// out of the interstitial and while riding the entry road into the next motif.
-    /// </summary>
-    public static void PullOntoRoadCenter(Vehicle v, Vector2 linePoint, Vector2 tangent, float strength)
-    {
-        if (v == null || strength <= 0f) return;
-        float k = 1f - Mathf.Exp(-strength * Time.deltaTime);
-        Vector2 pos = v.transform.position;
-        float offset = Vector2.Dot(linePoint - pos, tangent);
-        Vector2 shift = tangent * (offset * k);
-        if (v.rb != null)
-        {
-            v.rb.position += shift;
-            float lateralVel = Vector2.Dot(v.rb.linearVelocity, tangent);
-            v.rb.linearVelocity -= tangent * (lateralVel * k);
-        }
-        else
-        {
-            v.transform.position = pos + shift;
-        }
-    }
-
-    // World-space direction pointing away from the maze through `side` — the negation of
-    // PathExitGeometry.Inward vector, shared here so
-    // exit-carry and entry-staging agree on which way is "out."
-    public static Vector2 OutwardDirection(BoundaryWrap.BoundarySide side) => side switch
-    {
-        BoundaryWrap.BoundarySide.Left  => Vector2.left,
-        BoundaryWrap.BoundarySide.Right => Vector2.right,
-        BoundaryWrap.BoundarySide.Top   => Vector2.up,
-        _ /* Bottom */                   => Vector2.down,
-    };
-
-    // The true screen-edge coordinate on the boundary-normal axis for `side`. Left/Right pull
-    // from the real wall collider bounds (Boundaries.cs derives those straight from
-    // orthographicSize*aspect with no UI adjustment, so they already equal the true edge);
-    // Top/Bottom pull from the camera's orthographic size instead, since those walls are
-    // deliberately pulled in below/above the UI bars (see PathChoiceCoordinator.
-    // SnapToPhysicalBoundary). Null if no camera/Boundaries instance exists yet.
-    private static float? TrueEdgeCoordinate(BoundaryWrap.BoundarySide side)
-    {
-        var cam = Camera.main;
-        var boundaries = Boundaries.Instance;
-        switch (side)
-        {
-            case BoundaryWrap.BoundarySide.Left:
-                if (boundaries != null && boundaries.leftBoundary != null) return boundaries.leftBoundary.bounds.max.x;
-                return cam != null ? GameplayFrame.Center.x - GameplayFrame.HalfWidth : (float?)null;
-            case BoundaryWrap.BoundarySide.Right:
-                if (boundaries != null && boundaries.rightBoundary != null) return boundaries.rightBoundary.bounds.min.x;
-                return cam != null ? GameplayFrame.Center.x + GameplayFrame.HalfWidth : (float?)null;
-            case BoundaryWrap.BoundarySide.Top:
-                return cam != null ? GameplayFrame.Center.y + GameplayFrame.HalfHeight : (float?)null;
-            default: // Bottom
-                return cam != null ? GameplayFrame.Center.y - GameplayFrame.HalfHeight : (float?)null;
-        }
-    }
-
-    // Pushes `worldPos` past `side`'s true edge by `margin` along the boundary-normal axis,
-    // keeping the along-edge coordinate unchanged — the off-screen staging point for an entry,
-    // and (by construction) exactly the threshold IsPastOffscreenThreshold checks against for
-    // an exit, so both stages agree on what "off-screen" means.
-    public static Vector2 OffscreenPointAlong(Vector2 worldPos, BoundaryWrap.BoundarySide side, float margin)
-    {
-        float? edge = TrueEdgeCoordinate(side);
-        // Fail toward "definitely off-screen," never toward the caller's original (on-screen)
-        // position — silently returning worldPos unchanged here would stage/carry a vehicle at
-        // its visible target instead of hiding it, the exact "reappeared where I shouldn't have"
-        // symptom this method exists to prevent.
-        if (edge == null) return FallbackOffscreenPoint(worldPos, side, margin);
-
-        float signedMargin = (side == BoundaryWrap.BoundarySide.Left || side == BoundaryWrap.BoundarySide.Bottom) ? -margin : margin;
-        if (side == BoundaryWrap.BoundarySide.Left || side == BoundaryWrap.BoundarySide.Right)
-            worldPos.x = edge.Value + signedMargin;
-        else
-            worldPos.y = edge.Value + signedMargin;
-        return worldPos;
-    }
-
-    // Used only when TrueEdgeCoordinate can't determine the real screen edge (no Camera.main /
-    // no Boundaries.Instance yet) — pushes far enough in the outward direction to guarantee
-    // "off screen" for any reasonable camera setup, rather than silently handing back the
-    // caller's original (on-screen) position.
-    private static Vector2 FallbackOffscreenPoint(Vector2 worldPos, BoundaryWrap.BoundarySide side, float margin)
-    {
-        const float safeFallbackDistance = 100f;
-        return worldPos + OutwardDirection(side) * Mathf.Max(margin, safeFallbackDistance);
-    }
-
-    // True once `worldPos` has cleared `side`'s true edge by at least `margin`.
-    public static bool IsPastOffscreenThreshold(Vector2 worldPos, BoundaryWrap.BoundarySide side, float margin)
-    {
-        float? edge = TrueEdgeCoordinate(side);
-        // Fail toward "keep driving it outward," not "already off-screen" — the latter would
-        // let the exit-carry loop stop immediately while the vehicle is still fully visible.
-        if (edge == null) return false;
-
-        return side switch
-        {
-            BoundaryWrap.BoundarySide.Left  => worldPos.x <= edge.Value - margin,
-            BoundaryWrap.BoundarySide.Right => worldPos.x >= edge.Value + margin,
-            BoundaryWrap.BoundarySide.Top   => worldPos.y >= edge.Value + margin,
-            _ /* Bottom */                   => worldPos.y <= edge.Value - margin,
-        };
-    }
-
-    // Generalizes the bottom-row-only spawn placement LocalPlayer.SelectionLaunch.cs uses at
-    // initial launch to an arbitrary edge, so a vehicle can enter a new maze from wherever the
-    // mirrored exit of the interstitial it just left puts it. Rather than teleporting straight to
-    // that entry cell, stages each vehicle off-screen along the same row/column and locks its
-    // input; StartChosenMotifOrPhase drives it in from there once the maze — generated against
-    // these same returned cells, not live position — is ready, so entry reads as a slide-in
-    // instead of an instant pop. Deliberately does NOT carve a keep-clear pocket here:
-    // StartNextPhaseMazeAndStar's own ClearMaze()+GenerateMazeForPhaseWithPaths call carves each
-    // vehicle's landing disk itself (CarvePermanentDisk) using the cells returned here, and
-    // Vehicle's own per-frame RefreshVehicleKeepClearIfNeeded() is intentionally a no-op for the
-    // whole bridge sequence (gfm.BridgePending), so there's no window where dust could bury one.
-    private Dictionary<Vehicle, Vector2Int> StageVehiclesOffscreenAtEdge(
-        BoundaryWrap.BoundarySide edge, Vector2Int exitAnchorCell, List<LocalPlayer> lockedOwners)
-    {
-        var entryCells = new Dictionary<Vehicle, Vector2Int>();
-
-        var drums = _gameFlow.activeDrumTrack;
-        if (drums == null) return entryCells;
-
-        int w = drums.GetSpawnGridWidth();
-        int h = drums.GetSpawnGridHeight();
-        if (w <= 0 || h <= 0) return entryCells;
-
-        // Carry the exit's along-edge position over to the entry point instead of picking a
-        // random spot on the mirrored edge: exiting bottom-right should land bottom-left, not
-        // wherever chance puts it on the left edge.
-        int row = Mathf.Clamp(exitAnchorCell.y, 1, Mathf.Max(1, h - 2));
-        int col = Mathf.Clamp(exitAnchorCell.x, 0, Mathf.Max(0, w - 1));
-        float margin = _gameFlow.PathTransitionOffscreenMargin;
-
-        foreach (var v in _gameFlow.GetVehicles())
-        {
-            if (v == null) continue;
-
-            var cell = edge switch
-            {
-                BoundaryWrap.BoundarySide.Left  => new Vector2Int(0, row),
-                BoundaryWrap.BoundarySide.Right => new Vector2Int(w - 1, row),
-                BoundaryWrap.BoundarySide.Top   => new Vector2Int(col, h - 1),
-                _ /* Bottom */                  => new Vector2Int(col, 1),
-            };
-            entryCells[v] = cell;
-
-            // Already false from PathChoiceCoordinator's exit-carry, but stay defensive here
-            // too — this is the method actually responsible for a vehicle sitting off-screen,
-            // and it must not collide with the boundary wall while staged there.
-            SetVehicleSolid(v, false);
-
-            Vector2 stagingPos = OffscreenPointAlong(drums.GridToWorldPosition(cell), edge, margin);
-            if (v.rb != null)
-            {
-                v.rb.position = stagingPos;
-                v.rb.linearVelocity = Vector2.zero;
-            }
-            else
-            {
-                v.transform.position = stagingPos;
-            }
-
-            // Teleporting would otherwise draw a trail line across the screen, and the vehicle
-            // stays shrunk (from being swallowed) until it emerges from the entry hole.
-            v.ClearTrailForWrap();
-            VehicleSwallowScale.Apply(v, VehicleSwallowScale.Swallowed);
-
-            foreach (var lp in _session.Players)
-            {
-                if (lp != null && lp.plane == v)
-                {
-                    lp.SetInputLocked(true);
-                    lockedOwners.Add(lp);
-                    break;
-                }
-            }
-        }
-
-        return entryCells;
-    }
-
-    // Drives each staged vehicle from its off-screen point (set by StageVehiclesOffscreenAtEdge)
-    // in along the entry road — the mirror of PathChoiceCoordinator's exit-carry: locked onto the
-    // road's centre line, growing back to full size by the maze wall, and then spat out of the
-    // road's inner end into the new maze with a burst of speed (it's solid again from there).
-    private IEnumerator DriveVehiclesInFromOffscreen(
-        Dictionary<Vehicle, Vector2Int> entryCells, PathExitPortal road, PathExitGeometry geo)
-    {
-        var drums = _gameFlow.activeDrumTrack;
-        if (drums == null || entryCells.Count == 0) yield break;
-
-        var cfg = _gameFlow.PathExitConfig;
-        bool haveRoad = geo.OpeningWidth > 0f;
-        Vector2 inward = haveRoad ? geo.Inward : -OutwardDirection(geo.Side);
-        // Where the road ends inside the maze (screen-edge anchor + its inner length): the spit point.
-        float roadInnerDist = road != null ? road.InnerDistance : (haveRoad ? geo.ScreenEdgeDistance + geo.CaptureDepth * cfg.roadInnerLength : 0f);
-        float wallDist = haveRoad ? geo.ScreenEdgeDistance : 0f;
-        float margin = _gameFlow.PathTransitionOffscreenMargin;
-
-        float timeout = _gameFlow.PathTransitionTravelTimeout;
-        var pending = new List<Vehicle>(entryCells.Keys);
-        float elapsed = 0f;
-
-        while (elapsed < timeout && pending.Count > 0)
-        {
-            for (int i = pending.Count - 1; i >= 0; i--)
-            {
-                var v = pending[i];
-                if (v == null) { pending.RemoveAt(i); continue; }
-
-                if (!haveRoad)
-                {
-                    // No road geometry: just drive to the entry cell.
-                    Vector2 target = drums.GridToWorldPosition(entryCells[v]);
-                    Vector2 to = target - (Vector2)v.transform.position;
-                    if (to.sqrMagnitude <= 0.75f * 0.75f) { SpitOut(v, Vector2.zero, 0f); pending.RemoveAt(i); continue; }
-                    v.Move(to.normalized);
-                    continue;
-                }
-
-                // Distance travelled in from the screen edge along the road.
-                float along = Vector2.Dot((Vector2)v.transform.position - geo.VisualCenter, inward);
-                if (along >= roadInnerDist)
-                {
-                    SpitOut(v, inward, cfg.spitSpeed);
-                    pending.RemoveAt(i);
-                    continue;
-                }
-
-                // Emerge: grow from swallowed (off-screen) to full size by the maze wall.
-                float grow = Mathf.InverseLerp(-margin, Mathf.Max(wallDist, 0.01f), along);
-                VehicleSwallowScale.Apply(v, Mathf.Lerp(VehicleSwallowScale.Swallowed, 1f, Mathf.SmoothStep(0f, 1f, grow)));
-
-                PullOntoRoadCenter(v, geo.Center, geo.Tangent, cfg.centerPull);
-                v.Move(inward);
-            }
-            elapsed += Time.deltaTime;
-            yield return null;
-        }
-
-        // Timeout safety net: don't leave anyone stranded on the road or outside the maze.
-        foreach (var v in pending)
-        {
-            if (v == null) continue;
-            Vector2 landing = haveRoad
-                ? geo.VisualCenter + inward * roadInnerDist
-                : drums.GridToWorldPosition(entryCells[v]);
-            SnapVehicleTo(v, landing);
-            SpitOut(v, inward, haveRoad ? cfg.spitSpeed : 0f);
-        }
-    }
-
-    // Off the end of the entry road: full size, solid again, flung into the maze.
-    private static void SpitOut(Vehicle v, Vector2 direction, float speed)
-    {
-        VehicleSwallowScale.Restore(v);
-        SetVehicleSolid(v, true);
-        if (v.rb != null && speed > 0f)
-            v.rb.linearVelocity = direction * speed;
-    }
-
-    // Opens the entry rainbow road on the mirrored edge, at the along-edge position the vehicles
-    // will enter from. Colors come from the motif being entered; the look matches the kind of
-    // road the vehicles left through (colour vs. B&W, motif vs. phase).
-    private PathExitPortal SpawnEntryPortal(
-        BoundaryWrap.BoundarySide edge, Dictionary<Vehicle, Vector2Int> entryCells,
-        int phaseIndex, int motifIndex, PathExitKind kind, out PathExitGeometry geo)
-    {
-        geo = default;
-        var drums = _gameFlow.activeDrumTrack;
-        if (drums == null || entryCells.Count == 0) return null;
-
-        Vector2Int cell = default;
-        foreach (var kv in entryCells) { cell = kv.Value; break; }
-
-        float cellSize = Mathf.Max(0.01f, drums.GetCellWorldSize());
-        float opening = 4f * cellSize;   // gap span + carve radius, same as an exit's passable opening
-        float depth = Mathf.Max(cellSize, _gameFlow.PathExitCaptureDepthCells * cellSize);
-        geo = PathExitGeometryFactory.Create(edge, drums.GridToWorldPosition(cell), opening, depth,
-            _gameFlow.PathExitConfig.leftRightExitInset);
-
-        var motif = _gameFlow.phaseTransitionManager != null
-            ? _gameFlow.phaseTransitionManager.PeekMotif(phaseIndex, motifIndex)
-            : null;
-        var root = PathExitParticleBuilder.Build(
-            geo, kind, motif?.GetActiveRoleColors(), _gameFlow.PathExitConfig, null, entry: true);
-        root.name = "PathEntryVisual";
-        return root.GetComponent<PathExitPortal>();
-    }
-
-    private static void SnapVehicleTo(Vehicle v, Vector2 worldPos)
-    {
-        if (v.rb != null)
-        {
-            v.rb.position = worldPos;
-            v.rb.linearVelocity = Vector2.zero;
-        }
-        else
-        {
-            v.transform.position = worldPos;
-        }
+        if (_gameFlow.PathExitConfig.vehiclePhaseInDelaySeconds > 0f)
+            yield return new WaitForSeconds(_gameFlow.PathExitConfig.vehiclePhaseInDelaySeconds);
     }
 
     public IEnumerator StartNextPhaseMazeAndStar(
-        bool doHardReset = true, IReadOnlyDictionary<Vehicle, Vector2Int> vehicleCellOverrides = null)
+        IReadOnlyDictionary<Vehicle, Vector2Int> vehicleCellOverrides = null)
     {
         var drums = _gameFlow.activeDrumTrack;
         var dust = _gameFlow.dustGenerator;
-
-        if (doHardReset)
-        {
-            if (_gameFlow.controller != null) _gameFlow.controller.BeginNewMotif("Next PhaseStart");
-            if (_gameFlow.noteViz != null) _gameFlow.noteViz.BeginNewMotif_ClearAll(true);
-        }
 
         if (drums == null || dust == null)
             yield break;
@@ -1297,8 +718,8 @@ public sealed class SceneFlowCoordinator
         {
             _gameFlow.PlayVehiclePhaseInFx();
 
-            if (_gameFlow.GetVehiclePhaseInDelaySeconds() > 0f)
-                yield return new WaitForSeconds(_gameFlow.GetVehiclePhaseInDelaySeconds());
+            if (_gameFlow.PathExitConfig.vehiclePhaseInDelaySeconds > 0f)
+                yield return new WaitForSeconds(_gameFlow.PathExitConfig.vehiclePhaseInDelaySeconds);
         }
 
         drums.RequestPhaseStar(starCell);

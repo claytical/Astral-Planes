@@ -87,7 +87,7 @@ public partial class Vehicle
             ringApplicator.Knock(transform.position, coll.relativeVelocity.magnitude,
                                  rb != null ? rb.linearVelocity : Vector2.zero);
         }
-        else if (ringApplicator != null && ringApplicator.IsDocked && gfmForRecord != null && gfmForRecord.RecordReady)
+        else if (ringApplicator != null && ringApplicator.IsDocked && gfmForRecord != null && gfmForRecord.Records.RecordReady)
         {
             // Record recovery: the finished record is waiting to be collected. Any touch collects it
             // (once it's collectable); no tether breaks or denial shake on a finished record.
@@ -103,7 +103,7 @@ public partial class Vehicle
                           $"dockR={ringApplicator.DockWorldRadius:F3} dockPos={(Vector2)ringApplicator.DockWorldPosition} " +
                           $"cam={(cam != null ? (Vector2)cam.transform.position : Vector2.zero)} camSize={(cam != null ? cam.orthographicSize : 0f):F2}", this);
             }
-            gfmForRecord.TryCollectRecord(this, coll.relativeVelocity.magnitude);
+            gfmForRecord.Records.TryCollectRecord(this, coll.relativeVelocity.magnitude);
         }
         else if (ringApplicator != null)
         {

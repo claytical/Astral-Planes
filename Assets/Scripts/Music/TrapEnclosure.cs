@@ -17,8 +17,6 @@ using UnityEngine;
 /// </summary>
 public static class TrapEnclosure
 {
-    private static readonly Vector2Int[] kDirs =
-        { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
 
     private static readonly List<(Vector2Int cell, float cost)> s_open = new(4);
 
@@ -46,7 +44,7 @@ public static class TrapEnclosure
         s_open.Clear();
         for (int k = 0; k < 4; k++)
         {
-            var n = cell + kDirs[k];
+            var n = cell + DustGridMath.Dirs4[k];
             if (n.x < 0 || n.y < 0 || n.x >= gridW || n.y >= gridH || encloses(n)) { enclosed++; continue; }
             s_open.Add((n, routeCost != null ? routeCost(n) : 0f));
         }

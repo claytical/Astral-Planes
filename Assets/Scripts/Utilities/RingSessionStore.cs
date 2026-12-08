@@ -33,17 +33,8 @@ public static class RingSessionStore
         snap.SaveVersion = CurrentSaveVersion;
         snap.SavedAtUtcTicks = DateTime.UtcNow.Ticks;
         string path = FilePath(snap.PhaseIndex, snap.MotifIndex);
-        WriteAtomic(path, JsonUtility.ToJson(snap, true));
+        SaveIO.WriteAtomic(path, JsonUtility.ToJson(snap, true));
         if (GameFlowManager.VerboseLogging) Debug.Log($"[RingSessionStore] Saved → {path}");
-    }
-
-    // Write to a sibling .tmp, then swap it in, so the cloud-synced ring_*.json is never partial.
-    private static void WriteAtomic(string path, string contents)
-    {
-        string tmp = path + ".tmp";
-        File.WriteAllText(tmp, contents);
-        if (File.Exists(path)) File.Replace(tmp, path, null);
-        else File.Move(tmp, path);
     }
 
     public static List<MotifSnapshot> LoadAllRingsFromDisk()
@@ -79,11 +70,14 @@ public static class RingSessionStore
     public static bool RehomeOrphan(MotifSnapshot snap, PhaseLibrary library)
     {
         var phases = library?.phases;
-        if (phases == null || string.IsNullOrEmpty(snap.PhaseId) || string.IsNullOrEmpty(snap.MotifId)) return false;
+        if (phases == null || string.IsNullOrEmpty(snap.MotifId)) return false;
 
-        foreach (var ph in phases)
-            if (ph?.phaseId == snap.PhaseId && ph.motifs != null && ph.motifs.Exists(m => m != null && m.motifId == snap.MotifId))
-                return false;
+        // Already home. (An empty PhaseId, from a capture with no PhaseTransitionManager, is never
+        // home: it is placed by its motif below.)
+        if (!string.IsNullOrEmpty(snap.PhaseId))
+            foreach (var ph in phases)
+                if (ph?.phaseId == snap.PhaseId && ph.motifs != null && ph.motifs.Exists(m => m != null && m.motifId == snap.MotifId))
+                    return false;
 
         for (int p = 0; p < phases.Count; p++)
         {
@@ -120,22 +114,6 @@ public static class RingSessionStore
                     File.Delete(file);
                     Debug.Log($"[RingSessionStore] Discarded v{snap.SaveVersion} save (current v{CurrentSaveVersion}): {file}");
                     continue;
-                }
-
-                // One-time migration: legacy rings predate PhaseId. Backfill it from the
-                // *current* PhaseLibrary while PhaseIndex is still trustworthy (i.e. before
-                // any reorder happens relative to when this ring was saved).
-                if (string.IsNullOrEmpty(snap.PhaseId) && library?.phases != null
-                    && snap.PhaseIndex >= 0 && snap.PhaseIndex < library.phases.Count)
-                {
-                    var resolvedId = library.phases[snap.PhaseIndex]?.phaseId;
-                    if (!string.IsNullOrEmpty(resolvedId))
-                    {
-                        snap.PhaseId = resolvedId;
-                        WriteAtomic(file, JsonUtility.ToJson(snap, true));
-                        if (GameFlowManager.VerboseLogging)
-                            Debug.Log($"[RingSessionStore] Migrated {file}: backfilled PhaseId={resolvedId}");
-                    }
                 }
 
                 // In memory only: files are named by slot index, so rewriting under the old name

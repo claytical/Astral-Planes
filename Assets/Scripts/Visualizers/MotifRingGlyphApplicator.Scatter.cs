@@ -151,7 +151,7 @@ public partial class MotifRingGlyphApplicator
         float now     = Time.time;
         float beatSec = 0.5f;
         double beatPos = 0.0;
-        var drum = GameFlowManager.Instance != null ? GameFlowManager.Instance.activeDrumTrack : null;
+        var drum = Drum;
         bool clock = drum != null && drum.TryGetBeatClock(out beatPos, out beatSec) && beatSec > 0.01f;
         if (!clock) { beatSec = 0.5f; beatPos = 0.0; }
         _scatterBeatSec = beatSec;

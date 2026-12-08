@@ -59,9 +59,10 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
         if (oldTracks == null || drums == null) return;
 
         _drums = drums;
-        _stepsPerBin = Mathf.Max(1, drums.totalSteps);
-        _stepSec = drums.GetAuthoredStepSeconds();
-        _anchorDsp = drums.leaderStartDspTime; // start of the old full leader loop
+        var clk = drums.Clock;
+        _stepsPerBin = clk.StepsPerBar;
+        _stepSec = clk.StepSec;
+        _anchorDsp = clk.AnchorDsp; // start of the old full leader loop
         _leaderBins = 1;
         _lastAbsStep = long.MinValue;
 
@@ -129,9 +130,7 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
             if (!cv.byStep.TryGetValue(step, out var list)) continue;
             foreach (var (note, duration, velocity) in list)
             {
-                // Same remap as LoopPattern.GetNotesAt.
-                float t = Mathf.InverseLerp(1f, 127f, velocity);
-                int vel127 = Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(cv.minVel127, cv.maxVel127, t)), 1, 127);
+                int vel127 = Mathf.Clamp(Mathf.RoundToInt(LoopPattern.RemapVelocity(velocity, cv.minVel127, cv.maxVel127)), 1, 127);
                 if (cv.stream == null || cv.stream.MPTK_Channels == null) continue;
                 cv.voice.SetGainTrim(cv.GainTrim);
                 cv.voice.PlayNoteTicks(note, duration, vel127);

@@ -166,32 +166,24 @@ public partial class InstrumentTrack
         if (filled) { OnBinFilled?.Invoke(this, bin); TutorialEvents.RaiseRingCompleted(); }
     }
 
-    // Use clip length (one bar), not the full effective-leader length, so that
-    // LeaderLengthSec() and TimeInLeader() measure the right cycle. Using
-    // GetLoopLengthInSeconds() here caused a 3× compounding error: e.g. with a
-    // 3-bin leader, BaseLoopSeconds returned 3×clipLen and LeaderMultiplier
-    // returned 3 again, giving a 9-bar "leader" period — notes on a 1-bin track
-    // were trimmed to 10 ms for 2 of every 3 leader loops (inaudible).
-    private float BaseLoopSeconds() => drumTrack != null ? drumTrack.GetAuthoredBaseLoopSeconds() : 0f;
-    private int   LeaderMultiplier() => Mathf.Max(1, controller?.GetMaxLoopMultiplier() ?? 1);
+    // Bar and leader lengths come from the drum's TransportClock: the same anchor and loop the
+    // drum's own boundaries use. (Before 2026-12-07 these were rebuilt here from the clip bar ×
+    // the controller's multiplier; an earlier version compounded the multiplier, giving a 9-bar
+    // "leader" for a 3-bin loop and trimming notes to 10 ms.)
+    private float BaseLoopSeconds() => drumTrack != null ? (float)drumTrack.Clock.BarSec : 0f;
     private int   MyMultiplier()     => Mathf.Max(1, loopMultiplier);
-    private float TimeSinceStart() =>
-        drumTrack != null ? (float)(AudioSettings.dspTime - drumTrack.startDspTime) : 0f;
+    // Bar × the widest track's multiplier: the span this track's notes are windowed against.
+    // (Equal to the drum's leader loop except during a deferred step change.)
     private float LeaderLengthSec() =>
-        BaseLoopSeconds() * LeaderMultiplier();
+        drumTrack != null ? (float)drumTrack.Clock.BarSec * Mathf.Max(1, controller?.GetMaxLoopMultiplier() ?? 1) : 0f;
     private float TimeInLeader() {
         if (drumTrack == null) return 0f;
         float L = LeaderLengthSec();
         if (L <= 0f) return 0f;
-        // Anchor to leaderStartDspTime (the rolling loop boundary) so this resets to
-        // 0 at each actual boundary. Using startDspTime caused drift: if leaderStartDspTime
-        // advanced by more than 1 bar relative to startDspTime, Groove's 1-bar window
-        // appeared to have already expired, trimming every note to 10 ms (inaudible).
-        double anchor = drumTrack.leaderStartDspTime > 0.0
-            ? drumTrack.leaderStartDspTime
-            : drumTrack.startDspTime;
-        float elapsed = Mathf.Max(0f, (float)(AudioSettings.dspTime - anchor));
-        return elapsed % L;
+        // Anchored on the rolling loop boundary (resets at each real boundary), clamped at 0
+        // before a scheduled start.
+        double elapsed = drumTrack.Clock.Elapsed(AudioSettings.dspTime);
+        return elapsed <= 0.0 ? 0f : (float)(elapsed % L);
     }
 
     private float RemainingActiveWindowSec() {

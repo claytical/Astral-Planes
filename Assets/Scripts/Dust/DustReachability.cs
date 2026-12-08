@@ -123,6 +123,9 @@ public sealed class DustReachability
 
     public bool IsReachableNear(Vector2Int target) => TryGetBestNear(target, out _, out _);
 
+    /// <summary>True when the last run reached exactly this cell (no clearance-radius slack).</summary>
+    public bool IsReached(Vector2Int cell) => _dist != null && InBounds(cell) && _dist[cell.y * _w + cell.x] >= 0;
+
     /// <summary>Node path from a seed to <paramref name="node"/> (seed first).</summary>
     public void TracePath(Vector2Int node, List<Vector2Int> outPath)
     {

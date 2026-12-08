@@ -87,7 +87,7 @@ public class CollectionSoundManager : MonoBehaviour
         // confirm tone and the eventual commit tick — fires at the literal pickup instant,
         // mode-agnostic (manual-release and auto-deposit both trigger it).
         int keyRoot = 60; // C4 fallback
-        var motif = GameFlowManager.Instance?.phaseTransitionManager?.currentMotif;
+        var motif = GameRefs.CurrentMotif;
         if (motif != null) keyRoot = motif.keyRootMidi;
 
         int rootOct5 = (keyRoot % 12) + 72; // bright, high register — a "click" not a "note"
@@ -102,7 +102,7 @@ public class CollectionSoundManager : MonoBehaviour
 
         // Derive dissonance from the active motif's authored MIDI root.
         int keyRoot = 60; // C4 fallback
-        var motif = GameFlowManager.Instance?.phaseTransitionManager?.currentMotif;
+        var motif = GameRefs.CurrentMotif;
         if (motif != null) keyRoot = motif.keyRootMidi;
 
         // Normalize to octave 3 so the register is consistent regardless of authored root.

@@ -72,8 +72,7 @@ public partial class InstrumentTrack
     }
     public int Harmony_GetChordIndexForBin(int binIndex)
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var hd = _gfm?.harmony;
+        var hd = GameRefs.Harmony;
         if (hd == null) return -1;
 
         int progLen = Mathf.Max(1, hd.ProgressionLength);
@@ -102,10 +101,9 @@ public partial class InstrumentTrack
         regionCount = Mathf.Max(1, regionCount);
         if (_activeProfile != null && _activeProfile.sameRootAcrossBins) return 0;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        int offset = _gfm?.harmony != null ? _gfm.harmony.ProgressionOffset : 0;
+        int offset = GameRefs.Harmony != null ? GameRefs.Harmony.ProgressionOffset : 0;
 
-        return (((bin + offset) % regionCount) + regionCount) % regionCount;
+        return MathUtil.PosMod(bin + offset, regionCount);
     }
 
     private static List<int> BuildChordTones(Chord chord, int lowestNote, int highestNote)
@@ -200,8 +198,7 @@ public partial class InstrumentTrack
         {
             int chordIdx = Harmony_GetChordIndexForBin(bin);
             if (chordIdx < 0) return midiNote;
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            var hd = _gfm?.harmony;
+            var hd = GameRefs.Harmony;
             if (hd == null || !hd.TryGetChordAt(chordIdx, out chord)) return midiNote;
         }
 
@@ -234,8 +231,7 @@ public partial class InstrumentTrack
         // Fallback: try HarmonyDirector (works when chordRegion is absent)
         int chordIdx = Harmony_GetChordIndexForBin(bin);
         if (chordIdx < 0) return midiNote;
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var hd = _gfm?.harmony;
+        var hd = GameRefs.Harmony;
         if (hd == null) return midiNote;
         if (!hd.TryGetChordAt(chordIdx, out chord)) return midiNote;
         if (!hd.TryGetChordAt(0, out baseChord)) baseChord = chord;
@@ -288,7 +284,7 @@ public partial class InstrumentTrack
     {
         int binSize   = Mathf.Max(1, BinSize());
         int binIdx    = BinIndexForStep(absStep);
-        int localStep = ((absStep % binSize) + binSize) % binSize;
+        int localStep = MathUtil.PosMod(absStep, binSize);
 
         int authoredRoot = int.MinValue;
         if (_binNoteSets != null && binIdx >= 0 && binIdx < _binNoteSets.Length && _binNoteSets[binIdx] != null)
@@ -338,7 +334,7 @@ public partial class InstrumentTrack
     {
         if (persistentLoopNotes == null || persistentLoopNotes.Count == 0) return;
 
-        var modified = new List<(int step, int note, int dur, float vel, int authoredRoot)>(persistentLoopNotes.Count);
+        var modified = new List<LoopNote>(persistentLoopNotes.Count);
         foreach (var (step, note, dur, vel, authoredRoot) in persistentLoopNotes)
         {
             int bin = BinIndexForStep(step);
@@ -362,8 +358,7 @@ public partial class InstrumentTrack
                 // the NEW progression's chord-0 rather than staying frozen to the old root —
                 // intentional: "same root across bins", not "same root forever".
                 int chordIdx = Harmony_GetChordIndexForBin(bin);
-                if (_gfm == null) _gfm = GameFlowManager.Instance;
-                var hd = _gfm?.harmony;
+                var hd = GameRefs.Harmony;
                 if (chordIdx < 0 || hd == null || !hd.TryGetChordAt(chordIdx, out chord))
                 {
                     modified.Add((step, note, dur, vel, authoredRoot));
@@ -405,7 +400,7 @@ public partial class InstrumentTrack
         _loopCacheDirtyPending = false;
     }
 
-    private void RebuildLoopFromModifiedNotes(List<(int, int, int, float, int)> modified, Vector3 _)
+    private void RebuildLoopFromModifiedNotes(List<LoopNote> modified, Vector3 _)
     {
         Debug.LogWarning(
             $"[TRK:CLEAR_LOOP] track={name} fn=RebuildLoopFromModifiedNotes " +

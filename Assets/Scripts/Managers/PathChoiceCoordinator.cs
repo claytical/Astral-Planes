@@ -41,7 +41,7 @@ public sealed class PathChoiceCoordinator
         var ascension = Object.FindAnyObjectByType<NoteAscensionDirector>();
         ascension?.SetAscentLineVisible(false);
         yield return _gameFlow.StartCoroutine(RunPathChoiceAndAdvanceInner());
-        _gameFlow.ReleaseRecordExitZoom("path choice over"); // idempotent backstop
+        _gameFlow.Records.ReleaseRecordExitZoom("path choice over"); // idempotent backstop
         DestroyLockedStubs(); // idempotent; covers every exit path out of the inner routine
         ascension?.SetAscentLineVisible(true);
     }
@@ -54,7 +54,7 @@ public sealed class PathChoiceCoordinator
 
         if (ptm == null || dust == null || drums == null)
         {
-            _gameFlow.ReleaseRecordExitZoom("no interstitial");
+            _gameFlow.Records.ReleaseRecordExitZoom("no interstitial");
             yield return _gameFlow.StartCoroutine(_sceneFlow.StartNextMotifInPhase());
             yield break;
         }
@@ -198,7 +198,7 @@ public sealed class PathChoiceCoordinator
 
         // The players now stand in the interstitial maze: the collected record's exit spotlight
         // lifts and everything fades back in (RecordRecovery.cs).
-        _gameFlow.ReleaseRecordExitZoom("interstitial maze grown");
+        _gameFlow.Records.ReleaseRecordExitZoom("interstitial maze grown");
 
         Object.Destroy(pattern);
 
@@ -434,7 +434,7 @@ public sealed class PathChoiceCoordinator
 
         var exit = go.AddComponent<MazePathExit>();
         exit.Configure(this, info.AnchorCell, new List<Vector2Int>(info.GapCells), info.Side, phaseIdx, motifIdx,
-            geo, visualInstance, _gameFlow.PathExitSealFadeSeconds, kind);
+            geo, visualInstance, _gameFlow.PathExitConfig.sealFadeSeconds, kind);
         return exit;
     }
 
@@ -468,7 +468,7 @@ public sealed class PathChoiceCoordinator
 
         int passRadius = Mathf.Max(1, info.PassRadiusCells);
         float opening = (n + 2 * passRadius) * pitch;
-        float depth = Mathf.Max(cellSize, _gameFlow.PathExitCaptureDepthCells * cellSize);
+        float depth = Mathf.Max(cellSize, _gameFlow.PathExitConfig.captureDepthCells * cellSize);
         return PathExitGeometryFactory.Create(info.Side, (min + max) * 0.5f, opening, depth,
             _gameFlow.PathExitConfig.leftRightExitInset);
     }
@@ -574,7 +574,7 @@ public sealed class PathChoiceCoordinator
         var side = winnerExit.Side;
         Vector2 outward = geo.Outward;
         Vector2 tangentialAxis = geo.Tangent;
-        float offscreenMargin = _gameFlow.PathTransitionOffscreenMargin;
+        float offscreenMargin = _gameFlow.PathExitConfig.offscreenMargin;
 
         // Two stages, driven in the same loop. Every vehicle (winner included) first aligns to
         // the lit lane's center line (geo.Center — the SAME point the trigger and particles are
@@ -605,7 +605,7 @@ public sealed class PathChoiceCoordinator
             // Losers converging from elsewhere in the maze align first, then get carried.
             if (v == winnerVehicle)
             {
-                SceneFlowCoordinator.SetVehicleSolid(v, false);
+                BoundaryEdge.SetVehicleSolid(v, false);
                 carrying.Add(v);
                 continue;
             }
@@ -613,7 +613,7 @@ public sealed class PathChoiceCoordinator
             aligning.Add(v);
         }
 
-        float timeout = _gameFlow.PathTransitionTravelTimeout;
+        float timeout = _gameFlow.PathExitConfig.travelTimeoutSeconds;
         // Quarter of the opening each side of center — tight enough that the carry starts
         // visibly inside the lit lane, loose enough that bang-bang alignment settles quickly.
         float arriveTangentialOffset = Mathf.Max(0.12f, geo.OpeningWidth * 0.25f);
@@ -637,7 +637,7 @@ public sealed class PathChoiceCoordinator
                 {
                     aligning.RemoveAt(i);
                     carrying.Add(v);
-                    SceneFlowCoordinator.SetVehicleSolid(v, false);
+                    BoundaryEdge.SetVehicleSolid(v, false);
                     continue;
                 }
                 v.Move(tangentialAxis * Mathf.Sign(tangentialOffset));
@@ -648,7 +648,7 @@ public sealed class PathChoiceCoordinator
                 var v = carrying[i];
                 if (v == null) { carrying.RemoveAt(i); continue; }
 
-                if (SceneFlowCoordinator.IsPastOffscreenThreshold(v.transform.position, side, offscreenMargin))
+                if (BoundaryEdge.IsPastOffscreenThreshold(v.transform.position, side, offscreenMargin))
                 {
                     VehicleSwallowScale.Apply(v, VehicleSwallowScale.Swallowed);
                     v.ClearTrailForWrap();
@@ -667,7 +667,7 @@ public sealed class PathChoiceCoordinator
 
                 // Locked onto the middle of the road, driving straight down it, accelerating as
                 // it's sucked out (collider is already off, so nothing pushes back).
-                SceneFlowCoordinator.PullOntoRoadCenter(v, geo.Center, tangentialAxis, centerPull);
+                BoundaryEdge.PullOntoRoadCenter(v, geo.Center, tangentialAxis, centerPull);
                 v.Move(outward);
                 if (v.rb != null)
                     v.rb.linearVelocity += outward * (pullAccel * (0.3f + progress) * Time.deltaTime);
@@ -690,21 +690,21 @@ public sealed class PathChoiceCoordinator
         // The vehicles are gone: let the swallow land for a beat, then close the winning hole
         // and dissolve the old maze TOGETHER, so nothing on screen pops out in a single frame.
         // The hole is only destroyed after its close has fully played.
-        float closeSeconds = _gameFlow.PathExitCloseSeconds;
-        float dissolveSeconds = _gameFlow.PathExitDissolveSeconds;
-        float beat = _gameFlow.PathExitPostSwallowBeatSeconds;
+        float closeSeconds = _gameFlow.PathExitConfig.closeSeconds;
+        float dissolveSeconds = _gameFlow.PathExitConfig.dissolveSeconds;
+        float beat = _gameFlow.PathExitConfig.postSwallowBeatSeconds;
         if (beat > 0f) yield return new WaitForSeconds(beat);
 
         winnerExit.BeginClose(closeSeconds);
         dust.DissolveAllVisuals(dissolveSeconds);
         if (GameFlowManager.VerboseLogging)
             Debug.Log($"[PathExitFade] carry-out took {elapsed:F2}s; closing winner over {closeSeconds:F2}s, dissolving maze over {dissolveSeconds:F2}s");
-        yield return new WaitForSeconds(Mathf.Max(closeSeconds, dissolveSeconds, _gameFlow.PathExitSealFadeSeconds));
+        yield return new WaitForSeconds(Mathf.Max(closeSeconds, dissolveSeconds, _gameFlow.PathExitConfig.sealFadeSeconds));
 
         int chosenPhase = winnerExit.TargetPhaseIndex;
         int chosenMotif = winnerExit.TargetMotifIndex;
         var chosenKind = winnerExit.Kind;
-        var mirroredEdge = SceneFlowCoordinator.MirrorSide(winnerExit.Side);
+        var mirroredEdge = BoundaryEdge.MirrorSide(winnerExit.Side);
         var exitAnchorCell = winnerExit.AnchorCell;
 
         ResolveWispAtMazeEnd(winnerExit);
@@ -728,8 +728,8 @@ public sealed class PathChoiceCoordinator
 
         Vector2 pos = v.transform.position;
         pos += geo.Tangent * geo.OffsetToCenter(pos);   // onto the lane center line
-        pos = SceneFlowCoordinator.OffscreenPointAlong(pos, geo.Side, margin);
-        SceneFlowCoordinator.SetVehicleSolid(v, false);
+        pos = BoundaryEdge.OffscreenPointAlong(pos, geo.Side, margin);
+        BoundaryEdge.SetVehicleSolid(v, false);
         if (v.rb != null)
         {
             v.rb.position = pos;

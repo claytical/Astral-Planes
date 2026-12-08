@@ -96,7 +96,7 @@ public class PlayerStats : MonoBehaviour
         _tracking = tracking;
         if (_tracking != null) _tracking.CompetitiveChanged += RefreshCompetitive;
 
-        _session = GameFlowManager.Instance != null ? GameFlowManager.Instance.SessionState : null;
+        _session = GameRefs.Session;
         if (_session != null)
         {
             _session.ModeChanged += OnModeChanged;

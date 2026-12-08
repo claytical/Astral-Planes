@@ -158,7 +158,7 @@ public partial class MotifRingGlyphApplicator
         // Show the full flat circle immediately — dips tween in as each dot travels.
         ApplyContourPoints(lr, flatPts);
 
-        var drumRef     = GameFlowManager.Instance?.activeDrumTrack;
+        var drumRef     = Drum;
 
         float stepDurRec = 0f;
         drumRef?.TryGetNextBaseStepDsp(out _, out stepDurRec);
@@ -222,7 +222,7 @@ public partial class MotifRingGlyphApplicator
             System.Action<int, int> onStep = (s, liveLeaderSteps) =>
             {
                 if (liveLeaderSteps <= 0) return;
-                int liveNoteLeaderStep = ((absStep % liveLeaderSteps) + liveLeaderSteps) % liveLeaderSteps;
+                int liveNoteLeaderStep = MathUtil.PosMod(absStep, liveLeaderSteps);
                 int liveTriggerStep    = (liveNoteLeaderStep - leadSteps + liveLeaderSteps) % liveLeaderSteps;
                 if (s == liveTriggerStep) stepFired = true;
             };
@@ -322,21 +322,15 @@ public partial class MotifRingGlyphApplicator
         }
         else
         {
-            go = new GameObject("NoteTravelDot");
-            go.transform.SetParent(transform, worldPositionStays: true);
+            // Sorted above the backdrop discs/Fill/Contour — the traveling dot must stay visible
+            // as it crosses the ring, not disappear behind the record's solid backing.
+            var lr = LineRendererFactory.Create(transform, "NoteTravelDot", useWorldSpace: false,
+                lineMaterial, TravelDotSortingOrder, worldPositionStays: true);
+            go = lr.gameObject;
             go.transform.position = startWorld;
-
-            var lr = go.AddComponent<LineRenderer>();
-            if (lineMaterial != null) lr.sharedMaterial = lineMaterial;
             lr.startColor        = lr.endColor = color;
             lr.widthMultiplier   = config.lineWidth * 2f;
-            lr.useWorldSpace     = false;
             lr.loop              = false;
-            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            lr.receiveShadows    = false;
-            // Above the backdrop discs/Fill/Contour — the traveling dot must stay visible as it
-            // crosses the ring, not disappear behind the record's solid backing.
-            lr.sortingOrder      = TravelDotSortingOrder;
 
             const int segs = 8;
             float dotR = config.noteDotRadius;
@@ -398,15 +392,14 @@ public partial class MotifRingGlyphApplicator
     private static void TintTravelDot(GameObject go, Color color)
     {
         if (go == null) return;
-        static Color WithAlpha(Color c, float a) { c.a = a; return c; }
 
         foreach (var sr in go.GetComponentsInChildren<SpriteRenderer>(true))
-            sr.color = WithAlpha(color, sr.color.a);
+            sr.color = color.WithAlpha(sr.color.a);
 
         foreach (var lr in go.GetComponentsInChildren<LineRenderer>(true))
         {
-            lr.startColor = WithAlpha(color, lr.startColor.a);
-            lr.endColor   = WithAlpha(color, lr.endColor.a);
+            lr.startColor = color.WithAlpha(lr.startColor.a);
+            lr.endColor   = color.WithAlpha(lr.endColor.a);
         }
 
         foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
@@ -417,10 +410,10 @@ public partial class MotifRingGlyphApplicator
             {
                 case ParticleSystemGradientMode.TwoColors:
                     main.startColor = new ParticleSystem.MinMaxGradient(
-                        WithAlpha(color, sc.colorMin.a), WithAlpha(color, sc.colorMax.a));
+                        color.WithAlpha(sc.colorMin.a), color.WithAlpha(sc.colorMax.a));
                     break;
                 default:
-                    main.startColor = WithAlpha(color, sc.color.a);
+                    main.startColor = color.WithAlpha(sc.color.a);
                     break;
             }
 
@@ -431,7 +424,7 @@ public partial class MotifRingGlyphApplicator
                 for (int i = 0; i < n; i++)
                 {
                     Color32 pc = _dotParticleScratch[i].startColor;
-                    _dotParticleScratch[i].startColor = WithAlpha(color, pc.a / 255f);
+                    _dotParticleScratch[i].startColor = color.WithAlpha(pc.a / 255f);
                 }
                 ps.SetParticles(_dotParticleScratch, n);
             }

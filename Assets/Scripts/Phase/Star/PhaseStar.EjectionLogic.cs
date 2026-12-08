@@ -344,7 +344,7 @@ public partial class PhaseStar
             // needs the same "fill + advance" treatment here.
             if (targetTrack != null)
             {
-                var rings = GameFlowManager.Instance?.GetMotifRingGlyphApplicator();
+                var rings = GameRefs.RingGlyphs;
                 rings?.SetSuperNodeMode(true);
 
                 var (fromBin, toBin) = targetTrack.InstantFillAllBins(toMaxCapacity: true);

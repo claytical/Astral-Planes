@@ -16,13 +16,12 @@ public partial class Vehicle
     }
     // ── Shared timing helpers ──────────────────────────────────────────────
 
+    // One drum step. (Before 2026-12-07 this multiplied the already-full leader loop by the bin
+    // count again, so with N bins every release-pulse gap read N× too long.)
     private static double ComputeStepDuration(DrumTrack drum, int totalAbsSteps)
     {
-        int total      = Mathf.Max(1, totalAbsSteps);
-        int binSize    = drum != null ? Mathf.Max(1, drum.totalSteps) : total;
-        int leaderBins = Mathf.Max(1, Mathf.CeilToInt(total / (float)binSize));
-        double loopLen = (drum != null ? drum.GetLoopLengthInSeconds() : 1.0) * leaderBins;
-        return loopLen / total;
+        if (drum != null) return drum.Clock.StepSec;
+        return 1.0 / Mathf.Max(1, totalAbsSteps);
     }
 
     private bool TryComputeArmedPulse(ArmedRelease a,
@@ -82,7 +81,7 @@ public partial class Vehicle
 
                 var  aDrum        = a.note.track.drumTrack;
                 int  aBinSize     = aDrum != null ? Mathf.Max(1, aDrum.totalSteps) : 1;
-                int  aTargetLocal = ((a.targetAbsStep % aBinSize) + aBinSize) % aBinSize;
+                int  aTargetLocal = MathUtil.PosMod(a.targetAbsStep, aBinSize);
                 bool aMatchesAuthored = (a.note.authoredAbsStep < 0) || (a.targetAbsStep == a.note.authoredAbsStep);
                 isAuthoritative = aMatchesAuthored || (aTargetLocal == a.note.authoredLocalStep);
             }
@@ -121,7 +120,7 @@ public partial class Vehicle
                     inTimingWindow = fwdDsp <= windowDsp;
                     atExactStep = fwdSteps <= 0.025;
 
-                    int nextLocal = ((nextStep % pBinSize) + pBinSize) % pBinSize;
+                    int nextLocal = MathUtil.PosMod(nextStep, pBinSize);
                     bool pMatchesAuthored = (p.authoredAbsStep >= 0) && (nextStep == p.authoredAbsStep);
                     isAuthoritative = pMatchesAuthored || (nextLocal == p.authoredLocalStep);
                 }

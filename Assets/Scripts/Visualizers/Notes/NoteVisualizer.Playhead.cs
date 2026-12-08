@@ -106,9 +106,8 @@ public partial class NoteVisualizer
     // GetLeaderSteps() returns the expanded step count (e.g. 32 for a 2-bin loop).
     private void MovePlayheadLine(double leaderStartDsp)
     {
-        float fullVisualLoopDuration = Mathf.Max(0.0001f, _drum.GetLoopLengthInSeconds());
-        float globalElapsed = (float)(AudioSettings.dspTime - leaderStartDsp);
-        float globalNormalized = (globalElapsed % fullVisualLoopDuration) / fullVisualLoopDuration;
+        var clk = _drum.Clock.WithAnchor(leaderStartDsp);
+        float globalNormalized = (float)(clk.PosInLeader(AudioSettings.dspTime) / clk.LeaderLoopSec);
         GetTimelineSpanForPlayhead(out float xLeft, out float xRight);
         float xPos = Mathf.Lerp(xLeft, xRight, Mathf.Clamp01(globalNormalized));
         playheadLine.anchoredPosition = new Vector2(xPos, playheadLine.anchoredPosition.y);
@@ -138,18 +137,12 @@ public partial class NoteVisualizer
     private void ComputeCurrentStepState(double leaderStartDsp,
         out int currentStep, out bool shimmer, out float maxVelocity)
     {
-        int drumTotalSteps = Mathf.Max(1, _drum.GetLeaderSteps());
-        float fullVisualLoopDuration = Mathf.Max(0.0001f, _drum.GetLoopLengthInSeconds());
-        float stepDuration = fullVisualLoopDuration / drumTotalSteps;
-        float leaderT = (float)((AudioSettings.dspTime - leaderStartDsp) % fullVisualLoopDuration);
-        if (leaderT < 0f) leaderT += fullVisualLoopDuration;
-
-        currentStep = Mathf.FloorToInt(leaderT / stepDuration);
-        currentStep = ((currentStep % drumTotalSteps) + drumTotalSteps) % drumTotalSteps;
+        var clk = _drum.Clock.WithAnchor(leaderStartDsp);
+        currentStep = clk.StepInLeader(AudioSettings.dspTime);
 
         shimmer = false;
         maxVelocity = 0f;
-        var controller = _gfm?.controller;
+        var controller = GameRefs.Tracks;
         if (controller?.tracks == null) return;
         foreach (var track in controller.tracks)
         {
@@ -205,7 +198,7 @@ public partial class NoteVisualizer
 
     private Color ComputeStepColor(int step)
     {
-        var controller = _gfm != null ? _gfm.controller : null;
+        var controller = GameRefs.Tracks;
         if (controller == null || controller.tracks == null) return Color.white;
 
         float totalW = 0f;
@@ -246,12 +239,11 @@ public partial class NoteVisualizer
     private bool RefreshCoreRefs(bool force = false)
     {
         // Cache the singleton once (still cheap, but avoid repeating per-frame)
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        if (_gfm == null) return false;
+        if (Gfm == null) return false;
 
         // Pull current references from GFM
-        var newDrum = _gfm.activeDrumTrack;
-        var newCtrl = _gfm.controller;
+        var newDrum = GameRefs.Drums;
+        var newCtrl = GameRefs.Tracks;
 
         // If we have never bound, or something changed (scene swap / re-register), update caches.
         if (force || _drum != newDrum || _ctrl != newCtrl)

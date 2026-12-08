@@ -1,5 +1,7 @@
 # Role Shape Audit — how roles get their maze territory, and what shape their Cosmic Blocks take
 
+> **2026-12-07:** `LegacyVoronoi`, the `TerritoryStrategy` switch, the SHADOW comparison and `radiusCells` were removed (COMPLEXITY_AUDIT.md T2-10). BudgetedConnected is now the only strategy. The sections below that mention them are history.
+
 2026-11-30. Scope: motif mazes, from the maze pattern's walls to role territory to the wall a role forms when its ring completes.
 Related: MAZE_VAULT_AUDIT.md, DUST_LIFECYCLE_AUDIT.md, LEGIBILITY_AUDIT.md.
 
@@ -147,17 +149,16 @@ Under BudgetedConnected, budgeting and shape are separate steps:
 
 | Want | Knob |
 |---|---|
-| A specific shape for one role in one motif | `MotifProfile.roleGeoConfigs` (feature, seedCount, radiusCells, gladeCount/Radius) |
+| A specific shape for one role in one motif | `MotifProfile.roleGeoConfigs` (feature, seedCount, gladeCount/Radius) |
 | Territory size from note count | `useExactNoteCount` + `notesToCellsMultiplier` + `minCellCount` (motif) |
 | Less stipple in walls | `MotifProfile.genericFillRatio01`, `MazePatternConfig.minGenericFillRatio01` |
 | Density bands (Continent/Archipelago/Island) | `DensityFeatureBandHigh/Low` consts (0.66/0.33) in `CosmicDustGenerator.MazeGeneration.cs` |
 | Block look | `CosmicDustGenerator.roleBlockParticleSizeMul`; shimmer on `CosmicBlockField` |
-| Territory strategy | Per motif: `MotifProfile.territoryStrategy`. Globally: `CosmicDustGeneratorConfig.defaultTerritoryStrategy`; `forceTerritoryStrategy` overrides every motif for A/B testing |
 | Filler placement | `MotifProfile.fillerPlacement`, `config.defaultFillerPlacement` (OutsideCores); falloff `fillerCoreDepthCells` |
 | BudgetedConnected shapes | `densityShareFloor01` (how much sparse roles get), `ridgeCrossAxisCost` (spine thinness), `ringAngularCost` (wedge tightness) |
 | Enough dust per harvest / bigger walls | `CosmicDustGeneratorConfig.harvestCellsPerNote` (floor = largest bin's notes × this; 0 = off) |
 | Growth order | `CosmicDustGeneratorConfig.growLargestBudgetFirst` (biggest role grows its whole territory first) |
-| Comparison logging | `CosmicDustGeneratorConfig.logTerritoryComparison` (ACTIVE + harvest supply + SHADOW; off skips the shadow build) |
+| Territory logging | `CosmicDustGeneratorConfig.logTerritoryComparison` (ACTIVE + harvest supply) |
 | Debug | VerboseLogging → `[MAZE] SelectRoleSeedsWithGeo` (features and seeds), `[MAZE] BuildMazeRoleImprints … distribution=`; `logRoleBlocks` → `[ROLE_BLOCK]` |
 
 ## 6. Verify (not yet playtested)

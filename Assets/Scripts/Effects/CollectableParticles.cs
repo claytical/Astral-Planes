@@ -203,7 +203,9 @@ public class CollectableParticles : MonoBehaviour
     int durSteps       = Mathf.Max(1, durationTicks / ticksPerStep);
 
     float loopSeconds  = Mathf.Max(0.0001f, track.drumTrack.GetLoopLengthInSeconds());
-    float secPerStep   = loopSeconds / totalSteps;
+    // One drum step (the leader loop ÷ the track's own steps was too short when the track is
+    // narrower than the leader loop).
+    float secPerStep   = (float)track.drumTrack.Clock.StepSec;
     float durationSec  = Mathf.Clamp(durSteps * secPerStep, 0.05f, loopSeconds);
 
     // Modules (always fetch fresh)

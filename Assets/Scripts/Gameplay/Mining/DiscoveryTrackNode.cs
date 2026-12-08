@@ -182,7 +182,7 @@ public partial class DiscoveryTrackNode : TrackNode
         // immediately on registration sees a fully initialized object.
         if (_drumTrack != null)
             _drumTrack.RegisterMineNode(this);
-        _dustGenerator = GameFlowManager.Instance?.dustGenerator;
+        _dustGenerator = GameRefs.Dust;
         ResolveMazeNavigation();
         RefreshTrackedVehicle();
         _spawnTime = Time.time;
@@ -203,7 +203,7 @@ public partial class DiscoveryTrackNode : TrackNode
     // Nearest ship (was vehicles[0] fixed at spawn: in multiplayer only player 1 was evaded).
     private void RefreshTrackedVehicle()
     {
-        var vehicles = GameFlowManager.Instance?.GetVehicles();
+        var vehicles = GameRefs.Vehicles;
         _trackedVehicle = null;
         if (vehicles == null || _rb == null) return;
         float best = float.MaxValue;

@@ -126,7 +126,6 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
     public event Action<MusicalRole> OnAttuned;
     public event Action OnAllTentaclesRetracted;
 
-    private GameFlowManager _gfm;
     private PhaseStarBehaviorProfile _profile;
     private PhaseStar _star;
     private PhaseStarCravingNavigator _navigator;
@@ -278,8 +277,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
 
         if (best == null) return;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var drum = _gfm?.activeDrumTrack;
+        var drum = GameRefs.Drums;
         if (drum == null) return;
 
         // Aim where the vine actually leaves the star (it may route around dust), not straight at the target.
@@ -384,9 +382,8 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         if (_profile == null || !_profile.starKeepsDustClear)
             return;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen  = _gfm?.dustGenerator;
-        var drum = _gfm?.activeDrumTrack;
+        var gen  = GameRefs.Dust;
+        var drum = GameRefs.Drums;
         if (gen == null || drum == null) return;
 
         Vector2Int center = drum.WorldToGridPosition(transform.position);
@@ -403,7 +400,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
     {
         if (!_ownsKeepClearPocket) return;
         _ownsKeepClearPocket = false;
-        var gen = (_gfm != null ? _gfm : GameFlowManager.Instance)?.dustGenerator;
+        var gen = GameRefs.Dust;
         if (gen != null) gen.ReleaseStarKeepClear();
     }
 
@@ -417,9 +414,8 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         Vector2 vel = _rb.linearVelocity;
         if (vel.sqrMagnitude < 0.01f) return;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        var gen  = _gfm?.dustGenerator;
-        var drum = _gfm?.activeDrumTrack;
+        var gen  = GameRefs.Dust;
+        var drum = GameRefs.Drums;
         if (gen == null || drum == null) return;
 
         int w = drum.GetSpawnGridWidth();
@@ -498,19 +494,11 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
 
     private LineRenderer CreateTentacleLine(MusicalRole role, Tentacle tentacle)
     {
-        var go = new GameObject($"Tentacle_{role}");
-        go.transform.SetParent(transform, worldPositionStays: false);
-        go.transform.localPosition = Vector3.zero;
-
-        var lr = go.AddComponent<LineRenderer>();
-        lr.useWorldSpace      = true;
+        var lr = LineRendererFactory.Create(transform, $"Tentacle_{role}", useWorldSpace: true,
+            tentacleMaterial != null ? tentacleMaterial : SharedMaterials.SpriteDefault);
+        var go = lr.gameObject;
         lr.positionCount      = 2;
         lr.widthMultiplier    = tentacleWidth;
-        lr.shadowCastingMode  = ShadowCastingMode.Off;
-        lr.receiveShadows     = false;
-        lr.sharedMaterial = tentacleMaterial != null
-            ? tentacleMaterial
-            : SharedMaterials.SpriteDefault;
 
         lr.numCornerVertices = 5;
         lr.numCapVertices    = 5;
@@ -538,7 +526,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
 
             Color rc = GetRoleColor(role);
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(rc.r, rc.g, rc.b, shimmerAlpha),
+                rc.WithAlpha(shimmerAlpha),
                 Color.white
             );
 

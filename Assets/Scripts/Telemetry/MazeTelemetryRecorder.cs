@@ -93,7 +93,7 @@ public class MazeTelemetryRecorder : MonoBehaviour
     {
         if (_current == null || newMotif == null) return;
 
-        var ptm = GameFlowManager.Instance?.phaseTransitionManager;
+        var ptm = GameRefs.Phases;
         if (ptm == null) return;
 
         string phaseId = ptm.CurrentPhaseId;

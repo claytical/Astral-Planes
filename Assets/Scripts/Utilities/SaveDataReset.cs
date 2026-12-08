@@ -14,7 +14,7 @@ using UnityEngine;
 // before then, the cloud copies come back on next launch.
 public static class SaveDataReset
 {
-    private static string TelemetryDirectory => Application.persistentDataPath + "/GreaterMazeTelemetry/";
+    private static string TelemetryDirectory => SaveIO.TelemetryDir;
 
     // Always logged (not gated on VerboseLogging) so Player.log shows where saves really live —
     // e.g. a native Linux build on Steam Deck saves outside the Proton prefix.

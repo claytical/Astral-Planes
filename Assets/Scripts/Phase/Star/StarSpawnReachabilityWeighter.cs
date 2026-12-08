@@ -12,10 +12,6 @@ public static class StarSpawnReachabilityWeighter
 {
     private const int kBfsBudget = 4000;
 
-    private static readonly Vector2Int[] kNeighbours4 =
-    {
-        new(1, 0), new(-1, 0), new(0, 1), new(0, -1)
-    };
 
     public static Vector2Int PickWeighted(
         DrumTrack drum,
@@ -82,9 +78,9 @@ public static class StarSpawnReachabilityWeighter
             visited++;
             int d = dist[cell];
 
-            for (int i = 0; i < kNeighbours4.Length; i++)
+            for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
             {
-                var nb = cell + kNeighbours4[i];
+                var nb = cell + DustGridMath.Dirs4[i];
                 if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
                 if (dist.ContainsKey(nb)) continue;
                 if (drum.HasDustAt(nb)) continue;

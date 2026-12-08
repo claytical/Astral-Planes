@@ -5,7 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
-public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
+public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseHost, ISpawnHost
 {
     private static int _nextId;
     internal readonly int InstanceId = System.Threading.Interlocked.Increment(ref _nextId);
@@ -44,11 +44,10 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
     public bool rootShiftNotesByChord => config != null ? config.rootShiftNotesByChord : true;
     private NoteSet[] _binNoteSets;
     public List<GameObject> spawnedCollectables = new List<GameObject>(); // Track all spawned Collectables
-    private GameFlowManager _gfm;
     private int _currentBurstRemaining = 0;
     private bool _currentBurstArmed = false;
     private NoteSet _currentNoteSet;
-    private readonly List<(int stepIndex, int note, int duration, float velocity, int authoredRootMidi)> persistentLoopNotes = new List<(int stepIndex, int note, int duration, float velocity, int authoredRootMidi)>();    List<GameObject> _spawnedNotes = new();
+    private readonly List<LoopNote> persistentLoopNotes = new List<LoopNote>();    List<GameObject> _spawnedNotes = new();
     private int _totalSteps = -1;
     private int _lastLocalStep = -1;
     private int _lastBarIndex  = -1;
@@ -155,7 +154,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
         public int authoredRootMidi;
     }
 
-    internal List<(int stepIndex, int note, int duration, float velocity, int authoredRootMidi)> MutablePersistentLoopNotes => persistentLoopNotes;
+    internal List<LoopNote> MutablePersistentLoopNotes => persistentLoopNotes;
 // IMPORTANT: change _loopNotes to be List<LoopNotePublic> (one-time type swap)
     internal List<LoopNotePublic> MutableLoopNotes => _loopNotes;
     [SerializeField]
@@ -230,7 +229,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
     public string DebugExpansionState() => _expansionCtrl?.DebugPendingState() ?? "no-ctrl";
     /// <summary>Target bin of the currently staged/pending burst, if any. Cosmetic hint for the gravity void's particle-duration estimate.</summary>
     public int? PendingIntendedTargetBin => _expansionCtrl?.PendingIntendedTargetBin;
-    public List<(int stepIndex, int note, int duration, float velocity, int authoredRootMidi)> GetPersistentLoopNotes() { // Source-of-truth accessor: keep visuals + controller logic stable.
+    public List<LoopNote> GetPersistentLoopNotes() { // Source-of-truth accessor: keep visuals + controller logic stable.
         return persistentLoopNotes;
     }
 
@@ -311,32 +310,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
             c.hasOriginCell = false;
         }
     }
-    private static int WrapIndex(int i, int n)
-    {
-        if (n <= 0) return 0;
-        int m = i % n;
-        return (m < 0) ? (m + n) : m;
-    }
 
-    private int GetDspStepIndexInBar(double dspNow, double barStartDsp, float clipLen, int drumSteps)
-    {
-        // Clamp inputs defensively
-        if (clipLen <= 0f) return 0;
-        drumSteps = Mathf.Max(1, drumSteps);
-
-        double t = dspNow - barStartDsp;
-        // wrap into [0, clipLen)
-        t = t % clipLen;
-        if (t < 0.0) t += clipLen;
-
-        double stepDur = clipLen / drumSteps;
-        int step = (int)System.Math.Floor(t / stepDur);
-
-        // hard clamp in case of numerical edge at exact end-of-clip
-        if (step < 0) step = 0;
-        if (step >= drumSteps) step = drumSteps - 1;
-        return step;
-    }
     private void RebuildLoopCache_FORCE()
     {
         _loopNotes.Clear();
@@ -376,7 +350,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
             return;
         }
 
-        int globalBin = WrapIndex(playheadBin, Mathf.Max(1, leaderBins));
+        int globalBin = MathUtil.PosMod(playheadBin, Mathf.Max(1, leaderBins));
 
         // Silence if leader is ahead of this track's allocated extent,
         // or if the bin has no committed notes yet.
@@ -396,8 +370,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
         if (localStep == 0)
         {
             int chordIdx = Harmony_GetChordIndexForBin(globalBin);
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            var hd = _gfm?.harmony;
+            var hd = GameRefs.Harmony;
             if (hd != null && hd.TryGetChordAt(chordIdx, out var c))
                 if (GameFlowManager.VerboseLogging) Debug.Log($"[CHORD][TRK][Play] track={name} playheadBin={playheadBin} trackBin={trackBin} loopMul={loopMultiplier} chordIdx={chordIdx} chordRoot={c.rootNote}");
             else
@@ -476,27 +449,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
         return destroyed;
     }
     private LoopCollapseController _loopCollapseCtrlBacking;
-    private LoopCollapseController _loopCollapseCtrl => _loopCollapseCtrlBacking ??= new LoopCollapseController(
-        getLoopMultiplier: () => loopMultiplier,
-        setLoopMultiplier: v => loopMultiplier = v,
-        getBinSize: BinSize,
-        setTotalSteps: v => _totalSteps = v,
-        isExpansionPending: () => IsExpansionPending,
-        clearBinsAbove: ClearBinsAbove,
-        removeLoopNotesAtOrAfterStep: totalSteps => persistentLoopNotes.RemoveAll(t => t.stepIndex >= totalSteps),
-        markLoopCacheDirtyPending: () => _loopCacheDirtyPending = true,
-        recomputeBinsFromLoop: RecomputeBinsFromLoop,
-        resetStepCursors: () => { _lastLocalStep = -1; _lastBarIndex = -1; },
-        getDrumTrack: () => drumTrack,
-        getController: () => controller,
-        syncVisualizerAfterCollapse: totalStepsFallback =>
-        {
-            if (controller == null || controller.noteVisualizer == null || drumTrack == null) return;
-            int leaderSteps = drumTrack.GetLeaderSteps();
-            if (leaderSteps <= 0) leaderSteps = totalStepsFallback;
-            controller.noteVisualizer.RequestLeaderGridChange(leaderSteps);
-            controller.noteVisualizer.ForceSyncMarkersToPersistentLoop(this);
-        });
+    private LoopCollapseController _loopCollapseCtrl => _loopCollapseCtrlBacking ??= new LoopCollapseController(this);
 
     /// <summary>
     /// Requests that this track's loop shrink by one bin at the next loop boundary.
@@ -576,7 +529,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
 
     private int ResolveAscendLoopsFromMotif()
     {
-        var motif = GameFlowManager.Instance?.phaseTransitionManager?.currentMotif;
+        var motif = GameRefs.CurrentMotif;
         if (motif?.roleNoteConfigs == null) return -1;
         foreach (var cfg in motif.roleNoteConfigs)
             if (cfg != null && cfg.ascendLoops > 0 && cfg.role == assignedRole)
@@ -767,29 +720,11 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
         return 0;
     }
 
-    public void SpawnCollectableBurst(
-        NoteSet noteSet,
-        int maxToSpawn = -1,
-        int forcedBurstId = -1,
-        Vector3? originWorld = null,
-        Vector3? repelFromWorld = null,
-        float burstImpulse = 0f,
-        float spreadAngleDeg = 180f,
-        float spawnJitterRadius = 0.25f,
-        BurstPlacementMode placementMode = BurstPlacementMode.Free,
-        int trapSearchRadiusCells = 10,
-        int trapBufferCells = 1,
-        int forcedTargetBin = -1,
-        Vehicle multiplierOwner = null)
+    public void SpawnCollectableBurst(BurstRequest burst, Vehicle multiplierOwner = null)
     {
         // The new motif's first discovery takes over from the previous motif's carried-over loops.
         CarryoverLoopPlayer.EndActive("burst");
-        _compositionSpawner.SpawnBurst(
-            noteSet, maxToSpawn, forcedBurstId,
-            originWorld, repelFromWorld,
-            burstImpulse, spreadAngleDeg, spawnJitterRadius,
-            placementMode, trapSearchRadiusCells, trapBufferCells,
-            forcedTargetBin);
+        _compositionSpawner.SpawnBurst(burst);
 
         if (multiplierOwner != null)
             RegisterBurstMultiplierOwner(multiplierOwner.playerStats);
@@ -799,51 +734,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost
     public void GetPendingSpawnCells(List<Vector2Int> outCells) => _compositionSpawner.GetPendingTargetCells(outCells);
 
     private InstrumentTrackCompositionSpawner _compositionSpawnerBacking;
-    private InstrumentTrackCompositionSpawner _compositionSpawner => _compositionSpawnerBacking ??= new InstrumentTrackCompositionSpawner(
-        getName: () => name,
-        getCollectablePrefab: () => collectablePrefab,
-        getCollectableParent: () => collectableParent,
-        getSpawnBlockedMask: () => spawnBlockedMask,
-        getCompositionSpawnEffectPrefab: () => compositionSpawnEffectPrefab,
-        getDisplayColor: () => DisplayColor,
-        getHostPosition: () => transform.position,
-        getLoopMultiplier: () => loopMultiplier,
-        getController: () => controller,
-        getDrumTrack: () => drumTrack,
-        getExpansionCtrl: () => _expansionCtrl,
-        getCurrentBurstId: () => currentBurstId,
-        setCurrentBurstId: v => currentBurstId = v,
-        setCurrentBurstArmed: v => _currentBurstArmed = v,
-        setCurrentBurstRemaining: v => _currentBurstRemaining = v,
-        hasAnyNoteInBin: HasAnyNoteInBin,
-        getNextBinForSpawn: GetNextBinForSpawn,
-        setBinAllocated: SetBinAllocated,
-        advanceCursorPastBin: AdvanceCursorPastBin,
-        getBinSize: BinSize,
-        hookCollectableDestroyHandler: HookCollectableDestroyHandler,
-        placeAndBindPlaceholderMarker: PlaceAndBindPlaceholderMarker,
-        playOneShotMidi: (note, vel, dur) => PlayOneShotMidi(note, vel, dur),
-        registerBurstState: (burstId, queued, targetBin) =>
-            _bursts[burstId] = new BurstState { remaining = queued, totalSpawned = queued, targetBin = targetBin },
-        getBurstTargetBinOrZero: burstId => _bursts.TryGetValue(burstId, out var bs) ? bs.targetBin : 0,
-        raiseBurstCleared: RaiseBurstCleared,
-        resolveTargetBinFromController: () => controller != null ? controller.GetBinForNextSpawn(this) : GetNextBinForSpawn(),
-        isExpansionPending: () => IsExpansionPending,
-        beginGravityVoidForPendingExpandIfEligible: voidPos =>
-        {
-            var rpByVoice = _activeProfile ?? MusicalRoleProfileLibrary.GetProfile(assignedRole);
-            bool isByVoice = rpByVoice != null && rpByVoice.configSelectionMode == RoleConfigSelectionMode.ByVoice;
-            if (!isByVoice && controller != null && drumTrack != null)
-                controller.BeginGravityVoidForPendingExpand(this, voidPos, drumTrack.WorldToGridPosition(voidPos));
-        },
-        endGravityVoidForPendingExpandIfOwner: () => controller?.EndGravityVoidForPendingExpand(this),
-        assignInstrumentTrack: c => { c.assignedInstrumentTrack = this; AssignNextOriginCell(c); },
-        applyTrackVisuals: c => c.ApplyTrackVisuals(this),
-        beginSpawnArrival: (c, origin, target, note, dur, noteSet, steps) =>
-            c.BeginSpawnArrival(origin, target, note, dur, this, noteSet, steps),
-        getNoteForPhaseAndRole: (noteSet, step) => noteSet.GetNoteForPhaseAndRole(this, step),
-        canonicalizeOwnMarkers: () => controller?.noteVisualizer?.CanonicalizeTrackMarkers(this, currentBurstId),
-        spawnedCollectables: spawnedCollectables);
+    private InstrumentTrackCompositionSpawner _compositionSpawner => _compositionSpawnerBacking ??= new InstrumentTrackCompositionSpawner(this);
 
     private void OnCollectableDestroyed(Collectable c) {
         if (c == null) return; 

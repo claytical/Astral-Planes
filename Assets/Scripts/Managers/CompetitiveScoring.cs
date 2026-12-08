@@ -11,8 +11,8 @@ public static class CompetitiveScoring
 
     public static bool IsActive =>
         GameFlowManager.Instance != null &&
-        GameFlowManager.Instance.SessionState != null &&
-        GameFlowManager.Instance.SessionState.IsCompetitive;
+        GameRefs.Session != null &&
+        GameRefs.Session.IsCompetitive;
 
     private static int PointsPerNote =>
         GameFlowManager.Instance != null ? Mathf.Max(1, GameFlowManager.Instance.pointsPerNote) : DefaultPointsPerNote;

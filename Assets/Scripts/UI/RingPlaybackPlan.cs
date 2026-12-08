@@ -72,44 +72,11 @@ public class RingPlaybackPlan
             : (motif.stepsPerLoop > 0 ? motif.stepsPerLoop : 16);
         plan.Bpm = bpm;
 
-        if (snap.StepDurationSec > 0f)
-        {
-            plan.StepDurationSec = snap.StepDurationSec;
-        }
-        else
-        {
-            // Legacy ring (saved before timing capture): re-derive from the MotifProfile.
-            AudioClip drumClip = null;
-            if (motif.intensityClipTags != null)
-                foreach (var t in motif.intensityClipTags) { if (t.clip != null) { drumClip = t.clip; break; } }
-            if (drumClip == null && motif.entryDrumLoops != null)
-                foreach (var c in motif.entryDrumLoops) { if (c != null) { drumClip = c; break; } }
-
-            plan.StepDurationSec = drumClip != null
-                ? drumClip.length / stepsPerLoop
-                : 60f / bpm * 4f / stepsPerLoop;
-        }
-
-        // Loop length = leader loop width at capture time; legacy rings infer it from
-        // the max allocated bin count across roles, capped at 5 (4 primary + 1 alternate).
-        int leaderBins = snap.LeaderBins;
-        if (leaderBins <= 0)
-        {
-            var roleBinCounts = new Dictionary<MusicalRole, HashSet<int>>();
-            if (snap.TrackBins != null)
-            {
-                foreach (var tb in snap.TrackBins)
-                {
-                    if (!roleBinCounts.TryGetValue(tb.Role, out var set))
-                        roleBinCounts[tb.Role] = set = new HashSet<int>();
-                    set.Add(tb.BinIndex);
-                }
-            }
-            int maxBinsPerRole = 0;
-            foreach (var kvp in roleBinCounts)
-                maxBinsPerRole = Mathf.Max(maxBinsPerRole, kvp.Value.Count);
-            leaderBins = Mathf.Min(maxBinsPerRole > 0 ? maxBinsPerRole : 1, 5);
-        }
+        // Timing and leader width are captured with every ring (BridgeCoordinator), and every save
+        // that loads (RingSessionStore.CurrentSaveVersion) postdates both fields. The guard only
+        // covers a v1 save captured with no drum, which recorded 0: use the authored 16th-note step.
+        plan.StepDurationSec = snap.StepDurationSec > 0f ? snap.StepDurationSec : 60f / bpm / 4f;
+        int leaderBins = Mathf.Max(1, snap.LeaderBins);
 
         plan.StepsPerLoop  = stepsPerLoop;
         plan.TotalSteps    = leaderBins * stepsPerLoop;

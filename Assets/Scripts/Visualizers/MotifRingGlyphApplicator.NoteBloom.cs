@@ -105,17 +105,12 @@ public partial class MotifRingGlyphApplicator
     private LineRenderer MakeSeedLine(Transform parent, RingEntry ring, string name, Color c,
                                       AnimationCurve width, int caps)
     {
-        var go = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        var lr = go.AddComponent<LineRenderer>();
-        lr.useWorldSpace   = true;
+        var lr = LineRendererFactory.Create(parent, name, useWorldSpace: true);
         lr.positionCount   = 2;
         lr.numCapVertices  = caps;
         lr.widthCurve      = width ?? AnimationCurve.Constant(0f, 1f, 1f);
         lr.startColor      = c;
         lr.endColor        = c;
-        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        lr.receiveShadows  = false;
         StyleLikeContour(lr, ring);
         return lr;
     }
@@ -171,15 +166,10 @@ public partial class MotifRingGlyphApplicator
         {
             float u = petals == 1 ? 0.5f : p / (float)(petals - 1);
             axes[p] = baseA + Mathf.Lerp(-fan * 0.5f, fan * 0.5f, u);
-            var go = new GameObject("BloomPetal");
-            go.transform.SetParent(root, false);
-            var lr = go.AddComponent<LineRenderer>();
-            lr.useWorldSpace     = false;
+            var lr = LineRendererFactory.Create(root, "BloomPetal", useWorldSpace: false);
             lr.loop              = true;
             lr.positionCount     = PetalSegments;
             lr.numCornerVertices = 2;
-            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            lr.receiveShadows    = false;
             StyleLikeContour(lr, ring);
             lrs[p] = lr;
         }

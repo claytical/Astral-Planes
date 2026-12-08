@@ -14,6 +14,8 @@ public sealed partial class StarPool : MonoBehaviour
 {
     // ── Runtime refs (set by Initialize) ─────────────────────────────────────
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private DrumTrack _drum;
     private MotifProfile _activeMotif;
     private PhaseStarBehaviorProfile _behaviorProfile;
@@ -90,8 +92,7 @@ public sealed partial class StarPool : MonoBehaviour
         _activeMotif = motif;
         _behaviorProfile = profile;
         _tracks = tracks?.Where(t => t != null).ToArray() ?? System.Array.Empty<InstrumentTrack>();
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        _dustGen = _gfm?.dustGenerator;
+        _dustGen = GameRefs.Dust;
 
         BuildPhasePlan();
         SubscribeToTracks();

@@ -255,7 +255,7 @@ public partial class LocalPlayer
         if (_starPool == null) _starPool = FindAnyObjectByType<StarPool>();
         if (_starPool == null) { _mouseStarSnapped = false; return false; }
 
-        var drum = GameFlowManager.Instance != null ? GameFlowManager.Instance.activeDrumTrack : null;
+        var drum = GameRefs.Drums;
         float cell = drum != null ? Mathf.Max(0.01f, drum.GetCellWorldSize()) : 1f;
         float radius = mouseStarSnapCells * cell * (_mouseStarSnapped ? Mathf.Max(1f, mouseStarReleaseMultiplier) : 1f);
 

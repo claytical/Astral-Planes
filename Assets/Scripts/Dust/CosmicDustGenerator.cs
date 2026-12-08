@@ -44,9 +44,11 @@ public readonly struct DustClearRequest
     }
 }
 
-public partial class CosmicDustGenerator : MonoBehaviour
+public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHost
 {
     private GameFlowManager _gfm;
+    // Lazy: GameFlowManager may not exist yet in Awake. Unity null check (not ??=), so a destroyed one re-resolves.
+    private GameFlowManager Gfm => _gfm != null ? _gfm : (_gfm = GameFlowManager.Instance);
     private bool _isBootstrappingMaze = false;
     public GameObject dustPrefab;
     public Transform activeDustRoot;
@@ -113,30 +115,13 @@ public partial class CosmicDustGenerator : MonoBehaviour
         : DustVisualTimings.Default;
     
     // --- Extracted controllers (refactor targets) ---
-    private CosmicDustExclusionMap _exclusions = new CosmicDustExclusionMap();
     private CosmicDustTintDiffusionSystem _tintDiffusionSystem;
 
     private CosmicDustVehicleReservationController _vehicleReservationBacking;
-    private CosmicDustVehicleReservationController _vehicleReservation => _vehicleReservationBacking ??= new CosmicDustVehicleReservationController(
-        _exclusions,
-        () => drums != null ? drums.GetSpawnGridWidth() : 0,
-        () => drums != null ? drums.GetSpawnGridHeight() : 0,
-        () => dustClaims,
-        cell => _permanentClearCells.Contains(cell),
-        cell => RequestRegrowCellAt(cell, -1f, true),
-        HasDustAt,
-        (cell, fade) => CarveDustByVehicle(cell, fade),
-        cell => { TryGetCellGo(cell, out var go); return go; },
-        (cell, mode, fade, scheduleRegrow) => ClearCell(cell, mode, fade, scheduleRegrow));
+    private CosmicDustVehicleReservationController _vehicleReservation => _vehicleReservationBacking ??= new CosmicDustVehicleReservationController(this);
 
     private CosmicDustCorridorReservationController _corridorReservationBacking;
-    private CosmicDustCorridorReservationController _corridorReservation => _corridorReservationBacking ??= new CosmicDustCorridorReservationController(
-        () => drums != null ? drums.GetSpawnGridWidth() : 0,
-        () => drums != null ? drums.GetSpawnGridHeight() : 0,
-        () => dustClaims,
-        cell => _permanentClearCells.Contains(cell),
-        cell => RequestRegrowCellAt(cell, -1f, true),
-        IsRecordVaultCell);
+    private CosmicDustCorridorReservationController _corridorReservation => _corridorReservationBacking ??= new CosmicDustCorridorReservationController(this);
 
     private CosmicDustColliderSuppressionController _colliderSuppressionBacking;
     private CosmicDustColliderSuppressionController _colliderSuppression => _colliderSuppressionBacking ??= new CosmicDustColliderSuppressionController(
@@ -366,7 +351,7 @@ public partial class CosmicDustGenerator : MonoBehaviour
     /// <summary>
     /// The one regrow veto, checked by the delay coroutine, the step gate and CommitRegrowCell
     /// (before grow-in and again before going Solid). A cell may not regrow while it is:
-    /// claimed / keep-clear (DustClaimManager — IsDustSpawnBlocked is the same lookup),
+    /// claimed / keep-clear (DustClaimManager),
     /// occupied by a collectable, unavailable on the spawn grid (nodes, notes, record vault),
     /// or under a vehicle. Permanent clears are handled separately (they end the cycle).
     /// </summary>
@@ -382,16 +367,14 @@ public partial class CosmicDustGenerator : MonoBehaviour
     {
         if (drums != null && phaseTransitionManager != null) return;
 
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        if (_gfm == null) return;
+        if (Gfm == null) return;
 
-        if (drums == null) drums = _gfm.activeDrumTrack;
-        if (phaseTransitionManager == null) phaseTransitionManager = _gfm.phaseTransitionManager;
+        if (drums == null) drums = GameRefs.Drums;
+        if (phaseTransitionManager == null) phaseTransitionManager = GameRefs.Phases;
     }
     public void ManualStart()
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        drums = _gfm.activeDrumTrack;
+        drums = GameRefs.Drums;
         TryEnsureRefs();
         if (dustClaims == null) dustClaims = FindAnyObjectByType<DustClaimManager>();
         if (_tintDiffusionSystem == null)
@@ -406,10 +389,6 @@ public partial class CosmicDustGenerator : MonoBehaviour
         
     }
     
-    private bool IsDustSpawnBlocked(Vector2Int cell)
-    {
-        return dustClaims != null && dustClaims.IsBlocked(cell);
-    }
     void Update()
     {
         TryEnsureRefs();
@@ -614,14 +593,12 @@ public partial class CosmicDustGenerator : MonoBehaviour
     _permanentClearCells ??= new HashSet<Vector2Int>();
     _imprints.EnsureAllocated(256);
 
-    _exclusions ??= new CosmicDustExclusionMap();
 
     TryEnsureRefs();
 
     if (!drums)
     {
-        if (_gfm == null) _gfm = GameFlowManager.Instance;
-        drums = _gfm != null ? _gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
+        drums = Gfm != null ? Gfm.ResolveDrumTrack() : FindAnyObjectByType<DrumTrack>();
         if (!drums) return;
     }
 
@@ -949,18 +926,18 @@ public partial class CosmicDustGenerator : MonoBehaviour
 
     public int FlowerCount(MusicalRole role) => _registry.FlowerCount(role);
 
-    // Paints existing dust with a role at reduced energy (DiscoveryTrackNode exhaust trail).
-    // Does NOT create new dust — only paints cells that already have solid terrain.
-    // energyFraction: 0-1, fraction of the role's maxEnergyUnits to assign (e.g. 0.4 = 40% charge).
-    public void PaintDustExhaust(Vector2Int cell, MusicalRole role, float energyFraction = 0.4f)
+    // Paints existing dust with a role (DiscoveryTrackNode exhaust trail; both callers are
+    // currently commented out). Does NOT create new dust — only paints cells that already have
+    // solid terrain. Exhaust cells are 1 unit, full charge, like every other role cell (the
+    // 2026-11-23 1-HP rule), so a painted cell carves the same as a grown one.
+    public void PaintDustExhaust(Vector2Int cell, MusicalRole role)
     {
         if (!TryGetCellState(cell, out var st) || st != DustCellState.Solid) return;
         var profile = _roleDensity.GetResolvedRoleProfile(role);
         if (profile == null) return;
 
         Color color = profile.GetBaseColor();
-        int maxUnits = profile.maxEnergyUnits;
-        int exhaustUnits = Mathf.Max(1, Mathf.RoundToInt(maxUnits * Mathf.Clamp01(energyFraction)));
+        const int maxUnits = 1;
 
         // Update imprint so regrowth remembers the role assignment. Keep the cell's permanent
         // hidden (Voronoi) role; a bare new DustImprint would reset it to default(MusicalRole) = Bass.
@@ -981,7 +958,7 @@ public partial class CosmicDustGenerator : MonoBehaviour
         {
             var resistance = ResolveResistanceProfile(cell, role, context: "PaintDustExhaust");
             dust.clearing.drainResistance01 = resistance.drainResistance01;
-            dust.ApplyRoleAndCharge(role, color, (float)exhaustUnits / maxUnits, maxUnits);
+            dust.ApplyRoleAndCharge(role, color, 1f, maxUnits);
             dust.SyncParticleColor();
             dust.SetHardness01(resistance.carveResistance01);
         }

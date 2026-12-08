@@ -212,8 +212,7 @@ public partial class Collectable
         // growth via GameFlowManager.AnyCollectablesInFlightGlobal()).
         try
         {
-            if (_gfm == null) _gfm = GameFlowManager.Instance;
-            var vehicles = _gfm != null ? _gfm.GetVehicles() : null;
+            var vehicles = GameRefs.Vehicles;
 
             // Radius was already resolved and cached at arm time (ResolveAndCacheBombBlastRadius,
             // called from ArmAsTimeBomb) so the telegraph ring and this call agree on one number.
@@ -254,7 +253,7 @@ public partial class Collectable
                 var centerGP = drums.CellOf(transform.position);
                 int radiusCellsInt = Mathf.Max(1, Mathf.RoundToInt(_bombBlastRadiusCells));
                 float permanentRatio = _roleProfile != null ? Mathf.Clamp01(_roleProfile.bombPermanentClearRatio01) : 0f;
-                _gfm?.dustGenerator?.TriggerDiscardBlast(centerGP, radiusCellsInt, source: DustClearSource.CollectableBombBlast, permanentClearRatio01: permanentRatio);
+                GameRefs.Dust?.TriggerDiscardBlast(centerGP, radiusCellsInt, source: DustClearSource.CollectableBombBlast, permanentClearRatio01: permanentRatio);
             }
         }
         catch (Exception ex)

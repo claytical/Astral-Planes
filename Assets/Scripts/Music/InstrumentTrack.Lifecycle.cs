@@ -125,27 +125,12 @@ public partial class InstrumentTrack
 // ----- CLOCK (single authority: DSP) -----
         double dspNow = AudioSettings.dspTime;
 
-        float clipLen;
-        try { clipLen = drumTrack.GetAuthoredBaseLoopSeconds(); }
-        catch { clipLen = 0f; }
-        if (clipLen <= 0f) return;
+        var clk = drumTrack.Clock;
+        if (!clk.IsValid) return;
+        int binSize = Mathf.Max(1, BinSize());
 
-        int drumSteps = Mathf.Max(1, drumTrack.totalSteps);
-        int binSize   = Mathf.Max(1, BinSize());
-
-        double start = (drumTrack.leaderStartDspTime > 0.0) ? drumTrack.leaderStartDspTime : drumTrack.startDspTime;
-        if (start <= 0.0) return;
-
-        if (dspNow < start)
-        {
-            // Don't manufacture a bar/bin; just wait.
-            return;
-        }
-
-        double barStart = start + (double)barIndex * clipLen;
-
-        double transportStart = (drumTrack.leaderStartDspTime > 0.0) ? drumTrack.leaderStartDspTime : drumTrack.startDspTime;
-        double localStart     = drumTrack.startDspTime;
+        // Don't manufacture a bar/bin before a scheduled start; just wait.
+        if (dspNow < clk.AnchorDsp) return;
 
 
 // ----- BAR BOUNDARY COMMIT (cache + step reset) -----
@@ -168,8 +153,8 @@ public partial class InstrumentTrack
             _lastLocalStep = -1;
         }
 // ----- STEP INDEX (DSP-derived) -----
-        int curStep = GetDspStepIndexInBar(dspNow, barStart, clipLen, drumSteps);
-        int targetCurLocal = ((curStep % binSize) + binSize) % binSize;
+        int curStep = clk.StepInBar(dspNow);
+        int targetCurLocal = MathUtil.PosMod(curStep, binSize);
 
 // ----- PLAYBACK (catch-up deterministically) -----
         // Audio must follow the committed leader bins (transport), not the UI's visual bins.
@@ -198,7 +183,7 @@ public partial class InstrumentTrack
             return;
         }
 
-        int playbackBin = WrapIndex(playheadBin, leaderBins);
+        int playbackBin = MathUtil.PosMod(playheadBin, leaderBins);
 
 // Play every missed step exactly once, in order.
         // Guard: if the target wrapped below the last-played step without a bar change
@@ -211,7 +196,7 @@ public partial class InstrumentTrack
 
         for (int s = startStep; s <= targetCurLocal; s++)
         {
-            int local = ((s % binSize) + binSize) % binSize;
+            int local = MathUtil.PosMod(s, binSize);
             PlayLoopedNotesInBin(playbackBin, local, leaderBins);
         }
 
