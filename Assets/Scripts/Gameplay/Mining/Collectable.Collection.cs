@@ -3,18 +3,6 @@ using UnityEngine;
 
 public partial class Collectable
 {
-    private static double EffectiveLoopStart(double transportStartDsp, double loopLen, double dspNow)
-    {
-        if (transportStartDsp <= 0.0 || loopLen <= 0.0) return 0.0;
-
-        double loopsElapsed = Math.Floor((dspNow - transportStartDsp) / loopLen);
-        double effective = transportStartDsp + loopsElapsed * loopLen;
-
-        if (effective > dspNow) effective -= loopLen;
-
-        return effective;
-    }
-
     private void OnTriggerEnter2D(Collider2D coll)
     {
         // Protected flight: the note is untouchable until it lands on its cell.
@@ -52,25 +40,12 @@ public partial class Collectable
 
         double dspNow = AudioSettings.dspTime;
 
-        double loopLen = drumTrack.GetLoopLengthInSeconds();
-        if (loopLen <= 0.0)
-        {
-            Debug.LogWarning($"[COLLECT] Deferred: loopLen <= 0 (loopLen={loopLen:F6}) name={name}");
-            return;
-        }
-
-        double transportStart = drumTrack.leaderStartDspTime;
-        if (transportStart <= 0.0) transportStart = drumTrack.startDspTime;
+        var clk = drumTrack.Clock;
+        double loopLen = clk.LeaderLoopSec;
+        double transportStart = clk.AnchorDsp;
         if (transportStart <= 0.0)
         {
             Debug.LogWarning($"[COLLECT] Deferred: drum transport not anchored yet. name={name}");
-            return;
-        }
-
-        double loopStart = EffectiveLoopStart(transportStart, loopLen, dspNow);
-        if (loopStart <= 0.0)
-        {
-            Debug.LogWarning($"[COLLECT] Deferred: effective loopStart invalid. name={name}");
             return;
         }
 
@@ -90,16 +65,12 @@ public partial class Collectable
         }
         ReleaseSeal("caught"); // caught while still sealed in dust: carry/deposit own a Dynamic body
 
-        int baseSteps   = Mathf.Max(1, drumTrack.totalSteps);
-        int leaderSteps = Mathf.Max(1, drumTrack.GetLeaderSteps());
+        int leaderSteps = clk.LeaderSteps;
+        int baseSteps   = clk.StepsPerBar;
+        int mul = clk.LeaderBars;
 
-        int mul = Mathf.Max(1, Mathf.RoundToInt(leaderSteps / (float)baseSteps));
-
-        double tPos = dspNow - loopStart;
-        if (tPos < 0) tPos = 0;
-        if (tPos >= loopLen) tPos %= loopLen;
-
-        double leaderStepDur = loopLen / leaderSteps;
+        double tPos = clk.PosInLeader(dspNow);
+        double leaderStepDur = clk.StepSec;
         double timingWin = leaderStepDur * (drumTrack.timingWindowSteps * mul) * 0.5;
 
         int matchedStep = -1;

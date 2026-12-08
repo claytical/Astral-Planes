@@ -79,7 +79,6 @@ public partial class Vehicle : MonoBehaviour
     private SpriteRenderer baseSprite;
     private Vector3 lastPosition;
     private DrumTrack drumTrack;
-    private double loopStartDSPTime;
     private float _lastDamageTime = -1f;
     private Coroutine flickerPulseRoutine;
     private bool isFlickering = false;
@@ -197,7 +196,6 @@ public partial class Vehicle : MonoBehaviour
                 soulSprite.enabled = false;
             }
             audioManager = GetComponent<AudioManager>();
-            loopStartDSPTime = gfm.activeDrumTrack.startDspTime;
             ApplyShipProfile(profile);
             if (rb == null)
             {
@@ -260,17 +258,6 @@ public partial class Vehicle : MonoBehaviour
         RefreshVehicleKeepClearIfNeeded();
 
         if (!boosting) _plowVelocityDrain = 0f;
-        // --- Loop boundary check (null-safe) ---
-        if (drumTrack != null)
-        {
-            float  loopLen = drumTrack.GetLoopLengthInSeconds();
-            double dspNow  = AudioSettings.dspTime;
-            if (dspNow - loopStartDSPTime >= loopLen)
-            {
-                loopStartDSPTime = dspNow;
-            }
-        }
-
         // --- Input hygiene: if Move() hasn't been called recently, treat as zero ---
         if (Time.time - _lastMoveStamp > vehicleConfig.inputTimeout) _moveInput = Vector2.zero;
 

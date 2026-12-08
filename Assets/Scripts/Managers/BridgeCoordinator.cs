@@ -71,14 +71,13 @@ public sealed class BridgeCoordinator
 
         // Snapshot now so DrumTrack's leaderStartDspTime advancing at the loop boundary
         // mid-animation doesn't shift the target into the next cycle.
-        double loopBoundaryDsp = (_gameFlow.activeDrumTrack != null && _gameFlow.activeDrumTrack.leaderStartDspTime > 0)
-            ? _gameFlow.activeDrumTrack.leaderStartDspTime + effectiveLoopSec
-            : 0;
+        var clk = _gameFlow.activeDrumTrack != null ? _gameFlow.activeDrumTrack.Clock : default;
+        double loopBoundaryDsp = clk.IsValid ? clk.AnchorDsp + effectiveLoopSec : 0;
 
         float remainingInLoop = effectiveLoopSec;
-        if (_gameFlow.activeDrumTrack != null && _gameFlow.activeDrumTrack.leaderStartDspTime > 0)
+        if (clk.IsValid)
         {
-            float elapsed = (float)(AudioSettings.dspTime - _gameFlow.activeDrumTrack.leaderStartDspTime);
+            float elapsed = (float)clk.Elapsed(AudioSettings.dspTime);
             remainingInLoop = Mathf.Max(0.1f, effectiveLoopSec - Mathf.Clamp(elapsed, 0f, effectiveLoopSec));
         }
 

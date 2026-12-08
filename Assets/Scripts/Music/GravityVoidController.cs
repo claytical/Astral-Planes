@@ -95,22 +95,12 @@ public sealed class GravityVoidController
         var drum = gfm?.activeDrumTrack;
         if (drum == null) return 0f;
 
-        double start = (drum.leaderStartDspTime > 0.0) ? drum.leaderStartDspTime : drum.startDspTime;
-
-        if (start <= 0.0) return 0f;
-
-        float clipLen = drum.GetAuthoredBaseLoopSeconds();
-
-        if (clipLen <= 0f) return 0f;
-
-        double delta = AudioSettings.dspTime - start;
-
-        if (delta < 0.0) return clipLen;
-
-        double into = delta % clipLen;
-        float rem = (float)(clipLen - into);
-
-        return Mathf.Clamp(rem, 0f, clipLen);
+        var clk = drum.Clock;
+        if (!clk.IsValid) return 0f;
+        float barSec = (float)clk.BarSec;
+        double dsp = AudioSettings.dspTime;
+        if (clk.Elapsed(dsp) < 0.0) return barSec;   // scheduled start still ahead
+        return Mathf.Clamp((float)clk.SecondsToBarEnd(dsp), 0f, barSec);
     }
 
     public void BeginGravityVoidForPendingExpand(InstrumentTrack ownerTrack, Vector3 centerWorld, Vector2Int centerGP)

@@ -314,25 +314,6 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
         }
     }
 
-    private int GetDspStepIndexInBar(double dspNow, double barStartDsp, float clipLen, int drumSteps)
-    {
-        // Clamp inputs defensively
-        if (clipLen <= 0f) return 0;
-        drumSteps = Mathf.Max(1, drumSteps);
-
-        double t = dspNow - barStartDsp;
-        // wrap into [0, clipLen)
-        t = t % clipLen;
-        if (t < 0.0) t += clipLen;
-
-        double stepDur = clipLen / drumSteps;
-        int step = (int)System.Math.Floor(t / stepDur);
-
-        // hard clamp in case of numerical edge at exact end-of-clip
-        if (step < 0) step = 0;
-        if (step >= drumSteps) step = drumSteps - 1;
-        return step;
-    }
     private void RebuildLoopCache_FORCE()
     {
         _loopNotes.Clear();

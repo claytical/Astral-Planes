@@ -45,9 +45,10 @@ public partial class MotifRingGlyphApplicator
         // from scaling the stack to zero mid-pass; a wait performed before this coroutine even
         // starts wouldn't be covered by that guard.
         var drum = Drum;
-        if (!skipLoopWait && drum != null && drum.leaderStartDspTime > 0)
+        var clk = drum != null ? drum.Clock : default;
+        if (!skipLoopWait && clk.IsValid)
         {
-            double loopBoundaryDsp = drum.leaderStartDspTime + drum.GetLoopLengthInSeconds();
+            double loopBoundaryDsp = clk.LoopEndDsp;
             while (AudioSettings.dspTime < loopBoundaryDsp)
                 yield return null;
         }

@@ -59,9 +59,10 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
         if (oldTracks == null || drums == null) return;
 
         _drums = drums;
-        _stepsPerBin = Mathf.Max(1, drums.totalSteps);
-        _stepSec = drums.GetAuthoredStepSeconds();
-        _anchorDsp = drums.leaderStartDspTime; // start of the old full leader loop
+        var clk = drums.Clock;
+        _stepsPerBin = clk.StepsPerBar;
+        _stepSec = clk.StepSec;
+        _anchorDsp = clk.AnchorDsp; // start of the old full leader loop
         _leaderBins = 1;
         _lastAbsStep = long.MinValue;
 

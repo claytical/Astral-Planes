@@ -465,23 +465,19 @@ public partial class InstrumentTrack
         if (drumTrack == null)
             return AudioSettings.dspTime + 0.05;
 
-        int leaderSteps = Mathf.Max(1, drumTrack.GetLeaderSteps());
+        var clk = drumTrack.Clock;
+        int leaderSteps = clk.LeaderSteps;
         int targetLeaderStep = MathUtil.PosMod(finalTargetStep, leaderSteps);
 
-        double effLen = System.Math.Max(0.0001, drumTrack.GetLoopLengthInSeconds());
-        double stepDur = effLen / leaderSteps;
+        double stepDur = clk.StepSec;
         double dspNow = AudioSettings.dspTime;
-        double elapsed = dspNow - drumTrack.leaderStartDspTime;
-        if (elapsed < 0) elapsed = 0;
-
-        double tInLoop = elapsed % effLen;
-        int curLeaderStep = Mathf.FloorToInt((float)(tInLoop / stepDur));
+        int curLeaderStep = clk.Elapsed(dspNow) < 0 ? 0 : clk.StepInLeader(dspNow);
         int deltaSteps = targetLeaderStep - curLeaderStep;
 
         // IMPORTANT: if already at/past the step this frame, push to NEXT occurrence.
         if (deltaSteps <= 0) deltaSteps += leaderSteps;
 
-        double depositDsp = drumTrack.leaderStartDspTime + (curLeaderStep + deltaSteps) * stepDur;
+        double depositDsp = clk.DspOfStep(curLeaderStep + deltaSteps);
 
         const double kMinLead = 0.005;
         if (depositDsp <= dspNow + kMinLead)

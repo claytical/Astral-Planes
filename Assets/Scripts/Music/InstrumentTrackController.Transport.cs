@@ -4,8 +4,8 @@ using UnityEngine;
 public partial class InstrumentTrackController
 {
     /// <summary>
-    /// Single source of truth for which bin is currently audible,
-    /// derived ONLY from DSP time and the drum clip length.
+    /// Single source of truth for which bin is currently audible, derived from DSP time and the
+    /// drum's <see cref="TransportClock"/> (bar = one bin).
     /// </summary>
     public TransportFrame GetTransportFrame()
     {
@@ -18,15 +18,17 @@ public partial class InstrumentTrackController
         // return the cached result instead of recalculating.
         // Also invalidate if leaderStartDspTime advanced mid-frame (loop boundary fired after some
         // InstrumentTracks already ran Update), which would cause stale barIndex + fresh start mismatch.
-        double leaderDspNow = (drum.leaderStartDspTime > 0.0) ? drum.leaderStartDspTime : drum.startDspTime;
+        var clk = drum.Clock;
+        double leaderDspNow = clk.AnchorDsp;
         if (_hasLastTransport && dspNow == _lastTransportDsp && leaderDspNow == _lastTransportLeaderDsp)
             return _lastTransport;
 
         double start = leaderDspNow;
         if (start <= 0.0) return default;
 
-        float clipLen = drum.GetAuthoredBaseLoopSeconds();
-        if (clipLen <= 0f) return default;
+        double clipLen = clk.BarSec;
+        if (clipLen <= 0.0) return default;
+        TransportClock.Compare("ITC.TransportFrame.barSec", drum.GetAuthoredBaseLoopSeconds(), clipLen, 1e-4);
 
         // --- tolerate "start is slightly in the future" due to PlayScheduled lead time ---
         const double kFutureStartEpsilon = 0.050; // 50ms
@@ -50,7 +52,7 @@ public partial class InstrumentTrackController
             }
         }
 
-        int barIndex = (int)System.Math.Floor(delta / (double)clipLen);
+        int barIndex = (int)System.Math.Floor(delta / clipLen);
 
         // IMPORTANT: use committed/audible bins, not visual bins.
         int leaderBins = Mathf.Max(1, drum.GetCommittedBinCount());
@@ -84,39 +86,24 @@ public partial class InstrumentTrackController
         var drum = Gfm?.activeDrumTrack;
         if (drum == null) return false;
 
-        // NOTE: Manual release timing must be evaluated on the *leader* loop timeline.
-        // If GetLoopLengthInSeconds() is a single bin/bar length (e.g., 16 steps), then
-        // dividing it by leaderSteps (e.g., 64) makes stepDur 4x too small and rawAbsStep
-        // advances 4x too fast, effectively shrinking your window.
-        double baseLoopLen = drum.GetAuthoredBaseLoopSeconds();
-        if (baseLoopLen <= 0.0) return false;
+        // Manual release timing is evaluated on the *leader* loop timeline (all bins), not one bar.
+        var clk = drum.Clock;
+        if (!clk.IsValid) return false;
 
         double dspNow = AudioSettings.dspTime;
+        totalAbsSteps = clk.LeaderSteps;
+        rawAbsStep    = clk.RawStepInLeader(dspNow);
+        floorAbsStep  = clk.StepInLeader(dspNow);
 
-        double transportStart = (drum.leaderStartDspTime > 0.0) ? drum.leaderStartDspTime : drum.startDspTime;
-        if (transportStart <= 0.0) return false;
-
-        int leaderSteps = Mathf.Max(1, drum.GetLeaderSteps());
-        totalAbsSteps = leaderSteps;
-
-        int binSize = Mathf.Max(1, drum.totalSteps);
-        int leaderBins = Mathf.Max(1, Mathf.CeilToInt(leaderSteps / (float)binSize));
-        double leaderLoopLen = baseLoopLen * leaderBins;
-
-        // Effective loop boundary (leader loop)
-        double loops = System.Math.Floor((dspNow - transportStart) / leaderLoopLen);
-        double loopStart = transportStart + loops * leaderLoopLen;
-        if (loopStart > dspNow) loopStart -= leaderLoopLen;
-
-        double tPos = (dspNow - loopStart) % leaderLoopLen;
-        if (tPos < 0) tPos += leaderLoopLen;
-
-        // leaderLoopLen/leaderSteps == baseLoopLen/binSize
-        double stepDur = leaderLoopLen / totalAbsSteps;
-        rawAbsStep = tPos / stepDur;
-        floorAbsStep = (int)System.Math.Floor(rawAbsStep) % totalAbsSteps;
-        if (floorAbsStep < 0) floorAbsStep += totalAbsSteps;
-
+        if (TransportClock.CompareEnabled)
+        {
+            // Pre-clock math: leader length = committed bar × ceil(leaderSteps / committed bar steps).
+            double baseLoopLen = drum.GetAuthoredBaseLoopSeconds();
+            int binSize = Mathf.Max(1, drum.totalSteps);
+            double oldLoop = baseLoopLen * Mathf.Max(1, Mathf.CeilToInt(totalAbsSteps / (float)binSize));
+            double oldPos = (dspNow - clk.AnchorDsp) % oldLoop; if (oldPos < 0) oldPos += oldLoop;
+            TransportClock.CompareWrapped("ITC.RawPlayheadAbsStep", oldPos / (oldLoop / totalAbsSteps), rawAbsStep, totalAbsSteps, 0.01);
+        }
         return true;
     }
 

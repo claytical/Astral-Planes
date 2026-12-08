@@ -214,17 +214,11 @@ public partial class DrumTrack
     // Returns false if the effective loop length is not yet valid (caller should return early).
     private bool TickStepAndBinIndexing()
     {
-        int leaderSteps = GetLeaderSteps();
-        float effectiveLen = EffectiveLoopLengthSec;
-        if (effectiveLen <= 0f) return false;
-
-        float elapsedTime = (float)(AudioSettings.dspTime - leaderStartDspTime);
-        float stepDuration = (leaderSteps > 0) ? (effectiveLen / leaderSteps) : 0f;
-        if (stepDuration <= 0f || float.IsInfinity(stepDuration)) return false;
-
-        float tInLoop = elapsedTime % effectiveLen;
-        int absoluteStep = Mathf.FloorToInt(tInLoop / stepDuration);
-        currentStep = absoluteStep % leaderSteps;
+        if (EffectiveLoopLengthSec <= 0f) return false;
+        var clk = Clock;
+        int leaderSteps = clk.LeaderSteps;
+        double dsp = AudioSettings.dspTime;
+        currentStep = clk.StepInLeader(dsp);
 
         if (currentStep != _lastStepIdx)
         {
@@ -232,14 +226,13 @@ public partial class DrumTrack
             OnStepChanged?.Invoke(currentStep, leaderSteps);
         }
 
-        if (effectiveLen > kMinLen)
+        if (clk.LeaderLoopSec > kMinLen)
         {
+            // Bins here are the committed bin count (_binCount), not the leader multiplier.
             int bins = Mathf.Max(1, _binCount);
-            double dsp = AudioSettings.dspTime;
-            double pos = (dsp - leaderStartDspTime) % effectiveLen;
-            if (pos < 0) pos += effectiveLen;
+            double pos = clk.PosInLeader(dsp);
 
-            double binDur = effectiveLen / bins;
+            double binDur = clk.LeaderLoopSec / bins;
             const double Eps = 1e-5;
             int idx = (int)((pos + Eps) / binDur);
             if (idx >= bins) idx -= bins;
@@ -284,16 +277,11 @@ public partial class DrumTrack
         beatSec = 0f;
         if (!IsTransportRunning) return false;
 
-        float effLen = EffectiveLoopLengthSec;
-        int steps = Mathf.Max(1, GetLeaderSteps());
-        if (effLen <= kMinLen) return false;
-        float stepSec = effLen / steps;
-        if (stepSec <= 0f || float.IsInfinity(stepSec)) return false;
-
-        beatSec = stepSec * 4f;
-        double elapsed = AudioSettings.dspTime - leaderStartDspTime;
-        if (elapsed < 0.0) elapsed = 0.0;
-        beatPos = elapsed / beatSec;
+        if (EffectiveLoopLengthSec <= kMinLen) return false;
+        var clk = Clock;
+        beatSec = (float)(clk.StepSec * 4.0);
+        if (beatSec <= 0f || float.IsInfinity(beatSec)) return false;
+        beatPos = System.Math.Max(0.0, clk.Elapsed(AudioSettings.dspTime)) / beatSec;
         return true;
     }
 
@@ -304,21 +292,16 @@ public partial class DrumTrack
 
         if (leaderStartDspTime <= 0.0) return false;
 
-        double effLen = Mathf.Max(0.0001f, EffectiveLoopLengthSec);
-        int steps = Mathf.Max(1, GetLeaderSteps());  // NOT totalSteps
-        stepDurationSec = (float)(effLen / steps);
+        var clk = Clock;   // leader steps, NOT totalSteps
+        stepDurationSec = (float)clk.StepSec;
         if (stepDurationSec <= 0f || float.IsInfinity(stepDurationSec)) return false;
 
         double dspNow = AudioSettings.dspTime;
-        double elapsed = dspNow - leaderStartDspTime;
-        if (elapsed < 0) elapsed = 0;
-
-        double tInLoop = elapsed % effLen;
-
-        int curStep = Mathf.FloorToInt((float)(tInLoop / stepDurationSec));
+        // Before a scheduled start, count from step 0 rather than wrapping to the loop's end.
+        int curStep = clk.Elapsed(dspNow) < 0 ? 0 : clk.StepInLeader(dspNow);
         int targetStep = curStep + Mathf.Max(1, stepOffset);
 
-        nextStepDsp = leaderStartDspTime + (targetStep * stepDurationSec);
+        nextStepDsp = clk.DspOfStep(targetStep);
 
         // ensure future
         const double kMinLead = 0.005;
@@ -327,6 +310,16 @@ public partial class DrumTrack
 
         return true;
     }
+
+    /// <summary>
+    /// The transport right now: anchor, leader loop, steps. See <see cref="TransportClock"/>.
+    /// Snapshot it once per use; it reflects loop-multiplier changes the moment they happen.
+    /// </summary>
+    public TransportClock Clock => new TransportClock(
+        leaderStartDspTime > 0.0 ? leaderStartDspTime : startDspTime,
+        Mathf.Max(kMinLen, EffectiveLoopLengthSec),
+        GetLeaderSteps(),
+        CurrentOrPendingTotalSteps());
 
     // Base step count for the currently-committed (or, during a deferred BPM/step transition,
     // about-to-commit) motif grid. Shared by GetLeaderMultiplier/GetLeaderSteps so the two never
@@ -380,11 +373,4 @@ public partial class DrumTrack
 
     public int GetLeaderSteps() => CurrentOrPendingTotalSteps() * GetLeaderMultiplier();
 
-    public float GetTimeToLoopEnd(bool effective = true)
-    {
-        float L = effective ? EffectiveLoopLengthSec : _clipLengthSec;
-        if (L <= 0f) return 0f;
-        float elapsed = (float)((AudioSettings.dspTime - startDspTime) % L);
-        return Mathf.Max(0f, L - elapsed);
-    }
 }
