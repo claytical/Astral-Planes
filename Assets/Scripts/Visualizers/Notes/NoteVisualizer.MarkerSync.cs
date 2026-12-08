@@ -99,7 +99,6 @@ public partial class NoteVisualizer
 
     // 4) Relayout after removals/additions.
     RecomputeTrackLayout(track);
-    CheckMarkerConsistency(track, "force-sync");
 }
 
     public void CanonicalizeTrackMarkers(InstrumentTrack track, int currentBurstId)
@@ -125,7 +124,6 @@ public partial class NoteVisualizer
         RecomputeTrackLayout(track);
         int activeBurst = (currentBurstId >= 0) ? currentBurstId : track.currentBurstId;
         DestroyOrphanRowMarkers(track, activeBurst);
-        CheckMarkerConsistency(track, "canonicalize");
     }
 
     private void RemoveStaleMarkerEntries(InstrumentTrack track)
@@ -277,30 +275,12 @@ public partial class NoteVisualizer
         if (tag.isAscending)
             continue;
 
-        var key = (track, tag.step);
-
-        bool hasKey = noteMarkers.TryGetValue(key, out var tr) && tr;
-        bool sameObject = hasKey && tr.gameObject == child.gameObject;
-
+        // A stale placeholder from an older burst, once its bin is filled. (Duplicates per step are
+        // already gone: RecomputeTrackLayout keeps one canonical marker per step, and retired
+        // markers leave the row immediately; the duplicate-for-step rule here never fired.)
         bool inFilledBin = SafeIsStepInFilledBin(track, tag.step);
-
-        // Only consider destroying placeholders if their bin is filled.
         bool stalePlaceholder = tag.isPlaceholder && inFilledBin && (tag.burstId >= 0) && (tag.burstId != activeBurstId);
-
-        // Duplicate object (dict has key, but points to a different GO)
-        bool duplicateForKey = hasKey && !sameObject;
-
-        // Extra safety: if the dict-owned marker is ascending, do not destroy anything for this key.
-        if (duplicateForKey)
-        {
-            if (tr.TryGetComponent<MarkerTag>(out var dictTag) && dictTag.isAscending)
-                duplicateForKey = false;
-        }
-
-        if (duplicateForKey && GameFlowManager.VerboseLogging)
-            Debug.Log($"[MARKER:DRIFT] duplicate-for-step destroyed after relayout: {track.name} step={tag.step} " +
-                      $"tagTrack={(tag.track ? tag.track.name : "null")}");
-        if (stalePlaceholder || duplicateForKey)
+        if (stalePlaceholder)
             toDestroy.Add(child.gameObject);
 
     }
@@ -310,29 +290,4 @@ public partial class NoteVisualizer
     toDestroy.Clear();
     owned.Clear();
 }
-
-    // [MARKER:DRIFT] (VerboseLogging only): after a sync, every non-ascending marker this track's
-    // row holds should be the registry's marker for its step, one per step. A line here means a
-    // pass left the row and noteMarkers disagreeing. If playtests show none, the defensive passes
-    // (DestroyOrphanRowMarkers' duplicate rule, TryAdoptMarker) can be deleted.
-    private readonly HashSet<int> _driftSeenSteps = new HashSet<int>();
-
-    private void CheckMarkerConsistency(InstrumentTrack track, string where)
-    {
-        if (!GameFlowManager.VerboseLogging || track == null || _ctrl?.tracks == null) return;
-        int trackIndex = Array.IndexOf(_ctrl.tracks, track);
-        if (trackIndex < 0 || trackIndex >= trackRows.Count) return;
-        var row = trackRows[trackIndex];
-        _driftSeenSteps.Clear();
-        for (int i = 0; i < row.childCount; i++)
-        {
-            var child = row.GetChild(i);
-            if (!child || !child.gameObject.activeSelf) continue;
-            if (!child.TryGetComponent<MarkerTag>(out var tag) || tag.track != track || tag.isAscending) continue;
-            if (!_driftSeenSteps.Add(tag.step))
-                Debug.Log($"[MARKER:DRIFT] {where}: two markers for {track.name} step={tag.step}");
-            if (!noteMarkers.TryGetValue((track, tag.step), out var tr) || tr != child)
-                Debug.Log($"[MARKER:DRIFT] {where}: {track.name} step={tag.step} marker in row is not the registry's ({(tr ? tr.name : "none")})");
-        }
-    }
 }
