@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// Orchestrates vehicle and PhaseStar keep-clear footprints: diffs a disk of cells against
-/// <see cref="CosmicDustExclusionMap"/>, mirrors the result into DustClaimManager, and requests
+/// a <see cref="ClaimedFootprint"/> per vehicle (diffed into DustClaimManager), and requests
 /// regrow on released cells (optionally force-clearing newly claimed ones). The exclusion map
 /// itself stays pure data per its own doc comment; this controller owns the orchestration around it.
 /// </summary>
@@ -18,7 +18,8 @@ public interface IVehicleReservationHost : IDustReservationHost
 
 public sealed class CosmicDustVehicleReservationController
 {
-    private readonly CosmicDustExclusionMap _exclusions;
+    private readonly Dictionary<int, ClaimedFootprint> _vehicleFootprints = new Dictionary<int, ClaimedFootprint>();
+    private readonly ClaimedFootprint _starPocket = new ClaimedFootprint("PhaseStarPocket", DustClaimType.KeepClear);
     private readonly IVehicleReservationHost _host;
 
     private readonly List<Vector2Int> _tmpReleased = new List<Vector2Int>(512);
@@ -45,10 +46,16 @@ public sealed class CosmicDustVehicleReservationController
         return key;
     }
 
-    public CosmicDustVehicleReservationController(CosmicDustExclusionMap exclusions, IVehicleReservationHost host)
+    public CosmicDustVehicleReservationController(IVehicleReservationHost host)
     {
-        _exclusions = exclusions;
         _host = host ?? throw new ArgumentNullException(nameof(host));
+    }
+
+    private ClaimedFootprint VehicleFootprint(int ownerId)
+    {
+        if (!_vehicleFootprints.TryGetValue(ownerId, out var fp))
+            _vehicleFootprints[ownerId] = fp = new ClaimedFootprint(VehicleOwnerKey(ownerId), DustClaimType.KeepClear);
+        return fp;
     }
 
     public void SetVehicleKeepClear(int ownerId, Vector2Int centerCell, int radiusCells, bool forceRemoveExisting, float forceRemoveFadeSeconds = 0.20f)
@@ -67,23 +74,8 @@ public sealed class CosmicDustVehicleReservationController
         next.Clear();
         DustGridMath.FillDisk(next, centerCell, r, w, h);
 
-        _tmpReleased.Clear();
-        _tmpClaimed.Clear();
-        _exclusions.UpdateVehicleFootprint(ownerId, next, _tmpReleased, _tmpClaimed);
-
-        // DustClaimManager is the authority for keep-clear vetoes.
-        string claimOwner = VehicleOwnerKey(ownerId);
-        var dustClaims = _host.Claims;
-        if (dustClaims != null)
-        {
-            // Released cells: remove our keep-clear claim.
-            for (int i = 0; i < _tmpReleased.Count; i++)
-                dustClaims.ReleaseCell(claimOwner, _tmpReleased[i], DustClaimType.KeepClear);
-
-            // Claimed cells: add/refresh keep-clear claim.
-            for (int i = 0; i < _tmpClaimed.Count; i++)
-                dustClaims.ClaimCell(claimOwner, _tmpClaimed[i], DustClaimType.KeepClear, seconds: -1f, refresh: true);
-        }
+        // DustClaimManager is the authority for keep-clear vetoes; the footprint diffs into it.
+        VehicleFootprint(ownerId).Set(next, _host.Claims, _tmpReleased, _tmpClaimed);
 
         // Released: allow regrow.
         for (int i = 0; i < _tmpReleased.Count; i++)
@@ -118,15 +110,10 @@ public sealed class CosmicDustVehicleReservationController
     public void ReleaseVehicleKeepClear(int ownerId)
     {
         _tmpReleased.Clear();
-        _exclusions.ReleaseVehicleFootprint(ownerId, _tmpReleased);
-
-        // DustClaimManager is the authority for keep-clear vetoes.
-        string claimOwner = VehicleOwnerKey(ownerId);
-        var dustClaims = _host.Claims;
-        if (dustClaims != null)
+        if (_vehicleFootprints.TryGetValue(ownerId, out var fp))
         {
-            for (int i = 0; i < _tmpReleased.Count; i++)
-                dustClaims.ReleaseCell(claimOwner, _tmpReleased[i], DustClaimType.KeepClear);
+            fp.Release(_host.Claims, _tmpReleased);
+            _vehicleFootprints.Remove(ownerId);
         }
 
         for (int i = 0; i < _tmpReleased.Count; i++)
@@ -149,18 +136,7 @@ public sealed class CosmicDustVehicleReservationController
         next.Clear();
         DustGridMath.FillDisk(next, centerCell, radiusCells, w, h);
 
-        _exclusions.UpdateStarPocket(next, _tmpReleased, _tmpClaimed);
-
-        const string claimOwner = "PhaseStarPocket";
-        var dustClaims = _host.Claims;
-        if (dustClaims != null)
-        {
-            for (int i = 0; i < _tmpReleased.Count; i++)
-                dustClaims.ReleaseCell(claimOwner, _tmpReleased[i], DustClaimType.KeepClear);
-
-            for (int i = 0; i < _tmpClaimed.Count; i++)
-                dustClaims.ClaimCell(claimOwner, _tmpClaimed[i], DustClaimType.KeepClear, seconds: -1f, refresh: true);
-        }
+        _starPocket.Set(next, _host.Claims, _tmpReleased, _tmpClaimed);
 
         for (int i = 0; i < _tmpReleased.Count; i++)
         {
@@ -188,10 +164,7 @@ public sealed class CosmicDustVehicleReservationController
     /// </summary>
     public void ReleaseStarKeepClear(bool requestRegrow)
     {
-        _exclusions.UpdateStarPocket(null, _tmpReleased, _tmpClaimed);
-        const string claimOwner = "PhaseStarPocket";
-        var dustClaims = _host.Claims;
-        dustClaims?.ReleaseOwner(claimOwner);
+        _starPocket.Release(_host.Claims, _tmpReleased);
         if (!requestRegrow) return;
         for (int i = 0; i < _tmpReleased.Count; i++)
         {

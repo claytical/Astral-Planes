@@ -115,11 +115,10 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
         : DustVisualTimings.Default;
     
     // --- Extracted controllers (refactor targets) ---
-    private CosmicDustExclusionMap _exclusions = new CosmicDustExclusionMap();
     private CosmicDustTintDiffusionSystem _tintDiffusionSystem;
 
     private CosmicDustVehicleReservationController _vehicleReservationBacking;
-    private CosmicDustVehicleReservationController _vehicleReservation => _vehicleReservationBacking ??= new CosmicDustVehicleReservationController(_exclusions, this);
+    private CosmicDustVehicleReservationController _vehicleReservation => _vehicleReservationBacking ??= new CosmicDustVehicleReservationController(this);
 
     private CosmicDustCorridorReservationController _corridorReservationBacking;
     private CosmicDustCorridorReservationController _corridorReservation => _corridorReservationBacking ??= new CosmicDustCorridorReservationController(this);
@@ -594,7 +593,6 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
     _permanentClearCells ??= new HashSet<Vector2Int>();
     _imprints.EnsureAllocated(256);
 
-    _exclusions ??= new CosmicDustExclusionMap();
 
     TryEnsureRefs();
 
