@@ -269,12 +269,12 @@ public partial class DrumTrack : MonoBehaviour
             }
             else
             {
-                ApplyMotif(bootMotif, armAtNextBoundary: false, who: "DrumTrack/ManualStart", restartTransport: false);
+                ApplyMotif(bootMotif, MotifApplyMode.Immediate, "DrumTrack/ManualStart");
             }
         }
         else if (bootMotif != null)
         {
-            ApplyMotif(bootMotif, armAtNextBoundary: false, who: "DrumTrack/ManualStart", restartTransport: false);
+            ApplyMotif(bootMotif, MotifApplyMode.Immediate, "DrumTrack/ManualStart");
         }
 
         // Prevent hearing the inspector/default loop. Playback itself waits for

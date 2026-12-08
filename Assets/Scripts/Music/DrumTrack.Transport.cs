@@ -56,7 +56,7 @@ public partial class DrumTrack
         if (m != null)
         {
             if (GameFlowManager.VerboseLogging) Debug.Log($"[DRUM][MOTIF] Late-bind applying PTM motif={m.motifId}");
-            ApplyMotif(m, armAtNextBoundary: true, who: "DrumTrack/LateBind", restartTransport: false);
+            ApplyMotif(m, MotifApplyMode.NextBoundary, "DrumTrack/LateBind");
         }
     }
 

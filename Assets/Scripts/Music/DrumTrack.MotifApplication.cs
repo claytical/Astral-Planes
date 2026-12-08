@@ -1,6 +1,17 @@
 using System;
 using UnityEngine;
 
+/// <summary>How DrumTrack takes a new motif's drums.</summary>
+public enum MotifApplyMode
+{
+    /// <summary>Swap now (only before the transport starts; a running timing change is forced to NextBoundary).</summary>
+    Immediate,
+    /// <summary>Stage the swap for the next leader-loop boundary (after the motif's phrase length).</summary>
+    NextBoundary,
+    /// <summary>Stop both decks and restart the transport on the entry clip (hard reset).</summary>
+    Restart,
+}
+
 public partial class DrumTrack
 {
     // Floor for the incoming/outgoing deck crossfade window when ArmPendingDrumLoopForNextLeaderBoundary's
@@ -145,21 +156,35 @@ public partial class DrumTrack
         _preloadedClips.Add(clip);
     }
 
-    private void ApplyMotif(MotifProfile motif, bool armAtNextBoundary, string who, bool restartTransport = false)
+    // What changed between the motif playing and the one being applied (computed once per apply).
+    private readonly struct MotifDelta
+    {
+        public readonly bool  Changed, StepsChanged, BpmChanged;
+        public readonly int   OldSteps;
+        public readonly float OldBpm;
+        public bool TimingChanged => StepsChanged || BpmChanged;
+
+        public MotifDelta(MotifProfile oldMotif, MotifProfile motif, int currentSteps, float currentBpm)
+        {
+            Changed      = oldMotif != motif;
+            StepsChanged = motif != null && oldMotif != null && oldMotif.stepsPerLoop != motif.stepsPerLoop;
+            BpmChanged   = motif != null && oldMotif != null && Mathf.Abs(oldMotif.bpm - motif.bpm) > 0.001f;
+            OldSteps     = oldMotif != null ? oldMotif.stepsPerLoop : currentSteps;
+            OldBpm       = oldMotif != null ? oldMotif.bpm : currentBpm;
+        }
+    }
+
+    private void ApplyMotif(MotifProfile motif, MotifApplyMode mode, string who)
     {
         string incomingId = motif ? motif.motifId : "null";
         TrackMotifApplication(incomingId, who);
 
-        MotifProfile oldMotif = _motif;
-        bool motifChanged = oldMotif != motif;
-        bool stepsChanged = motif != null && oldMotif != null && oldMotif.stepsPerLoop != motif.stepsPerLoop;
-        bool bpmChanged   = motif != null && oldMotif != null && Mathf.Abs(oldMotif.bpm - motif.bpm) > 0.001f;
-        int  oldSteps     = oldMotif?.stepsPerLoop ?? totalSteps;
-        float oldBpm      = oldMotif?.bpm ?? drumLoopBPM;
+        var delta = new MotifDelta(_motif, motif, totalSteps, drumLoopBPM);
+        bool restart = mode == MotifApplyMode.Restart;
 
-        bool handoff = _continuousHandoff && _started && !restartTransport;
+        bool handoff = _continuousHandoff && _started && !restart;
         bool wasLatched = _carryLatched;
-        CommitMotifRefs(motif, motifChanged, restartTransport, stepsChanged, bpmChanged);
+        CommitMotifRefs(motif, delta, restart);
 
         AudioClip clip;
         if (handoff)
@@ -180,8 +205,7 @@ public partial class DrumTrack
             clip = ChooseEntryClip();
         }
 
-        armAtNextBoundary = ResolveTimingCommit(motif, armAtNextBoundary, motifChanged, stepsChanged, bpmChanged,
-                                                restartTransport, oldSteps, oldBpm, clip, who);
+        mode = ResolveTimingCommit(motif, mode, delta, clip, who);
 
         if (handoff && (clip == null || clip == _currentDrumClip))
         {
@@ -190,7 +214,7 @@ public partial class DrumTrack
             if (GameFlowManager.VerboseLogging) Debug.Log($"[DRUM][MOTIF] handoff keeps clip={(_currentDrumClip ? _currentDrumClip.name : "null")} by {who}");
             return;
         }
-        ScheduleClipChange(clip, armAtNextBoundary, restartTransport, who);
+        ScheduleClipChange(clip, mode, who);
     }
 
     private void TrackMotifApplication(string incomingId, string who)
@@ -209,7 +233,7 @@ public partial class DrumTrack
         if (GameFlowManager.VerboseLogging) Debug.Log($"[DRUM][MOTIF][SET#{_motifSetSerial}] by {who}: incoming motif={incomingId}");
     }
 
-    private void CommitMotifRefs(MotifProfile motif, bool motifChanged, bool restartTransport, bool stepsChanged, bool bpmChanged)
+    private void CommitMotifRefs(MotifProfile motif, MotifDelta delta, bool restartTransport)
     {
         _motif               = motif;
         _entryLoops          = _motif?.entryDrumLoops;
@@ -220,18 +244,18 @@ public partial class DrumTrack
 
         // Carry latch is one-way for the session: survives motif changes unless the incoming
         // motif opts into re-arming the intro hold. A hard transport restart always re-arms.
-        if (restartTransport || (motifChanged && _motif != null && _motif.resetFirstCarryOnStart))
+        if (restartTransport || (delta.Changed && _motif != null && _motif.resetFirstCarryOnStart))
             _carryLatched = false;
 
         // Only reset entry window and intensity sampling when the motif actually changed,
         // OR when restartTransport forces hard-reset semantics.
-        if (motifChanged || restartTransport)
+        if (delta.Changed || restartTransport)
         {
             ClearBassDropState();
             _entryLoopsRemaining  =_motif != null ? Mathf.Max(0, _motif.entryLoopCount) : 0;
             // Preserve intensity when timing is identical — same BPM/steps means no perceptual
             // discontinuity and resetting would cause a spurious intensity dip.
-            if (stepsChanged || bpmChanged)
+            if (delta.TimingChanged)
             {
                 _lastDepth01 = 0f;
                 _lastBreadth01 = 0f;
@@ -249,22 +273,25 @@ public partial class DrumTrack
     }
 
     // Applies deferred or immediate timing depending on transport state.
-    // Returns the (possibly forced) armAtNextBoundary value for ScheduleClipChange.
-    private bool ResolveTimingCommit(MotifProfile motif, bool armAtNextBoundary, bool motifChanged,
-        bool stepsChanged, bool bpmChanged, bool restartTransport,
-        int oldSteps, float oldBpm, AudioClip clip, string who)
+    // Returns the mode ScheduleClipChange should use: Immediate is forced to NextBoundary when
+    // the timing changes on a running transport.
+    private MotifApplyMode ResolveTimingCommit(MotifProfile motif, MotifApplyMode mode, MotifDelta delta,
+        AudioClip clip, string who)
     {
-        if (_started && (stepsChanged || bpmChanged) && !restartTransport)
+        int oldSteps = delta.OldSteps;
+        float oldBpm = delta.OldBpm;
+        bool restartTransport = mode == MotifApplyMode.Restart;
+        if (_started && delta.TimingChanged && !restartTransport)
         {
             // Timing changed while transport is running — must arm at boundary to avoid mismatch.
-            if (!armAtNextBoundary)
+            if (mode == MotifApplyMode.Immediate)
             {
                 Debug.LogWarning(
                     $"[DRUM][MOTIF] Timing changed (steps {oldSteps}->{(motif ? motif.stepsPerLoop : oldSteps)}, " +
-                    $"bpm {oldBpm}->{(motif ? motif.bpm : oldBpm)}) but armAtNextBoundary==false and restartTransport==false. " +
-                    $"Forcing armAtNextBoundary=true to avoid transport mismatch."
+                    $"bpm {oldBpm}->{(motif ? motif.bpm : oldBpm)}) with mode Immediate on a running transport. " +
+                    $"Forcing NextBoundary to avoid transport mismatch."
                 );
-                armAtNextBoundary = true;
+                mode = MotifApplyMode.NextBoundary;
             }
 
             _pendingBpm         = motif != null ? motif.bpm : drumLoopBPM;
@@ -274,8 +301,7 @@ public partial class DrumTrack
             if (GameFlowManager.VerboseLogging) Debug.Log(
                 $"[DRUM][MOTIF] ApplyMotif(DEFERRED TIMING) by {who}: motif={(motif ? motif.motifId : "null")} " +
                 $"steps {oldSteps}->{_pendingTotalSteps} bpm {oldBpm}->{_pendingBpm} " +
-                $"clip={(clip ? clip.name : "null")} armAtNextBoundary={armAtNextBoundary} " +
-                $"restart={restartTransport} motifChanged={motifChanged}"
+                $"clip={(clip ? clip.name : "null")} mode={mode} motifChanged={delta.Changed}"
             );
         }
         else
@@ -293,16 +319,18 @@ public partial class DrumTrack
                 $"entryLoops={_entryLoops?.Count ?? 0} intensityTags={_intensityTags?.Count ?? 0} " +
                 $"entryLoopRemaining={_entryLoopsRemaining} drive={_driveFromDensity} " +
                 $"bpm={drumLoopBPM} steps={totalSteps} clip={(clip ? clip.name : "null")} " +
-                $"armAtNextBoundary={armAtNextBoundary} restart={restartTransport} motifChanged={motifChanged}"
+                $"mode={mode} motifChanged={delta.Changed}"
             );
         }
 
-        return armAtNextBoundary;
+        return mode;
     }
 
-    // Applies clip to the transport: hard-restarts decks if restartTransport, otherwise arms a pending swap.
-    private void ScheduleClipChange(AudioClip clip, bool armAtNextBoundary, bool restartTransport, string who)
+    // Applies clip to the transport: Restart hard-restarts the decks; otherwise a pending swap is
+    // set up, armed for the next leader boundary when mode is NextBoundary.
+    private void ScheduleClipChange(AudioClip clip, MotifApplyMode mode, string who)
     {
+        bool armAtNextBoundary = mode == MotifApplyMode.NextBoundary;
         if (clip == null)
         {
             Debug.LogWarning($"[DRUM][MOTIF] No entry clip available for motif '{(_motif ? _motif.motifId : "null")}' (by {who}).");
@@ -314,7 +342,7 @@ public partial class DrumTrack
         if (!_started)
             return;
 
-        if (restartTransport)
+        if (mode == MotifApplyMode.Restart)
         {
             try { if (_activeDrum != null) _activeDrum.Stop(); } catch { }
             try { if (_inactiveDrum != null) _inactiveDrum.Stop(); } catch { }
@@ -385,9 +413,8 @@ public partial class DrumTrack
             Debug.LogWarning($"[DRUM][MOTIF][TIMING] motif={motif.motifId} bpm={motif.bpm} stepsPerLoop={motif.stepsPerLoop} implies phrase={impliedLoopSec:F3}s (nearest valid length: {expected}) but clip '{clip.name}' is {clip.length:F3}s.");
     }
 
-    public void SetMotifBeatSequence(MotifProfile motif, bool armAtNextBoundary, string who, bool restartTransport = false) {
-        ApplyMotif(motif, armAtNextBoundary, who, restartTransport);
-    }
+    public void SetMotifBeatSequence(MotifProfile motif, MotifApplyMode mode, string who) =>
+        ApplyMotif(motif, mode, who);
 
     private void ArmPendingDrumLoopForNextLeaderBoundary(double nextBoundaryDsp, double effectiveLoopLen)
     {

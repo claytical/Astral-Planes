@@ -221,8 +221,7 @@ public class PhaseTransitionManager : MonoBehaviour
         ApplyMotifToAudioAndTracks(
             oldMotif,
             currentMotif,
-            armAtNextBoundary: true,
-            restartTransport: false,
+            MotifApplyMode.NextBoundary,
             who: $"PTM/StartChapter:{who}"
         );
     }
@@ -259,8 +258,7 @@ public class PhaseTransitionManager : MonoBehaviour
         ApplyMotifToAudioAndTracks(
             oldMotif,
             currentMotif,
-            armAtNextBoundary: true,
-            restartTransport: restartDrumsTransport,
+            restartDrumsTransport ? MotifApplyMode.Restart : MotifApplyMode.NextBoundary,
             who: $"PTM/AdvanceMotif:{who}"
         );
 
@@ -348,8 +346,7 @@ public class PhaseTransitionManager : MonoBehaviour
         ApplyMotifToAudioAndTracks(
             prev,
             currentMotif,
-            armAtNextBoundary: true,
-            restartTransport: false,
+            MotifApplyMode.NextBoundary,
             who: $"PTM/JumpToMotif:{who}"
         );
     }
@@ -397,8 +394,7 @@ public class PhaseTransitionManager : MonoBehaviour
     private void ApplyMotifToAudioAndTracks(
         MotifProfile oldMotif,
         MotifProfile newMotif,
-        bool armAtNextBoundary,
-        bool restartTransport,
+        MotifApplyMode mode,
         string who)
     {
         if (newMotif == null) return;
@@ -408,7 +404,7 @@ public class PhaseTransitionManager : MonoBehaviour
 
         var drums = GameRefs.Drums;
         if (drums != null)
-            drums.SetMotifBeatSequence(newMotif, armAtNextBoundary, who, restartTransport);
+            drums.SetMotifBeatSequence(newMotif, mode, who);
 //        GameRefs.Harmony.SetActiveProfile(newMotif.chordProgression, applyImmediately: true);
 
         ConfigureTracksForCurrentPhaseAndMotif();
