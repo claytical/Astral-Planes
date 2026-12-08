@@ -172,19 +172,18 @@ public partial class InstrumentTrack
     // "leader" for a 3-bin loop and trimming notes to 10 ms.)
     private float BaseLoopSeconds() => drumTrack != null ? (float)drumTrack.Clock.BarSec : 0f;
     private int   MyMultiplier()     => Mathf.Max(1, loopMultiplier);
-    private float LeaderLengthSec() => drumTrack != null ? (float)drumTrack.Clock.LeaderLoopSec : 0f;
+    // Bar × the widest track's multiplier: the span this track's notes are windowed against.
+    // (Equal to the drum's leader loop except during a deferred step change.)
+    private float LeaderLengthSec() =>
+        drumTrack != null ? (float)drumTrack.Clock.BarSec * Mathf.Max(1, controller?.GetMaxLoopMultiplier() ?? 1) : 0f;
     private float TimeInLeader() {
         if (drumTrack == null) return 0f;
-        var clk = drumTrack.Clock;
-        if (clk.LeaderLoopSec <= 0.0) return 0f;
-        double dsp = AudioSettings.dspTime;
-        if (TransportClock.CompareEnabled)
-        {
-            float oldL = drumTrack.GetAuthoredBaseLoopSeconds() * Mathf.Max(1, controller?.GetMaxLoopMultiplier() ?? 1);
-            TransportClock.Compare("Track.LeaderLengthSec", oldL, clk.LeaderLoopSec, 1e-3);
-        }
-        // Clamped at 0 before a scheduled start, as before.
-        return clk.Elapsed(dsp) <= 0.0 ? 0f : (float)clk.PosInLeader(dsp);
+        float L = LeaderLengthSec();
+        if (L <= 0f) return 0f;
+        // Anchored on the rolling loop boundary (resets at each real boundary), clamped at 0
+        // before a scheduled start.
+        double elapsed = drumTrack.Clock.Elapsed(AudioSettings.dspTime);
+        return elapsed <= 0.0 ? 0f : (float)(elapsed % L);
     }
 
     private float RemainingActiveWindowSec() {

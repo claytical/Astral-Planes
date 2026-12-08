@@ -12,6 +12,8 @@ public partial class DrumTrack : MonoBehaviour
     private float _pendingBpm;
     private int _pendingTotalSteps;
     private bool _pendingTimingValid;
+    private int  _pendingTimingSinceSerial = -1;   // boundary serial when pending timing was first seen
+    private bool _pendingTimingStuckLogged;
     [SerializeField] private bool logBeatSeqGates = false;
     private int _motifSetSerial = 0;
     private float _lateBindMotifTimer = 0f;

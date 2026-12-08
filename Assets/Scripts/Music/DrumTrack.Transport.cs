@@ -88,6 +88,22 @@ public partial class DrumTrack
 
             OnLoopBoundary?.Invoke();
 
+            // A deferred tempo/step change commits at the next deck swap, normally within one
+            // leader loop. If it is still pending two boundaries later, nothing armed that swap,
+            // and the leader loop stays cut on the pending step count while the bar uses the old one.
+            if (_pendingTimingValid)
+            {
+                if (_pendingTimingSinceSerial < 0) _pendingTimingSinceSerial = _boundarySerial;
+                else if (!_pendingTimingStuckLogged && _boundarySerial - _pendingTimingSinceSerial >= 2)
+                {
+                    _pendingTimingStuckLogged = true;
+                    Debug.LogWarning($"[DRUM] Deferred timing still pending after {_boundarySerial - _pendingTimingSinceSerial} loop boundaries: " +
+                                     $"steps {totalSteps}->{_pendingTotalSteps} bpm {drumLoopBPM}->{_pendingBpm}, pendingSwapArmed={_pendingDrumLoopArmed}. " +
+                                     "No deck swap has committed it.");
+                }
+            }
+            else { _pendingTimingSinceSerial = -1; _pendingTimingStuckLogged = false; }
+
             effLen = Mathf.Max(0.0001f, EffectiveLoopLengthSec);
 
             double nextBoundaryDsp = boundaryDsp + effLen;
@@ -319,7 +335,7 @@ public partial class DrumTrack
         leaderStartDspTime > 0.0 ? leaderStartDspTime : startDspTime,
         Mathf.Max(kMinLen, EffectiveLoopLengthSec),
         GetLeaderSteps(),
-        CurrentOrPendingTotalSteps());
+        Mathf.Max(1, totalSteps));   // committed bar: the clip still playing, and every BinSize() consumer
 
     // Base step count for the currently-committed (or, during a deferred BPM/step transition,
     // about-to-commit) motif grid. Shared by GetLeaderMultiplier/GetLeaderSteps so the two never

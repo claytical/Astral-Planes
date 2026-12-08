@@ -14,12 +14,13 @@ using UnityEngine;
 ///   first boundary.</item>
 /// <item><see cref="LeaderLoopSec"/> = EffectiveLoopLengthSec, the loop the boundaries are cut on.</item>
 /// <item><see cref="LeaderSteps"/> = GetLeaderSteps(), the bar's steps × the leader multiplier.</item>
-/// <item><see cref="StepsPerBar"/>: the steps in one bar (bin). During a deferred tempo/step change
-///   this is the pending count, so LeaderSteps = StepsPerBar × multiplier always holds.</item>
+/// <item><see cref="StepsPerBar"/>: the committed steps in one bar (bin), i.e. drum.totalSteps, which is
+///   also what BinSize() returns. During a deferred step change (until the next deck swap) the
+///   leader steps already use the pending count, so LeaderSteps / StepsPerBar can briefly be a
+///   different ratio. That matches the pre-clock behaviour.</item>
 /// </list>
 /// Before 2026-12-07 about ten call sites re-derived these numbers. Some used the clip's bar length,
-/// some used startDspTime, and some took the bar size from the committed step count while the leader
-/// size came from the pending one (COMPLEXITY_AUDIT.md T2-3).
+/// and some used startDspTime (COMPLEXITY_AUDIT.md T2-3).
 /// </summary>
 public readonly struct TransportClock
 {
@@ -41,7 +42,8 @@ public readonly struct TransportClock
 
     public double StepSec => LeaderLoopSec / LeaderSteps;
     public double BarSec  => StepSec * StepsPerBar;
-    public int    LeaderBars => Math.Max(1, (LeaderSteps + StepsPerBar - 1) / StepsPerBar);
+    /// <summary>Leader steps ÷ bar steps, rounded (an integer except briefly during a deferred step change).</summary>
+    public int    LeaderBars => Math.Max(1, (int)Math.Round(LeaderSteps / (double)StepsPerBar, MidpointRounding.ToEven));
 
     /// <summary>The same clock read from another anchor (e.g. a cached one while the drums re-anchor).</summary>
     public TransportClock WithAnchor(double anchorDsp) => new TransportClock(anchorDsp, LeaderLoopSec, LeaderSteps, StepsPerBar);
