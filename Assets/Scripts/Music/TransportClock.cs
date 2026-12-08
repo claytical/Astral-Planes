@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using UnityEngine;
 
 /// <summary>
 /// One snapshot of the drum transport, taken with <see cref="DrumTrack.Clock"/>. Every "which step
@@ -90,42 +88,4 @@ public readonly struct TransportClock
         int i = (int)Math.Floor(v);
         return i < 0 ? 0 : (i >= count ? count - 1 : i);
     }
-
-    // ------------------------------------------------------------------
-    // [CLOCK] migration check (temporary; remove with the old math after a playtest)
-    // ------------------------------------------------------------------
-
-    /// <summary>
-    /// While true, migrated call sites also compute their pre-clock value and log a [CLOCK] line
-    /// when it differs from the clock's beyond <c>tolerance</c>. Editor only.
-    /// </summary>
-#if UNITY_EDITOR
-    public static bool CompareEnabled = true;
-#else
-    public const bool CompareEnabled = false;
-#endif
-
-    private static readonly Dictionary<string, int> s_mismatchCounts = new();
-
-    /// <summary>Logs the first 10 mismatches per site, then every 200th, so a constant offset is visible but not spammy.</summary>
-    public static void Compare(string site, double oldValue, double newValue, double tolerance)
-    {
-        if (!CompareEnabled || Math.Abs(oldValue - newValue) <= tolerance) return;
-        s_mismatchCounts.TryGetValue(site, out int n);
-        s_mismatchCounts[site] = ++n;
-        if (n <= 10 || n % 200 == 0)
-            Debug.Log($"[CLOCK] {site} old={oldValue:F5} new={newValue:F5} diff={newValue - oldValue:+0.00000;-0.00000} (mismatch #{n})");
-    }
-
-    /// <summary><see cref="Compare"/> for positions on a loop of length <paramref name="period"/> (63.99 vs 0.01 is a 0.02 diff).</summary>
-    public static void CompareWrapped(string site, double oldValue, double newValue, double period, double tolerance)
-    {
-        if (!CompareEnabled || period <= 0.0) return;
-        double d = Math.Abs(oldValue - newValue) % period;
-        if (Math.Min(d, period - d) <= tolerance) return;
-        Compare(site, oldValue, newValue, 0.0);
-    }
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => s_mismatchCounts.Clear();
 }

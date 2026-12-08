@@ -139,7 +139,6 @@ public partial class DrumTrack
         var clk = Clock;
         double effLen = clk.LeaderLoopSec;
         double barLen = System.Math.Max(0.0001, clk.BarSec);
-        TransportClock.Compare("BassDrop.barLen", GetAuthoredBaseLoopSeconds(), barLen, 1e-4);
         double minLead = (config != null ? config.deckCrossfadeSeconds : 0.15) + 0.05;
         double earliest = AudioSettings.dspTime + minLead;
         double barsAhead = System.Math.Max(1.0, System.Math.Ceiling((earliest - leaderStartDspTime) / barLen));

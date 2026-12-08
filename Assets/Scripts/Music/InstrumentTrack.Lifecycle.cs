@@ -154,15 +154,6 @@ public partial class InstrumentTrack
         }
 // ----- STEP INDEX (DSP-derived) -----
         int curStep = clk.StepInBar(dspNow);
-        if (TransportClock.CompareEnabled)
-        {
-            // Pre-clock: committed bar length / committed totalSteps, from the frame's barIndex.
-            float oldBar = drumTrack.GetAuthoredBaseLoopSeconds();
-            int oldSteps = Mathf.Max(1, drumTrack.totalSteps);
-            double t = dspNow - (clk.AnchorDsp + barIndex * (double)oldBar);
-            t %= oldBar; if (t < 0) t += oldBar;
-            TransportClock.CompareWrapped("Track.StepInBar", System.Math.Min(oldSteps - 1, System.Math.Floor(t / (oldBar / oldSteps))), curStep, oldSteps, 0.5);
-        }
         int targetCurLocal = MathUtil.PosMod(curStep, binSize);
 
 // ----- PLAYBACK (catch-up deterministically) -----

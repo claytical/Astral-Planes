@@ -28,7 +28,6 @@ public partial class InstrumentTrackController
 
         double clipLen = clk.BarSec;
         if (clipLen <= 0.0) return default;
-        TransportClock.Compare("ITC.TransportFrame.barSec", drum.GetAuthoredBaseLoopSeconds(), clipLen, 1e-4);
 
         // --- tolerate "start is slightly in the future" due to PlayScheduled lead time ---
         const double kFutureStartEpsilon = 0.050; // 50ms
@@ -95,15 +94,6 @@ public partial class InstrumentTrackController
         rawAbsStep    = clk.RawStepInLeader(dspNow);
         floorAbsStep  = clk.StepInLeader(dspNow);
 
-        if (TransportClock.CompareEnabled)
-        {
-            // Pre-clock math: leader length = committed bar × ceil(leaderSteps / committed bar steps).
-            double baseLoopLen = drum.GetAuthoredBaseLoopSeconds();
-            int binSize = Mathf.Max(1, drum.totalSteps);
-            double oldLoop = baseLoopLen * Mathf.Max(1, Mathf.CeilToInt(totalAbsSteps / (float)binSize));
-            double oldPos = (dspNow - clk.AnchorDsp) % oldLoop; if (oldPos < 0) oldPos += oldLoop;
-            TransportClock.CompareWrapped("ITC.RawPlayheadAbsStep", oldPos / (oldLoop / totalAbsSteps), rawAbsStep, totalAbsSteps, 0.01);
-        }
         return true;
     }
 
