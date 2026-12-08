@@ -142,7 +142,8 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 - T3-6 (reservation stores) is done, scoped as described in its row.
 - T3-10 (note shapes) is done, scoped as described in its row.
 - T3-11 (motif application) is done, scoped as described in its row.
-- T3-12 remains OPEN.
+- T3-12 (legacy snapshots) is done; nothing needed migrating.
+- **Every Tier 3 item is now resolved** (done, scoped, or declined with reasons).
 
 
 | # | Class | Split |
@@ -158,7 +159,7 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 | T3-9 | `Vehicle` (701 + 9 partials) | **Not split.** Movement, fuel, carve bite, heading and turbulence all read and write the same core state (rb, profile, boost, input, movement lock, carve pressure). A `VehicleLocomotion` would take nearly the whole vehicle and risk handling feel with no test coverage. |
 | T3-10 | Note shapes | **FIXED (scoped).** **`LoopNote`** (Music/LoopNote.cs) replaces the five-field tuple in InstrumentTrack, HarmonyChord, NoteSet and NoteSetFactory, which used two sets of element names. It keeps tuple behaviour (mutable fields, value equality, deconstruction, implicit conversion from the tuple), so only seven accesses changed. **`LoopPattern.RemapVelocity`** is the shared role velocity remap. **Not done:** `StepCursor`. The three sequencers handle wrap-around differently (the track resets its cursor, the preview plays tail then head, carryover uses absolute steps without catch-up). `MotifSnapshot.NoteEntry` (a save format) and `RingPlaybackPlan.NoteEvent` are different shapes and were left alone. |
 | T3-11 | DrumTrack motif application | **FIXED (scoped).** **`MotifApplyMode`** {Immediate, NextBoundary, Restart} replaces the `(armAtNextBoundary, restartTransport)` pair from PhaseTransitionManager through `SetMotifBeatSequence` and `ApplyMotif` down to `ScheduleClipChange`. The arm flag was never read on a restart, so nothing is lost. **`MotifDelta`** (changed, steps/bpm changed, old steps/bpm), computed once, replaces four booleans threaded through `CommitMotifRefs` and `ResolveTimingCommit`, which now returns the possibly forced mode. **Not done:** `DrumTrack.Grid` in place of the 17 grid forwarders (about 60 call sites for no behavioural gain), and a `NoteCommit` struct for `AddNoteToLoop` / `CommitManualReleasedNote`. |
-| T3-12 | Legacy snapshot fallbacks (`RingPlaybackPlan.Build`, `RecordRings` `seenLegacy`) | Migrate old snapshots once on load in `RingSessionStore`, then delete both fallbacks |
+| T3-12 | Legacy snapshot fallbacks | **FIXED; no migration needed.** Every ring that loads is SaveVersion 1 (older saves are discarded), and the fields the fallbacks backfilled all predate versioning: `StepDurationSec`/`LeaderBins` (07-16), `TrackBins` (03-11) and `PhaseId` (08-16), against versioning on 11-22. There are no mock rings. **Done:** the `LeaderBins` inference was removed. The clip-length step fallback became a one-line authored-step guard (60/bpm/4). The capture never records a 0 step. The PhaseId backfill was removed; it guessed from `PhaseIndex`, and `RehomeOrphan` now places an empty-PhaseId ring by its motif. The unused `MotifSnapshot.Build` was deleted. **Kept:** `BuildRingKeys`' "legacy" branch is in fact the live path for unfinished records (no filled bin), so only its comment changed. `TrackBinData.CollectedSteps` is never written, so that filter clause is always false. **Open question:** unfinished-record rings get role None and default speed; using the bins' roles and stats would be a visual change. |
 
 **Long methods to split once the work above lands:**
 
@@ -204,6 +205,9 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
   - Corridors to the Star and the path exits stay open.
   - Cells regrow once a ship or the Star leaves.
   - No stray empty disk where a Star died.
+- [ ] **Saved rings (T3-12):**
+  - The carousel still plays saved rings at the right tempo and loop length.
+  - An unfinished (game-over) record still draws its rings.
 - [ ] **Motif application (T3-11):**
   - The first motif's drums start.
   - A next motif with a different tempo or step count swaps on the boundary.
