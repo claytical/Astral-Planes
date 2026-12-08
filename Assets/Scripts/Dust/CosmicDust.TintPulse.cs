@@ -162,6 +162,9 @@ private void ClearRainbowParticleDirtyIfNeeded()
         RecolorBothLayers(target, int.MaxValue, budgeted);
     }
 
+    // The rainbow skips the shared rewrite budget's per-cell stride (every cell shows the same hue
+    // at the same moment, so a strided maze split into groups that changed colour on different
+    // frames); this lower cap keeps the per-frame cost near what the budgeted version spent.
     // Cap on how many already-alive particles a single SetRainbowParticleColor call
     // rewrites. A maze-wide rainbow pulse runs this on every solid cell every frame for
     // ~1-2s, so this is O(solid cells x rewritten-particles-per-cell) each frame — solid
@@ -170,7 +173,7 @@ private void ClearRainbowParticleDirtyIfNeeded()
     // (short) lifetime instead of snapping instantly; newly emitted particles already
     // pick up `target` via main.startColor below, so the visible difference is limited to
     // a few older particles per cell, not a frame-rate or timing change.
-    private const int kRainbowParticleRewriteCap = 48;
+    private const int kRainbowParticleRewriteCap = 16;
 
     // Isolated particle recolor used only by the rainbow pulse — never routed through by
     // any other caller (see SetDustColorAllParticles above), so it can't affect ordinary
@@ -351,6 +354,10 @@ private void ClearRainbowParticleDirtyIfNeeded()
     // inertBlockTint is deliberately kept off near-black, so it stays visible on particles.
     Color particleRestColor = _currentTint;
     _rainbowParticleDirty = true;
+    // Intermediate frames write _displayTint plus one capped, unbudgeted particle rewrite
+    // (SetRainbowParticleColor). The budgeted full rewrite (ApplyDisplayedTintAnimated) is skipped:
+    // it repainted the same particles with nearly the same colour, and its stride made a maze-wide
+    // pulse change colour in phase groups. RestoreDisplayToBaseTint still lands the final colour.
 
     float fadeIn  = Mathf.Clamp(seconds * 0.15f, 0.05f, 0.3f);
     float fadeOut = Mathf.Clamp(seconds * 0.25f, 0.1f, 0.5f);
@@ -367,8 +374,8 @@ private void ClearRainbowParticleDirtyIfNeeded()
         float a = (fadeIn <= 0f) ? 1f : Mathf.Clamp01(t / fadeIn);
         Color rc = RainbowColorAt(t, hueCyclesPerSecond, saturation, value);
 
-        ApplyDisplayedTintAnimated(Color.Lerp(startTint, rc, a));
-        SetRainbowParticleColor(Color.Lerp(particleRestColor, rc, a), budgeted: true);
+        _displayTint = Color.Lerp(startTint, rc, a);
+        SetRainbowParticleColor(Color.Lerp(particleRestColor, rc, a));
         yield return null;
     }
 
@@ -379,8 +386,8 @@ private void ClearRainbowParticleDirtyIfNeeded()
 
         holdElapsed += Time.deltaTime;
         Color rc = RainbowColorAt(fadeIn + holdElapsed, hueCyclesPerSecond, saturation, value);
-        ApplyDisplayedTintAnimated(rc);
-        SetRainbowParticleColor(rc, budgeted: true);
+        _displayTint = rc;
+        SetRainbowParticleColor(rc);
         yield return null;
     }
 
@@ -397,8 +404,8 @@ private void ClearRainbowParticleDirtyIfNeeded()
         t += Time.deltaTime;
         float a = (fadeOut <= 0f) ? 1f : Mathf.Clamp01(t / fadeOut);
 
-        ApplyDisplayedTintAnimated(Color.Lerp(startTint, _currentTint, a));
-        SetRainbowParticleColor(Color.Lerp(startTint, particleRestColor, a), budgeted: true);
+        _displayTint = Color.Lerp(startTint, _currentTint, a);
+        SetRainbowParticleColor(Color.Lerp(startTint, particleRestColor, a));
         yield return null;
     }
 

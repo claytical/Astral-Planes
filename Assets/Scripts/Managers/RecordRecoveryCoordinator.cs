@@ -558,6 +558,11 @@ public sealed class RecordRecoveryCoordinator
                     float gap = Vector2.Distance(v.transform.position, c) - v.GetColliderBoundingRadiusWorld();
                     if (gap <= reach)
                     {
+                        // TEMP probe (record collected from far away, 2026-11-24; pairs with [RECORD:HIT]
+                        // in Vehicle.Damage.cs, which only covers the collision path): remove once explained.
+                        Debug.Log($"[RECORD:NEAR] ship={v.name}@{(Vector2)v.transform.position} record={c} " +
+                                  $"gap={gap:F3} reach={reach:F3} dockR={rings.DockWorldRadius:F3} " +
+                                  $"dockPos={(Vector2)rings.DockWorldPosition} shipR={v.GetColliderBoundingRadiusWorld():F3} cell={cell:F3}");
                         TryCollectRecord(v);
                         yield break;
                     }

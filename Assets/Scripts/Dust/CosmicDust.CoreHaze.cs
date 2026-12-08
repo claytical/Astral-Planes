@@ -199,7 +199,9 @@ public partial class CosmicDust
         int n = Mathf.Min(actual, cap);
         for (int i = 0; i < n; i++)
             _colorParticleBuffer[i].startColor = c;
-        ps.SetParticles(_colorParticleBuffer, n);
+        // Hand back every particle: SetParticles(buf, size) sets the live count to `size`, so
+        // passing the capped `n` killed every particle past the cap on each rainbow rewrite.
+        ps.SetParticles(_colorParticleBuffer, actual);
     }
 
     // Applies one display color to both layers: haze dimmed by HazeAlphaMul, core at full

@@ -176,7 +176,7 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 ## Playtest checklist (for the FIXED items)
 - [ ] Tutorial maze generates with the BudgetedConnected territory and reads well (T2-10).
 - [ ] Modal, tutorial prompt, intro title and screen fades look the same as before (C3).
-- [ ] Dust tint pulses (charge, flash, rainbow, plain) look the same as before (D1).
+- [ ] Dust tint pulses (charge, flash, plain) look the same as before (D1). Rainbow changed 12-08: it should now pulse in unison.
 - [ ] Carving, zapping and regrow behave the same (D2).
 - [ ] Trap padding still pads (D3).
 - [ ] Dust pluck and pickup sounds still land on the grid (D4).
@@ -222,3 +222,13 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
   - Expected: none at all, now that the bar uses the committed step count. Also watch for the `[DRUM] Deferred timing still pending` warning.
   - Notes, playhead, ring beats and collect timing should sound and look the same.
   - Manual release on expanded loops should be *easier*: its 0.5 s window no longer shrinks with the bin count.
+
+### Playtest 12-08: Tutorial + all of Phase One
+The user reports the run was largely clean and the carousel fine; Tutorial timing issues predate the branch and are tracked separately. Four oddities were triaged against the branch diff. **None traces to a refactor change:**
+- **Record collected while the ship was far away.** Pre-existing: `WatchForShipAtRecord` and `TryCollectRecord` are line-for-line main's, and the 11-24 `[RECORD:HIT]` probe (`Vehicle.Damage.cs`) was added for this same bug. That probe only sees the collision path, so the proximity path now logs `[RECORD:NEAR]` (TEMP) with the gap, reach and positions. Next time it happens, paste both lines.
+- **Star had tentacles, jumped, regrew them.** No equivalent change found: T3-7's arm writes map 1:1 to the old pairs, and the StarPool and motion edits are equivalent. Next time, capture the `[MOTION:HOP] owner=Star:…` and `[PhaseStar]` lines with VerboseLogging on.
+- **Interstitial rainbow pulse choppy or split into groups.** Pre-existing, now fixed:
+  - (1) `RecolorLayer` passed the capped count to `SetParticles`, which killed every live particle past the cap on each rainbow rewrite. It now hands back all of them.
+  - (2) The rainbow's intermediate frames went through `DustParticleRewriteBudget`'s per-cell stride, so a maze-wide pulse changed colour in phase groups. The rainbow now does one unbudgeted rewrite per frame, capped at 16 live particles per cell. The redundant budgeted full rewrite is dropped, and the final colour still lands through `RestoreDisplayToBaseTint`.
+  - Not yet playtested; watch frame time on a full interstitial maze.
+- **Drums wobbled after the editor lost focus, then recovered.** Editor-only: `Update` stalls while the DSP clock runs. It recovers on the next boundary.
