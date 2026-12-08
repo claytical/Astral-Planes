@@ -137,7 +137,8 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 **Pass 12-07:**
 - The splits T3-1, T3-2, T3-3 and T3-5 are done.
 - T3-4 and T3-9 were declined; the reasons are in their rows.
-- The redesigns T3-6, T3-7, T3-8, T3-10, T3-11 and T3-12 remain OPEN.
+- T3-7 (PhaseStar state model) is done, scoped as described in its row.
+- The redesigns T3-6, T3-8, T3-10, T3-11 and T3-12 remain OPEN.
 
 
 | # | Class | Split |
@@ -148,7 +149,7 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 | T3-4 | `PhaseLibraryCarousel` (1163) | **Not split.** The input poll is deliberately its own (horizontal axis, confirm and a same-frame modal guard, as its comment explains). Autoplay drives `TurnRing`, the preview's queued switch, the entries and the phase/motif state. The orbit math reads the component's serialized fields. Each extraction would need most of the class passed back in. |
 | T3-5 | `RingPreviewPlayer` (760) | **FIXED** (→ 535). **`PreviewDrumDeck`** holds the two decks, the loop list, the high-intensity pick, decode-then-schedule and the drum side of the continuous switch. The public drum API stays as forwarders, and the deck is created lazily. |
 | T3-6 | Cell reservation stores (DustClaimManager, ExclusionMap, the two reservation controllers, `_permanentClearCells` / `_heldRegrowCells`, the CravingNavigator and vine reservations) | One `CellReservations` facade over `DustClaimManager`. The reservation controllers share a diff-then-release base. |
-| T3-7 | `PhaseStar` lifecycle | `PhaseStarState` has 2 values while 17 bools hold the real state. Fold them into the enum. `IPhaseStarStateController` has one implementation, so inline it. |
+| T3-7 | `PhaseStar` lifecycle | **FIXED (scoped).** The flags are *not* one hidden enum. They split into two axes, lifecycle (`_state`) and charge (`ZapProgressState`, already an enum), plus overlays that legitimately stack: a Dormant star can be SiblingActive; burst-hidden and awaiting-clear combine; and `_pendingDormantActivation` deliberately survives a dormant re-entry. Folding them all would change behaviour. **Done:** (1) `_isArmed` + `_disarmReason` merged into one `PhaseStarArm` value. They were never both set, and now can't be, with all writes through `ArmNext` / `Disarm` / `SetUnarmed` / `ClearDisarmReason`. (2) The single-implementation `IPhaseStarStateController` and `IPhaseStarBurstCoordinator`, plus the snapshot struct that fed the controller, are inlined as `CanArm` / `ShouldDisarmForGlobalGates` / `TryEnter`/`ExitBurstHidden`. (3) The state model is documented at the top of PhaseStar.cs. **One edge change:** the gate check used `_stateController?.` and was skipped if a loop boundary fired between `Initialize` and `Start`; it now always runs. **Not done:** `_ejectionInFlight` is only true inside the synchronous `SpawnNodeCommon`, so it is effectively never observed; left in place. |
 | T3-8 | NoteVisualizer marker sync | About 11 reconcile/prune/adopt passes. Replace them with one `SyncTrack` diff of desired steps against the registry. |
 | T3-9 | `Vehicle` (701 + 9 partials) | **Not split.** Movement, fuel, carve bite, heading and turbulence all read and write the same core state (rb, profile, boost, input, movement lock, carve pressure). A `VehicleLocomotion` would take nearly the whole vehicle and risk handling feel with no test coverage. |
 | T3-10 | Note shapes | A `LoopNote` struct replaces the 5-tuple, which is written out inline in about 8 places. `StepCursor` replaces the 3 hand-rolled sequencers. Velocity remapping moves to `MusicalRoleProfile.MapVelocity`. |
@@ -191,6 +192,9 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
     - The record reaches its ring-complete state.
     - Collecting it gives the close-up and the exit.
     - The record still sits at 0.5 of its chamber.
+- [ ] **PhaseStar (T3-7):**
+  - A star charges, wakes, arms and ejects a node.
+  - It hides during the burst, re-arms afterwards, and goes dim and paused while a sibling resolves, then resumes.
 - [x] **TransportClock (T2-3), clean 12-07; compare logs removed:**
   - Play one motif through an expand (2+ bins), a collapse, a seamless motif handoff and a tempo change, and check for `[CLOCK]` lines.
   - Expected: none at all, now that the bar uses the committed step count. Also watch for the `[DRUM] Deferred timing still pending` warning.

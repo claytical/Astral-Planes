@@ -27,8 +27,7 @@ public partial class PhaseStar
         DisableColliders();
         dust?.SetTentaclesActive(false);
         cravingNavigator?.SetActive(false);
-        _isArmed = false;
-        _disarmReason = PhaseStarDisarmReason.None;
+        SetUnarmed();
         _burstOffScreen = false;
         _awaitingCollectableClear = false;
         _displayedCharge01 = 0f;
@@ -51,8 +50,7 @@ public partial class PhaseStar
     private void EnterDormantWaitState()
     {
         _state = PhaseStarState.Dormant;
-        _isArmed = false;
-        _disarmReason = PhaseStarDisarmReason.None;
+        SetUnarmed();
 
         visuals?.ToggleShardRenderers(true);
 

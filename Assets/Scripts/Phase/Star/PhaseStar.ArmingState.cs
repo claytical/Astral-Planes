@@ -2,8 +2,6 @@ using UnityEngine;
 
 public partial class PhaseStar
 {
-    private IPhaseStarStateController _stateController;
-    private IPhaseStarBurstCoordinator _burstCoordinator;
 
     // _awaitingCollectableClear: true while we are blocked waiting for in-flight collectables
     // to land before re-arming the star. A timeout counted in elapsed loop boundaries (reliable
@@ -11,40 +9,35 @@ public partial class PhaseStar
     // forever. -1 means unset; starts counting from the first loop boundary that arrives while waiting.
     private int _awaitingCollectableClearSinceLoop = -1;
 
-    private PhaseStarInteractionSnapshot BuildInteractionSnapshot(bool anyCollectablesInFlight = false, bool anyExpansionPending = false)
-    {
-        return new PhaseStarInteractionSnapshot(
-            _state,
-            _waitForDustCo != null,
-            _activeNode != null || _activeSuperNode != null,
-            anyCollectablesInFlight,
-            anyExpansionPending,
-            ZapProgress01 >= 1f,
-            _interactionState.Interaction);
-    }
+    // Arming needs an awake star with no dust wait running, no live node, and no burst hiding it.
+    private bool CanArm() =>
+        _state == PhaseStarState.WaitingForPoke
+        && _waitForDustCo == null
+        && _activeNode == null && _activeSuperNode == null
+        && !_awaitingCollectableClear
+        && !_burstOffScreen;
+
+    // Collectables in flight always disarm; a pending expansion disarms only a star that isn't fully charged.
+    private bool ShouldDisarmForGlobalGates(bool anyCollectablesInFlight, bool anyExpansionPending) =>
+        anyCollectablesInFlight || (anyExpansionPending && ZapProgress01 < 1f);
 
     private bool TryEnterBurstHidden()
     {
-        _burstCoordinator ??= new PhaseStarBurstCoordinator();
-        bool burstOffScreen = _burstOffScreen;
-        bool changed = _burstCoordinator.TryEnterBurstHidden(ref burstOffScreen);
-        _burstOffScreen = burstOffScreen;
-        return changed;
+        if (_burstOffScreen) return false;
+        _burstOffScreen = true;
+        return true;
     }
 
     private bool TryExitBurstHidden()
     {
-        _burstCoordinator ??= new PhaseStarBurstCoordinator();
-        bool burstOffScreen = _burstOffScreen;
-        bool changed = _burstCoordinator.TryExitBurstHidden(ref burstOffScreen);
-        _burstOffScreen = burstOffScreen;
-        return changed;
+        if (!_burstOffScreen) return false;
+        _burstOffScreen = false;
+        return true;
     }
 
     private void ArmNext()
     {
-        _stateController ??= new PhaseStarStateController();
-        if (!_stateController.CanArm(BuildInteractionSnapshot())) return;
+        if (!CanArm()) return;
 
         if (OwnTrackCollectablesInFlight())
         {
@@ -63,8 +56,7 @@ public partial class PhaseStar
             return;
         }
 
-        _disarmReason = PhaseStarDisarmReason.None;
-        _isArmed = true;
+        _arm = PhaseStarArm.Armed;
         TutorialEvents.RaiseStarArmed(transform);
 
         EnableColliders();
@@ -90,7 +82,7 @@ public partial class PhaseStar
     public void Resume()
     {
         if (_isDisposing) return;
-        _disarmReason = PhaseStarDisarmReason.None;
+        ClearDisarmReason();
         if (_burstOffScreen)
         {
             if (TryExitBurstHidden())
@@ -148,8 +140,7 @@ public partial class PhaseStar
 
     private void Disarm(PhaseStarDisarmReason reason, Color? tintOverride = null)
     {
-        _isArmed = false;
-        _disarmReason = reason;
+        _arm = ArmFor(reason);
         if (GameFlowManager.VerboseLogging) Debug.Log($"[PhaseStar] Disarm reason={reason} star={name}");
 
         // CollectablesInFlight: move off-screen for the burst duration.
@@ -278,7 +269,7 @@ public partial class PhaseStar
             return true;
         }
 
-        bool shouldDisarmForGate = _stateController?.ShouldDisarmForGlobalGates(BuildInteractionSnapshot(anyCollectables, anyExpansion)) ?? false;
+        bool shouldDisarmForGate = ShouldDisarmForGlobalGates(anyCollectables, anyExpansion);
 
         if (shouldDisarmForGate)
         {

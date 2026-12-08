@@ -8,11 +8,10 @@ public sealed class PhaseStarInteractionState
     {
         public bool BurstOffScreen;
         public bool AwaitingCollectableClear;
-        public bool IsArmed;
-        public int DisarmReason;
+        public PhaseStarArm Arm;
 
         public override string ToString() =>
-            $"armed={IsArmed} burstOff={BurstOffScreen} awaitClr={AwaitingCollectableClear} disarm={(PhaseStarDisarmReason)DisarmReason}";
+            $"arm={Arm} burstOff={BurstOffScreen} awaitClr={AwaitingCollectableClear}";
     }
 
     [Serializable]
@@ -32,6 +31,17 @@ public sealed class PhaseStarInteractionState
     public string ToDebugString() => $"{Interaction} | {ChargeVisual}";
 }
 
+/// <summary>A PhaseStar's arm state: armed, unarmed, or disarmed for a reason (PhaseStar.cs state model).</summary>
+public enum PhaseStarArm
+{
+    Unarmed = 0,
+    Armed,
+    NodeResolving,
+    CollectablesInFlight,
+    ExpansionPending,
+    SiblingActive,
+}
+
 public enum PhaseStarDisarmReason
 {
     None = 0,
@@ -39,33 +49,4 @@ public enum PhaseStarDisarmReason
     CollectablesInFlight,
     ExpansionPending,
     SiblingActive
-}
-
-public readonly struct PhaseStarInteractionSnapshot
-{
-    public readonly PhaseStarState State;
-    public readonly bool HasWaitCoroutine;
-    public readonly bool HasActiveNode;
-    public readonly bool AnyCollectablesInFlight;
-    public readonly bool AnyExpansionPending;
-    public readonly bool IsReadyDisplay;
-    public readonly PhaseStarInteractionState.InteractionStatus Interaction;
-
-    public PhaseStarInteractionSnapshot(
-        PhaseStarState state,
-        bool hasWaitCoroutine,
-        bool hasActiveNode,
-        bool anyCollectablesInFlight,
-        bool anyExpansionPending,
-        bool isReadyDisplay,
-        PhaseStarInteractionState.InteractionStatus interaction)
-    {
-        State = state;
-        HasWaitCoroutine = hasWaitCoroutine;
-        HasActiveNode = hasActiveNode;
-        AnyCollectablesInFlight = anyCollectablesInFlight;
-        AnyExpansionPending = anyExpansionPending;
-        IsReadyDisplay = isReadyDisplay;
-        Interaction = interaction;
-    }
 }
