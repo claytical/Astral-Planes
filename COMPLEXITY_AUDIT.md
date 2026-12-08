@@ -141,7 +141,8 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 - T3-8 (marker sync) is done: root cause fixed, then idle passes removed after a clean drift-log playtest.
 - T3-6 (reservation stores) is done, scoped as described in its row.
 - T3-10 (note shapes) is done, scoped as described in its row.
-- T3-11 and T3-12 remain OPEN.
+- T3-11 (motif application) is done, scoped as described in its row.
+- T3-12 remains OPEN.
 
 
 | # | Class | Split |
@@ -156,7 +157,7 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
 | T3-8 | NoteVisualizer marker sync | **FIXED (both phases).** The 11 passes were patches for one cause: `SafeDestroy`'s `Destroy()` is deferred to frame end, so a doomed marker stayed in its row, and later passes in the same call could re-pick it as a step's canonical marker. That left `noteMarkers` pointing at a destroyed object. Record departure already worked around this by unparenting. **Done:** `RetireFromTimeline` drops the registry entry and takes the marker out of its row before `Destroy`, and every marker destroy goes through it. The duplicate `PruneStaleMarkerDictEntries` is removed. **Not done:** a single `SyncTrack` diff. The passes encode rules a diff would have to restate exactly (ascending markers untouchable, current-burst placeholders kept, the density-injection guard, 'neutralize, don't destroy'). Instead, verbose-only `[MARKER:DRIFT]` logs now sit on the defensive paths (stray adopt, duplicate-for-step destroy) with a consistency check after each sync. **Phase 2 (12-07):** a VerboseLogging playtest logged no drift lines, so the stray-marker adopt path, the duplicate-for-step orphan rule and the check itself were removed. Stale-placeholder and unregistered-child cleanup remain. |
 | T3-9 | `Vehicle` (701 + 9 partials) | **Not split.** Movement, fuel, carve bite, heading and turbulence all read and write the same core state (rb, profile, boost, input, movement lock, carve pressure). A `VehicleLocomotion` would take nearly the whole vehicle and risk handling feel with no test coverage. |
 | T3-10 | Note shapes | **FIXED (scoped).** **`LoopNote`** (Music/LoopNote.cs) replaces the five-field tuple in InstrumentTrack, HarmonyChord, NoteSet and NoteSetFactory, which used two sets of element names. It keeps tuple behaviour (mutable fields, value equality, deconstruction, implicit conversion from the tuple), so only seven accesses changed. **`LoopPattern.RemapVelocity`** is the shared role velocity remap. **Not done:** `StepCursor`. The three sequencers handle wrap-around differently (the track resets its cursor, the preview plays tail then head, carryover uses absolute steps without catch-up). `MotifSnapshot.NoteEntry` (a save format) and `RingPlaybackPlan.NoteEvent` are different shapes and were left alone. |
-| T3-11 | DrumTrack motif application | A `MotifApplyMode` enum plus a `MotifDelta` struct replace the boolean flags. DrumTrack's 17 grid forwarders become `DrumTrack.Grid`. |
+| T3-11 | DrumTrack motif application | **FIXED (scoped).** **`MotifApplyMode`** {Immediate, NextBoundary, Restart} replaces the `(armAtNextBoundary, restartTransport)` pair from PhaseTransitionManager through `SetMotifBeatSequence` and `ApplyMotif` down to `ScheduleClipChange`. The arm flag was never read on a restart, so nothing is lost. **`MotifDelta`** (changed, steps/bpm changed, old steps/bpm), computed once, replaces four booleans threaded through `CommitMotifRefs` and `ResolveTimingCommit`, which now returns the possibly forced mode. **Not done:** `DrumTrack.Grid` in place of the 17 grid forwarders (about 60 call sites for no behavioural gain), and a `NoteCommit` struct for `AddNoteToLoop` / `CommitManualReleasedNote`. |
 | T3-12 | Legacy snapshot fallbacks (`RingPlaybackPlan.Build`, `RecordRings` `seenLegacy`) | Migrate old snapshots once on load in `RingSessionStore`, then delete both fallbacks |
 
 **Long methods to split once the work above lands:**
@@ -203,6 +204,11 @@ Before this pass, 23 motifs used `territoryStrategy: 2` (BudgetedConnected). Tut
   - Corridors to the Star and the path exits stay open.
   - Cells regrow once a ship or the Star leaves.
   - No stray empty disk where a Star died.
+- [ ] **Motif application (T3-11):**
+  - The first motif's drums start.
+  - A next motif with a different tempo or step count swaps on the boundary.
+  - A same-tempo motif hands off seamlessly.
+  - A phase restart hard-restarts the drums.
 - [x] **Note markers (T3-8), with VerboseLogging on, clean 12-07; defensive passes removed:**
   - Play through bursts, collects, discards, a loop expand and collapse, and a chord retune.
   - Markers appear, light, grey out and ascend as before, and tethers still find their ends.
