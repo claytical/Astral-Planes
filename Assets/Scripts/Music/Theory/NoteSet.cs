@@ -6,7 +6,7 @@ public class NoteSet
     public int rootMidi;
     public InstrumentTrack assignedInstrumentTrack;
     public List<Chord> chordRegion;
-    public List<(int step, int note, int duration, float vel, int authoredRootMidi)> persistentTemplate;
+    public List<LoopNote> persistentTemplate;
     public int expireAfterLoops = 0;
 
     private readonly Dictionary<int, (int note, int dur, float vel, int authoredRootMidi)> _templateByStep
@@ -31,7 +31,7 @@ public class NoteSet
         for (int i = 0; i < persistentTemplate.Count; i++)
         {
             var t = persistentTemplate[i];
-            int step = t.step;
+            int step = t.stepIndex;
 
             if (step < 0 || step >= totalSteps)
                 continue;
@@ -42,12 +42,12 @@ public class NoteSet
 
             if (_templateByStep.TryGetValue(step, out var existing))
             {
-                if (t.vel > existing.vel)
-                    _templateByStep[step] = (note, t.duration, t.vel, t.authoredRootMidi);
+                if (t.velocity > existing.vel)
+                    _templateByStep[step] = (note, t.duration, t.velocity, t.authoredRootMidi);
             }
             else
             {
-                _templateByStep.Add(step, (note, t.duration, t.vel, t.authoredRootMidi));
+                _templateByStep.Add(step, (note, t.duration, t.velocity, t.authoredRootMidi));
             }
         }
     }

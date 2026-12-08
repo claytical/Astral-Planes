@@ -334,7 +334,7 @@ public partial class InstrumentTrack
     {
         if (persistentLoopNotes == null || persistentLoopNotes.Count == 0) return;
 
-        var modified = new List<(int step, int note, int dur, float vel, int authoredRoot)>(persistentLoopNotes.Count);
+        var modified = new List<LoopNote>(persistentLoopNotes.Count);
         foreach (var (step, note, dur, vel, authoredRoot) in persistentLoopNotes)
         {
             int bin = BinIndexForStep(step);
@@ -400,7 +400,7 @@ public partial class InstrumentTrack
         _loopCacheDirtyPending = false;
     }
 
-    private void RebuildLoopFromModifiedNotes(List<(int, int, int, float, int)> modified, Vector3 _)
+    private void RebuildLoopFromModifiedNotes(List<LoopNote> modified, Vector3 _)
     {
         Debug.LogWarning(
             $"[TRK:CLEAR_LOOP] track={name} fn=RebuildLoopFromModifiedNotes " +

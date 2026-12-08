@@ -47,7 +47,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
     private int _currentBurstRemaining = 0;
     private bool _currentBurstArmed = false;
     private NoteSet _currentNoteSet;
-    private readonly List<(int stepIndex, int note, int duration, float velocity, int authoredRootMidi)> persistentLoopNotes = new List<(int stepIndex, int note, int duration, float velocity, int authoredRootMidi)>();    List<GameObject> _spawnedNotes = new();
+    private readonly List<LoopNote> persistentLoopNotes = new List<LoopNote>();    List<GameObject> _spawnedNotes = new();
     private int _totalSteps = -1;
     private int _lastLocalStep = -1;
     private int _lastBarIndex  = -1;
@@ -154,7 +154,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
         public int authoredRootMidi;
     }
 
-    internal List<(int stepIndex, int note, int duration, float velocity, int authoredRootMidi)> MutablePersistentLoopNotes => persistentLoopNotes;
+    internal List<LoopNote> MutablePersistentLoopNotes => persistentLoopNotes;
 // IMPORTANT: change _loopNotes to be List<LoopNotePublic> (one-time type swap)
     internal List<LoopNotePublic> MutableLoopNotes => _loopNotes;
     [SerializeField]
@@ -229,7 +229,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
     public string DebugExpansionState() => _expansionCtrl?.DebugPendingState() ?? "no-ctrl";
     /// <summary>Target bin of the currently staged/pending burst, if any. Cosmetic hint for the gravity void's particle-duration estimate.</summary>
     public int? PendingIntendedTargetBin => _expansionCtrl?.PendingIntendedTargetBin;
-    public List<(int stepIndex, int note, int duration, float velocity, int authoredRootMidi)> GetPersistentLoopNotes() { // Source-of-truth accessor: keep visuals + controller logic stable.
+    public List<LoopNote> GetPersistentLoopNotes() { // Source-of-truth accessor: keep visuals + controller logic stable.
         return persistentLoopNotes;
     }
 

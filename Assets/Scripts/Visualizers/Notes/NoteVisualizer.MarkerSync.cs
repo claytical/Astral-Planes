@@ -114,7 +114,7 @@ public partial class NoteVisualizer
         loopSteps.Clear();
         var loopNotes = track.GetPersistentLoopNotes();
         if (loopNotes != null)
-            foreach (var n in loopNotes) loopSteps.Add(n.Item1);
+            foreach (var n in loopNotes) loopSteps.Add(n.stepIndex);
 
         RemoveStaleMarkerEntries(track);
         NormalizeTagsOnRow(row, track, loopSteps, currentBurstId);

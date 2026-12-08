@@ -99,7 +99,7 @@ public partial class NoteVisualizer
 
         if (shouldLight)
         {
-            bool inLoop = track.GetPersistentLoopNotes().Any(n => n.Item1 == stepIndex);
+            bool inLoop = track.GetPersistentLoopNotes().Any(n => n.stepIndex == stepIndex);
             if (inLoop)
             {
                 var existingTag = existing.gameObject.GetOrAddComponent<MarkerTag>();

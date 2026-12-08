@@ -130,9 +130,7 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
             if (!cv.byStep.TryGetValue(step, out var list)) continue;
             foreach (var (note, duration, velocity) in list)
             {
-                // Same remap as LoopPattern.GetNotesAt.
-                float t = Mathf.InverseLerp(1f, 127f, velocity);
-                int vel127 = Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(cv.minVel127, cv.maxVel127, t)), 1, 127);
+                int vel127 = Mathf.Clamp(Mathf.RoundToInt(LoopPattern.RemapVelocity(velocity, cv.minVel127, cv.maxVel127)), 1, 127);
                 if (cv.stream == null || cv.stream.MPTK_Channels == null) continue;
                 cv.voice.SetGainTrim(cv.GainTrim);
                 cv.voice.PlayNoteTicks(note, duration, vel127);
