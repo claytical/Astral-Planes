@@ -11,7 +11,7 @@ using Random = UnityEngine.Random;
 //  2026-12-06 so the editor trap difficulty report can build the same territories the runtime
 //  does (trap difficulty plan, decision 1). Behaviour and UnityEngine.Random call order are
 //  unchanged: CosmicDustGenerator builds a planner from its motif state and calls Build.
-//  Strategy notes: ROLE_SHAPE_AUDIT.md (F3/F4/F5/F6/F7/F8/F10/F11).
+//  Strategy notes: docs/audits/ROLE_SHAPE_AUDIT.md (F3/F4/F5/F6/F7/F8/F10/F11).
 //
 //  Inputs: generator config, the motif's note-density snapshot, per-role geo overrides, maze
 //  pattern type, generic filler ratio, a role-profile resolver (Glade picks the softest other
@@ -55,8 +55,8 @@ public sealed class TerritoryPlanner
 
     /// <summary>
     /// Fills <paramref name="map"/>: each voice gets a cell budget, then territories grow connected
-    /// through maze cells (BudgetedConnected, ROLE_SHAPE_AUDIT.md F3/F11). Synchronous.
-    /// The pre-11-30 straight-line Voronoi strategy was removed 2026-12-07 (COMPLEXITY_AUDIT.md T2-10).
+    /// through maze cells (BudgetedConnected, docs/audits/ROLE_SHAPE_AUDIT.md F3/F11). Synchronous.
+    /// The pre-11-30 straight-line Voronoi strategy was removed 2026-12-07 (docs/audits/COMPLEXITY_AUDIT.md T2-10).
     /// </summary>
     public void Build(
         TerritoryMap map,
@@ -91,7 +91,7 @@ public sealed class TerritoryPlanner
         if (TryGetGeoConfig(role, out var cfg)) return cfg.feature;
 
         // Never keyed on WHICH role this is — only pattern type, list order (Tunnels) and the
-        // role's note-density rank. Shapes per feature: see MazeGeoFeature / ROLE_SHAPE_AUDIT.md.
+        // role's note-density rank. Shapes per feature: see MazeGeoFeature / docs/audits/ROLE_SHAPE_AUDIT.md.
         return _activePatternType switch
         {
             MazePatternType.RingChokepoints => MazeGeoFeature.Rings,
@@ -157,7 +157,7 @@ public sealed class TerritoryPlanner
         }
 
         int fillCount = Mathf.Clamp(Mathf.RoundToInt(occupied.Count * _genericFillRatio01), 0, occupied.Count);
-        // One filler type (LEGIBILITY_AUDIT.md A3): every reserved cell is permanent filler.
+        // One filler type (docs/audits/LEGIBILITY_AUDIT.md A3): every reserved cell is permanent filler.
         for (int i = 0; i < fillCount; i++)
             map.SetFiller(pool[i]);
 
@@ -215,7 +215,7 @@ public sealed class TerritoryPlanner
         // Compute the total once per distinct role, then split it as evenly as possible across
         // that role's own voices.
         //
-        // The Rings and Ridge passes below follow the same budget (ROLE_SHAPE_AUDIT.md F6/F7):
+        // The Rings and Ridge passes below follow the same budget (docs/audits/ROLE_SHAPE_AUDIT.md F6/F7):
         // Rings used to seed one wedge per VOICE while totalSlots counted one per ROLE, so with a
         // 3-voice ByVoice Rhythm (Opalite) the `filled < totalSlots` cap left the last-listed
         // voices seedless and the angles were spaced for wedges that never got placed. Ridge used

@@ -230,7 +230,7 @@ public partial class DrumTrack
         return _trackController != null ? _trackController.GetBinCompletionFraction() : 0f;
     }
 
-    // Intensity = carve energy, nothing else (LEGIBILITY_AUDIT.md D1): a pooled, role-weighted,
+    // Intensity = carve energy, nothing else (docs/audits/LEGIBILITY_AUDIT.md D1): a pooled, role-weighted,
     // leaky count of recent vehicle carves (CosmicDustGenerator.GetCarveEnergy01). Boosting
     // through dust pushes the drums up; stop carving and they drain back to idle. The only
     // other drum event is the bass drop (DrumTrack.BassDrop.cs), which has its own visual.

@@ -7,7 +7,7 @@ using UnityEngine;
 /// reachable by the widest ship; off the border dust; and the trap nudge (a share-based
 /// Want/Avoid, or the tier-guided cost target). Also owns the burst's trap-enclosure planning
 /// state, so pads never land on notes or on each other. Moved out of
-/// InstrumentTrackCompositionSpawner (COMPLEXITY_AUDIT.md T3-3).
+/// InstrumentTrackCompositionSpawner (docs/audits/COMPLEXITY_AUDIT.md T3-3).
 /// </summary>
 public sealed class SpawnCellResolver
 {
@@ -94,7 +94,7 @@ public sealed class SpawnCellResolver
         Vector2 halfExtents = Vector2.one * (cellWorld * 0.45f);
 
         // Landing inset: map into the interior so step 0 doesn't land in the left border wall
-        // and a riff's top pitch doesn't land in the top border wall (TRAPPED_NOTES_AUDIT.md).
+        // and a riff's top pitch doesn't land in the top border wall (docs/audits/TRAPPED_NOTES_AUDIT.md).
         // The bottom row has no border wall, so it stays in range.
         bool inset = MusicalLandingMapper.UsesInset(avoidBorder, w, h);
         var musicalCell = MusicalLandingMapper.Map(absStep, finalStep, note, noteSet, w, h, avoidBorder);

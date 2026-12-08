@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // =========================================================================
-//  ExtractionCostField  (TRAPPED_NOTES_AUDIT.md, trap difficulty Layer B)
+//  ExtractionCostField  (docs/audits/TRAPPED_NOTES_AUDIT.md, trap difficulty Layer B)
 //
 //  Whole-grid answer to "what does it cost a ship to reach a note at cell X?",
 //  in filler-cell units (a cell of resistance r costs 1 / (1 − r)).

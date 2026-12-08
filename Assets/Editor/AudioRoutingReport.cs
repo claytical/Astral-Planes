@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 using MidiPlayerTK;
 
 /// <summary>
-/// Report-only audit for the Options menu's Music / Effects volume (OPTIONS_MENU_DESIGN.md §7.3):
+/// Report-only audit for the Options menu's Music / Effects volume (docs/audits/OPTIONS_MENU_DESIGN.md §7.3):
 /// lists every AudioSource in prefabs and build scenes whose Output is empty. Those play straight
 /// to the listener, so only Master volume reaches them. Code that assigns a group at runtime
 /// (MidiVoice role buses, DrumTrack, AudioMixConfig.ResolveEffects users) will still show up here

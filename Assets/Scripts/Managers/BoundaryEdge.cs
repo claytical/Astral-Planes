@@ -4,7 +4,7 @@ using UnityEngine;
 /// Screen-edge geometry and vehicle helpers shared by the path-choice exit and the motif entry:
 /// mirroring a boundary side, "off-screen" points and thresholds, pulling a vehicle onto a road's
 /// centre line, and making a vehicle pass through walls. Moved out of SceneFlowCoordinator
-/// (COMPLEXITY_AUDIT.md T2-7).
+/// (docs/audits/COMPLEXITY_AUDIT.md T2-7).
 /// </summary>
 public static class BoundaryEdge
 {

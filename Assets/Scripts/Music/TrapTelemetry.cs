@@ -14,7 +14,7 @@ using UnityEngine;
 ///   [TRAP:RUN]    one line per motif run (flushed when the next maze is generated): totals,
 ///                 plus catches of settled-trapped notes with no carve spend since the ship's
 ///                 previous catch — evidence on whether one-cell pockets beside open space are
-///                 touchable without carving (TRAPPED_NOTES_AUDIT.md §8.6–8.7).
+///                 touchable without carving (docs/audits/TRAPPED_NOTES_AUDIT.md §8.6–8.7).
 /// </summary>
 public static class TrapTelemetry
 {

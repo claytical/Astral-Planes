@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// The title menu in Main.unity (OPTIONS_MENU_DESIGN.md §11). It replaces "Press a button to
+/// The title menu in Main.unity (docs/audits/OPTIONS_MENU_DESIGN.md §11). It replaces "Press a button to
 /// start" with:
 ///  • START: before the tutorial is done. Solo or co-op, then join screen, control sandbox and
 ///    the tutorial motif.

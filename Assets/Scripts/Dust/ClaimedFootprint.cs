@@ -7,7 +7,7 @@ using UnityEngine;
 /// next set against the current one: claims are dropped for cells that left and added for cells
 /// that arrived, and the caller gets both lists (to request regrow, force-clear, etc.). Replaces
 /// CosmicDustExclusionMap (whose per-cell refcounts were never read) and the corridor's own
-/// copy of the same diff (COMPLEXITY_AUDIT.md T3-6). DustClaimManager stays the one store that
+/// copy of the same diff (docs/audits/COMPLEXITY_AUDIT.md T3-6). DustClaimManager stays the one store that
 /// answers "is this cell reserved?".
 /// </summary>
 public sealed class ClaimedFootprint

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Where each feature seeds its role (ROLE_SHAPE_AUDIT.md F2/F3). Territories then grow connected
+// Where each feature seeds its role (docs/audits/ROLE_SHAPE_AUDIT.md F2/F3). Territories then grow connected
 // through maze cells from those seeds until each role's cell budget is spent
 // (TerritoryPlanner.BuildConnectedTerritory), so size comes from the budget, not a radius.
 // Names kept (serialized enum).

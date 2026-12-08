@@ -130,7 +130,7 @@ public partial class Vehicle
         GrantPostCommitRingCollisionImmunity();
     }
 
-    // ── Approach ring (LEGIBILITY_AUDIT.md C3) ────────────────────────────────────────
+    // ── Approach ring (docs/audits/LEGIBILITY_AUDIT.md C3) ────────────────────────────────────────
     // While carrying a manual note whose release window hasn't opened yet, a ring in the
     // track color contracts toward the hull (VehicleReleaseCue). It vanishes when the window
     // opens — the release tether only shows while the window is open and takes over from there.

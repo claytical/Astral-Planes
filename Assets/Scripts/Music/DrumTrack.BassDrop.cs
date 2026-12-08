@@ -12,7 +12,7 @@ public partial class DrumTrack
     private AudioClip _bassDropClip;
     private int _bassDropLoopsRemaining;
     private bool _bassDropPending;
-    // Visual tell (LEGIBILITY_AUDIT.md D1): fired once per drop, the moment the drop clip is
+    // Visual tell (docs/audits/LEGIBILITY_AUDIT.md D1): fired once per drop, the moment the drop clip is
     // actually audible — not when it's triggered — so the shockwave lands on the beat.
     private bool _bassDropAnnounced;
     private Color _bassDropColor = Color.white;

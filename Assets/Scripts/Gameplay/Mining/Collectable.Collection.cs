@@ -15,7 +15,7 @@ public partial class Collectable
 
         if (!vehicle.CanAcceptCollectable(assignedInstrumentTrack)) return;
 
-        // Ship can't carry any more (LEGIBILITY_AUDIT.md C1): refuse the pickup and bounce off.
+        // Ship can't carry any more (docs/audits/LEGIBILITY_AUDIT.md C1): refuse the pickup and bounce off.
         // Previously the oldest carried note was silently dropped and became a time bomb.
         if (vehicle.ManualNoteReleaseEnabled && vehicle.IsManualReleaseQueueFull)
         {

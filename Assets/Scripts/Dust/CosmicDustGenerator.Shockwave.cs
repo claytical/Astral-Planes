@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Radial color shockwave through solid dust — the visual tell for the bass drop
-// (DrumTrack.BassDrop.cs, LEGIBILITY_AUDIT.md D1). Each solid cell flashes as the expanding
+// (DrumTrack.BassDrop.cs, docs/audits/LEGIBILITY_AUDIT.md D1). Each solid cell flashes as the expanding
 // ring passes it; cells are bucketed by distance once up front, and solidity is re-checked
 // when the ring reaches them so cells cleared mid-wave are skipped.
 public partial class CosmicDustGenerator

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Fuel status tells on the ship itself (LEGIBILITY_AUDIT.md D2): a soft glow drawn behind the
+// Fuel status tells on the ship itself (docs/audits/LEGIBILITY_AUDIT.md D2): a soft glow drawn behind the
 // hull on its own runtime child sprite, so it never fights baseSprite.color (flicker, ring
 // phase ghosting and note-trail tinting all write that).
 //

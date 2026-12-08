@@ -8,9 +8,9 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Report-only fuel budget audit (ENERGY_AUDIT.md). For every motif in the Phase Library, estimates
+/// Report-only fuel budget audit (docs/audits/ENERGY_AUDIT.md). For every motif in the Phase Library, estimates
 /// the boost fuel a crew spends to finish it and the note income it earns back, per ship and for
-/// 1–4 players, from the live assets. Writes ENERGY_AUDIT_TABLES.md at the repo root and logs a
+/// 1–4 players, from the live assets. Writes docs/audits/ENERGY_AUDIT_TABLES.md and logs a
 /// summary. Nothing is modified.
 ///
 /// This is a MODEL, not a simulation: every formula below mirrors a named piece of runtime code,
@@ -48,7 +48,7 @@ public static class MotifEnergyReport
     private const int DefaultNoteAmount = 10;          // Note.prefab Collectable.amount (fuel per note caught)
     private const float DefaultEnergyDrainPerSecond = 1f; // Cosmic Potential.prefab CosmicDust.energyDrainPerSecond
 
-    // Fallback wall fractions (TRAPPED_NOTES_AUDIT.md §7, busyness 0.5), by MazePatternConfig asset name
+    // Fallback wall fractions (docs/audits/TRAPPED_NOTES_AUDIT.md §7, busyness 0.5), by MazePatternConfig asset name
     // keyword, used only when the topology service can't run headless.
     private static readonly (string key, float frac)[] FallbackWallFractions =
     {
@@ -68,7 +68,7 @@ public static class MotifEnergyReport
         public float carve;       // MusicalRoleProfile.carveResistance01
         public float drain;       // MusicalRoleProfile.drainResistance01
         public float noteFuel;    // fuel per note caught (VehicleConfig.NoteFuel, role-scaled)
-        public float Work => zaps / Mathf.Max(0.05f, 1f - carve); // DIFFICULTY_SCALE.md "Work" unit
+        public float Work => zaps / Mathf.Max(0.05f, 1f - carve); // docs/design/DIFFICULTY_SCALE.md "Work" unit
     }
 
     private sealed class MotifRow
@@ -146,7 +146,7 @@ public static class MotifEnergyReport
 
         var sb = new StringBuilder();
         WriteDoc(sb, rows, ships, noteAmount, drainPerSec, grid, maxBins);
-        string outPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "ENERGY_AUDIT_TABLES.md"));
+        string outPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "docs/audits/ENERGY_AUDIT_TABLES.md"));
         File.WriteAllText(outPath, sb.ToString());
 
         summary = BuildSummary(rows, ships, noteAmount, drainPerSec);
@@ -351,7 +351,7 @@ public static class MotifEnergyReport
         if (perTick <= 0f) return float.PositiveInfinity;
         float ticks = Mathf.Ceil(1f / perTick - 1e-4f);
         int depthCells = Mathf.Max(0, s.plowDepthCells) + 1;
-        // Carve pushback (ENERGY_AUDIT.md §8): boost target speed × (1 − carvePushbackMax × pressure).
+        // Carve pushback (docs/audits/ENERGY_AUDIT.md §8): boost target speed × (1 − carvePushbackMax × pressure).
         float pushMul = s_cfg != null ? s_cfg.CarvePushbackSpeedMul(s_cfg.CarvePressure01(carve, s)) : 1f;
         float speed = Mathf.Max(0.5f, s.arcadeMaxSpeed * pushMul * (1f - s.carveVelocityDrainPerCell * carve));
         float travel = Params.CellWorldSize / speed;
@@ -456,7 +456,7 @@ public static class MotifEnergyReport
         sb.AppendLine("# Energy Audit — Generated Tables");
         sb.AppendLine();
         sb.AppendLine($"_Generated {DateTime.Now:yyyy-MM-dd HH:mm} by Tools/Astral Planes/Report Motif Energy Budget " +
-                      "(Assets/Editor/MotifEnergyReport.cs). Do not hand-edit; see ENERGY_AUDIT.md for the analysis._");
+                      "(Assets/Editor/MotifEnergyReport.cs). Do not hand-edit; see docs/audits/ENERGY_AUDIT.md for the analysis._");
         sb.AppendLine();
         sb.AppendLine("## Assumptions");
         sb.AppendLine();
@@ -497,7 +497,7 @@ public static class MotifEnergyReport
         sb.AppendLine();
 
         // Ship × role cheat-sheet
-        sb.AppendLine("## Role energy — ship × role (fuel per role cell, ENERGY_AUDIT.md §7–8)");
+        sb.AppendLine("## Role energy — ship × role (fuel per role cell, docs/audits/ENERGY_AUDIT.md §7–8)");
         sb.AppendLine();
         if (s_cfg != null)
             sb.AppendLine($"Role Energy {(s_cfg.roleEnergyEnabled ? "ON" : "OFF")}: note fuel {F(s_cfg.noteFuelMin)}→{F(s_cfg.noteFuelMax)}, " +
@@ -522,7 +522,7 @@ public static class MotifEnergyReport
         sb.AppendLine();
         if (s_cfg != null)
         {
-            sb.AppendLine("Carve pressure / boost speed while carving (ENERGY_AUDIT.md §8):");
+            sb.AppendLine("Carve pressure / boost speed while carving (docs/audits/ENERGY_AUDIT.md §8):");
             sb.AppendLine();
             sb.Append("| Ship |"); foreach (var (n, h) in roleProbe) sb.Append($" {n} |"); sb.AppendLine();
             sb.Append("|---|"); foreach (var _ in roleProbe) sb.Append("---|"); sb.AppendLine();

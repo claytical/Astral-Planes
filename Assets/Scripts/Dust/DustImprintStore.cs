@@ -109,7 +109,7 @@ public sealed class DustImprintStore
     /// carve/regrow cycles instead of drifting into a neighboring role's color via the
     /// plurality/least-dense fallback. Filler is permanent: once cleared, RequestRegrowCellAt
     /// moves it to _permanentClearCells for the rest of the motif (single filler type since
-    /// 2026-11-17, LEGIBILITY_AUDIT.md A3 — the quick-regrow sub-type was removed).
+    /// 2026-11-17, docs/audits/LEGIBILITY_AUDIT.md A3 — the quick-regrow sub-type was removed).
     /// </summary>
     public void SetHiddenRoleGenericFill(Vector2Int gp, Color color)
     {

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// SuperNode tell (LEGIBILITY_AUDIT.md B4): when this star's next ejection will be a SuperNode
+// SuperNode tell (docs/audits/LEGIBILITY_AUDIT.md B4): when this star's next ejection will be a SuperNode
 // instead of a normal DiscoveryTrackNode — its track is fully expanded and the motif has an
 // alternate chord progression (ShouldSpawnSuperNodeForTrack) — a slowly turning ring striped
 // with every active role's color surrounds the star. The SuperNode is a multi-track bonus

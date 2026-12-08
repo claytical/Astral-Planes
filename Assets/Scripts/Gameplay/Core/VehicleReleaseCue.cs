@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Manual-release cue (LEGIBILITY_AUDIT.md C3). While a ship carries a note in Manual mode:
+/// Manual-release cue (docs/audits/LEGIBILITY_AUDIT.md C3). While a ship carries a note in Manual mode:
 ///  - window not open yet → a thin outline ring in the track color contracts from wide toward the
 ///    hull, brightening as the window approaches ("don't press yet / get ready").
 ///  - window open → the outline becomes a filled, low-alpha disc that pulses ("press / hold now").

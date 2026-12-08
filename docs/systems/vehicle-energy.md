@@ -1,0 +1,94 @@
+# Vehicle & energy
+
+## Purpose
+The `Vehicle` is the player's ship: arcade physics, a boost that burns fuel, a plow that carves dust, ramming that damages track nodes, and a queue of carried notes for manual release. Fuel (energy) is the run's survival resource: boosting and grinding hard dust spend it; caught notes, the gravity void and exit wisps refill it.
+
+## Owning code
+| File | Responsibility |
+|---|---|
+| `Gameplay/Core/Vehicle.cs` | Core state, movement (FixedUpdate), boost, heading smoothing, carve pushback/bite |
+| `Vehicle.Energy.cs` | `ConsumeEnergy`, `DrainEnergy(amount, source)`, `CollectEnergy`, `EnergySource` tagging, tutorial floor |
+| `Vehicle.Plow.cs` | Plow footprint, `ChipDustByVehicle` calls, carve pressure tracking |
+| `Vehicle.Damage.cs` | Collisions: node damage + knockback, ring break, `TriggerDrainFeedback`, `[RECORD:HIT]` |
+| `Vehicle.ManualRelease.cs`, `Vehicle.NoteRelease.cs` | Pending queue, `TryReleaseQueuedNote` (held button cascades), `CommitManualReleaseAtStep`, discard refunds |
+| `Vehicle.RingPhase.cs` | Ghost phase-through when a ring stack lands on a ship |
+| `Vehicle.Recovery.cs` | Out-of-bounds / stuck recovery, gravity-void refuel |
+| `Vehicle.StatusGlow.cs` | Low-fuel warm pulse, void-refuel cool shimmer |
+| `Vehicle.NoteTrailVisuals.cs` | Carried-note trail |
+| `Gameplay/Core/VehicleReleaseCue.cs` | Approach ring → open-window disc |
+| `Gameplay/Core/VehicleSwallowScale.cs` | Swallow scale effect |
+| `Gameplay/Core/NotePlacementMethod.cs` | `Auto` (default) / `Manual` per player |
+| `Music/Profiles/ShipMusicalProfile.cs`, `ShipMusicalProfileLoader.cs` | Per-ship feel |
+| `Music/Profiles/VehicleConfig.cs` | Shared ship rules and tells |
+| `UI/Fuel.cs`, `UI/PlayerStats.cs`, `UI/VehicleStatDisplay.cs` | Fuel bar, stats, 4-stat radar on ship select |
+
+Ships: Chonky, Cruz, Howler, Sandwave, Squiggle, Swoop, Tumble, Zip (`Resources/Profiles/Vehicles/`).
+
+## Lifecycle
+1. **Launch:** `LocalPlayer.Launch` spawns the ship in a spawn pocket; it registers with `GameFlowManager`. A ship starts full; there is no refill on motif or phase change.
+2. **Per physics tick:** input → heading (turn-rate capped; idle + contact freezes the nose to stop collision jitter) → thrust/boost → carve pressure pushback and bite → plow carves → keep-clear pocket follows the ship.
+3. **Collisions:** discovery nodes take `GetForceAsDamage()` and knockback; a deliberate ring hit (boosting or `relativeVelocity ≥ ringBreakMinImpactSpeed`) breaks a pending ring tether; record collisions go to `Records.TryCollectRecord`.
+4. **Notes:** see [collectables.md](collectables.md). In Manual mode the release cue ring contracts over the last `releaseApproachLookaheadSeconds`; when the window opens it becomes a filled pulsing disc (outline = wait, disc = now).
+5. **Zero fuel:** the ship dies and drops its notes; that ship is used up for the session (`Hangar`). Co-op with 2+ players opens a 30 s window to pick another ship; game over when everyone is out. In competitive modes there is no respawn (see [multiplayer.md](multiplayer.md)). In the tutorial/sandbox, running dry resets to 50%.
+
+## Energy economy
+Every drain goes through `ConsumeEnergy`, tagged with an `EnergySource` (Boost, PlowCarve, HullChip, BoostContact, Bomb, Other).
+
+**Drains**
+| Source | Rate |
+|---|---|
+| Boost | `burnRate × trigger` (min 0.2) **per second** (×dt since 12-04; ship values ×50 to keep the feel). Spool-up ships start at 25%. Burns through bridges |
+| Carving | `carveFuelPerCell × pressure` once per broken cell |
+| Hull contact while boosting | Per touching cell, stacking: `1/s × lerp(1, 0.1, drainRes) × lerp(1, 5, carveRes)` × `lerp(1, 5, pressure)` |
+| Bomb blast | `10 × lerp(1, 0.1, role drainRes)`, ×0.25 at the edge |
+
+**Gains** (capped at capacity)
+| Source | Amount |
+|---|---|
+| Note caught | `NoteFuel` = lerp(5, 16, role hardness) (role energy: harder dust is richer) |
+| Fresh dust | `FreshDustYield` = lerp(0.1, 0.6, hardness) on the first break of a never-carved role cell |
+| Failed / sacrificed release | 25% of the note's energy |
+| Gravity void | per second while inside |
+| SuperNode shard | capacity ÷ shard count |
+| Exit wisp | Full tank for the ship that grabs it |
+
+**Carve pressure** (`VehicleConfig.CarvePressure01`): `pressure = hardness × (1 − bypass) / plowChipAmount^chipPressureExponent (0.75)`. `Vehicle.Plow` tracks the footprint's max; `CosmicDust.HandleBoostCollision` reports hull contact (`ReportCarvePressure`, latched across the step because `OnCollisionStay2D` runs after `FixedUpdate`).
+- **Pushback:** boosted target speed × (1 − `carvePushbackMax` 0.6 × pressure).
+- **Bite:** velocity × (1 − `carveBiteSpeedLoss` 0.3 × pressure) when pressure jumps more than `carveBiteThreshold` 0.15 in a tick.
+- Boost hull carving uses `plowChipAmount` (chips), not instant clears.
+
+Result: carving costs well under one fuel per cell while a note pays 5–16, so open-space boosting is what drains a tank. Hard dust mostly slows the ship.
+
+## Data flow
+- Calls `CosmicDustGenerator.ChipDustByVehicle` / `SetVehicleKeepClear` / `ReleaseVehicleKeepClear`. A ship carve is the only path that blooms a flower (with bomb blasts).
+- Calls `NoteVisualizer.TryGetNextUnlitStepExcluding`, `SetManualReleaseCuePosition`, `BlastManualReleaseCue`, `ClearManualReleaseCue`.
+- Polls the DSP clock (`DrumTrack.Clock`) for release windows; subscribes to no drum events.
+- `DrainEnergy` is the entry point for outside damage (dust collision, bombs). `UpdateVoidEnergyRecovery` → `SetVoidRefueling` → `PlayerStats.SetFuelRefueling`.
+
+## Config & tuning
+**Per ship** (`ShipMusicalProfile`, "feel"): Movement, Coast/Stop, Physics (mass), Impact (damage curve, `impactSpeedCap`), Fuel Tradeoffs (capacity, `burnRate` 5–100/s, spool-up), Plow footprint / carving feel / steering, archetypes (Needle, Redline), Soul Sprite.
+
+**All ships** (`Resources/Profiles/Vehicles/DefaultVehicleConfig.asset`, "rules & tells"):
+| Header | What |
+|---|---|
+| Physics Safety, Heading, Input | Angular cap, turn-rate cap, input timeout |
+| Manual Note Release | Queue size, arm window, grace, auto-commit, `releaseApproachLookaheadSeconds`, `ringBreakMinImpactSpeed`, `ringPhaseGhostAlpha` |
+| Release Cue | Ring and disc size/opacity/pulse/thickness (disc alpha 0.05–0.15), `energyCueAlpha` |
+| Role Energy | `NoteFuel`, `FreshDustYield` ranges |
+| Carve Pressure | `carveFuelPerCell`, `chipPressureExponent`, `carvePushbackMax`, `carveBiteSpeedLoss`, `carveBiteThreshold` |
+| Recovery, Gravity Void Detection / Refuel | Out of bounds; void probe and refuel rate |
+| Fuel Status Tells, Fuel Bar (HUD) ×3 | `lowFuelThreshold01`, colours, Hz; bar swell/squeeze/shake |
+| Vehicle Resonance, Trail, Spawn Pocket, Note Carry, Drain Feedback, Turbulence | Tells and feel |
+
+## Debug & tools
+- `[ENERGY]` breakdown by source (`logEnergyBreakdown`).
+- **Tools/Astral Planes/Report Motif Energy Budget** writes [ENERGY_AUDIT_TABLES.md](../audits/ENERGY_AUDIT_TABLES.md) (per-ship, per-role fuel; payback seconds per harvest).
+
+## Open items
+- Role energy and carve pressure: compiled, not playtested. Tutorial and Platform Zero are the tightest motifs.
+- Hull drain stacks per touching cell (F5); `carveResistanceBypass01` doesn't reduce hull drain (F4); in multiplayer the exit wisp refills only one ship (F6).
+- `Vehicle` was not split (T3-9): movement, fuel, carve bite and heading share core state.
+- History: [ENERGY_AUDIT.md](../audits/ENERGY_AUDIT.md) (§7 role energy, §8 carve pressure), [LEGIBILITY_AUDIT.md](../audits/LEGIBILITY_AUDIT.md) C2/C3/D2.
+
+---
+Last verified against code: 2026-12-08 (6a6e1e2c).

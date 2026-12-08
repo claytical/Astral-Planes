@@ -212,7 +212,7 @@ public partial class NoteVisualizer : MonoBehaviour
     // effect at the end of the frame, and until then every row-scanning pass in the same call
     // (ReconcileDuplicateMarkersInRow, NormalizeTagsOnRow, DestroyOrphanRowMarkers) still saw it. It could be re-chosen as a step's canonical marker, leaving
     // noteMarkers pointing at a destroyed object next frame: the row/registry drift the extra
-    // reconcile passes were added to patch (COMPLEXITY_AUDIT.md T3-8). Record departure already
+    // reconcile passes were added to patch (docs/audits/COMPLEXITY_AUDIT.md T3-8). Record departure already
     // takes markers out of the rows for the same reason.
     private void RetireFromTimeline(GameObject go)
     {

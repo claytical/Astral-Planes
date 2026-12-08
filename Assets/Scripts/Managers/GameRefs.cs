@@ -5,7 +5,7 @@ using System.Collections.Generic;
 /// <c>GameFlowManager.Instance != null ? GameFlowManager.Instance.x : null</c> or a cached
 /// <c>_gfm</c>. Each one returns null when there is no GameFlowManager (menus, carousel, editor tools).
 /// Flow actions (QuitToSelection, RegisterPlayer, …) stay on GameFlowManager.Instance.
-/// (COMPLEXITY_AUDIT.md T2-1. Named GameRefs, not Run, because several classes have a Run() method.)
+/// (docs/audits/COMPLEXITY_AUDIT.md T2-1. Named GameRefs, not Run, because several classes have a Run() method.)
 /// </summary>
 public static class GameRefs
 {

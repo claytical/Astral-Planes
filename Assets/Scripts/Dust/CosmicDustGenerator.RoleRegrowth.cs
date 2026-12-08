@@ -5,7 +5,7 @@ using UnityEngine;
 // =========================================================================
 //  CosmicDustGenerator.RoleRegrowth — per-role regrowth state
 //
-//  Dust lifecycle rules (DUST_LIFECYCLE_AUDIT.md §0b):
+//  Dust lifecycle rules (docs/audits/DUST_LIFECYCLE_AUDIT.md §0b):
 //   Motif begins            → every role regrows normally (ClearMaze resets state).
 //   Dust is carved          → cell empties and schedules regrowth.
 //   Dust regrows with buds  → eligible for star consumption.

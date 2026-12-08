@@ -1,0 +1,42 @@
+# Tutorial: control sandbox & narrated tutorial
+
+## Purpose
+Teaches a new player in two steps: a **control sandbox** (drive, boost, carve on an empty field) and a **narrated tutorial** over the first real motif (carve → star → poke → catch → place → ring → record). The narration only listens to gameplay events; gameplay never waits on it.
+
+## Owning code
+| File | Responsibility |
+|---|---|
+| `Tutorial/ControlSandboxDirector.cs`, `ControlSandboxConfig.cs` | The sandbox lesson; copy in `Resources/Tutorial/ControlSandbox.json` |
+| `Tutorial/NarratedTutorialController.cs`, `NarratedTutorialScript.cs` | Narration stages from `Resources/Tutorial/NarratedTutorial.json`; `IsRunning`, `ClaimsRingSpotlight`, static `Completed` |
+| `Tutorial/TutorialEvents.cs` | Static gameplay events (no-ops with zero subscribers) |
+| `Tutorial/TutorialPromptView.cs` | Lower-third text; `ExpandTokens` |
+| `Tutorial/TutorialHighlightRing.cs` | Callout rings |
+| `Tutorial/ControlLabels.cs` | Per-device Place label for `{button}` |
+| `Tutorial/ControlTutorialHighlight.cs` + 7 partials | Gamepad (`Prefabs/UI/Control Scheme.prefab`) and KBM (`Resources/UI/Control Scheme KBM.prefab`) diagrams |
+| `Managers/ControlTutorialDirector.cs` (+ `.AbortHold.cs`) | Panels: join prompt, press-any on TrackFinished, sandbox diagram, per-player minis, hold-to-skip/abort bar, rejoin slot |
+
+## Flow
+1. **Main:** START (CONTINUE once any ring is saved). Both go to TrackSelection.
+2. **Join screen:** "Press any button to join" and a mini control diagram per player. When everyone is ready, `GameFlowManager.BeginGameAfterTutorial` sets `RunControlSandbox` for a first solo run (tutorial not done) or **any** multiplayer session, raises `GameFlowManager.SandboxActive`, and loads GeneratedTrack.
+3. **Control sandbox** (`SceneFlowCoordinator.RunControlSandboxThenFirstMotif`): lower-third narration, the Drift and Charge diagram (`ControlTutorialDirector.BeginSandboxPanel`, pinned centred), then a dust lesson with role-coloured patches. No Star, no transport. Returning players hold South to skip. Tanks are topped up, a wrap-up line plays, leftover dust dissolves, and the resolved first motif **grows in place** around the ships (no interstitial); only then is `SandboxActive` cleared. Holding East leaves for that player only; the full abort to the join screen (`AbortTutorialSession`) happens only when nobody would remain.
+4. **Narrated tutorial:** auto-created on every GeneratedTrack load; waits for `SandboxActive` to clear, runs only on phase 0 (destroys itself otherwise), after `IntroRecordHidden`. Gameplay raises `TutorialEvents`, the controller latches them, and the stage is derived from the latches, so narration never lags. Gates: carve, tentacle, star armed, poke, burst, catch, place, ring, record filled / accessible / collected. Interruptions: discovery escaped, note discarded, out of energy (the tutorial motif rescues the ship at 0 energy). `cueLineIndex` turns a line into a Now!/Here! loop synced to the release window; `linesAuto` is the Auto-placement copy.
+5. **Tokens:** `{s}` (plural) and `{button}` (per-device Place label) expand in `TutorialPromptView.ExpandTokens`.
+6. **Record zooms are tutorial-only:** record intro/ring zooms and dims happen only while `NarratedTutorialController.IsRunning`, driven by stage `spotlightLine` / `spotlightEndLine` (`Records.BeginNarrationSpotlight`). `ClaimsRingSpotlight` keeps the per-ring zoom out of the way.
+7. **Finish:** collecting the record latches the last gate; the controller fades out, raises `NarratedTutorialController.Completed` (Steam `tutorial_completed`), and destroys itself. The saved ring marks the tutorial done, so later solo sessions skip the sandbox and phase-0 narration.
+
+## Config & tuning
+| Knob | Where |
+|---|---|
+| Sandbox panel present/dock, practice gates, role dust patches, skip hold, pacing | `Resources/Config/ControlSandboxConfig.asset` |
+| Sandbox copy | `Resources/Tutorial/ControlSandbox.json` |
+| Narration copy, gates, spotlight lines, cue lines, Auto variants | `Resources/Tutorial/NarratedTutorial.json` |
+| Diagram label/button animation | `ControlTutorialHighlight` components (23 knobs, tutorial-only) |
+
+## Open items
+- Tutorial timing issues predate the complexity branch and are tracked separately (12-08 playtest).
+- Narration is implemented twice (Narrated vs. Sandbox); a shared `NarrationRunner` is proposed (complexity T2-8).
+- Main.unity still has an inactive "Start Text" object that nothing activates.
+- History: [LEGIBILITY_AUDIT.md](../audits/LEGIBILITY_AUDIT.md).
+
+---
+Last verified against code: 2026-12-08 (6a6e1e2c).

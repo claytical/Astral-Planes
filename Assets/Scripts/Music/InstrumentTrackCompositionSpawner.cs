@@ -637,7 +637,7 @@ public sealed class InstrumentTrackCompositionSpawner
     }
 
     /// <summary>
-    /// [TRAP] telemetry (TRAPPED_NOTES_AUDIT.md). Measured at launch, against the dust as it
+    /// [TRAP] telemetry (docs/audits/TRAPPED_NOTES_AUDIT.md). Measured at launch, against the dust as it
     /// stands before the flight carves its tunnel. trapped/carveCost/avgDepth/maxCost are the
     /// predicted END state ([TRAP:SETTLE] checks it): a sealed note (sealedIn, an intentional
     /// trap) stays buried in its landing cell's dust; any other note's landing cell is held open,

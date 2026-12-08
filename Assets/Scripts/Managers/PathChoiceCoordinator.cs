@@ -14,7 +14,7 @@ public sealed class PathChoiceCoordinator
     private readonly SceneFlowCoordinator _sceneFlow;
 
     private readonly List<MazePathExit> _allExits = new();
-    // Sealed markers for phase exits that aren't unlocked yet (LEGIBILITY_AUDIT.md E2).
+    // Sealed markers for phase exits that aren't unlocked yet (docs/audits/LEGIBILITY_AUDIT.md E2).
     private readonly List<PathExitLockedStub> _lockedStubs = new();
     private MazePathExit _winnerExit;
     private Vehicle _winnerVehicle;
@@ -260,7 +260,7 @@ public sealed class PathChoiceCoordinator
         DestroyLockedStubs();
     }
 
-    // ── Locked phase-exit dust gates (LEGIBILITY_AUDIT.md E2) ───────────────────────────
+    // ── Locked phase-exit dust gates (docs/audits/LEGIBILITY_AUDIT.md E2) ───────────────────────────
     // The dust wall across the centre band of a locked Up/Down edge — exactly where that road
     // would open (same topBottomExitCenterBand the real exits use) — shimmers, harder with each
     // motif recorded in the phase.

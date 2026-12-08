@@ -1,20 +1,22 @@
 # Motif Difficulty Scale (2026-11-30)
 
+*Last checked against code, assets and `docs/systems/`: 2026-12-08 (6a6e1e2c). The scored motifs' bpm, `nodesPerStar`, filler, maze, Star and vehicle-trap values still match the assets.*
+
 **What this is:** a 1–5 difficulty rating for every shipping motif. It is built from four axes:
 - the maze pattern,
 - the role shapes (territories, and the walls they become),
 - the harvest work, and
 - execution pressure, which now includes tempo-scaled collectable speed.
 
-**Companions:** `ROLE_SHAPE_AUDIT.md` (territory and block shapes), `PUZZLE_DESIGN_GUIDE.md` (the layers and the solution count), `MAZE_VAULT_AUDIT.md`.
+**Companions:** [PUZZLE_DESIGN_GUIDE.md](PUZZLE_DESIGN_GUIDE.md) (the layers and the solution count); current system reference in [mazes-territory.md](../systems/mazes-territory.md), [traps.md](../systems/traps.md), [stars.md](../systems/stars.md) and [collectables.md](../systems/collectables.md); history in [ROLE_SHAPE_AUDIT.md](../audits/ROLE_SHAPE_AUDIT.md) and [MAZE_VAULT_AUDIT.md](../audits/MAZE_VAULT_AUDIT.md).
 
 **Confidence:**
 - Every number marked *computed* was read from asset YAML on 2026-11-30 (scratch script `motifdump.py` / `score.py`, not checked in).
 - The Navigation and Territory scores are **judged** against the rubric below. Check them with `[MAZE:DIAG]` / `[MAZE:TERRITORY]` in a playtest.
-- All 12 motifs use `territoryStrategy: BudgetedConnected`, so territories are connected growths, not Voronoi fragments.
+- Territories are BudgetedConnected growths, not Voronoi fragments. Since 2026-12-07 that is the only strategy; the `territoryStrategy` field is gone from the code (some assets keep a stale key until they are next saved).
 - Nothing here has been playtested.
 
-> **2026-12-04 naming note.** "Platform Zero" in this doc is the 175 bpm Somnambulist Station motif, since renamed `Somnambulist Station/Platform Zero Remix.asset`. The motif now called Platform Zero is a separate, smaller Phase One motif that isn't scored here. Fuel cost per motif is in `ENERGY_AUDIT.md`.
+> **2026-12-04 naming note.** "Platform Zero" in this doc is the 175 bpm Somnambulist Station motif, since renamed `Somnambulist Station/Platform Zero Remix.asset`. The motif now called Platform Zero is a separate, smaller Phase One motif that isn't scored here. Fuel cost per motif is in [ENERGY_AUDIT.md](../audits/ENERGY_AUDIT.md).
 
 ---
 
@@ -26,11 +28,11 @@
 | **2** | Current | 2.0 – 2.7 | Platform Zero, Last Light Boogie, Rooftop Hop, Phantom Strut, Midnight Junction, Switchyard, Assembly Line Shuffle |
 | **3** | Undertow | 2.7 – 3.4 | Machine Room, Deja Vu Disco (`Opalite.asset`), Silhouette Ballroom, Funhouse Stumble |
 | **4** | Riptide | 3.4 – 4.0 | *(empty: see §5)* |
-| **5** | Maelstrom | ≥ 4.0 | Parallax Garden |
+| **5** | Maelstrom | ≥ 4.0 | Parallax Garden (`Parlallax Garden.asset`, misspelled on disk) |
 
 > **2026-12-01 re-score (est.).** Platform Zero's motif filler went from 0.57 to **0**, so the Boulevards floor of 10% applies and the walls stop being a sieve. Lead now grows one large territory first. Its Nav goes 1.0 → **1.5** and its Terr 2.0 → **2.5**, so the composite goes 1.81 → **2.08**. That moves it into **tier 2 and leaves tier 1 empty**. It is still the lowest-scoring motif. Every motif also became slightly harsher on failure: a failed attempt now wilts the role's flowers (PUZZLE_DESIGN_GUIDE.md §6). This is not scored yet.
 
-> **2026-12-03: trapped notes.** `TRAPPED_NOTES_AUDIT.md` counts how many notes each motif buries in dust. These traps are the main carving cost, and the axes below don't score them directly. Until today, 15–53 % of every motif's notes landed in the border wall by accident (step 0 → left column, top pitch → top row). That is now off by default (`landingAvoidsBorder`), so every motif got somewhat easier, and Phase One Platform Zero has no traps left. `MotifProfile.trappedNoteShare01` is the new per-motif dial. The Pressure and Work scores have not been re-scored for this.
+> **2026-12-03: trapped notes.** [TRAPPED_NOTES_AUDIT.md](../audits/TRAPPED_NOTES_AUDIT.md) counts how many notes each motif buries in dust. These traps are the main carving cost, and the axes below don't score them directly. Until today, 15–53 % of every motif's notes landed in the border wall by accident (step 0 → left column, top pitch → top row). That is now off by default (`landingAvoidsBorder`), so every motif got somewhat easier, and Phase One Platform Zero has no traps left. `MotifProfile.trappedNoteShare01` is the new per-motif dial. The Pressure and Work scores have not been re-scored for this.
 
 **Composite** = 0.30 × Navigation + 0.25 × Territory + 0.25 × Work + 0.20 × Pressure. Each axis runs from 1 to 5.
 
@@ -54,6 +56,8 @@ Maze and role shape (Navigation + Territory) carry 55% of the weight because the
 | 12 | Parallax Garden | Hypnagogic Array | Boxes – Plus Plazas | **4.35** | 4.0 | 5.0 | 5.0 | 3.3 | Hard-dust continent, 12 harvests |
 
 Tutorial Motif is not scored. It has 1 role and `nodesPerStar` 2, so it sits below tier 1 by construction.
+
+**Not scored yet:** the Phase One motifs (Platform Zero, Ascending, Arrival, Space, Adventure Awaits, A New Discovery) and the New World motifs (Curiosities, Picking Up, Grand Entrance, The View, Reminisce). They appear only in the trap tables (§3.5) and the energy report.
 
 ---
 
@@ -93,7 +97,7 @@ It weighs four things:
 This axis measures how hard it is to find, carve and live with each role's dust. It weighs three things:
 - **Legibility.** Rings wedges (one sector per role around the Star) read best. Continent and Island are one region. Archipelago is scattered. Ridge splits Bass to the two far ends of the long axis.
 - **Who owns the bulk.** Under BudgetedConnected, a role's cell share is `lerp(densityShareFloor01, 1, density weight)`, so the note-heaviest role owns the most map. It is easy when that role is soft (Lead 0.25–0.3) and hard when it is Bass (0.78) or Groove (0.55–0.85).
-- **Closure.** When a role's ring completes, its dust becomes Cosmic Blocks. In a solid field (Boxes) or behind thick walls (Fat Ribbons, Braided Loops), a large completed territory cuts the map apart. In open or leaky mazes it hardly matters.
+- **Closure.** Every harvest walls the role just harvested: when its ring lands, that role's dust becomes Cosmic Blocks and the previous wall reverts (see [dust-grid.md](../systems/dust-grid.md)). In a solid field (Boxes) or behind thick walls (Fat Ribbons, Braided Loops), a large completed territory cuts the map apart. In open or leaky mazes it hardly matters.
 
 | Motif | Shapes (computed density weight) | Score | Why |
 |---|---|---|---|
@@ -166,32 +170,35 @@ The tempo link shifts difficulty: a slow motif is now gentler at catch time, and
 
 ### 3.5 Trap difficulty (measured, tiers 1–5; reported separately, not in the composite)
 This axis measures the cost of retrieving notes buried in dust or sealed in pockets. Work (§3.3) measures harvest effort; this is a different cost.
-- Source: `TRAPPED_NOTES_AUDIT.md` §8 and the generated `TRAP_DIFFICULTY_TABLES.md`.
+- Source: [TRAPPED_NOTES_AUDIT.md](../audits/TRAPPED_NOTES_AUDIT.md) §8 and the generated [TRAP_DIFFICULTY_TABLES.md](../audits/TRAP_DIFFICULTY_TABLES.md) (2026-12-07, 16:9). Current rules: [traps.md](../systems/traps.md).
 - Units: filler units for the real hull.
 - Tier = **Load** (cost per note), or **Severity** (p90 single-trap cost) for motifs with fewer than 8 notes or a single bin.
+- **Since 12-07** an ordinary note holds its landing cell open, so the ship only has to touch it. *Cost/note* and *p90* use that rule. *Raw* measures every note as if sealed in its cell, which is what this table showed before 12-08 (same numbers as the old Cost/note column).
 
-| Motif | Trap tier | Cost/note | p90 trap |
-|---|---|---|---|
-| Platform Zero Remix | 1 | 0.40 | 5.8 |
-| Last Light Boogie | 1 | 0.37 | 9.1 |
-| Switchyard | 1 | 0.67 | 8.9 |
-| Assembly Line Shuffle | 1 | 0.73 | 6.7 |
-| Phantom Strut | 2 | 1.95 | 5.1 |
-| Midnight Junction | 2 | 2.58 | 9.3 |
-| Rooftop Hop | 3 | 4.99 | 15.1 |
-| Deja Vu Disco (`Opalite`) | 3 | 4.75 | 14.6 |
-| Machine Room | 4 | 6.71 | 18.9 |
-| Funhouse Stumble | 4 | 10.67 | 26.8 |
-| Parallax Garden | 5 | 14.34 | 41.9 |
-| Silhouette Ballroom | 5 | 17.95 | 42.6 |
+| Motif | Trap tier | Cost/note | p90 trap | Raw cost/note |
+|---|---|---|---|---|
+| Platform Zero Remix | 1 | 0.00 | 0.0 | 0.40 |
+| Last Light Boogie | 1 | 0.05 | 4.2 | 0.37 |
+| Switchyard | 1 | 0.17 | 4.4 | 0.67 |
+| Assembly Line Shuffle | 1 | 0.08 | 4.5 | 0.73 |
+| Phantom Strut | 2 | 1.26 | 4.0 | 1.95 |
+| Midnight Junction | 2 | 2.20 | 8.5 | 2.58 |
+| Rooftop Hop | 3 | 4.22 | 14.2 | 4.99 |
+| Deja Vu Disco (`Opalite`) | 3 | 3.45 | 9.6 | 4.75 |
+| Machine Room | **3** *(was 4)* | 5.79 | 17.6 | 6.71 |
+| Funhouse Stumble | 4 | 8.93 | 23.9 | 10.67 |
+| Parallax Garden | **4** *(was 5)* | 10.76 | 36.4 | 14.34 |
+| Silhouette Ballroom | 5 | 15.10 | 37.9 | 17.95 |
+
+At 21:9 (53 columns) Machine Room, Funhouse Stumble and Parallax Garden grade one tier higher and Rooftop Hop one lower; the rest are unchanged. See the 21:9 section of the tables.
 
 **Overlap with the other axes.**
 - Trap tier tracks Navigation only for solid fields (Boxes).
 - It diverges where walls cut space more than they fill it: Rooftop Hop is Nav 1.5 but Trap 3.
 - It also diverges where walls are thin but numerous: Midnight Junction is Nav 3.0 but Trap 2.
-- Hard-role bulk (Territory) drives its weighted cost: Bass is 53–97 % of Phase One's trap cost.
+- Hard-role bulk (Territory) drives its weighted cost: Bass is 38–66 % of Phase One's trap cost in the 12-07 tables (Lead edges it in Adventure Awaits).
 
-**Steering it.** A motif can set **Trap Difficulty Tier** (`MotifProfile`, 1–5) to steer note placement toward a tier within its nudge radius. This doesn't change the music or the maze. See `TRAPPED_NOTES_AUDIT.md` §8.5. The table above is natural placement. Since 2026-12-07 Phase One sets tiers 1, 1, 2, 2, 3, 4 in Phase Library order (Platform Zero → A New Discovery), so in play it ramps where it used to be flat at tier 2. See `TRAPPED_NOTES_AUDIT.md` §8.5.
+**Steering it.** A motif can set **Trap Difficulty Tier** (`MotifProfile`, 1–5) to steer note placement toward a tier within its nudge radius. This doesn't change the music or the maze. The table above is natural placement. Since 2026-12-07 Phase One sets tiers 1, 1, 2, 2, 3, 4 in Phase Library order (Platform Zero → A New Discovery), so in play it ramps where it used to be flat at tier 2. Intentional traps placed this way are **sealed** in dust until dug out. See [TRAPPED_NOTES_AUDIT.md](../audits/TRAPPED_NOTES_AUDIT.md) §8.5.
 
 Don't weight it into the composite until play data (the `[TRAP:CATCH]` energy logs) shows how much it overlaps Work and Territory.
 
@@ -224,7 +231,7 @@ The composite hides shape, and the axes tell you *what kind* of hard a motif is:
 | Territory | Make the soft role note-heaviest; Rings wedges | Pin a hard role to Continent via `roleGeoConfigs` (as in Parallax Garden) |
 | Work | ↓ `nodesPerStar`, ↓ notes per bin, ↓ Groove/Bass resistance | The reverse |
 | Pressure | ↑ `mineNodeExpireAfterLoops`; Drifting Star; lower bpm or `tempoSpeedExponent` | Quick Star; higher bpm; `spawnVehicleTrap` |
-| Trapped notes | ↓ `trappedNoteShare01` (0 = none) | ↑ `trappedNoteShare01`; thicker or solid mazes (TRAPPED_NOTES_AUDIT.md) |
+| Trapped notes | ↓ `trapDifficultyTier`, or tier 0 + `trappedNoteShare01` 0; ↑ `trapNudgeRadiusCells` | ↑ `trapDifficultyTier` (overrides the share); thicker or solid mazes ([traps.md](../systems/traps.md)) |
 
 **Filling tier 4:** Funhouse Stumble or Deja Vu Disco with `nodesPerStar` 10 would land at about 3.5–3.6. So would Silhouette Ballroom with a Fast Star and `nodesPerStar` 8.
 

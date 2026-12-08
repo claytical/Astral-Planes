@@ -8,12 +8,12 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Report-only trap difficulty analysis (trap difficulty plan, Stage 2; TRAPPED_NOTES_AUDIT.md).
+/// Report-only trap difficulty analysis (trap difficulty plan, Stage 2; docs/audits/TRAPPED_NOTES_AUDIT.md).
 /// For every motif in the Phase Library it generates the motif's real maze field many times, places
 /// each burst's notes the way the runtime spawner does, and measures how hard they are to reach:
 ///   Layer A — geometric: carves per note, ignoring resistance.
 ///   Layer B — weighted extraction cost: filler-cell units, 1 / (1 − carve resistance) per cell.
-/// Writes TRAP_DIFFICULTY_TABLES.md at the repo root. Nothing is modified.
+/// Writes docs/audits/TRAP_DIFFICULTY_TABLES.md. Nothing is modified.
 ///
 /// Field per seed (mirrors CosmicDustGenerator.GenerateMazeForPhaseWithPaths):
 ///   real grid size per aspect (DrumTrackGridMapper.AutoSizeSpawnGridIfEnabled), random Star cell,
@@ -67,7 +67,7 @@ public static class MotifTrapDifficultyReport
     private const float ExcessiveDisplacementCells = 2f;
 
     // Layer B trap tiers: TrapDifficultyTable (Resources/Config, built-in defaults = the 2026-12-06
-    // calibration, TRAPPED_NOTES_AUDIT.md §8), filler units for the real hull. LOAD = mean weighted
+    // calibration, docs/audits/TRAPPED_NOTES_AUDIT.md §8), filler units for the real hull. LOAD = mean weighted
     // cost per note; SEVERITY = p90 single trapped-note cost. Shared with runtime guided placement.
     private static TrapDifficultyTable Table => TrapDifficultyTable.Instance;
     private static int Tiers => TrapDifficultyTable.TierCount;
@@ -207,7 +207,7 @@ public static class MotifTrapDifficultyReport
 
             var sb = new StringBuilder();
             WriteDoc(sb, reports, baselines, ctx);
-            string outPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "TRAP_DIFFICULTY_TABLES.md"));
+            string outPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "docs/audits/TRAP_DIFFICULTY_TABLES.md"));
             File.WriteAllText(outPath, sb.ToString());
             summary = BuildSummary(reports);
             return outPath;

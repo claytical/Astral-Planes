@@ -4,7 +4,7 @@ using System.Text;
 using UnityEngine;
 
 // =========================================================================
-//  Role territory — shared types for maze role assignment (ROLE_SHAPE_AUDIT.md F3/F8/F11).
+//  Role territory — shared types for maze role assignment (docs/audits/ROLE_SHAPE_AUDIT.md F3/F8/F11).
 //
 //  Every assignment strategy writes a TerritoryMap (cell → owning voice, plus a filler set);
 //  CosmicDustGenerator.ApplyTerritoryMap is the only thing that writes hidden imprints. That

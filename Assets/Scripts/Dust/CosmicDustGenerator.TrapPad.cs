@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// ── Trap padding (TRAPPED_NOTES_AUDIT.md §8.7, change 4) ─────────────────────
+// ── Trap padding (docs/audits/TRAPPED_NOTES_AUDIT.md §8.7, change 4) ─────────────────────
 // An intentional trap note sealed in a thin strip of dust gets filler dust grown into its open
 // sides (TrapEnclosure), so it sits inside a mass instead of hanging in a strip. A deliberate,
 // user-approved exception to "never generate additional dust": only around sealed notes, only

@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Options and the in-run Paused menu (OPTIONS_MENU_DESIGN.md §11).
+/// Options and the in-run Paused menu (docs/audits/OPTIONS_MENU_DESIGN.md §11).
 ///
 /// Options is the two-pane <see cref="OptionsScreen"/>: AUDIO, CONTROLS, DISPLAY, and DATA
 /// (DATA only in Main, outside a run, because Reset reloads the scene and Main is the only scene

@@ -91,7 +91,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
     /// True while this track has a live collectable burst; progress01 = the most-resolved
     /// burst's resolved/spawned fraction. A bin fill (and this role's Cosmic Block shatter,
     /// BinRingController.OnBinFilled) lands when a burst completes — CosmicBlockField uses this
-    /// to loosen the role's blocks ahead of time (LEGIBILITY_AUDIT.md E1).
+    /// to loosen the role's blocks ahead of time (docs/audits/LEGIBILITY_AUDIT.md E1).
     /// </summary>
     public bool TryGetLiveBurstProgress01(out float progress01)
     {

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// The music → space mapping for a composition note's landing cell (TRAPPED_NOTES_AUDIT.md §1):
+/// The music → space mapping for a composition note's landing cell (docs/audits/TRAPPED_NOTES_AUDIT.md §1):
 /// column = absStep / finalStep across the grid width, row = the note's place in the riff's
 /// pitch range across the grid height. With the landing inset, columns map into 1…W−2 and rows
 /// into 0…H−2, so step 0 and the top pitch stay out of the porous border wall.

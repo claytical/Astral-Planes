@@ -5,7 +5,7 @@ using UnityEngine;
 /// Record-vault layout: shape templates (offsets from the record's cell) and the placement search
 /// that slides a template across the grid and scores spots. Pure: it reads only what the request
 /// carries. CosmicDustGenerator.RecordDock builds, repairs, re-tints and explodes the vault it
-/// picks. Moved out of CosmicDustGenerator.RecordDock (COMPLEXITY_AUDIT.md T3-2).
+/// picks. Moved out of CosmicDustGenerator.RecordDock (docs/audits/COMPLEXITY_AUDIT.md T3-2).
 /// </summary>
 public static class RecordVaultPlanner
 {
@@ -266,7 +266,7 @@ public static class RecordVaultPlanner
     // Picks a random qualifying spot for the template.
     //  Edge: the shell touches the top, left or right edge of the visible field (never the
     //        bottom: the motif maze's porous border doesn't wall the bottom row, so a vault there
-    //        isn't fused to anything — MAZE_VAULT_AUDIT.md B2).
+    //        isn't fused to anything — docs/audits/MAZE_VAULT_AUDIT.md B2).
     //  Interior: clear of every edge (anywhere: no edge rule at all).
     //  PatternAnchor: every spot is scored against the pattern; a random pick among the best.
     private static bool TryPickVault(VaultPickRequest req, VaultPlacement mode, int minShipDist, VaultLayout best,

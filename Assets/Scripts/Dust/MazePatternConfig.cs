@@ -110,7 +110,7 @@ public enum DiscoveryNavPreset
 /// <summary>
 /// Per-maze DiscoveryTrackNode tuning — the node counterpart of StarNavigationParams. The role's
 /// DiscoveryTrackNodeLocomotionProfile is the node's personality; these scale it for THIS maze.
-/// Auto resolves a preset per MazePatternType (DISCOVERY_NODE_BEHAVIOR.md §4).
+/// Auto resolves a preset per MazePatternType (docs/audits/DISCOVERY_NODE_BEHAVIOR.md §4).
 /// </summary>
 [System.Serializable]
 public sealed class DiscoveryNavigationParams
@@ -457,7 +457,7 @@ public enum VaultPlacement
 }
 
 /// <summary>
-/// How the record vault fits this maze (MAZE_VAULT_AUDIT.md §C). Size still comes from
+/// How the record vault fits this maze (docs/audits/MAZE_VAULT_AUDIT.md §C). Size still comes from
 /// GameFlowManager.recordDockRadiusCells and the motif (shell = ceil(nodesPerStar/4) cells).
 /// </summary>
 [System.Serializable]

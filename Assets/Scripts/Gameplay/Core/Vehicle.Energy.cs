@@ -6,7 +6,7 @@ public enum EnergySource { Other = 0, Boost, PlowCarve, HullChip, BoostContact, 
 public partial class Vehicle
 {
     // Running totals per EnergySource since spawn: observational telemetry for trapped-note
-    // extraction cost ([TRAP:CATCH], TRAPPED_NOTES_AUDIT.md). Never read by gameplay.
+    // extraction cost ([TRAP:CATCH], docs/audits/TRAPPED_NOTES_AUDIT.md). Never read by gameplay.
     private readonly float[] _energySpentBySource = new float[6];
     private float _energyRefundedByCarve;
 
@@ -41,7 +41,7 @@ public partial class Vehicle
         }
     }
 
-    /// <summary>Applies a role-energy carve delta (ENERGY_AUDIT.md §7): negative drains, positive refuels.</summary>
+    /// <summary>Applies a role-energy carve delta (docs/audits/ENERGY_AUDIT.md §7): negative drains, positive refuels.</summary>
     public void ApplyCarveFuel(float delta, EnergySource source = EnergySource.PlowCarve)
     {
         if (delta < 0f) ConsumeEnergy(-delta, source);
@@ -68,7 +68,7 @@ public partial class Vehicle
         ConsumeEnergy(amount, source);
     }
 
-    // ---- [ENERGY] calibration log (VehicleConfig.logEnergyBreakdown; ENERGY_AUDIT.md §5/§8) ----
+    // ---- [ENERGY] calibration log (VehicleConfig.logEnergyBreakdown; docs/audits/ENERGY_AUDIT.md §5/§8) ----
     private readonly float[] _energyLogBaseline = new float[6];
     private float _energyLogRefundBaseline;
     private float _energyLogWindow;
@@ -108,7 +108,7 @@ public partial class Vehicle
     public void ReportCollisionResistance(float resistance01) =>
         _dustResistance01 = Mathf.Max(_dustResistance01, Mathf.Clamp01(resistance01));
 
-    /// <summary>Hull contact while boosting reports carve pressure (ENERGY_AUDIT.md §8) for the pushback.</summary>
+    /// <summary>Hull contact while boosting reports carve pressure (docs/audits/ENERGY_AUDIT.md §8) for the pushback.</summary>
     public void ReportCarvePressure(float pressure01) =>
         _contactCarvePressure01 = Mathf.Max(_contactCarvePressure01, Mathf.Clamp01(pressure01));
 

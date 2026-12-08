@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// The five trap difficulty tiers (TRAPPED_NOTES_AUDIT.md §8, DIFFICULTY_SCALE.md §3.5) and what
+/// The five trap difficulty tiers (docs/audits/TRAPPED_NOTES_AUDIT.md §8, docs/design/DIFFICULTY_SCALE.md §3.5) and what
 /// tier-guided note placement aims for at each. Units are filler cells for the real hull:
 /// one carve through generic filler = 1, through Bass ≈ 4.5 (1 / (1 − carve resistance)).
 ///

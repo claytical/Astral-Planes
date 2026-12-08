@@ -448,7 +448,7 @@ public class Wisp : MonoBehaviour
         _consumed = true;
         if (_loopDrum != null) _loopDrum.OnLoopBoundary -= OnCarriedLoopBoundary;
         // Refill every living ship, not just the grabber, so in multiplayer nobody carries a near-empty
-        // tank into the next motif (ENERGY_AUDIT.md F6/R3).
+        // tank into the next motif (docs/audits/ENERGY_AUDIT.md F6/R3).
         RefillAllLivingVehicles(vehicle);
         _rb.linearVelocity = Vector2.zero;
         PlayBridgeSample();

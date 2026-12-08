@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Dust brightness = star readiness (LEGIBILITY_AUDIT.md A1/A2). One readable axis:
+// Dust brightness = star readiness (docs/audits/LEGIBILITY_AUDIT.md A1/A2). One readable axis:
 //   bright role color   -> bloomed (vehicle-carved regrow): PhaseStar tentacles can drain it
 //   darkened role color -> a role is underneath but stars can't use it yet — carve it first.
 //                          Covers both revealed-but-unbloomed role cells (zap/collectable/

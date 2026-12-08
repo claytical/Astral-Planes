@@ -74,7 +74,7 @@ public partial class MotifRingGlyphApplicator
     }
 
     /// <summary>
-    /// Too-soft ring bump (LEGIBILITY_AUDIT.md C5): if a note is pending, pluck the tether that a
+    /// Too-soft ring bump (docs/audits/LEGIBILITY_AUDIT.md C5): if a note is pending, pluck the tether that a
     /// harder hit would break and return true — the caller skips the denial shake, which is now
     /// reserved for "nothing to break". Changes no state.
     /// </summary>

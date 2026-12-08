@@ -112,7 +112,7 @@ public partial class Vehicle
             float minImpact = vehicleConfig != null ? vehicleConfig.ringBreakMinImpactSpeed : 0f;
             bool intentional = boosting || coll.relativeVelocity.magnitude >= minImpact;
             Vector3 contact = coll.contacts[0].point;
-            // Three distinct answers (LEGIBILITY_AUDIT.md C5):
+            // Three distinct answers (docs/audits/LEGIBILITY_AUDIT.md C5):
             //   hard hit + pending note → break (break shake + burst)
             //   soft hit + pending note → that note's tether twangs ("hit harder")
             //   nothing pending         → stiff denial shake ("nothing to break")

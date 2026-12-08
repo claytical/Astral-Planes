@@ -19,7 +19,7 @@ public partial class Vehicle : MonoBehaviour
     // FX. Reset once per tick in FixedUpdate (not by either writer) so both can safely Mathf.Max
     // into it regardless of which fires first this tick.
     private float _dustResistance01;
-    // Carve pressure (ENERGY_AUDIT.md §8): how hard the dust being carved is for this ship.
+    // Carve pressure (docs/audits/ENERGY_AUDIT.md §8): how hard the dust being carved is for this ship.
     // _carvePressure01 = plow footprint this tick (DoPlowTick). Hull contacts arrive in
     // OnCollisionStay2D, which runs AFTER FixedUpdate, so they accumulate in _contactCarvePressure01
     // and are latched into _lastContactCarvePressure01 at the next tick start.
@@ -372,7 +372,7 @@ public partial class Vehicle : MonoBehaviour
         }
     }
 
-    // ---- Carve pushback (ENERGY_AUDIT.md §8) ----
+    // ---- Carve pushback (docs/audits/ENERGY_AUDIT.md §8) ----
     // Pressure applied this tick: plow footprint now, hull contact from the last physics step.
     // Only while boosting — coasting into dust is handled by the dust's own colliders.
     private float CurrentCarvePressure01() =>

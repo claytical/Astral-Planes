@@ -47,7 +47,7 @@ public class CosmicDustGeneratorConfig : ScriptableObject
 
     [Header("Regrowth")]
     [Tooltip("Seconds a cleared cell waits before regrowing. One constant for every role, cell and clear source " +
-             "(per-role / per-maze / density-eased delays removed 2026-11-25 — DUST_LIFECYCLE_AUDIT.md).")]
+             "(per-role / per-maze / density-eased delays removed 2026-11-25 — docs/audits/DUST_LIFECYCLE_AUDIT.md).")]
     [Min(0f)] public float regrowDelaySeconds = 3f;
     [Tooltip("Max cells that transition from PendingRegrow to Solid per drum step.")]
     public int regrowCellsPerStep = 1;
@@ -120,7 +120,7 @@ public class CosmicDustGeneratorConfig : ScriptableObject
              "Only used when hideDustColorAtSpawn is false.")]
     public float hiddenRoleColorDarken01 = 0.55f;
 
-    [Header("Role Territory (ROLE_SHAPE_AUDIT.md F3/F8/F11)")]
+    [Header("Role Territory (docs/audits/ROLE_SHAPE_AUDIT.md F3/F8/F11)")]
     // Each role gets a cell budget, then grows connected through maze cells (TerritoryPlanner).
     [Tooltip("Filler placement when a motif's fillerPlacement is Default. OutsideCores = filler picked after role assignment, " +
              "weighted toward territory seams so wall cores stay solid. Random = the old up-front stipple.")]

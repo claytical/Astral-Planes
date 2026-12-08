@@ -142,7 +142,7 @@ public partial class DiscoveryTrackNode
         // Territory affinity
         if (_dustGenerator != null)
         {
-            // Deliberate (Bass) holds its own corridors via a higher weight (DISCOVERY_NODE_BEHAVIOR.md §2).
+            // Deliberate (Bass) holds its own corridors via a higher weight (docs/audits/DISCOVERY_NODE_BEHAVIOR.md §2).
             float affinityWeight = _roleProfile?.movementArchetype != null ? _roleProfile.movementArchetype.territoryAffinityWeight : 0.3f;
             var affinityProbe = myCell + new Vector2Int(Mathf.RoundToInt(dir.x * 2), Mathf.RoundToInt(dir.y * 2));
             if (_dustGenerator.GetZoneRole(affinityProbe) == _role) score += affinityWeight;
@@ -187,7 +187,7 @@ public partial class DiscoveryTrackNode
 
     // Darting (Lead) — "hard to reach, easy to finish": an un-hit Lead sidesteps a ship closing on
     // it, ignoring its path commitment, then can't dodge again for a cooldown. Feint to draw the
-    // dodge, commit while it cools down (DISCOVERY_NODE_BEHAVIOR.md §2).
+    // dodge, commit while it cools down (docs/audits/DISCOVERY_NODE_BEHAVIOR.md §2).
     private bool TryDodge()
     {
         if (_behaviorCategory != DiscoveryTrackNodeBehaviorCategory.Darting) return false;

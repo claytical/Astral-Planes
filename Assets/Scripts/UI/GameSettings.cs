@@ -5,7 +5,7 @@ using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// The single store for every player preference (OPTIONS_MENU_DESIGN.md §5):
+/// The single store for every player preference (docs/audits/OPTIONS_MENU_DESIGN.md §5):
 /// persistentDataPath/settings.json, versioned, written atomically (.tmp + File.Replace, same as
 /// RingSessionStore). <see cref="TelemetryConsent"/> is a thin facade over this. There is no
 /// control-scheme setting any more (keyboard &amp; mouse is one hybrid style).

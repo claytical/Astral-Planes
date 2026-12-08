@@ -398,7 +398,7 @@ public class NoteTether : MonoBehaviour
     public bool IsApproaching => _isApproaching;
     public void SetApproaching(bool approaching) => _isApproaching = approaching;
 
-    // ── Pluck (LEGIBILITY_AUDIT.md C5) ──────────────────────────────────────────────
+    // ── Pluck (docs/audits/LEGIBILITY_AUDIT.md C5) ──────────────────────────────────────────────
     // A short, decaying string vibration perpendicular to the cable, strongest mid-span.
     // Used when a ship bumps the ring too softly to break a pending note: the cable it
     // *could* break twangs, so "there's a note here — hit harder" reads distinctly from

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Enclosure rule for intentional (sealed) trap notes (TRAPPED_NOTES_AUDIT.md §8.7, change 4).
+/// Enclosure rule for intentional (sealed) trap notes (docs/audits/TRAPPED_NOTES_AUDIT.md §8.7, change 4).
 /// Pure: the runtime spawner and the editor Motif Trap Difficulty report both call it.
 ///
 /// A note sealed in a thin strip of dust (open on two or more sides) reads as a token hanging

@@ -218,7 +218,7 @@ public partial class CosmicDustGenerator
         var occupied = BuildOccupiedCells(cells);
 
         // The planner writes a TerritoryMap; only ApplyTerritoryMap touches the imprints
-        // (ROLE_SHAPE_AUDIT.md F3/F8/F11).
+        // (docs/audits/ROLE_SHAPE_AUDIT.md F3/F8/F11).
         var fillerMode = ResolveFillerPlacement();
         var map = new TerritoryMap();
         CreateTerritoryPlanner().Build(map, occupied, voicesList, starCell, fillerMode);
@@ -293,7 +293,7 @@ public partial class CosmicDustGenerator
     // DIAGNOSTIC: one line per maze build (motif and interstitial), always on, tallying why cells
     // were vetoed (spawn-grid occupancy, permanent clear, claims by owner) and how many ended up
     // Solid. Originally for the control-sandbox "only the border grew" report; kept for the
-    // 2026-11-25 "interstitial corner empty" report (MAZE_VAULT_AUDIT.md A1).
+    // 2026-11-25 "interstitial corner empty" report (docs/audits/MAZE_VAULT_AUDIT.md A1).
     private void LogMazeDiag(string phase, Vector2Int starCell, int w, int h, int mazeCount, int preinject,
                              MazePatternConfig patternOverride = null)
     {

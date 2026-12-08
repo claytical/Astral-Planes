@@ -6,7 +6,7 @@ using UnityEngine;
 /// The motif-entry half of a path-choice transition: stages each vehicle off-screen on the
 /// mirrored edge, opens the entry road, and drives the vehicles in along it once the new maze is
 /// ready. The exit half lives in PathChoiceCoordinator. Moved out of SceneFlowCoordinator
-/// (COMPLEXITY_AUDIT.md T2-7); SceneFlowCoordinator.StartChosenMotifOrPhase sequences it.
+/// (docs/audits/COMPLEXITY_AUDIT.md T2-7); SceneFlowCoordinator.StartChosenMotifOrPhase sequences it.
 /// </summary>
 public sealed class PathEntrySequence
 {

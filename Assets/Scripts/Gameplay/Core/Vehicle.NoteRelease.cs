@@ -15,7 +15,7 @@ public partial class Vehicle
     /// <summary>
     /// Would this ship pick up a note of <paramref name="track"/> right now? False while dead,
     /// carry-locked to a different track, or (manual mode) holding a full queue. Used by
-    /// Collectable's ghost tell (LEGIBILITY_AUDIT.md C2).
+    /// Collectable's ghost tell (docs/audits/LEGIBILITY_AUDIT.md C2).
     /// </summary>
     public bool CanTakeNoteNow(InstrumentTrack track) =>
         !_isDead && isActiveAndEnabled && CanAcceptCollectable(track)

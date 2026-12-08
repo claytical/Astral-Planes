@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// ── Trapped-note probe (TRAPPED_NOTES_AUDIT.md) ──────────────────────────────
+// ── Trapped-note probe (docs/audits/TRAPPED_NOTES_AUDIT.md) ──────────────────────────────
 // Read-only measurements of how buried a cell is, used by the note spawner's [TRAP]
 // telemetry and its trap-share nudge. Never changes dust state.
 //

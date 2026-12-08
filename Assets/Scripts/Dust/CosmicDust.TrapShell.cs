@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Trap shell (TRAPPED_NOTES_AUDIT.md §8.7, change 4). While a trap note is sealed inside this
+// Trap shell (docs/audits/TRAPPED_NOTES_AUDIT.md §8.7, change 4). While a trap note is sealed inside this
 // cell, the dust reads as a hardened crust around it rather than leftover filler:
 //   texture — the core grain held toward "packed" (the hardness-grain emphasis the ship's
 //             scouting pulse uses, CosmicDust.CoreHaze.cs), so the cell looks dense;

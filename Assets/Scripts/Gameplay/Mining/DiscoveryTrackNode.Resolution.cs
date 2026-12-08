@@ -136,7 +136,7 @@ public partial class DiscoveryTrackNode
         var outcome = WasCaptured ? DiscoveryTrackNodeOutcome.Captured
                     : WasEscaped  ? DiscoveryTrackNodeOutcome.Escaped
                                   : DiscoveryTrackNodeOutcome.Expired;
-        // Homerun/foul-ball ratio per role × maze (DISCOVERY_NODE_BEHAVIOR.md §5).
+        // Homerun/foul-ball ratio per role × maze (docs/audits/DISCOVERY_NODE_BEHAVIOR.md §5).
         if (GameFlowManager.VerboseLogging)
             Debug.Log($"[NODE] role={_role} outcome={outcome} hits={_hitsTaken} alive={Time.time - _spawnTime:0.0}s " +
                       $"strength={_maxStrength} lastHit={_lastHitShip} maze={_mazeName}", this);

@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// On-screen text around a run: the full Intro Screen at session start, the mid-session motif-name
 /// banner, and the top-right "Feedback Message" caption. Coroutines run on GameFlowManager.
-/// Moved out of SceneFlowCoordinator (COMPLEXITY_AUDIT.md T2-7).
+/// Moved out of SceneFlowCoordinator (docs/audits/COMPLEXITY_AUDIT.md T2-7).
 /// </summary>
 public sealed class IntroBannerPresenter
 {

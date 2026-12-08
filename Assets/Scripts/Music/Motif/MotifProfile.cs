@@ -106,7 +106,7 @@ public class MotifProfile : ScriptableObject
     public MusicalRole trapRole = MusicalRole.None;
 
     [Header("Trapped Notes")]
-    [Tooltip("Difficulty lever: the share of each burst's notes that land buried in dust, so the ship must carve to reach them. -1 = off: notes land where the music puts them (step → column, pitch → row) and the maze decides. 0 = nudge every buried note out to open space. 1 = bury every note. Nudges stay within Trap Nudge Radius of the musical cell. See TRAPPED_NOTES_AUDIT.md.")]
+    [Tooltip("Difficulty lever: the share of each burst's notes that land buried in dust, so the ship must carve to reach them. -1 = off: notes land where the music puts them (step → column, pitch → row) and the maze decides. 0 = nudge every buried note out to open space. 1 = bury every note. Nudges stay within Trap Nudge Radius of the musical cell. See docs/audits/TRAPPED_NOTES_AUDIT.md.")]
     [Range(-1f, 1f)] public float trappedNoteShare01 = -1f;
     [Min(1), Tooltip("How far (grid cells) a note may be moved from its musical landing cell to meet Trapped Note Share or Trap Difficulty Tier.")]
     public int trapNudgeRadiusCells = 3;

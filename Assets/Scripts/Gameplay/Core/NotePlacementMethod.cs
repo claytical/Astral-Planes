@@ -8,7 +8,7 @@ public enum NotePlacementMethod
 }
 
 /// <summary>
-/// Fallback starting placement mode (LEGIBILITY_AUDIT.md C4) and GameSettings' default. A fresh
+/// Fallback starting placement mode (docs/audits/LEGIBILITY_AUDIT.md C4) and GameSettings' default. A fresh
 /// player at ship select starts on GameSettings.GrooveStyle (the last confirmed choice, also in
 /// Options → Controls); this constant only seeds field initializers and the settings default.
 /// </summary>

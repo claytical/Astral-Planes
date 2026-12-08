@@ -18,7 +18,7 @@ using System;
 ///   different ratio. That matches the pre-clock behaviour.</item>
 /// </list>
 /// Before 2026-12-07 about ten call sites re-derived these numbers. Some used the clip's bar length,
-/// and some used startDspTime (COMPLEXITY_AUDIT.md T2-3).
+/// and some used startDspTime (docs/audits/COMPLEXITY_AUDIT.md T2-3).
 /// </summary>
 public readonly struct TransportClock
 {

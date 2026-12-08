@@ -6,7 +6,7 @@ using UnityEngine;
 
 // =========================================================================
 //  Record recovery (co-op / solo). RecordRecoveryCoordinator, owned by GameFlowManager as
-//  `Records` (moved out of the GameFlowManager partial, COMPLEXITY_AUDIT.md T3-1).
+//  `Records` (moved out of the GameFlowManager partial, docs/audits/COMPLEXITY_AUDIT.md T3-1).
 //
 //  Maze generation (OnRecordVaultBuilt): before the maze is laid out, the generator plans a
 //  sealed vault against the field's edge (CosmicDustGenerator.RecordDock.cs): a chamber ringed by

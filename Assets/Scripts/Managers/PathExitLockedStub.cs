@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Locked phase-exit dust gate (LEGIBILITY_AUDIT.md E2). In the path-choice interstitial, Up/Down
+// Locked phase-exit dust gate (docs/audits/LEGIBILITY_AUDIT.md E2). In the path-choice interstitial, Up/Down
 // (phase-change) exits only open once EVERY motif of the current phase has a recorded ring
 // (PathChoiceCoordinator.AllMotifsRecordedInPhase). Until then the exit used to simply not exist.
 // Now the dust wall on that edge, across the centre band where the road will open, shimmers:

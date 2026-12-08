@@ -98,7 +98,7 @@ public partial class CosmicDustGenerator
     private readonly HashSet<Vector2Int> _roleYieldSpent = new();
 
     /// <summary>
-    /// One chip application by a vehicle. Returns the fuel delta for the vehicle (ENERGY_AUDIT.md §7–8):
+    /// One chip application by a vehicle. Returns the fuel delta for the vehicle (docs/audits/ENERGY_AUDIT.md §7–8):
     /// nothing until the cell breaks; then −carve cost (× carve pressure for this ship) + fresh-dust yield
     /// when a never-carved role cell breaks. 0 when energyCfg is null or role energy is off.
     /// </summary>
@@ -181,7 +181,7 @@ public partial class CosmicDustGenerator
     /// Regrow delay is one constant: CosmicDustGeneratorConfig.regrowDelaySeconds, for every role,
     /// cell and clear source. An explicit per-call override (>= 0) still wins, but no caller
     /// passes one today — it's kept as an internal hook for the composition-based regrowth
-    /// overhaul (DUST_LIFECYCLE_AUDIT.md).
+    /// overhaul (docs/audits/DUST_LIFECYCLE_AUDIT.md).
     ///
     /// Removed 2026-11-25: MusicalRoleProfile.regrowthDelay (per-role speed), the maze pattern's
     /// DustTimingParams.regrowDelay (role-less cells), density easing (up to 2.5x slower when

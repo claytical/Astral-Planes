@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-// Trap bubble (TRAPPED_NOTES_AUDIT.md §8.7, change 5). Dust around a sealed trap note draws its
+// Trap bubble (docs/audits/TRAPPED_NOTES_AUDIT.md §8.7, change 5). Dust around a sealed trap note draws its
 // particles nudged away from the note, so the note sits in a clear bubble inside the mass and
 // reads as belonging to its own cell — not to whichever neighbour its glow overlaps (playtest
 // 12-07, Adventure Awaits: a 2-wide column where the note looked like it sat in the next cell).

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Node expiry countdown (LEGIBILITY_AUDIT.md B3): concentric translucent discs behind a
+// Node expiry countdown (docs/audits/LEGIBILITY_AUDIT.md B3): concentric translucent discs behind a
 // TrackNode, one per loop it has left before it expires. The innermost disc is the most
 // opaque, each disc further out is fainter, and the outermost is nearly translucent — the
 // stack reads as a soft halo whose depth is the node's remaining lifetime.

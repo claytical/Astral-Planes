@@ -7,7 +7,7 @@ using UnityEngine;
 /// toggle, decode-before-schedule, and the drum side of a continuous (carousel auto-advance)
 /// switch, which carries onto the incoming motif's nearest-intensity clip. The preview player
 /// owns the clock; every schedule call takes its step-0 DSP time. Moved out of RingPreviewPlayer
-/// (COMPLEXITY_AUDIT.md T3-5).
+/// (docs/audits/COMPLEXITY_AUDIT.md T3-5).
 /// </summary>
 public sealed class PreviewDrumDeck
 {

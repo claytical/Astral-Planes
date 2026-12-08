@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 // =========================================================================
-//  PhaseStar state model (COMPLEXITY_AUDIT.md T3-7). Two independent axes, plus overlays that
+//  PhaseStar state model (docs/audits/COMPLEXITY_AUDIT.md T3-7). Two independent axes, plus overlays that
 //  can stack on either of them. They are deliberately NOT one enum, because the overlays combine.
 //
 //  Lifecycle (_state):  Dormant ──(zap-ready + tentacles retracted)──► WaitingForPoke

@@ -16,9 +16,9 @@ public class VehicleConfig : ScriptableObject
     public float contactIdleMaxSpeed = 0.5f;
 
     [Header("Manual Note Release")]
-    [Tooltip("Max notes a ship can carry at once in Manual placement. A full queue refuses further pickups (LEGIBILITY_AUDIT.md C1).")]
+    [Tooltip("Max notes a ship can carry at once in Manual placement. A full queue refuses further pickups (docs/audits/LEGIBILITY_AUDIT.md C1).")]
     public int manualReleaseQueueCapacity = 9;
-    [Min(0.05f), Tooltip("Seconds before a manual release window opens that the approach ring appears around the ship and starts closing in (LEGIBILITY_AUDIT.md C3).")]
+    [Min(0.05f), Tooltip("Seconds before a manual release window opens that the approach ring appears around the ship and starts closing in (docs/audits/LEGIBILITY_AUDIT.md C3).")]
     public float releaseApproachLookaheadSeconds = 1.25f;
     [Tooltip("When releasing onto an already-occupied step, multiply committed velocity by this factor.")]
     public float occupiedStepVelocityMultiplier = 1.25f;
@@ -113,7 +113,7 @@ public class VehicleConfig : ScriptableObject
     public float voidEnergyRecoveryPerSecond = 5f;
 
     [Header("Role Energy (harder dust = richer)")]
-    [Tooltip("Role-based fuel economy (ENERGY_AUDIT.md §7). Every value scales with the role's carveResistance01 (h), " +
+    [Tooltip("Role-based fuel economy (docs/audits/ENERGY_AUDIT.md §7). Every value scales with the role's carveResistance01 (h), " +
              "which players already read from the dust core's grain. Off = flat note fuel (Collectable.amount), no carve cost, no fresh-dust yield.")]
     public bool roleEnergyEnabled = true;
     [Min(0f), Tooltip("Fuel a caught note pays at h = 0 (softest role). Role-less notes fall back to Collectable.amount.")]
@@ -121,7 +121,7 @@ public class VehicleConfig : ScriptableObject
     [Min(0f), Tooltip("Fuel a caught note pays at h = 1 (hardest role). Bass ≈ 13.6, Rhythm ≈ 6.1 with the defaults.")]
     public float noteFuelMax = 16f;
     [Min(0f), Tooltip("Fuel cost of breaking one cell, × carve pressure (see Carve Pressure). Charged once, when the cell breaks — " +
-             "not per chip application. Tumble pays ≈0.8 per Bass cell, Zip ≈0.48, Chonky ≈0.10 with the defaults (ENERGY_AUDIT.md §8).")]
+             "not per chip application. Tumble pays ≈0.8 per Bass cell, Zip ≈0.48, Chonky ≈0.10 with the defaults (docs/audits/ENERGY_AUDIT.md §8).")]
     public float carveFuelPerCell = 1.0f;
     [Min(0f), Tooltip("Fuel returned the FIRST time a role cell is carved after the maze grows, at h = 0. Regrown cells and filler yield nothing.")]
     public float freshDustYieldMin = 0.1f;
@@ -145,7 +145,7 @@ public class VehicleConfig : ScriptableObject
 
     [Header("Carve Pressure (hardness felt as pushback, then fuel)")]
     [Tooltip("pressure = h × (1 − ship bypass) / plowChipAmount^exponent. One number per (dust hardness, ship) that drives " +
-             "pushback, carve fuel and hull-contact drain (ENERGY_AUDIT.md §8). Higher exponent = chip stat matters more.")]
+             "pushback, carve fuel and hull-contact drain (docs/audits/ENERGY_AUDIT.md §8). Higher exponent = chip stat matters more.")]
     [Range(0f, 2f)] public float chipPressureExponent = 0.75f;
     [Tooltip("While boosting through dust, target speed = max speed × (1 − this × pressure). Tumble in Bass ≈ 52%, Chonky ≈ 94%. 0 = no pushback.")]
     [Range(0f, 1f)] public float carvePushbackMax = 0.6f;

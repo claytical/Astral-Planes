@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Player-facing poke feedback (LEGIBILITY_AUDIT.md B1/B2).
+// Player-facing poke feedback (docs/audits/LEGIBILITY_AUDIT.md B1/B2).
 //
 // B1 — every rejected poke answers with one tell: the star's diamonds shake their head
 //   ("not now"). Internal guards (same frame, ejection already in flight, bad state, sibling)

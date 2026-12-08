@@ -5,7 +5,7 @@ using System;
 /// persistent template: the step it plays on, its MIDI note, duration (ticks), velocity, and the
 /// root it was authored against (so a retune can re-anchor it). Replaces the five-field tuple
 /// that was spelled out by hand in about eight places with two different sets of names
-/// (COMPLEXITY_AUDIT.md T3-10). Behaves like that tuple: mutable fields, value equality,
+/// (docs/audits/COMPLEXITY_AUDIT.md T3-10). Behaves like that tuple: mutable fields, value equality,
 /// deconstruction <c>var (step, note, dur, vel, root) = n</c>, and an implicit conversion from
 /// the tuple so <c>list.Add((step, note, dur, vel, root))</c> still works.
 /// </summary>

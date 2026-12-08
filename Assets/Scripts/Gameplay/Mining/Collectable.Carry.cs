@@ -358,7 +358,7 @@ public partial class Collectable
         Destroy(gameObject);
     }
 
-    // ── Unreachable ghost (LEGIBILITY_AUDIT.md C2) ──────────────────────────────────────
+    // ── Unreachable ghost (docs/audits/LEGIBILITY_AUDIT.md C2) ──────────────────────────────────────
     // A ship carrying notes only accepts its own track's notes (Vehicle.CanAcceptCollectable),
     // and a full manual queue refuses pickups (C1). When NO ship could take this note right
     // now, it fades and shrinks so it reads as "not yours yet" instead of silently passing
@@ -408,7 +408,7 @@ public partial class Collectable
         while (true)
         {
             float t = (Mathf.Sin(Time.time * pulseSpeed) * 0.5f) + 0.5f;
-            // Ghost tell (LEGIBILITY_AUDIT.md C2): fades + shrinks while no ship can take it.
+            // Ghost tell (docs/audits/LEGIBILITY_AUDIT.md C2): fades + shrinks while no ship can take it.
             float ghost = TickUnreachableGhost();
             float a = Mathf.Lerp(minAlpha, maxAlpha, t) * Mathf.Lerp(kGhostAlphaMul, 1f, ghost);
             if (energySprite != null)

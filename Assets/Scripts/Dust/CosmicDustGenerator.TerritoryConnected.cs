@@ -5,12 +5,12 @@ using UnityEngine;
 using Random = UnityEngine.Random;
 
 // =========================================================================
-//  CosmicDustGenerator.TerritoryConnected — role territory strategies (ROLE_SHAPE_AUDIT.md)
+//  CosmicDustGenerator.TerritoryConnected — role territory strategies (docs/audits/ROLE_SHAPE_AUDIT.md)
 //
 //  Since 2026-12-06 the assignment code lives in TerritoryPlanner.cs (pure, shared with editor
 //  tooling); this file keeps filler resolution, the planner factory and the metrics log.
 //  The notes below describe the strategy as implemented there. (The LegacyVoronoi strategy and
-//  its SHADOW comparison were removed 2026-12-07, COMPLEXITY_AUDIT.md T2-10.)
+//  its SHADOW comparison were removed 2026-12-07, docs/audits/COMPLEXITY_AUDIT.md T2-10.)
 //
 //  F11  Budget first, shape second. Each voice gets a cell budget:
 //         exact-count voices → max(minCellCount, round(avgNotes × notesToCellsMultiplier)),
