@@ -28,7 +28,7 @@ Prefab names don't match class names: the SuperNode prefab is `Prefabs/Interacta
 |---|---|---|
 | Bass | Deliberate | Slow, holds its own territory (`territoryAffinityWeight` 1.2); 4–5 hits for most ships. You pay for it in hard Bass dust |
 | Groove | Rhythmic | Beat-snapped burst/pause; catch it in the pause |
-| Harmony | Orbital | Orbits and loops back (`orbitalTurnBias`, perpendicular curl) |
+| Harmony | Orbital | Orbits and loops back (`orbitalTurnBias`, perpendicular curl). Flees at 3 → 4.5 by pitch (since 2026-12-08; it used to be fixed at 3) |
 | Lead | Darting | Dodges a closing ship before its first hit (`TryDodge`); strength 40, one solid hit captures. Knockback ×0.35 |
 | Rhythm | Rhythmic | A lighter Groove |
 
@@ -45,9 +45,9 @@ grid-sweep containment
   → stall escape (TrackNode.TrySampleStall detects; direction stays here)
   → boundary clamp (dust-aware NudgeOutOfDust)
 ```
-   It does not carve. It navigates open corridors contained by dust. Fleeing speed runs base → max by the current note's pitch in the track's range.
+   It does not carve. It navigates open corridors contained by dust, but every dust cell it pushes into is repainted to the node's role (`DiscoveryTrackNodeDustInteractor.OnDustEnterGrid`), so chases slowly move territory. Fleeing speed runs base → max by the current note's pitch in the track's range.
 3. **Hit:** strength −= `Vehicle.GetForceAsDamage()`. Each hit resets the expiry counter, starts the stun dash, flips the node to Fleeing, and knocks it back by `shipMass × speed × 0.5 × knockbackScale`.
-4. **Resolve:** depleted → `InstrumentTrack.SpawnCollectableBurst`; or expires after N loop boundaries (NoteSet `mineNodeExpireAfterLoops` if > 0, else the profile's `expireAfterLoops`); or escapes through a side gap. `ReleaseHeldDustOnce` on resolve and destroy returns the star-drained cells to regrowth. `OnResolved` → `PhaseStar` / `StarPool` (see [stars.md](stars.md)).
+4. **Resolve:** depleted → `InstrumentTrack.SpawnCollectableBurst`; or expires after N loop boundaries (the note set config's `mineNodeExpireAfterLoops`, or `DiscoveryTrackNodeConfig.defaultExpireAfterLoops` = 3 when it is 0; the locomotion profile has no expiry since 2026-12-08); or escapes through a side gap. `ReleaseHeldDustOnce` on resolve and destroy returns the star-drained cells to regrowth. `OnResolved` → `PhaseStar` / `StarPool` (see [stars.md](stars.md)).
 
 **Expiry pips** (`TrackNodeLifetimePips`): one translucent disc per loop left; the outer disc fades at each boundary; discs re-emanate on a hit; constant world size.
 
@@ -62,11 +62,11 @@ grid-sweep containment
 ## Config & tuning
 | Layer | Where | Knobs |
 |---|---|---|
-| Per role | `Resources/Config/Discoveries/<Role> Discovery Profile.asset` (`DiscoveryTrackNodeLocomotionProfile`; each role's `MusicalRoleProfile.mineNodeLocomotionProfile` points at it) | `baseSpeed`/`maxSpeed`, `acceleration`, `braking`, `turnRate`, `hesitation`, `dustPenalty`, `strength`, `expireAfterLoops`, reaction/commit/jitter, `fleeCommitment01`, stall/risk, `hitStunDuration`, `hitStunSpeedMultiplier`, `knockbackScale` |
+| Per role | `Resources/Config/Discoveries/<Role> Discovery Profile.asset` (`DiscoveryTrackNodeLocomotionProfile`; each role's `MusicalRoleProfile.mineNodeLocomotionProfile` points at it) | `baseSpeed`/`maxSpeed`, `acceleration`, `braking`, `turnRate`, `hesitation`, `dustPenalty`, `strength`, reaction/commit/jitter, `fleeCommitment01`, stall/risk, `hitStunDuration`, `hitStunSpeedMultiplier`, `knockbackScale` |
 | Category behaviour | `Resources/Profiles/Movement Archetypes/<Role> Movement.asset` → Discovery Node | `territoryAffinityWeight`, `orbitalTurnBias`, burst/pause, `dodge*` |
 | Per instrument | `MusicalRoleProfile.evasionCells` | Evasion and dodge radius |
 | Per maze | `MazePatternConfig` → Discovery Navigation (`Auto` = preset per pattern, or Custom) | speed / flee / turn / commit / evasion multipliers |
-| Shared | `Resources/Config/DiscoveryTrackNodeConfig.asset` | Expiry blast, in-dust drag (`dustDragScalar`, `escapePushForce`), character animation |
+| Shared | `Resources/Config/DiscoveryTrackNodeConfig.asset` | Expiry blast, fallback lifetime (`defaultExpireAfterLoops` 3), in-dust drag (`dustDragScalar`, `escapePushForce`), character animation |
 | Hit damage | `ShipMusicalProfile` damage curve (`impactSpeedCap`, min/max impact damage) | |
 | SuperNode | `Resources/Config/SuperNodeTrackNodeConfig.asset` (29 knobs) | Motion, lifetime, look |
 
@@ -82,4 +82,4 @@ Auto presets: ClearBoxes evasion 0.7, flee 0.85; CA flee 0.9, evasion 0.85; Ring
 - History: [DISCOVERY_NODE_BEHAVIOR.md](../audits/DISCOVERY_NODE_BEHAVIOR.md) (hits-to-capture tables), [STAR_NODE_MOTION_AUDIT.md](../audits/STAR_NODE_MOTION_AUDIT.md) (feel knobs §3 untouched).
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-08 (code-oddities branch).

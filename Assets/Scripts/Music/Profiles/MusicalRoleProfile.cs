@@ -65,7 +65,7 @@ public class MusicalRoleProfile : ScriptableObject
     [Tooltip("Direct locomotion profile override for this role.")]
     public DiscoveryTrackNodeLocomotionProfile mineNodeLocomotionProfile;
 
-    [Tooltip("Shared per-archetype tuning for role-specific DiscoveryTrackNode/Collectable movement (orbital, burst/pause, swerve). Only relevant for Harmony/Groove/Lead roles — leave unassigned for Bass/None/Rhythm.")]
+    [Tooltip("Shared per-archetype tuning for role-specific DiscoveryTrackNode/Collectable movement. Bass: node territory affinity. Harmony: orbit. Lead: swerve and node dodge. Groove: burst/pause. Rhythm (uses Groove Movement): node burst/pause and note hop. Unassigned = code defaults.")]
     public MusicalRoleMovementProfile movementArchetype;
 
     [Tooltip("DiscoveryTrackNode only (Darting/Lead corridor scoring): grid-cell radius within which a Vehicle biases direction away. Collectables never use this — their evasion is collectableFleeRadiusCells.")]

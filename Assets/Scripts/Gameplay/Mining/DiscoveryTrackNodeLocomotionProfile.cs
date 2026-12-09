@@ -18,8 +18,6 @@ public class DiscoveryTrackNodeLocomotionProfile : ScriptableObject
 
     [Header("Combat & Lifespan")]
     [Min(1)] public int strength = 100;
-    [Tooltip("Loops before this node expires. 0 = never. Only used when the motif's RoleMotifNoteSetConfig.mineNodeExpireAfterLoops is 0 (that value wins when set).")]
-    [Min(0)] public int expireAfterLoops = 0;
 
     [Header("Decision Timing")]
     [Tooltip("Random range (min, max seconds) before this role is even eligible to reconsider its heading.")]

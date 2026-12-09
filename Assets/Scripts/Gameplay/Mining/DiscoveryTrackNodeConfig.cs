@@ -6,6 +6,8 @@ public class DiscoveryTrackNodeConfig : ScriptableObject
     [Header("Expiry")]
     [Tooltip("Radius in grid cells within which hidden dust matching this node's role is revealed on expiry.")]
     [Min(0)] public int expireBlastRadiusCells = 5;
+    [Tooltip("Loops before a node expires when its note set config leaves mineNodeExpireAfterLoops at 0. The note set value is the per-motif source; this is only the fallback.")]
+    [Min(1)] public int defaultExpireAfterLoops = 3;
 
     [Header("NoteSet-Driven Motion")]
     public bool driveCarvingMotionFromNoteSet = true;

@@ -14,7 +14,7 @@ Builds each motif's maze: the wall pattern, the holes for the star, ships and re
 | `Dust/TerritoryPlanner.cs` | Pure territory assignment (budgets, harvest floors, seeds, growth, filler). Shared with the editor reports |
 | `Dust/RoleTerritory.cs`, `MazeGeoFeature.cs` | `TerritoryMap`; `MazeGeoFeature` and per-role `MazeRoleGeoConfig` (incl. `useExactNoteCount`, `notesToCellsMultiplier`, `minCellCount`) |
 | `Dust/MotifNoteDensityAnalyzer.cs` | Per-role note density snapshot used for budgets |
-| `Dust/MazeDensityModulation.cs` | Density shaping |
+| `Dust/MazeDensityModulation.cs` | Density shaping: motif busyness scales each pattern knob through `Around()` (exactly authored at 0.5). Tunnels corridor width keeps its original curve (×0.95 at 0.5) because rooms are spread evenly (`BuildRoomAnchors`), so one cell of width can change the room grid. Real Tunnels walls are (grid ÷ rooms) − width, not step − width; see [COMPOSING_FOR_MAZES.md](../design/COMPOSING_FOR_MAZES.md) §6 |
 | `Dust/DustSeedField.cs`, `CosmicDustGenerator.Seeds.cs` | Carve seeds (where to dig first) |
 | `Dust/CosmicDustGenerator.BulkSpawn.cs` | Staggered, frame-budgeted grow-in (`StaggeredGrowthFitDuration`) |
 | `Phase/Star/StarSpawnReachabilityWeighter.cs` | Biases the star cell toward ship-reachable space |
@@ -58,7 +58,7 @@ Builds each motif's maze: the wall pattern, the holes for the star, ships and re
 | Which maze a motif uses, filler ratio and placement, per-role geo overrides | `MotifProfile` → Maze, Maze Geography (`mazePattern`, `genericFillRatio01`, `fillerPlacement`, `roleGeoConfigs`) |
 | Budgets and shape | `CosmicDustGeneratorConfig` → Role Territory: `densityShareFloor01` 0.35, `harvestCellsPerNote` 3, `growLargestBudgetFirst`, `ridgeCrossAxisCost`, `ringAngularCost`, `logTerritoryComparison`; `defaultFillerPlacement`, `fillerCoreDepthCells` |
 
-Design guidance on puzzle sizing and solution counts: [PUZZLE_DESIGN_GUIDE.md](../design/PUZZLE_DESIGN_GUIDE.md) and [DIFFICULTY_SCALE.md](../design/DIFFICULTY_SCALE.md).
+Design guidance: [COMPOSING_FOR_MAZES.md](../design/COMPOSING_FOR_MAZES.md) (what the music does in each pattern), [PUZZLE_DESIGN_GUIDE.md](../design/PUZZLE_DESIGN_GUIDE.md) (puzzle sizing, solution counts) and [DIFFICULTY_SCALE.md](../design/DIFFICULTY_SCALE.md).
 
 ## Debug & tools
 - `[MAZE:TERRITORY] ACTIVE=… filler=… total=…` per build (`logTerritoryComparison`, independent of VerboseLogging), with per-role territory vs. harvest supply.
@@ -73,4 +73,4 @@ Design guidance on puzzle sizing and solution counts: [PUZZLE_DESIGN_GUIDE.md](.
 - History: [ROLE_SHAPE_AUDIT.md](../audits/ROLE_SHAPE_AUDIT.md), [MAZE_VAULT_AUDIT.md](../audits/MAZE_VAULT_AUDIT.md).
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-08 (code-oddities branch).

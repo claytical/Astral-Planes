@@ -16,6 +16,8 @@
 - Territories are BudgetedConnected growths, not Voronoi fragments. Since 2026-12-07 that is the only strategy; the `territoryStrategy` field is gone from the code (some assets keep a stale key until they are next saved).
 - Nothing here has been playtested.
 
+> **2026-12-08 wall check.** A port of the Tunnels generator showed rooms are spread evenly across the grid, so real walls are thicker than step − width (Boulevards 2 / 1–2, Long Hallways 1–2 / 3, Braided Loops 3–4 / 3). The wording below is corrected; the Navigation scores were judged on the old figures and have **not** been re-scored.
+
 > **2026-12-04 naming note.** "Platform Zero" in this doc is the 175 bpm Somnambulist Station motif, since renamed `Somnambulist Station/Platform Zero Remix.asset`. The motif now called Platform Zero is a separate, smaller Phase One motif that isn't scored here. Fuel cost per motif is in [ENERGY_AUDIT.md](../audits/ENERGY_AUDIT.md).
 
 ---
@@ -28,7 +30,7 @@
 | **2** | Current | 2.0 – 2.7 | Platform Zero, Last Light Boogie, Rooftop Hop, Phantom Strut, Midnight Junction, Switchyard, Assembly Line Shuffle |
 | **3** | Undertow | 2.7 – 3.4 | Machine Room, Deja Vu Disco (`Opalite.asset`), Silhouette Ballroom, Funhouse Stumble |
 | **4** | Riptide | 3.4 – 4.0 | *(empty: see §5)* |
-| **5** | Maelstrom | ≥ 4.0 | Parallax Garden (`Parlallax Garden.asset`, misspelled on disk) |
+| **5** | Maelstrom | ≥ 4.0 | Parallax Garden |
 
 > **2026-12-01 re-score (est.).** Platform Zero's motif filler went from 0.57 to **0**, so the Boulevards floor of 10% applies and the walls stop being a sieve. Lead now grows one large territory first. Its Nav goes 1.0 → **1.5** and its Terr 2.0 → **2.5**, so the composite goes 1.81 → **2.08**. That moves it into **tier 2 and leaves tier 1 empty**. It is still the lowest-scoring motif. Every motif also became slightly harsher on failure: a failed attempt now wilts the role's flowers (PUZZLE_DESIGN_GUIDE.md §6). This is not scored yet.
 
@@ -74,12 +76,12 @@ It weighs four things:
 
 | Maze | Score | Why |
 |---|---|---|
-| Tunnels – Boulevards | 1.5 *(was 1.0)* | Walls 1 cell thick and 5-wide corridors. Filler is now **10%** (the pattern floor; Platform Zero's motif value is 0 since 12-01, after a spell at 0.57). Walls are thin but no longer a sieve. |
+| Tunnels – Boulevards | 1.5 *(was 1.0)* | Walls 1–2 cells thick (2 between room columns) and 5-wide corridors. Filler is now **10%** (the pattern floor; Platform Zero's motif value is 0 since 12-01, after a spell at 0.57). Walls are thin but no longer a sieve. |
 | Strokes – Starburst | 1.5 | Mostly open space; 9 thin radiating strokes (dilate 0.2); 12% filler. |
 | Lanes – Wavy Currents | 2.0 | Lanes 2 thick with no gaps, but **52% filler** leaks them. |
-| Tunnels – Long Hallways | 2.5 | Walls 1 thick, corridors 3 wide, about 40 rooms. Braid 0.1 means long detours; 33% filler offsets it. |
+| Tunnels – Long Hallways | 2.5 | Walls 1–2 thick across, 3 between room rows; corridors 4 wide; 24 rooms. Braid 0.1 means long detours; 33% filler offsets it. |
 | Lanes – Dashed Strafes | 2.5 | Lanes 2 thick with a 4-cell gap every 12: built-in doors. |
-| Tunnels – Braided Loops | 3.0 | **Walls 2 thick** (no free shortcuts) and corridors 3 wide. Braid 0.8 gives about 5 routes per room pair. |
+| Tunnels – Braided Loops | 3.0 | **Walls 3–4 thick** (no free shortcuts) and corridors 4 wide. Braid 0.8 gives about 5 routes per room pair. |
 | Lanes – Diamond Lattice | 3.0 | Cross-hatched walls, 1 thick, form closed diamond cells; 3-cell doors every 10. No filler. |
 | Lanes – Fat Ribbons | 3.0 | Lanes 10 wide are free along their axis, but crossing one means carving **4 cells**. No gaps. |
 | Rings – Widening Orbits | 3.5 | Closed concentric rings with **no gaps**, thicker toward the edge. Every move inward or outward is a carve. |
@@ -107,7 +109,7 @@ This axis measures how hard it is to find, carve and live with each role's dust.
 | Switchyard | **Exact-count**, about 18 cells per voice (8 voices) | 2.5 | Compact discs scattered across the map; small blocks; lots of hunting. |
 | Assembly Line Shuffle | All Archipelago; Lead 1.0, Groove (0.85 resist) 0.31 | 2.5 | Soft majority, but a Groove share of the hardest dust. |
 | Midnight Junction | All Archipelago; Lead largest (0.74) | 2.5 | Each completion seals some lattice cells. |
-| Last Light Boogie | Bass Ridge, Lead Continent (0.74), Harmony Archipelago, Rhythm Island | 3.0 | Like Platform Zero, but with 2-thick walls: Lead's completion walls off real corridors. |
+| Last Light Boogie | Bass Ridge, Lead Continent (0.74), Harmony Archipelago, Rhythm Island | 3.0 | Like Platform Zero, but with 3–4-thick walls: Lead's completion walls off real corridors. |
 | Machine Room | Bass **authored** Archipelago ×6, radius 7; others Archipelago | 3.0 | Six Bass outposts on 4-thick ribbons; blocked ribbons become absolute walls. |
 | Deja Vu Disco | 5 wedges; Lead 1.0, Groove 0.34, Rhythm 0.17 | 3.0 | The most legible layout, but crossing a wedge boundary means cutting closed rings. |
 | Funhouse Stumble | 4 wedges, nearly equal (0.48–0.52) | 3.5 | Every wedge is mid-to-hard dust (0.475–0.78) with no soft role to lean on. A wedge completion locks its gates. |
@@ -218,7 +220,7 @@ The composite hides shape, and the axes tell you *what kind* of hard a motif is:
 
 0. **Tier 1 is empty (12-01).** Platform Zero re-scored to 2.08 once its filler dropped. To restore an entry tier, give Platform Zero back some filler (`genericFillRatio01` ≈ 0.3). Alternatively, rebase the tier cut-offs.
 1. **Tier 4 is empty.** The jump from Funhouse Stumble (3.30) to Parallax Garden (4.35) is the largest gap on the scale. Parallax Garden is an outlier: 12 harvests, 9 notes per bin, and two hard continents in a solid field. That is about 2× the work of any other motif.
-2. **Platform Zero is a reflex motif, not a beginner puzzle.** Its puzzle is still the easiest in the game. Its walls are 1 cell thick; filler is now 10%, not 57%, so the maze no longer dissolves. Its 4.1 s capture window and 2.0 u/s notes are the harshest catch conditions, and the tempo link made the notes faster still. As an opener, consider raising `mineNodeExpireAfterLoops` to 5–6 (about 7 s).
+2. **Platform Zero is a reflex motif, not a beginner puzzle.** Its puzzle is still the easiest in the game. Its walls are only 1–2 cells thick; filler is now 10%, not 57%, so the maze no longer dissolves. Its 4.1 s capture window and 2.0 u/s notes are the harshest catch conditions, and the tempo link made the notes faster still. As an opener, consider raising `mineNodeExpireAfterLoops` to 5–6 (about 7 s).
 3. **Planet order is roughly sound.** Somnambulist Station has tiers 1–2 and Hypnagogic Array has the hardest pair. Fugue Frontier's only motif (Rooftop Hop, 2.51) is tier 2; if it sits late in the run, it will read as a breather.
 4. **Groove at 0.85 resistance is the hidden work multiplier.** Small Groove note counts still cost a lot of carving. Lowering Groove resistance, or Groove notes per bin, is the cheapest way to tune the Work axis.
 5. **The Rings motifs are the most legible yet still tier 3.** Wedges read clearly. The difficulty comes from closed or gated ring walls and, in Funhouse, all-hard dust.
