@@ -1,6 +1,7 @@
 using UnityEngine;
 
-/// <summary>Movement, lifetime and look of the SuperNode (Idea prefab). One asset shared by all SuperNodes.</summary>
+/// <summary>Movement and lifetime of the SuperNode (Idea prefab). One asset shared by all SuperNodes.
+/// Its face turn and wobble live on DiscoveryNodeLookConfig (Visual: SuperNode).</summary>
 [CreateAssetMenu(fileName = "SuperNodeTrackNodeConfig", menuName = "Astral Planes/Discovery Nodes/SuperNode Config")]
 public class SuperNodeTrackNodeConfig : ScriptableObject
 {
@@ -28,7 +29,7 @@ public class SuperNodeTrackNodeConfig : ScriptableObject
     [Header("Speed (difficulty-scaled)")]
     [Tooltip("Cruise speed at difficulty 0 (world units/s).")]
     public float minSpeed = 1.5f;
-    [Tooltip("Cruise speed at difficulty 1. Also the speed that maps to the fastest wobble.")]
+    [Tooltip("Cruise speed at difficulty 1. Also the speed that maps to the fastest wobble. (Also drives the look.)")]
     public float maxSpeed = 4.5f;
 
     [Header("Lifetime (difficulty-scaled)")]
@@ -95,11 +96,6 @@ public class SuperNodeTrackNodeConfig : ScriptableObject
     [Tooltip("Fade duration of dust cells the node carves through.")]
     public float dustFadeSeconds = 0.15f;
 
-    [Header("Visual")]
-    [Tooltip("How fast (deg/s) the sprite turns toward its travel direction.")]
-    public float faceTurnRate = 420f;
-    [Tooltip("Peak wobble angle (degrees).")]
-    public float wobbleDeg = 12f;
-    [Tooltip("Wobble frequency (Hz) from stopped (x) to Max Speed (y).")]
-    public Vector2 wobbleHzRange = new Vector2(2.5f, 4.5f);
+    // faceTurnRate / wobbleDeg / wobbleHzRange moved to DiscoveryNodeLookConfig (superNode*) 2026-12-09,
+    // once the wobble turned a child sprite pivot instead of the collider (SO_GAMEPLAY_PRESENTATION_AUDIT §4).
 }

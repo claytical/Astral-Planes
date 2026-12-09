@@ -20,3 +20,6 @@ MonoBehaviour:
   wobbleHzRange: {x: 2.5, y: 4.5}
   innerCounterFactor: -0.4
   escapeSpinBoost: 1.2
+  superNodeFaceTurnRate: 420
+  superNodeWobbleDeg: 12
+  superNodeWobbleHzRange: {x: 2.5, y: 4.5}

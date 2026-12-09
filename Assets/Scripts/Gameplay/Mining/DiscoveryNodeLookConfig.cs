@@ -1,7 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// How a discovery node looks: outline sprite and the character animation (spin, face turn, wobble).
+/// How a discovery node looks: outline sprite and the character animation (spin, face turn, wobble),
+/// plus the SuperNode's face turn and wobble.
 /// Nothing here changes how the node moves or what it does; that lives on DiscoveryTrackNodeConfig and
 /// the per-role DiscoveryTrackNodeLocomotionProfile. One asset (Resources/Config/DiscoveryNodeLookConfig).
 /// (docs/audits/SO_GAMEPLAY_PRESENTATION_AUDIT.md)
@@ -47,4 +48,13 @@ public class DiscoveryNodeLookConfig : ScriptableObject
     public float innerCounterFactor = -0.4f;
     [Tooltip("Spin multiplier while the node is fleeing / escaping.")]
     public float escapeSpinBoost = 1.2f;
+
+    // ── Used by SuperNodeTrackNode (rotates its Sprite Pivot child only; the root and its collider do not turn) ──
+    [Header("Visual: SuperNode")]
+    [Tooltip("How fast (deg/s) the SuperNode's sprite turns toward its travel direction.")]
+    public float superNodeFaceTurnRate = 420f;
+    [Tooltip("Peak SuperNode wobble angle (degrees).")]
+    public float superNodeWobbleDeg = 12f;
+    [Tooltip("SuperNode wobble frequency (Hz) from stopped (x) to SuperNodeTrackNodeConfig.maxSpeed (y).")]
+    public Vector2 superNodeWobbleHzRange = new Vector2(2.5f, 4.5f);
 }

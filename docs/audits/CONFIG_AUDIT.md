@@ -79,7 +79,8 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Discovery node hit damage / knockback base | `ShipMusicalProfile` damage curve (`impactSpeedCap`, `min/maxImpactDamage`, …); knockback × LocomotionProfile `knockbackScale` |
 | Discovery node expiry blast, dust drag | `Resources/Config/DiscoveryTrackNodeConfig.asset` (Expiry / In Dust) *(T2-2)* |
 | Discovery node spin/wobble, Rhythm outline sprite | `Resources/Config/DiscoveryNodeLookConfig.asset` |
-| SuperNode motion, lifetime, look (29 knobs) | `Resources/Config/SuperNodeTrackNodeConfig.asset` *(T2-3)* |
+| SuperNode motion, lifetime (26 knobs) | `Resources/Config/SuperNodeTrackNodeConfig.asset` *(T2-3)* |
+| SuperNode face turn, wobble | `Resources/Config/DiscoveryNodeLookConfig.asset` → Visual: SuperNode (2026-12-09) |
 | Collectable motion/deposit/pulses/bomb damage (shared) | `Resources/Config/CollectableTuning.asset` |
 | Collectable look: contrast/body, trap shell, absorb VFX, carried-trail glow, arrival grey, bomb telegraph | `Resources/Config/CollectableLookConfig.asset` |
 | How often a note checks whether ships can still reach it (its only dust clearing besides the spawn flight) | CollectableTuning → Dust Collision (`escapeCheckSeconds`) |
@@ -149,7 +150,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | DiscoveryTrackNodeLocomotionProfile | 5 | Discovery Nodes/Locomotion Profile (per role) | Node motion, strength, stun, knockback |
 | DiscoveryTrackNodeConfig | 1 | Discovery Nodes/Discovery Track Node Config | Expiry blast, in-dust drag |
 | DiscoveryNodeLookConfig | 1 | Discovery Nodes/Discovery Node Look Config | Rhythm sprite, character animation (2026-12-09) |
-| SuperNodeTrackNodeConfig | 1 | Discovery Nodes/SuperNode Config | SuperNode motion, lifetime, look |
+| SuperNodeTrackNodeConfig | 1 | Discovery Nodes/SuperNode Config | SuperNode motion, lifetime |
 | CollectableTuning | 1 | Collectables/Collectable Tuning | Shared collectable behavior |
 | CollectableLookConfig | 1 | Collectables/Collectable Look Config | Shared note look (2026-12-09) |
 | RingGlyphConfig | 4 | Rings & Records/Ring Glyph Config | Ring glyph look per context |
