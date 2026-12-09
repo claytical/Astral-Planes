@@ -469,13 +469,13 @@ public class Wisp : MonoBehaviour
             return;
         }
 
-        if (_targetMotif.bridgeSamples == null || _targetMotif.bridgeSamples.Count == 0)
+        if (_targetMotif.Audio.bridgeSamples == null || _targetMotif.Audio.bridgeSamples.Count == 0)
         {
             Debug.LogWarning($"[Wisp] Target motif '{_targetMotif.motifId}' has no bridgeSamples assigned — nothing to play on contact.");
             return;
         }
 
-        var clip = _targetMotif.bridgeSamples[Random.Range(0, _targetMotif.bridgeSamples.Count)];
+        var clip = _targetMotif.Audio.bridgeSamples[Random.Range(0, _targetMotif.Audio.bridgeSamples.Count)];
         if (clip == null)
         {
             Debug.LogWarning($"[Wisp] Picked a null entry from '{_targetMotif.motifId}'.bridgeSamples — nothing to play on contact.");
@@ -491,7 +491,7 @@ public class Wisp : MonoBehaviour
         source.loop = false;
         source.spatialBlend = 0f;
         source.clip = clip;
-        source.volume = _targetMotif.bridgeSampleVolume;
+        source.volume = _targetMotif.Audio.bridgeSampleVolume;
 
         // The bridge clips import with Preload Audio Data off. Scheduling a clip whose data isn't
         // resident is the suspected silent path, so only quantize when it's loaded; otherwise
@@ -502,7 +502,7 @@ public class Wisp : MonoBehaviour
 
         double delay = 0.0;
         bool scheduled = false;
-        if (loaded && _targetMotif.quantizeBridgeSampleToBeat && _drum != null &&
+        if (loaded && _targetMotif.Audio.quantizeBridgeSampleToBeat && _drum != null &&
             _drum.TryGetNextBaseStepDsp(out double dspTime, out float stepSec, stepOffset: 1))
         {
             delay = dspTime - AudioSettings.dspTime;
@@ -529,8 +529,8 @@ public class Wisp : MonoBehaviour
     // the time a vehicle reaches the wisp.
     private void PreloadBridgeSamples()
     {
-        if (_targetMotif == null || _targetMotif.bridgeSamples == null) return;
-        foreach (var clip in _targetMotif.bridgeSamples)
+        if (_targetMotif == null || _targetMotif.Audio.bridgeSamples == null) return;
+        foreach (var clip in _targetMotif.Audio.bridgeSamples)
             if (clip != null && clip.loadState == AudioDataLoadState.Unloaded)
                 clip.LoadAudioData();
     }

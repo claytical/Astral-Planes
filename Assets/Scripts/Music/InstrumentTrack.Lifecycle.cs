@@ -14,8 +14,8 @@ public partial class InstrumentTrack
 
         _activeProfile   = prof;
         trackColor       = prof.GetColorForVoice(voiceIndex);
-        preset           = prof.midiPreset;
-        midiVoice?.SetPreset(prof.midiPreset);
+        preset           = prof.Presentation.midiPreset;
+        midiVoice?.SetPreset(prof.Presentation.midiPreset);
         // Base channel level only; volumeMultiplier is pushed live per-note as a gain trim
         // (MidiVoice.SetGainTrim in PlayNote127) and multiplied into the channel volume there.
         midiVoice?.SetVolume(1f);
@@ -37,7 +37,7 @@ public partial class InstrumentTrack
                 midiStreamPlayer,
                 drumTrack,
                 RemainingActiveWindowSec,
-                awakeProf?.midiPreset ?? 0
+                awakeProf?.Presentation.midiPreset ?? 0
             );
         }
 

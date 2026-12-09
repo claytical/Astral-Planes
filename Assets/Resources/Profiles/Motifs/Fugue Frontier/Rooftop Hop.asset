@@ -15,36 +15,7 @@ MonoBehaviour:
   motifId: funk it
   displayName: Rooftop Hop
   keyRootMidi: 31
-  entryDrumLoops:
-  - {fileID: 8300000, guid: fcefcd7a5ba3f46f1bf3796ed0ca8b2a, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: 697f15daf4ef446a6a7b09dfbdade238, type: 3}
-    depth01: 0.167
-    breadth01: 0.149
-    pressure01: 0.149
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: f65f4959e367c4afea4e32e14a412043, type: 3}
-    depth01: 0.209
-    breadth01: 0.66
-    pressure01: 0.044
-    maxConsecutiveLoopSeconds: 1
-  - clip: {fileID: 8300000, guid: 6132f64019d0e42f6a2b035f078b93d4, type: 3}
-    depth01: 0.651
-    breadth01: 0.342
-    pressure01: 0.174
-    maxConsecutiveLoopSeconds: 1
-  - clip: {fileID: 8300000, guid: 515e6ed8e00b743b9bf4c2e9008244dd, type: 3}
-    depth01: 0.712
-    breadth01: 0.735
-    pressure01: 0.174
-    maxConsecutiveLoopSeconds: 1
-  drumVolumeMultiplier: 2
-  entryLoopCount: 1
-  resetFirstCarryOnStart: 0
-  bridgeSamples:
-  - {fileID: 8300000, guid: bfc65bcb301c64a22b68667f7c3166db, type: 3}
-  bridgeSampleVolume: 0.5
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: 5abce0e05baf4ad099a9c609eb8617f8, type: 2}
   bpm: 167
   stepsPerLoop: 32
   phraseLengthLoopsOverride: 0
@@ -70,7 +41,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 6153f6dd4b94d49b49e2eba794c6cf00, type: 2}
   - {fileID: 11400000, guid: ca4918b0ce9684665b5ab0bb4ce68009, type: 2}
   - {fileID: 11400000, guid: 4301374ddf553462eac5f81a605c0d7d, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3

@@ -157,7 +157,7 @@ public partial class DrumTrack : MonoBehaviour
     private bool _mixConfigApplied;
     private float _sceneDrumVolume = -1f;      // inspector level of deck A; fallback if AudioMixConfig is missing
 
-    // Level for the current motif's drum loops: AudioMixConfig.drumVolume × motif.drumVolumeMultiplier.
+    // Level for the current motif's drum loops: AudioMixConfig.drumVolume × motif.Audio.drumVolumeMultiplier.
     private float MotifDrumVolume() =>
         AudioMixConfig.DrumVolumeOrDefault(_motif, _sceneDrumVolume >= 0f ? _sceneDrumVolume : 1f);
 
@@ -358,7 +358,7 @@ public partial class DrumTrack : MonoBehaviour
         _started = true;
 
         // Fresh motif start: intro window counts from here, and no drop carries across.
-        _entryLoopsRemaining = _motif != null ? Mathf.Max(0, _motif.entryLoopCount) : 0;
+        _entryLoopsRemaining = _motif != null ? Mathf.Max(0, _motif.Audio.entryLoopCount) : 0;
         ClearBassDropState();
 
         if (logBeatSeqGates || GameFlowManager.VerboseLogging)

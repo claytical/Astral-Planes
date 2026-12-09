@@ -70,7 +70,7 @@ public sealed class PreviewDrumDeck
         RefreshVolume();
     }
 
-    /// <summary>Re-applies the current motif's drum level (AudioMixConfig.drumVolume × motif.drumVolumeMultiplier).</summary>
+    /// <summary>Re-applies the current motif's drum level (AudioMixConfig.drumVolume × motif.Audio.drumVolumeMultiplier).</summary>
     public void RefreshVolume()
     {
         float volume = AudioMixConfig.DrumVolumeOrDefault(_motif, AudioMixConfig.DefaultDrumVolume);
@@ -94,8 +94,8 @@ public sealed class PreviewDrumDeck
     private static AudioClip PickHighIntensityClip(MotifProfile motif)
     {
         var tagged = new List<AudioClip>();
-        if (motif != null && motif.intensityClipTags != null)
-            foreach (var t in motif.intensityClipTags)
+        if (motif != null && motif.Audio.intensityClipTags != null)
+            foreach (var t in motif.Audio.intensityClipTags)
                 if (t.clip != null) tagged.Add(t.clip);
         if (tagged.Count == 0) return null;
         int take = (tagged.Count + 1) / 2;
@@ -106,11 +106,11 @@ public sealed class PreviewDrumDeck
     private static void CollectLoops(MotifProfile motif, List<AudioClip> into)
     {
         if (motif == null) return;
-        if (motif.entryDrumLoops != null)
-            foreach (var c in motif.entryDrumLoops)
+        if (motif.Audio.entryDrumLoops != null)
+            foreach (var c in motif.Audio.entryDrumLoops)
                 if (c != null && !into.Contains(c)) into.Add(c);
-        if (motif.intensityClipTags != null)
-            foreach (var t in motif.intensityClipTags)
+        if (motif.Audio.intensityClipTags != null)
+            foreach (var t in motif.Audio.intensityClipTags)
                 if (t.clip != null && !into.Contains(t.clip)) into.Add(t.clip);
     }
 
@@ -213,14 +213,14 @@ public sealed class PreviewDrumDeck
         if (_scratchClips.Count == 0) return null;
         if (cur != null && _scratchClips.Contains(cur)) return cur;
 
-        if (cur != null && _motif != null && _motif.intensityClipTags != null && next.intensityClipTags != null)
+        if (cur != null && _motif != null && _motif.Audio.intensityClipTags != null && next.Audio.intensityClipTags != null)
         {
-            foreach (var tag in _motif.intensityClipTags)
+            foreach (var tag in _motif.Audio.intensityClipTags)
             {
                 if (tag.clip != cur) continue;
                 AudioClip best = null;
                 float bestDist = float.MaxValue;
-                foreach (var t in next.intensityClipTags)
+                foreach (var t in next.Audio.intensityClipTags)
                 {
                     if (t.clip == null) continue;
                     float dd = tag.depth01 - t.depth01, db = tag.breadth01 - t.breadth01, dp = tag.pressure01 - t.pressure01;

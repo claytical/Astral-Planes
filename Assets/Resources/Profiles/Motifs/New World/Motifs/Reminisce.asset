@@ -15,39 +15,7 @@ MonoBehaviour:
   motifId: Reminisce
   displayName: Reminisce
   keyRootMidi: 60
-  entryDrumLoops:
-  - {fileID: 8300000, guid: e908dc6fffea74e59ab82d6377ca3893, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: 1c5a85196830d44ba99540eb03bf5925, type: 3}
-    depth01: 0
-    breadth01: 0
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 2
-    requiresFullCoverage: 0
-  - clip: {fileID: 8300000, guid: b24bab77edc2c4896b1c2de515d20eec, type: 3}
-    depth01: 0.023
-    breadth01: 0.018
-    pressure01: 0.015
-    maxConsecutiveLoopSeconds: 2
-    requiresFullCoverage: 0
-  - clip: {fileID: 8300000, guid: 5a4cbbb647e9641bb8755d40eb97058a, type: 3}
-    depth01: 0.123
-    breadth01: 0.133
-    pressure01: 0.079
-    maxConsecutiveLoopSeconds: 4
-    requiresFullCoverage: 0
-  - clip: {fileID: 8300000, guid: c8463e0747d9b43d4bcd4df9366d74ea, type: 3}
-    depth01: 0.123
-    breadth01: 0.133
-    pressure01: 0.079
-    maxConsecutiveLoopSeconds: 4
-    requiresFullCoverage: 1
-  drumVolumeMultiplier: 0.42
-  entryLoopCount: 2
-  resetFirstCarryOnStart: 0
-  bridgeSamples: []
-  bridgeSampleVolume: 1
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: 0aa901cf93b2417386d5f0eb1f466116, type: 2}
   bpm: 140
   stepsPerLoop: 64
   phraseLengthLoopsOverride: 0
@@ -65,7 +33,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: aa337bcbf5e3647c2ae27ed91febf1df, type: 2}
   - {fileID: 11400000, guid: de5ab67c597584b17a4cc2b066b08290, type: 2}
   - {fileID: 11400000, guid: 22097ef41a08c49cb9e54a802242ab04, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3

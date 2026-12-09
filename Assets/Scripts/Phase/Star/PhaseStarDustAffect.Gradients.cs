@@ -188,7 +188,7 @@ public partial class PhaseStarDustAffect
 
         var rp = MusicalRoleProfileLibrary.GetProfile(role);
         return rp != null
-            ? rp.dustColors.baseColor.WithAlpha(1f)
+            ? rp.Presentation.dustColors.baseColor.WithAlpha(1f)
             : Color.white;
     }
 }

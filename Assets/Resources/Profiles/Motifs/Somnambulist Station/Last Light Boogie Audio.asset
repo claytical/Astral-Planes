@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a37863509f964713b283404c2c08e39, type: 3}
+  m_Name: Last Light Boogie Audio
+  m_EditorClassIdentifier: Assembly-CSharp::MotifAudioProfile
+  entryDrumLoops:
+  - {fileID: 8300000, guid: a6b537cd91fc44bc2a4357aa1a154bea, type: 3}
+  - {fileID: 8300000, guid: 4999a62c67b26451cb5ebf6ca5f3582e, type: 3}
+  intensityClipTags:
+  - clip: {fileID: 8300000, guid: 4999a62c67b26451cb5ebf6ca5f3582e, type: 3}
+    depth01: 0
+    breadth01: 0
+    pressure01: 0
+    maxConsecutiveLoopSeconds: 0
+  - clip: {fileID: 8300000, guid: e095cc2787fa74168ab460cb92fb1259, type: 3}
+    depth01: 0.25
+    breadth01: 0.25
+    pressure01: 0.25
+    maxConsecutiveLoopSeconds: 0
+  - clip: {fileID: 8300000, guid: c0d471632abfa453a919a93eeef1406a, type: 3}
+    depth01: 0.5
+    breadth01: 0.5
+    pressure01: 0.5
+    maxConsecutiveLoopSeconds: 0
+  - clip: {fileID: 8300000, guid: c6203f9021ee148bbadff648d3e20ffe, type: 3}
+    depth01: 0.75
+    breadth01: 0.75
+    pressure01: 0.75
+    maxConsecutiveLoopSeconds: 0
+  - clip: {fileID: 8300000, guid: 29918de9d949044b8bc0299e58bc63e7, type: 3}
+    depth01: 1
+    breadth01: 1
+    pressure01: 1
+    maxConsecutiveLoopSeconds: 0
+  drumVolumeMultiplier: 2
+  entryLoopCount: 16
+  resetFirstCarryOnStart: 0
+  driveBeatsFromDensity: 1
+  bridgeSamples:
+  - {fileID: 8300000, guid: 3916a7812a53047839eb70bff79c74a0, type: 3}
+  bridgeSampleVolume: 0.318
+  quantizeBridgeSampleToBeat: 1

@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a37863509f964713b283404c2c08e39, type: 3}
+  m_Name: Parallax Garden Audio
+  m_EditorClassIdentifier: Assembly-CSharp::MotifAudioProfile
+  entryDrumLoops:
+  - {fileID: 8300000, guid: 66128132176a645fba37751d4e518bd8, type: 3}
+  intensityClipTags:
+  - clip: {fileID: 8300000, guid: 9bc37986ec4c0483b96d6c2d68654b44, type: 3}
+    depth01: 0
+    breadth01: 0
+    pressure01: 0
+    maxConsecutiveLoopSeconds: 0
+  - clip: {fileID: 8300000, guid: 2360740bfa34e487b85ed58ee031042c, type: 3}
+    depth01: 0.5
+    breadth01: 0.5
+    pressure01: 0.5
+    maxConsecutiveLoopSeconds: 0
+  - clip: {fileID: 8300000, guid: 0fe576a594c974a5bb2de5289a636806, type: 3}
+    depth01: 1
+    breadth01: 1
+    pressure01: 1
+    maxConsecutiveLoopSeconds: 0
+  drumVolumeMultiplier: 1.18
+  entryLoopCount: 1
+  resetFirstCarryOnStart: 0
+  driveBeatsFromDensity: 1
+  bridgeSamples: []
+  bridgeSampleVolume: 1
+  quantizeBridgeSampleToBeat: 1

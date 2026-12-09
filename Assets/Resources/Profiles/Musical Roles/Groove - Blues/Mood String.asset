@@ -13,10 +13,7 @@ MonoBehaviour:
   m_Name: Mood String
   m_EditorClassIdentifier: Assembly-CSharp::MusicalRoleProfile
   role: 3
-  dustColors:
-    baseColor: {r: 0, g: 0.4384731, b: 0.85882354, a: 0}
-    shadowColor: {r: 0.015574936, g: 0.32603535, b: 0.6603774, a: 1}
-  baseAlpha: 0.25
+  presentation: {fileID: 11400000, guid: 5f4c82cd2dde49acb305a53c7edf43ac, type: 2}
   carveResistance01: 0.75
   drainResistance01: 0.5
   mineNodeLocomotionProfile: {fileID: 11400000, guid: 11624763ef95c447b9cf6c2e6fcadda7,
@@ -31,18 +28,12 @@ MonoBehaviour:
   collectableFleeRadiusCells: 2
   collectableFleeSpeedMul: 1.3
   collectableCatchRadiusMul: 1
-  collectableVisualScaleMul: 1
-  midiPreset: 32
   lowestNote: 24
   highestNote: 84
   outputMixerGroup: {fileID: -8632850657534393594, guid: 07985bf4f6d469340930e958ef313c14,
     type: 2}
-  volumeMultiplier: 0.44
-  minVelocity: 32
-  maxVelocity: 67
   regrowthDelay: 3
   bombBlastRadiusMul: 1.4
   bombPermanentClearRatio01: 0.2
   configSelectionMode: 2
-  chordVoiceColors: []
   sameRootAcrossBins: 0

@@ -114,7 +114,7 @@ public partial class CosmicDustGenerator
                             var rp = _roleDensity.GetResolvedRoleProfile(imp.role);
                             if (rp != null)
                             {
-                                var shadow = rp.dustColors.shadowColor;
+                                var shadow = rp.Presentation.dustColors.shadowColor;
                                 // Only use shadow if it's meaningfully dark (not unset black or magenta).
                                 denyColor = (shadow != Color.clear && shadow != Color.magenta)
                                     ? shadow

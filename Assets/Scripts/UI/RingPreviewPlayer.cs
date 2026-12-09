@@ -138,7 +138,7 @@ public class RingPreviewPlayer : MonoBehaviour
         if (_drums.Enabled && _playing) _drums.Schedule(_drums.Index, _loopStartDsp);
     }
 
-    /// <summary>Re-applies the current motif's drum level (AudioMixConfig.drumVolume × motif.drumVolumeMultiplier) to both decks.</summary>
+    /// <summary>Re-applies the current motif's drum level (AudioMixConfig.drumVolume × motif.Audio.drumVolumeMultiplier) to both decks.</summary>
     public void RefreshDrumVolume() => _drums.RefreshVolume();
 
     private void Awake()
@@ -187,7 +187,7 @@ public class RingPreviewPlayer : MonoBehaviour
     /// loop can be scheduled sample-accurately on the boundary.</summary>
     public void PreloadDrums(MotifProfile motif) => _drums.Preload(motif);
 
-    // Live path parity: MusicalRoleProfile.volumeMultiplier → MPTK channel gain.
+    // Live path parity: MusicalRolePresentation.volumeMultiplier → MPTK channel gain.
     private float TrimFor(MusicalRole role) => _plan != null ? _plan.TrimFor(role) : 1f;
 
     public void Play(MotifSnapshot snap)

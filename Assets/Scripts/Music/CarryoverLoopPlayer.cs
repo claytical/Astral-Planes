@@ -26,7 +26,7 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
         public int loopMultiplier;
         public int minVel127, maxVel127;
         public MusicalRoleProfile profile; // volumeMultiplier read live so balance-panel edits reach carried loops
-        public float GainTrim => profile != null ? profile.volumeMultiplier : 1f;
+        public float GainTrim => profile != null ? profile.Presentation.volumeMultiplier : 1f;
         // absolute step within the old loop → notes on it
         public readonly Dictionary<int, List<(int note, int duration, float velocity)>> byStep = new();
     }
@@ -77,8 +77,8 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
             {
                 role = t.assignedRole,
                 loopMultiplier = Mathf.Max(1, t.loopMultiplier),
-                minVel127 = prof?.minVelocity ?? 60,
-                maxVel127 = prof?.maxVelocity ?? 127,
+                minVel127 = prof?.Presentation.minVelocity ?? 60,
+                maxVel127 = prof?.Presentation.maxVelocity ?? 127,
                 profile = prof,
             };
             foreach (var n in notes)
@@ -95,7 +95,7 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
             t.midiStreamPlayer = null; // ownership moves here; the old track is destroyed without it
 
             cv.voice = cv.holder.AddComponent<MidiVoice>();
-            cv.voice.Bind(cv.stream, drums, null, prof?.midiPreset ?? 0);
+            cv.voice.Bind(cv.stream, drums, null, prof?.Presentation.midiPreset ?? 0);
             cv.voice.SetVolume(1f);
             cv.voice.SetMixerGroup(AudioMixConfig.Instance?.GetGroup(cv.role));
             cv.voice.SetGainTrim(cv.GainTrim);

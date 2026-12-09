@@ -13,7 +13,7 @@ using UnityEngine.InputSystem;
 /// through the same AudioMixConfig buses and per-role gain trim as the live game, so you can:
 ///   - step through the motif's drum loops (entryDrumLoops + intensityClipTags),
 ///   - set the drum level (AudioMixConfig.drumVolume, used live by DrumTrack too),
-///   - set each role's MusicalRoleProfile.volumeMultiplier by ear.
+///   - set each role's MusicalRolePresentation.volumeMultiplier by ear.
 /// In the Editor, edits are written back to the assets when the panel closes (or "Save now").
 /// The component compiles in every build but does nothing outside the Editor / development builds.
 /// Mouse-driven IMGUI, so it never competes with the carousel's arrow / Enter / D-pad polling.
@@ -191,11 +191,11 @@ public class AudioBalanceDebugPanel : MonoBehaviour
         for (int i = 0; i < _liveProfiles.Count; i++)
         {
             var prof = _liveProfiles[i];
-            float v = Slider(_liveLabels[i], prof.volumeMultiplier, 0f, RoleGainMax, showDb: true);
-            if (!Mathf.Approximately(v, prof.volumeMultiplier))
+            float v = Slider(_liveLabels[i], prof.Presentation.volumeMultiplier, 0f, RoleGainMax, showDb: true);
+            if (!Mathf.Approximately(v, prof.Presentation.volumeMultiplier))
             {
-                prof.volumeMultiplier = v;
-                MarkDirty(prof);
+                prof.Presentation.volumeMultiplier = v;
+                MarkDirty(prof.presentation);
             }
         }
 
@@ -239,12 +239,12 @@ public class AudioBalanceDebugPanel : MonoBehaviour
         var motif = previewPlayer.CurrentMotif;
         if (motif != null)
         {
-            float m = Slider($"Motif drum level — {motif.name} (×)", motif.drumVolumeMultiplier, 0f, 2f);
-            if (!Mathf.Approximately(m, motif.drumVolumeMultiplier))
+            float m = Slider($"Motif drum level — {motif.name} (×)", motif.Audio.drumVolumeMultiplier, 0f, 2f);
+            if (!Mathf.Approximately(m, motif.Audio.drumVolumeMultiplier))
             {
-                motif.drumVolumeMultiplier = m;
+                motif.Audio.drumVolumeMultiplier = m;
                 previewPlayer.RefreshDrumVolume();
-                MarkDirty(motif);
+                MarkDirty(motif.audio);
             }
         }
 
@@ -257,7 +257,7 @@ public class AudioBalanceDebugPanel : MonoBehaviour
         }
 
         float eff = mix.DrumVolumeFor(motif);
-        GUILayout.Label(eff >= 0.999f && mix.drumVolume * (motif != null ? motif.drumVolumeMultiplier : 1f) > 1f
+        GUILayout.Label(eff >= 0.999f && mix.drumVolume * (motif != null ? motif.Audio.drumVolumeMultiplier : 1f) > 1f
             ? $"Effective: {eff:F3} (capped at 1 — raise the Drums bus instead)"
             : $"Effective: {eff:F3}");
     }
@@ -278,11 +278,11 @@ public class AudioBalanceDebugPanel : MonoBehaviour
                 continue;
             }
 
-            float v = Slider($"{role} — {prof.name}", prof.volumeMultiplier, 0f, RoleGainMax, showDb: true);
-            if (!Mathf.Approximately(v, prof.volumeMultiplier))
+            float v = Slider($"{role} — {prof.name}", prof.Presentation.volumeMultiplier, 0f, RoleGainMax, showDb: true);
+            if (!Mathf.Approximately(v, prof.Presentation.volumeMultiplier))
             {
-                prof.volumeMultiplier = v;
-                MarkDirty(prof);
+                prof.Presentation.volumeMultiplier = v;
+                MarkDirty(prof.presentation);
             }
         }
     }

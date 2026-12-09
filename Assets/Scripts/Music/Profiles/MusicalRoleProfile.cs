@@ -41,13 +41,25 @@ public class MusicalRoleProfile : ScriptableObject
     [Tooltip("Which musical role (Bass / Lead / Harmony / Groove) this profile defines. One profile per role is loaded from Resources/Profiles/Musical Roles.")]
     public MusicalRole role;
 
-    [Header("Visuals & Styling")]
-    [Tooltip("Dust colors for this role: Base = normal presence, Shadow = regrowth / memory / deny feedback.")]
-    public DustColorSet dustColors;
-    [Range(0f, 1f)]
-    [Tooltip("Baseline alpha for this role when used as a semantic color (track / DiscoveryTrackNode / imprints).")]
-    public float baseAlpha = 0.25f;
+    [Header("Presentation")]
+    [Tooltip("This instrument's colours, note body scale, soundfont preset, gain and velocity range (MusicalRolePresentation, next to this asset). Everything here that changes play stays on this profile.")]
+    public MusicalRolePresentation presentation;
 
+    /// <summary>This instrument's look/sound asset, or a magenta stand-in (logged once) when none is linked. Never null.</summary>
+    public MusicalRolePresentation Presentation
+    {
+        get
+        {
+            if (presentation != null) return presentation;
+            if (!_warnedMissingPresentation)
+            {
+                _warnedMissingPresentation = true;
+                Debug.LogError($"[MusicalRoleProfile:{name}] no presentation linked — using magenta stand-in. Run Tools/Astral Planes/Validate Content Siblings.", this);
+            }
+            return MusicalRolePresentation.Missing;
+        }
+    }
+    [System.NonSerialized] private bool _warnedMissingPresentation;
 
     // maxEnergyUnits removed 2026-12-09 (never read: every role dust cell is 1 unit; hardness is carveResistance01).
 
@@ -95,28 +107,11 @@ public class MusicalRoleProfile : ScriptableObject
     [Tooltip("Multiplier on the pickup trigger's baked-in prefab radius. 1 = unchanged. Independent of the dust-collision collider and of movement/speed tuning.")]
     [Range(0.5f, 3f)] public float collectableCatchRadiusMul = 1f;
 
-    [Tooltip("Multiplier on the energy sprite's baked-in prefab scale. 1 = unchanged.")]
-    [Range(0.5f, 3f)] public float collectableVisualScaleMul = 1f;
-
-    [Header("Presets")] public int midiPreset;
-
     [Header("MIDI Range")]
     [Tooltip("Lowest MIDI note this role's preset can play musically. Notes below this are octave-shifted up.")]
     public int lowestNote = 36;
     [Tooltip("Highest MIDI note this role's preset can play musically. Notes above this are octave-shifted down.")]
     public int highestNote = 84;
-
-    [Header("Audio Mix")]
-    // Mixer bus is per role, not per profile: see AudioMixConfig (Resources/Config/AudioMixConfig).
-    [Range(0f, 2f)]
-    [Tooltip("Per-role MPTK channel volume trim (pure gain multiply, applied per note without altering velocity/timbre). 1 = unchanged.")]
-    public float volumeMultiplier = 1f;
-    [Range(1, 127)]
-    [Tooltip("Floor of the velocity clamp applied to this role's notes before playback. Narrowing the min/max range compresses loudness swing between quiet and loud notes.")]
-    public int minVelocity = 60;
-    [Range(1, 127)]
-    [Tooltip("Ceiling of the velocity clamp applied to this role's notes before playback.")]
-    public int maxVelocity = 127;
 
     [Header("Collectable Bomb")]
     [Tooltip("Multiplier on the discard-time-bomb's global blast radius (CollectableTuning.BombParams.blastRadius) for notes of this role. 1 = unchanged.")]
@@ -127,8 +122,6 @@ public class MusicalRoleProfile : ScriptableObject
     [Header("Chord Voices (Advanced)")]
     [Tooltip("ByBin: configs rotate by bin index (default for all roles). ByVoice: configs are pinned by voiceIndex — voice 0 always uses config[0], voice 1 uses config[1], etc. RandomPerBin: one config is drawn independently at random per bin, stable for the session, varies across playthroughs.")]
     public RoleConfigSelectionMode configSelectionMode = RoleConfigSelectionMode.ByBin;
-    [Tooltip("Override colors for chord voices 1, 2, … (voice 0 uses dustColors.baseColor). Only relevant when configSelectionMode = ByVoice.")]
-    public Color[] chordVoiceColors;
     [Tooltip("If true, every bin's riff for this role anchors to the motif's first/tonic chord root (chordRegion[0]) instead of walking the chord progression bin-by-bin. Lets a role hold one harmonic center across bins — e.g. a solo/lead pieced together from distinct per-bin riffs, or an arpeggio that shouldn't re-root each bin. Authored per-bin chord overrides still take priority. Only the bin-0-resolved profile governs this for the whole motif — same rule as configSelectionMode.")]
     public bool sameRootAcrossBins = false;
 
@@ -142,27 +135,30 @@ public class MusicalRoleProfile : ScriptableObject
 
     public Color GetBaseColor()
     {
-        var c = dustColors.baseColor;
-        c.a = baseAlpha;
+        var look = Presentation;
+        var c = look.dustColors.baseColor;
+        c.a = look.baseAlpha;
         return c;
     }
 
     public Color GetColorForVoice(int voiceIndex)
     {
+        var look = Presentation;
         if (voiceIndex <= 0 || configSelectionMode != RoleConfigSelectionMode.ByVoice ||
-            chordVoiceColors == null || voiceIndex - 1 >= chordVoiceColors.Length)
+            look.chordVoiceColors == null || voiceIndex - 1 >= look.chordVoiceColors.Length)
             return GetBaseColor();
-        var c = chordVoiceColors[voiceIndex - 1];
-        c.a = baseAlpha;
+        var c = look.chordVoiceColors[voiceIndex - 1];
+        c.a = look.baseAlpha;
         return c;
     }
     public Color GetRandomVoiceColor()
     {
+        var look = Presentation;
         if (configSelectionMode != RoleConfigSelectionMode.ByVoice ||
-            chordVoiceColors == null || chordVoiceColors.Length == 0)
+            look.chordVoiceColors == null || look.chordVoiceColors.Length == 0)
             return GetBaseColor();
-        var c = chordVoiceColors[Random.Range(0, chordVoiceColors.Length)];
-        c.a = baseAlpha;
+        var c = look.chordVoiceColors[Random.Range(0, look.chordVoiceColors.Length)];
+        c.a = look.baseAlpha;
         return c;
     }
 }

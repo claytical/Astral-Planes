@@ -13,10 +13,7 @@ MonoBehaviour:
   m_Name: Hip Hop Sub
   m_EditorClassIdentifier: 
   role: 0
-  dustColors:
-    baseColor: {r: 0.32727394, g: 0, b: 0.6132076, a: 0.6509804}
-    shadowColor: {r: 0.4524111, g: 0, b: 0.7830189, a: 1}
-  baseAlpha: 0.95
+  presentation: {fileID: 11400000, guid: 2e2a97d537e541f28800305d0c0a0e6d, type: 2}
   carveResistance01: 0.85
   drainResistance01: 0.25
   mineNodeLocomotionProfile: {fileID: 11400000, guid: e36f28096af234af1ba66f20d16b8c64,
@@ -31,18 +28,12 @@ MonoBehaviour:
   collectableFleeRadiusCells: 2
   collectableFleeSpeedMul: 1.3
   collectableCatchRadiusMul: 1
-  collectableVisualScaleMul: 1
-  midiPreset: 1
   lowestNote: 55
   highestNote: 72
-  volumeMultiplier: 0.8
-  minVelocity: 73
-  maxVelocity: 127
   regrowthDelay: 8
   bombBlastRadiusMul: 3
   bombPermanentClearRatio01: 0.399
   configSelectionMode: 2
-  chordVoiceColors: []
   sameRootAcrossBins: 0
   overrideDrumIntensity: 0
   drumCarveWeight: 1

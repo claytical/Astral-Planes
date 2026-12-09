@@ -15,35 +15,7 @@ MonoBehaviour:
   motifId: Ascending
   displayName: Ascending
   keyRootMidi: 60
-  entryDrumLoops:
-  - {fileID: 8300000, guid: a548478eda7f64927966ea01a6e3ebde, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: 921406a0cc12b48d397b85a8a7820a64, type: 3}
-    depth01: 0
-    breadth01: 0
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 8
-  - clip: {fileID: 8300000, guid: e4d9674fdffa349878c33490bc06c57c, type: 3}
-    depth01: 0.069
-    breadth01: 0.056
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 2
-  - clip: {fileID: 8300000, guid: 4848d655c03a84462a96b3cff69d9a1d, type: 3}
-    depth01: 0.087
-    breadth01: 0.085
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 2
-  - clip: {fileID: 8300000, guid: 3259573c619bf40a0b51d603ec5459d4, type: 3}
-    depth01: 0.087
-    breadth01: 0.085
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 2
-  drumVolumeMultiplier: 0.41
-  entryLoopCount: 4
-  resetFirstCarryOnStart: 0
-  bridgeSamples: []
-  bridgeSampleVolume: 1
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: 5f279022bfe34cff8878b63ea39c4dbe, type: 2}
   bpm: 137
   stepsPerLoop: 32
   phraseLengthLoopsOverride: 0
@@ -62,7 +34,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2ac90d3ebfb3e4271bc43eaf22dcd2c8, type: 2}
   - {fileID: 11400000, guid: af9a912d9671a4ab0b759a0788987d39, type: 2}
   - {fileID: 11400000, guid: c5a9e9717b6094f1ab9c4092992303b6, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3

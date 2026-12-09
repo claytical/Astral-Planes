@@ -15,41 +15,7 @@ MonoBehaviour:
   motifId: Sunday
   displayName: Switchyard
   keyRootMidi: 50
-  entryDrumLoops:
-  - {fileID: 8300000, guid: fc51ca1f8afaf4174b2eed166358cf8c, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: fc51ca1f8afaf4174b2eed166358cf8c, type: 3}
-    depth01: 0.075
-    breadth01: 0.079
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 016c3bc7a21a347ecb9ab396457a5244, type: 3}
-    depth01: 0.138
-    breadth01: 0.151
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 9cfee9f4b20124512954fe80bb1b084d, type: 3}
-    depth01: 0.481
-    breadth01: 0.347
-    pressure01: 0.54
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 4d7ac38f04d2846a38f7e0cdc3c8b483, type: 3}
-    depth01: 0.393
-    breadth01: 0.146
-    pressure01: 0.31
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 9f198fff4013840ea96cd6cdf7fa81d1, type: 3}
-    depth01: 0.385
-    breadth01: 0.142
-    pressure01: 0.707
-    maxConsecutiveLoopSeconds: 0
-  drumVolumeMultiplier: 1.66
-  entryLoopCount: 1
-  resetFirstCarryOnStart: 0
-  bridgeSamples:
-  - {fileID: 8300000, guid: 2d5783025575d4b4eb3ed7fabf9ffff5, type: 3}
-  bridgeSampleVolume: 0.168
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: 90a89320ab29463090626baa8b094a3e, type: 2}
   bpm: 160
   stepsPerLoop: 32
   phraseLengthLoopsOverride: 0
@@ -137,7 +103,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5915d8e97b8ed4a8c8951a507761de5b, type: 2}
   - {fileID: 11400000, guid: 4f1867e74c16449b4a60d5f4b0d0fc54, type: 2}
   - {fileID: 11400000, guid: 32fadec6465d64a78ae8d9d2c5d82d9d, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3

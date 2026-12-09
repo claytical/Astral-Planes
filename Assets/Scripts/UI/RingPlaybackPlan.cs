@@ -50,7 +50,7 @@ public class RingPlaybackPlan
     /// <summary>Channel gain for a role: live profile volumeMultiplier, else the saved trim, else 1.</summary>
     public float TrimFor(MusicalRole role)
     {
-        if (RoleProfiles.TryGetValue(role, out var prof) && prof != null) return Mathf.Max(0f, prof.volumeMultiplier);
+        if (RoleProfiles.TryGetValue(role, out var prof) && prof != null) return Mathf.Max(0f, prof.Presentation.volumeMultiplier);
         return SnapshotTrims.TryGetValue(role, out var t) ? Mathf.Max(0f, t) : 1f;
     }
 
@@ -90,7 +90,7 @@ public class RingPlaybackPlan
             if (roleProf != null) plan.RoleProfiles[kvp.Key] = roleProf;
 
             // Saved playback profile (what was actually heard live) wins over re-derivation.
-            int presetToUse = roleProf != null ? roleProf.midiPreset : 0;
+            int presetToUse = roleProf != null ? roleProf.Presentation.midiPreset : 0;
             bool havePreset = roleProf != null;
             if (snap.TrackBins != null)
                 foreach (var tb in snap.TrackBins)

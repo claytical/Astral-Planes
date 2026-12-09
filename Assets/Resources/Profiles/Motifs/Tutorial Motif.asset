@@ -15,21 +15,7 @@ MonoBehaviour:
   motifId: intro
   displayName: Tutorial
   keyRootMidi: 58
-  entryDrumLoops:
-  - {fileID: 8300000, guid: 570e2f63000214f79997e96e6f00c285, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: 78ca64325515a426298aab1d3815ef35, type: 3}
-    depth01: 0
-    breadth01: 0
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  drumVolumeMultiplier: 1
-  entryLoopCount: 8
-  resetFirstCarryOnStart: 0
-  bridgeSamples:
-  - {fileID: 8300000, guid: 9cd80b32a196747aca22eb0da4edc2c8, type: 3}
-  bridgeSampleVolume: 0.223
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: 7c9ab1e95e904e6799ca8490edc03bc7, type: 2}
   bpm: 137
   stepsPerLoop: 32
   phraseLengthLoopsOverride: 0
@@ -45,7 +31,6 @@ MonoBehaviour:
     type: 2}
   roleNoteConfigs:
   - {fileID: 11400000, guid: 4ec45572f751b490bb622b7f3ec15e63, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3
