@@ -56,7 +56,7 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
     private bool _cellGridReady;
     [Header("Config")]
     [SerializeField] public CosmicDustGeneratorConfig config;
-    [Tooltip("How dust looks (core/haze, grain, tints, zap fade, diffusion). Optional; empty = Resources/Config/CosmicDustLookConfig.")]
+    [Tooltip("How dust looks (core/haze, grain, tints, zap fade, diffusion). Optional; empty = Resources/Config/Dust & Maze/Visual/CosmicDustLookConfig.")]
     [SerializeField] private CosmicDustLookConfig lookConfig;
     /// <summary>Dust look tuning. Never null.</summary>
     public CosmicDustLookConfig LookCfg => CosmicDustLookConfig.OrDefault(lookConfig, this);

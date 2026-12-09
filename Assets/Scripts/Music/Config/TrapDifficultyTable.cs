@@ -11,10 +11,10 @@ using UnityEngine;
 ///
 /// Read by the note spawner (MotifProfile.trapDifficultyTier → TrapBudgetLedger) and by the
 /// editor Motif Trap Difficulty report, so grading and placement share one table. Loaded from
-/// Resources/Config/TrapDifficultyTable; built-in defaults (the 2026-12-06 calibration) apply
+/// Resources/Config/Dust & Maze/Gameplay/TrapDifficultyTable; built-in defaults (the 2026-12-06 calibration) apply
 /// when the asset is missing.
 /// </summary>
-[CreateAssetMenu(fileName = "TrapDifficultyTable", menuName = "Astral Planes/Music/Trap Difficulty Table")]
+[CreateAssetMenu(fileName = "TrapDifficultyTable", menuName = "Astral Planes/Dust & Maze/Trap Difficulty Table")]
 public class TrapDifficultyTable : ScriptableObject
 {
     [Serializable]
@@ -61,7 +61,7 @@ public class TrapDifficultyTable : ScriptableObject
         new Tier { name = "Maelstrom", loadMax = float.PositiveInfinity, severityMax = float.PositiveInfinity, targetCostPerNote = 16f, maxSingleCost = 60f },
     };
 
-    private const string ResourcePath = "Config/TrapDifficultyTable";
+    private const string ResourcePath = "Config/Dust & Maze/Gameplay/TrapDifficultyTable";
     private static TrapDifficultyTable _instance;
 
     /// <summary>The Resources asset, or an in-memory table with the built-in defaults.</summary>

@@ -58,7 +58,7 @@ Most discard paths refund 25% of the note's energy (`Vehicle.NoteRelease.cs`). A
 - Emits `OnDestroyed` (cleanup accounting); pickup itself is a direct call, not an event.
 
 ## Config & tuning
-`Resources/Config/CollectableTuning.asset` (gameplay):
+`Resources/Config/Collectables/Gameplay/CollectableTuning.asset` (gameplay):
 | Header | What |
 |---|---|
 | Base Motion (+ Tempo Scaling) | Drift speed, `referenceBpm` 120, `tempoSpeedExponent` 1 |
@@ -68,7 +68,7 @@ Most discard paths refund 25% of the note's energy (`Vehicle.NoteRelease.cs`). A
 | Discard → Time Bomb | `blastRadius` 2 (world units), drain, `minFuseSeconds` 2, grace, `knockbackImpulse` 6 |
 | Spawn Arrival Flight | `landingAvoidsBorder` |
 
-`Resources/Config/CollectableLookConfig.asset` (presentation):
+`Resources/Config/Collectables/Visual/CollectableLookConfig.asset` (presentation):
 | Header | What |
 |---|---|
 | Legibility: spawn arrival flight | Grey while uncatchable, bloom on landing |

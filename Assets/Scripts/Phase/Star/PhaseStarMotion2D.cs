@@ -13,11 +13,11 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
 
     public Func<IReadOnlyList<Vector2>> VehiclePositionsProvider;
 
-    [Tooltip("Shared PhaseStar tuning (Resources/Config/PhaseStarConfig). Unassigned = that asset is loaded.")]
+    [Tooltip("Shared PhaseStar tuning (Resources/Config/Phase & Star/Gameplay/PhaseStarConfig). Unassigned = that asset is loaded.")]
     [SerializeField] private PhaseStarConfig config;
     private PhaseStarConfig _cfg;
     private PhaseStarConfig Cfg => _cfg ??= PhaseStarConfig.OrDefault(config, this);
-    [Tooltip("How the star looks. Optional; empty = Resources/Config/PhaseStarLookConfig.")]
+    [Tooltip("How the star looks. Optional; empty = Resources/Config/Phase & Star/Visual/PhaseStarLookConfig.")]
     [SerializeField] private PhaseStarLookConfig lookConfig;
     private PhaseStarLookConfig _lookCfg;
     private PhaseStarLookConfig LookCfg => _lookCfg ??= PhaseStarLookConfig.OrDefault(lookConfig, this);

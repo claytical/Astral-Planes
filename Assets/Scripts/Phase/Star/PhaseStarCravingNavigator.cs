@@ -5,7 +5,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class PhaseStarCravingNavigator : MonoBehaviour
 {
-    [Tooltip("Shared PhaseStar tuning (Resources/Config/PhaseStarConfig). Unassigned = that asset is loaded.")]
+    [Tooltip("Shared PhaseStar tuning (Resources/Config/Phase & Star/Gameplay/PhaseStarConfig). Unassigned = that asset is loaded.")]
     [SerializeField] private PhaseStarConfig config;
     private PhaseStarConfig _cfg;
     private PhaseStarConfig Cfg => _cfg ??= PhaseStarConfig.OrDefault(config, this);

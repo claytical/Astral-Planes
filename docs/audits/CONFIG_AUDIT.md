@@ -19,9 +19,9 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Impact damage curve | same | Impact |
 | Fuel tank, burn rate, boost spool-up | same | Fuel Tradeoffs |
 | Plow footprint & carving feel | same | Plow — Footprint / Carving Feel |
-| Soul sprite fade (timing pulse copy of the ship art) | `Resources/Config/VehicleLookConfig.asset` (**all ships**) | Legibility: soul sprite (`soulAlphaMin/Max`) |
-| Angular-velocity safety cap, input timeout | `Resources/Profiles/Vehicles/DefaultVehicleConfig.asset` (VehicleConfig, **all ships**) | Physics Safety / Input |
-| Low-fuel & void-refuel colors, Hz, threshold (ship glow **and** fuel bar) | `Resources/Config/VehicleLookConfig.asset` | Legibility: fuel status tells |
+| Soul sprite fade (timing pulse copy of the ship art) | `Resources/Config/Ship/Visual/VehicleLookConfig.asset` (**all ships**) | Legibility: soul sprite (`soulAlphaMin/Max`) |
+| Angular-velocity safety cap, input timeout | `Resources/Config/Ship/Gameplay/DefaultVehicleConfig.asset` (VehicleConfig, **all ships**) | Physics Safety / Input |
+| Low-fuel & void-refuel colors, Hz, threshold (ship glow **and** fuel bar) | `Resources/Config/Ship/Visual/VehicleLookConfig.asset` | Legibility: fuel status tells |
 | Fuel **bar UI** (swell, squeeze, shake, tints, status pulses) | VehicleLookConfig | Visual: fuel bar ×2, Legibility: fuel bar status pulses |
 | Recovery (out of bounds / stuck in void) | DefaultVehicleConfig | Recovery |
 | Turbulence through a dormant star | DefaultVehicleConfig | Turbulence |
@@ -41,8 +41,8 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 ### Dust & maze
 | Knob family | Where |
 |---|---|
-| Collision clearance, regrow delays and veto, None-dust resistance | `Resources/Config/CosmicDustGeneratorConfig.asset` |
-| Dust look: core/haze, hardness grain, maze/filler/inert tints, hidden-role preview, footprint, zap fade, tint diffusion | `Resources/Config/CosmicDustLookConfig.asset` |
+| Collision clearance, regrow delays and veto, None-dust resistance | `Resources/Config/Dust & Maze/Gameplay/CosmicDustGeneratorConfig.asset` |
+| Dust look: core/haze, hardness grain, maze/filler/inert tints, hidden-role preview, footprint, zap fade, tint diffusion | `Resources/Config/Dust & Maze/Visual/CosmicDustLookConfig.asset` |
 | Gravity void: ring width, spread speed, dust grow-in, ripple | CosmicDustGeneratorConfig → Gravity Void *(T3-2)*; visual scale on CosmicDustLookConfig; the ship side (probe radius, refuel, eject) is on DefaultVehicleConfig |
 | Dust grow/clear/fade animation timing | CosmicDustGeneratorConfig → Cell Animation Timing *(T2-1)* |
 | Per-role dust resistance, energy, regrowth, bomb | `Resources/Profiles/Musical Roles/<Role>/<Instrument>.asset` (MusicalRoleProfile) |
@@ -50,7 +50,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Maze layout per pattern + star navigation per maze | `Resources/Mazes/<Pattern>.asset` (MazePatternConfig) |
 | Filler floor per pattern (overrides a lower motif `genericFillRatio01`) | MazePatternConfig `minGenericFillRatio01` |
 | Role territory size, harvest floor, growth order | CosmicDustGeneratorConfig → Role Territory (`densityShareFloor01`, `harvestCellsPerNote`, `growLargestBudgetFirst`, `logTerritoryComparison`); per motif `roleGeoConfigs` / exact-count |
-| Wisps | `Resources/WispConfig.asset`; the maze rainbow pulse on consume is on CosmicDustLookConfig |
+| Wisps | `Resources/Config/Dust & Maze/Gameplay/WispConfig.asset`; the maze rainbow pulse on consume is on CosmicDustLookConfig |
 
 ### Music
 | Knob family | Where |
@@ -58,11 +58,11 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | A level: BPM, key, maze, chords, riffs, trap | `Resources/Profiles/Motifs/**/<Motif>.asset` (MotifProfile) |
 | A level's drums, drum level, bridge sample | `…/<Motif> Audio.asset` (MotifAudioProfile) |
 | Per-role riff, discovery-node expiry, ascend loops for a motif | RoleMotifNoteSetConfig assets referenced by the motif |
-| Grid sizing (columns, UI bands, aspect), pickup timing window | `Resources/Config/PlayfieldConfig.asset` |
-| Carve→drum intensity, bass drop, clip swapping | `Resources/Config/DrumTrackConfig.asset` |
+| Grid sizing (columns, UI bands, aspect), pickup timing window | `Resources/Config/Music/Gameplay/PlayfieldConfig.asset` |
+| Carve→drum intensity, bass drop, clip swapping | `Resources/Config/Music/Audio/DrumTrackConfig.asset` |
 | Double-time drum tier (only when every allocated bin holds every instrument) | MotifAudioProfile → Intensity Clip Tags → `requiresFullCoverage` on an authored double-time clip (same BPM/length) |
-| Mix bus per role, drum level | `Resources/Config/AudioMixConfig.asset` (layered with `MotifAudioProfile.drumVolumeMultiplier` and `MusicalRolePresentation.volumeMultiplier`) |
-| Ascension default, loop multiplier | `Resources/Config/InstrumentTrackConfig.asset` |
+| Mix bus per role, drum level | `Resources/Config/Music/Audio/AudioMixConfig.asset` (layered with `MotifAudioProfile.drumVolumeMultiplier` and `MusicalRolePresentation.volumeMultiplier`) |
+| Ascension default, loop multiplier | `Resources/Config/Music/Gameplay/InstrumentTrackConfig.asset` |
 | Pickup ticks | AudioMixConfig → SFX: Collection (InstrumentTrackControllerConfig removed 2026-12-09) |
 
 ### Phase star, discovery nodes, collectables
@@ -70,19 +70,19 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 |---|---|
 | Star drift/hungry speed, keep-clear, spawn bias | `Resources/Profiles/Star Behavior/*.asset` (PhaseStarBehaviorProfile) |
 | Star speed, keep-clear, ejection prefab (**per star type**) | PhaseStarBehaviorProfile (above) |
-| Star charge timing, motion, targeting, tentacle/vine cadence and routing (**all stars**) | `Resources/Config/PhaseStarConfig.asset`, sections 1–5 *(T3-1)* |
-| Star look: charge display, disarmed/sleep tells, tentacle line, shimmer, idle tendrils, swim tendril accents (**all stars**) | `Resources/Config/PhaseStarLookConfig.asset` |
-| Discovery node motion, strength, stun, knockback per role | `Resources/Config/Discoveries/<Role> Discovery Profile.asset` (Bass, Harmony, Lead, Groove, Rhythm; each instrument's `MusicalRoleProfile.mineNodeLocomotionProfile` points at its role's asset) |
+| Star charge timing, motion, targeting, tentacle/vine cadence and routing (**all stars**) | `Resources/Config/Phase & Star/Gameplay/PhaseStarConfig.asset`, sections 1–5 *(T3-1)* |
+| Star look: charge display, disarmed/sleep tells, tentacle line, shimmer, idle tendrils, swim tendril accents (**all stars**) | `Resources/Config/Phase & Star/Visual/PhaseStarLookConfig.asset` |
+| Discovery node motion, strength, stun, knockback per role | `Resources/Config/Discovery Nodes/Gameplay/<Role> Discovery Profile.asset` (Bass, Harmony, Lead, Groove, Rhythm; each instrument's `MusicalRoleProfile.mineNodeLocomotionProfile` points at its role's asset) |
 | Discovery node territory hold (Bass), Lead dodge | `Resources/Profiles/Movement Archetypes/<Role> Movement.asset` → "Discovery Node" headers (`territoryAffinityWeight`, `dodge*`) |
 | Discovery node evasion radius | `MusicalRoleProfile.evasionCells` (per instrument) |
 | Discovery node per-maze scaling (speed / flee / turn / commit / evasion) | `MazePatternConfig` → Discovery Navigation (`Auto` = preset per pattern in `DiscoveryNavigationParams.ResolveFor`; set Custom to author) |
 | Discovery node hit damage / knockback base | `ShipMusicalProfile` damage curve (`impactSpeedCap`, `min/maxImpactDamage`, …); knockback × LocomotionProfile `knockbackScale` |
-| Discovery node expiry blast, dust drag | `Resources/Config/DiscoveryTrackNodeConfig.asset` (Expiry / In Dust) *(T2-2)* |
-| Discovery node spin/wobble, Rhythm outline sprite | `Resources/Config/DiscoveryNodeLookConfig.asset` |
-| SuperNode motion, lifetime (26 knobs) | `Resources/Config/SuperNodeTrackNodeConfig.asset` *(T2-3)* |
-| SuperNode face turn, wobble | `Resources/Config/DiscoveryNodeLookConfig.asset` → Visual: SuperNode (2026-12-09) |
-| Collectable motion/deposit/pulses/bomb damage (shared) | `Resources/Config/CollectableTuning.asset` |
-| Collectable look: contrast/body, trap shell, absorb VFX, carried-trail glow, arrival grey, bomb telegraph | `Resources/Config/CollectableLookConfig.asset` |
+| Discovery node expiry blast, dust drag | `Resources/Config/Discovery Nodes/Gameplay/DiscoveryTrackNodeConfig.asset` (Expiry / In Dust) *(T2-2)* |
+| Discovery node spin/wobble, Rhythm outline sprite | `Resources/Config/Discovery Nodes/Visual/DiscoveryNodeLookConfig.asset` |
+| SuperNode motion, lifetime (26 knobs) | `Resources/Config/Discovery Nodes/Gameplay/SuperNodeTrackNodeConfig.asset` *(T2-3)* |
+| SuperNode face turn, wobble | `Resources/Config/Discovery Nodes/Visual/DiscoveryNodeLookConfig.asset` → Visual: SuperNode (2026-12-09) |
+| Collectable motion/deposit/pulses/bomb damage (shared) | `Resources/Config/Collectables/Gameplay/CollectableTuning.asset` |
+| Collectable look: contrast/body, trap shell, absorb VFX, carried-trail glow, arrival grey, bomb telegraph | `Resources/Config/Collectables/Visual/CollectableLookConfig.asset` |
 | How often a note checks whether ships can still reach it (its only dust clearing besides the spawn flight) | CollectableTuning → Dust Collision (`escapeCheckSeconds`) |
 | Collectable motion per role | MusicalRoleProfile + `Resources/Profiles/Movement Archetypes/*.asset` |
 
@@ -90,14 +90,14 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Knob family | Where |
 |---|---|
 | Ring glyph layout/alpha/draw-in/shake (4 contexts) | `Resources/Config/{RingGlyph Canvas, RingGlyph Canvas Not Selected, Final Rings, In Game Ring Glyph}.asset` |
-| Record knock (slide, bounce, spin, rock, rest) | `Resources/Config/RecordKnockConfig.asset` |
+| Record knock (slide, bounce, spin, rock, rest) | `Resources/Config/Rings & Records/Gameplay/RecordKnockConfig.asset` |
 | Carousel tilt/spin/spacing | `PhaseLibraryCarousel` component ⚠ |
-| Path exits: placement, trigger, pull/spit, transition waits, phase-in delay, bridge fallback hold | `Resources/Config/PathExitConfig.asset` (7. Timing) |
-| Path exit road looks (4 kinds), texture, vibration, capture FX | `Resources/Config/PathExitLookConfig.asset` |
-| Control sandbox: panel present/dock, practice gates, role dust patches, skip hold | `Resources/Config/ControlSandboxConfig.asset` (dialogue: `Resources/Tutorial/ControlSandbox.json`) |
+| Path exits: placement, trigger, pull/spit, transition waits, phase-in delay, bridge fallback hold | `Resources/Config/Path Exit/Gameplay/PathExitConfig.asset` (7. Timing) |
+| Path exit road looks (4 kinds), texture, vibration, capture FX | `Resources/Config/Path Exit/Visual/PathExitLookConfig.asset` |
+| Control sandbox: panel present/dock, practice gates, role dust patches, skip hold | `Resources/Config/Tutorial/Gameplay/ControlSandboxConfig.asset` (dialogue: `Resources/Tutorial/ControlSandbox.json`) |
 | Competitive points per note, discovery multiplier | GameFlowManager in `Main.unity` → Competitive Mode |
 | Phase/chapter order | `Resources/Phase Library.asset` |
-| Telemetry | `Resources/Config/TelemetryConfig.asset` (the only copy now) |
+| Telemetry | `Resources/Config/Platform/Meta/TelemetryConfig.asset` (the only copy now) |
 | Steam stats exclusion list | `Settings/Platform/SteamStatsExclusionList.asset` (moved from `Audio/`) |
 
 ### In-world visual tells: where each one's look is set
@@ -142,7 +142,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | WispConfig | 1 | Dust & Maze/Wisp Config | Wisps |
 | PathExitConfig | 1 | Path Exit/Path Exit Config | Exit portals |
 | PathExitLookConfig | 1 | Path Exit/Path Exit Look Config | Exit road looks (2026-12-09) |
-| ControlSandboxConfig | 1 | Control Sandbox Config | Pre-motif control sandbox |
+| ControlSandboxConfig | 1 | Tutorial/Control Sandbox Config | Pre-motif control sandbox |
 | PhaseLibrary | 1 | Phase & Star/Phase Chapter Library | Phase order |
 | PhaseStarBehaviorProfile | 3 | Phase & Star/PhaseStar Behavior Profile | Per-star-type speed, keep-clear, ejection |
 | PhaseStarConfig | 1 | Phase & Star/PhaseStar Config (all stars) | Shared star charge, motion, targeting, tentacles |
@@ -212,13 +212,13 @@ SuperNodeTrackNode and Fuel moved to configs in Tier 2; the carried-note pulse a
 - **T2-1** DustVisualTimingSettings folded into CosmicDustGeneratorConfig → "Cell Animation Timing" (`dustTimings`). Old type, asset and the GeneratedTrack scene field removed; the stale `zapRegrowDelaySeconds` key dropped from the asset.
 - **T2-2** DustInteractorConfig and CharacterVisConfig merged into DiscoveryTrackNodeConfig (headers "In Dust" and "Character Animation"). `Discovery.prefab` re-pointed; the old types and assets deleted.
 - **T2-3** New `SuperNodeTrackNodeConfig` asset (`Resources/Config/`) holds SuperNodeTrackNode's 29 knobs, now with tooltips. `Idea.prefab` references it; a missing assignment logs an error and uses defaults.
-- **T2-4** Fuel bar knobs moved to VehicleConfig → "Fuel Bar (HUD)" (3 headers). The bar now shares the ship glow's low-fuel threshold, color and Hz, and the void-refuel color. **Visible change:** the bar's refuel tint goes from (0.85, 1, 1) to the glow's (0.75, 0.95, 1). PlayerStats hands the vehicle's config to Fuel; before that, Fuel loads `Resources/Profiles/Vehicles/DefaultVehicleConfig`.
+- **T2-4** Fuel bar knobs moved to VehicleConfig → "Fuel Bar (HUD)" (3 headers). The bar now shares the ship glow's low-fuel threshold, color and Hz, and the void-refuel color. **Visible change:** the bar's refuel tint goes from (0.85, 1, 1) to the glow's (0.75, 0.95, 1). PlayerStats hands the vehicle's config to Fuel; before that, Fuel loads `Resources/Config/Ship/Gameplay/DefaultVehicleConfig`.
 - **T2-5** `vehiclePhaseInDelaySeconds` (1.2) and `motifBridgeHoldSeconds` (2, the scene value) moved to PathExitConfig → 7. Timing.
 - **T2-6** Carried-note pulse alpha is on CollectableTuning → Note Trail. `energyCueAlpha` on VehicleConfig → Release Cue drives the Energy Cue sprite (default 1 = previous look).
 - **Also:** CompetitiveScoringConfig deleted; `pointsPerNote` / `discoveryMultiplier` are fields on GameFlowManager → Competitive Mode (Main.unity: 1, 2). 61 unreferenced RoleMotifNoteSetConfigs and 81 RiffAssets deleted (21 unused outright, 60 used only by those note sets).
 
 ### Tier 3: structural
-- **T3-1 ✅ done 2026-11-17.** New `Resources/Config/PhaseStarConfig.asset` holds the 70 shared settings from PhaseStar, PhaseStarVisuals2D, PhaseStarMotion2D, PhaseStarCravingNavigator and PhaseStarDustAffect, in sections 1. Charge & Shards, 2. Look, 3. Motion, 4. Targeting and 5. Tentacles. Values were copied from Star.prefab. Missing tooltips were added.
+- **T3-1 ✅ done 2026-11-17.** New `Resources/Config/Phase & Star/Gameplay/PhaseStarConfig.asset` holds the 70 shared settings from PhaseStar, PhaseStarVisuals2D, PhaseStarMotion2D, PhaseStarCravingNavigator and PhaseStarDustAffect, in sections 1. Charge & Shards, 2. Look, 3. Motion, 4. Targeting and 5. Tentacles. Values were copied from Star.prefab. Missing tooltips were added.
   - Components keep only references (sprites, particles, tentacle material, subcomponents) and debug toggles. Each component reads the config through properties; if it is unassigned, the Resources asset is loaded.
   - The navigator's replan interval no longer overwrites its own serialized value on Initialize (it compounded if the motif had no behavior profile).
   - The 3 behavior profiles were left alone: they are small and hold what differs per star type (speeds, keep-clear radius).

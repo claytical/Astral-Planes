@@ -62,15 +62,15 @@ grid-sweep containment
 ## Config & tuning
 | Layer | Where | Knobs |
 |---|---|---|
-| Per role | `Resources/Config/Discoveries/<Role> Discovery Profile.asset` (`DiscoveryTrackNodeLocomotionProfile`; each role's `MusicalRoleProfile.mineNodeLocomotionProfile` points at it) | `baseSpeed`/`maxSpeed`, `acceleration`, `braking`, `turnRate`, `hesitation`, `dustPenalty`, `strength`, reaction/commit/jitter, `fleeCommitment01`, stall/risk, `hitStunDuration`, `hitStunSpeedMultiplier`, `knockbackScale` |
+| Per role | `Resources/Config/Discovery Nodes/Gameplay/<Role> Discovery Profile.asset` (`DiscoveryTrackNodeLocomotionProfile`; each role's `MusicalRoleProfile.mineNodeLocomotionProfile` points at it) | `baseSpeed`/`maxSpeed`, `acceleration`, `braking`, `turnRate`, `hesitation`, `dustPenalty`, `strength`, reaction/commit/jitter, `fleeCommitment01`, stall/risk, `hitStunDuration`, `hitStunSpeedMultiplier`, `knockbackScale` |
 | Category behaviour | `Resources/Profiles/Movement Archetypes/<Role> Movement.asset` → Discovery Node | `territoryAffinityWeight`, `orbitalTurnBias`, burst/pause, `dodge*` |
 | Per instrument | `MusicalRoleProfile.evasionCells` | Evasion and dodge radius |
 | Per maze | `MazePatternConfig` → Discovery Navigation (`Auto` = preset per pattern, or Custom) | speed / flee / turn / commit / evasion multipliers |
-| Shared | `Resources/Config/DiscoveryTrackNodeConfig.asset` | Expiry blast, fallback lifetime (`defaultExpireAfterLoops` 3), in-dust drag (`dustDragScalar`, `escapePushForce`) |
-| Shared look | `Resources/Config/DiscoveryNodeLookConfig.asset` | Rhythm outline sprite, character animation (spin, face turn, wobble) |
+| Shared | `Resources/Config/Discovery Nodes/Gameplay/DiscoveryTrackNodeConfig.asset` | Expiry blast, fallback lifetime (`defaultExpireAfterLoops` 3), in-dust drag (`dustDragScalar`, `escapePushForce`) |
+| Shared look | `Resources/Config/Discovery Nodes/Visual/DiscoveryNodeLookConfig.asset` | Rhythm outline sprite, character animation (spin, face turn, wobble) |
 | Hit damage | `ShipMusicalProfile` damage curve (`impactSpeedCap`, min/max impact damage) | |
-| SuperNode | `Resources/Config/SuperNodeTrackNodeConfig.asset` (26 knobs) | Motion, lifetime |
-| SuperNode face turn, wobble | `Resources/Config/DiscoveryNodeLookConfig.asset` → Visual: SuperNode | Rotates the `Sprite Pivot` child of `Idea.prefab` only; the root's colliders (solid circle r 0.25, catch trigger r 0.5) never turn |
+| SuperNode | `Resources/Config/Discovery Nodes/Gameplay/SuperNodeTrackNodeConfig.asset` (26 knobs) | Motion, lifetime |
+| SuperNode face turn, wobble | `Resources/Config/Discovery Nodes/Visual/DiscoveryNodeLookConfig.asset` → Visual: SuperNode | Rotates the `Sprite Pivot` child of `Idea.prefab` only; the root's colliders (solid circle r 0.25, catch trigger r 0.5) never turn |
 
 Auto presets: ClearBoxes evasion 0.7, flee 0.85; CA flee 0.9, evasion 0.85; RingChokepoints commit 0.8; DiagonalLanes flee 0.85, commit 1.25; Tunnels speed 0.9, turn 1.2, commit 0.8, flee 0.9; others 1.
 

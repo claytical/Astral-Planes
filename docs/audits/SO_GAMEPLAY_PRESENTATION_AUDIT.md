@@ -4,7 +4,7 @@
 
 **Status:** the nine config splits in §2 and the dead-field removal in §5 were merged to main on 2026-12-09 (8d90ade6) after a clean Unity import. The content SO splits in §4 (MotifAudioProfile, MusicalRolePresentation) are on branch `content-so-split`. Each split is its own commit. Values were copied verbatim from the old YAML, and a parity script checked every moved key. All of it compiles with msbuild. **Not playtested yet** (see §6).
 
-Conventions: paths are relative to `Assets/`. Each new asset lives in `Resources/Config/` and is loaded with the same `OrDefault(assigned, context)` pattern as PhaseStarConfig. The consuming component also has an optional serialized field, but it is left empty, so no prefab or scene needed rewiring.
+Conventions: paths are relative to `Assets/`. Each single-asset config lives in `Resources/Config/<System>/<Gameplay|Visual|Audio|Meta>/` (§8) and is loaded with the same `OrDefault(assigned, context)` pattern as PhaseStarConfig. The consuming component also has an optional serialized field, but it is left empty, so no prefab or scene needed rewiring.
 
 ---
 
@@ -243,3 +243,27 @@ These are per-content assets (one per motif or instrument), so each split adds a
 2. Otherwise, can a player read game state from it? → the matching `*LookConfig`, under a `Legibility: …` header.
 3. Otherwise → a `Visual: …` or `Audio: …` header on the look config (audio routing and SFX go to AudioMixConfig).
 4. Per motif or per instrument rather than global? Same test, but the look/sound side goes on the sibling: MotifAudioProfile or MusicalRolePresentation.
+
+---
+
+## 8. Where config assets live
+
+Single-asset configs (one asset for the whole game) sit in `Resources/Config/<System>/<Kind>/`. The system folder uses the same name as the asset's Create-menu category (Astral Planes/<System>/…), so the menu, the Tool Suite and the disk agree. The kind is the asset's bucket: **Gameplay** (G), **Visual** (L/V), **Audio** (A) or **Meta** (M).
+
+| System | Gameplay | Visual | Audio | Meta |
+|---|---|---|---|---|
+| Ship | DefaultVehicleConfig | VehicleLookConfig | | |
+| Collectables | CollectableTuning | CollectableLookConfig | | |
+| Phase & Star | PhaseStarConfig | PhaseStarLookConfig | | |
+| Discovery Nodes | DiscoveryTrackNodeConfig, SuperNodeTrackNodeConfig, 5 × `<Role> Discovery Profile` | DiscoveryNodeLookConfig | | |
+| Dust & Maze | CosmicDustGeneratorConfig, WispConfig, TrapDifficultyTable | CosmicDustLookConfig | | |
+| Path Exit | PathExitConfig | PathExitLookConfig | | |
+| Rings & Records | RecordKnockConfig | In Game Ring Glyph, Final Rings, RingGlyph Canvas, RingGlyph Canvas Not Selected | | |
+| Music | PlayfieldConfig, InstrumentTrackConfig | | AudioMixConfig, DrumTrackConfig | |
+| Tutorial | ControlSandboxConfig | | | |
+| Platform | | | | TelemetryConfig |
+
+- **Moved 2026-12-09** with their `.meta` files, so GUIDs (and every prefab/scene link) are unchanged. Every `Resources.Load` path (the `ResourcesPath` constants) was updated and checked against the files.
+- **Content stays where it was:** per-ship, per-motif, per-instrument and per-maze assets live under `Resources/Profiles/…` and `Resources/Mazes/`, with their siblings next to them. `Resources/Config/Riffs/` holds riff content, not config.
+- **Moving a config later:** a `git mv` of the asset and its `.meta` keeps links; then grep for its `"Config/<Name>"` load path and `Resources/Config/<Name>` mentions in tooltips and docs.
+- **Tool Suite** (`Tools/Astral Planes/Tool Suite`): groups follow the order above, and "Create New…" opens in the matching folder (`DefaultFolderByTypeName`).

@@ -6,7 +6,7 @@ public class SuperNodeTrackNode : TrackNode
     [SerializeField] private SpriteRenderer _renderer;
     [SerializeField] private Explode        _explode;
 
-    [Tooltip("Movement, lifetime and look. Shared asset: Resources/Config/SuperNodeTrackNodeConfig.")]
+    [Tooltip("Movement, lifetime and look. Shared asset: Resources/Config/Discovery Nodes/Gameplay/SuperNodeTrackNodeConfig.")]
     [SerializeField] private SuperNodeTrackNodeConfig config;
 
     private SuperNodeTrackNodeConfig Cfg
@@ -46,7 +46,7 @@ public class SuperNodeTrackNode : TrackNode
     private int ascendLoopsOverride => Cfg.ascendLoopsOverride;
     private float dustFadeSeconds => Cfg.dustFadeSeconds;
 
-    [Tooltip("Face turn and wobble. Unassigned = Resources/Config/DiscoveryNodeLookConfig.")]
+    [Tooltip("Face turn and wobble. Unassigned = Resources/Config/Discovery Nodes/Visual/DiscoveryNodeLookConfig.")]
     [SerializeField] private DiscoveryNodeLookConfig lookConfig;
     private DiscoveryNodeLookConfig _look;
     private DiscoveryNodeLookConfig Look => _look ??= DiscoveryNodeLookConfig.OrDefault(lookConfig, this);

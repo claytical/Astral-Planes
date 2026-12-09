@@ -30,7 +30,7 @@ public partial class Collectable : MonoBehaviour
     [SerializeField] private CollectableTuning tuning;
     /// <summary>The shared tuning asset (read by the note spawner off the prefab).</summary>
     public CollectableTuning Tuning => tuning;
-    [Tooltip("How notes look (contrast, trap shell, absorb VFX, trail glow, bomb telegraph). Optional; empty = Resources/Config/CollectableLookConfig.")]
+    [Tooltip("How notes look (contrast, trap shell, absorb VFX, trail glow, bomb telegraph). Optional; empty = Resources/Config/Collectables/Visual/CollectableLookConfig.")]
     [SerializeField] private CollectableLookConfig lookConfig;
     /// <summary>The shared look config. Never null.</summary>
     public CollectableLookConfig Look => CollectableLookConfig.OrDefault(lookConfig, this);

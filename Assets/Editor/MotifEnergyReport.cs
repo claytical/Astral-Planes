@@ -127,7 +127,7 @@ public static class MotifEnergyReport
         var itCfg = LoadFirst<InstrumentTrackConfig>("InstrumentTrackConfig");
         int maxBins = itCfg != null ? Mathf.Max(1, itCfg.maxLoopMultiplier) : 4;
         int noteAmount = ReadNoteAmount();
-        s_cfg = AssetDatabase.LoadAssetAtPath<VehicleConfig>("Assets/Resources/Profiles/Vehicles/DefaultVehicleConfig.asset");
+        s_cfg = AssetDatabase.LoadAssetAtPath<VehicleConfig>("Assets/Resources/Config/Ship/Gameplay/DefaultVehicleConfig.asset");
         float drainPerSec = ReadEnergyDrainPerSecond();
         Vector2Int grid = GridSize(drumCfg);
 

@@ -68,7 +68,7 @@ Result: carving costs well under one fuel per cell while a note pays 5–16, so 
 ## Config & tuning
 **Per ship** (`ShipMusicalProfile`, "feel"): Movement, Coast/Stop, Physics (mass), Impact (damage curve, `impactSpeedCap`), Fuel Tradeoffs (capacity, `burnRate` 5–100/s, spool-up), Plow footprint / carving feel / steering, archetypes (Needle, Redline), Soul Sprite.
 
-**All ships, rules** (`Resources/Profiles/Vehicles/DefaultVehicleConfig.asset`):
+**All ships, rules** (`Resources/Config/Ship/Gameplay/DefaultVehicleConfig.asset`):
 | Header | What |
 |---|---|
 | Physics Safety, Heading, Input | Angular cap, turn-rate cap, input timeout |
@@ -78,7 +78,7 @@ Result: carving costs well under one fuel per cell while a note pays 5–16, so 
 | Recovery, Gravity Void Detection / Refuel | Out of bounds; void probe and refuel rate |
 | Trail, Spawn Pocket, Turbulence | Wake protection, spawn pocket, dormant-star buffeting |
 
-**All ships, look and sound** (`Resources/Config/VehicleLookConfig.asset`):
+**All ships, look and sound** (`Resources/Config/Ship/Visual/VehicleLookConfig.asset`):
 | Header | What |
 |---|---|
 | Legibility: release cue | `releaseApproachLookaheadSeconds`, ring and disc size/opacity/pulse/thickness (disc alpha 0.05–0.15), `energyCueAlpha` |

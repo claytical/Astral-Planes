@@ -13,7 +13,7 @@ public partial class DiscoveryTrackNode : TrackNode
     public SpriteRenderer coreSprite;
     public SpriteRenderer outlineSprite;
     [SerializeField] private DiscoveryTrackNodeConfig config;
-    [Tooltip("Optional; empty = Resources/Config/DiscoveryNodeLookConfig.")]
+    [Tooltip("Optional; empty = Resources/Config/Discovery Nodes/Visual/DiscoveryNodeLookConfig.")]
     [SerializeField] private DiscoveryNodeLookConfig lookConfig;
 
     [Header("Grid Containment")]

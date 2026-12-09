@@ -55,13 +55,13 @@ loop boundary (or poll, per ClipPollMode) → EvaluateAndScheduleClip()
 **Grid:** grid columns scale with aspect between `minColumns`/`maxColumns` (36 / 80). Narrower than the minimum aspect letterboxes and wider than the maximum pillarboxes through `SessionAspectLock`; `UI/Boundaries.cs` follows the locked box.
 
 ## Config & tuning
-`Resources/Config/PlayfieldConfig.asset` (gameplay):
+`Resources/Config/Music/Gameplay/PlayfieldConfig.asset` (gameplay):
 | Header | Knobs |
 |---|---|
 | Grid Sizing | `referenceColumns` 40, `scaleColumnsWithAspect`, `minColumns` 36, `maxColumns` 80, UI padding, `gridPadding` 0.1, `lockPlayAreaAfterInit` |
 | Beat Timing | `timingWindowSteps` 4 |
 
-`Resources/Config/DrumTrackConfig.asset` (drum audio; no gameplay system reads drum intensity):
+`Resources/Config/Music/Audio/DrumTrackConfig.asset` (drum audio; no gameplay system reads drum intensity):
 | Header | Knobs |
 |---|---|
 | Carve-Driven Intensity | `carveActivityHalfLifeSeconds` 3, `carveActivitySaturation` 12, `bassCarveWeight` 1, `otherCarveWeight` 0.5 (a per-role override on `MusicalRoleProfile` wins when enabled), `intensityPollIntervalSeconds`, `intensitySmoothFactor` |

@@ -3,16 +3,16 @@ using UnityEngine;
 /// <summary>
 /// The playfield: how many grid cells fit the screen (cell size, UI bands, aspect scaling) and the
 /// on-beat window for collectable pickups. Moved out of DrumTrackConfig, which is now drum audio only.
-/// One asset (Resources/Config/PlayfieldConfig), read by DrumTrack / DrumTrackGridMapper and the editor
+/// One asset (Resources/Config/Music/Gameplay/PlayfieldConfig), read by DrumTrack / DrumTrackGridMapper and the editor
 /// reports. (docs/audits/SO_GAMEPLAY_PRESENTATION_AUDIT.md)
 /// </summary>
 [CreateAssetMenu(fileName = "PlayfieldConfig", menuName = "Astral Planes/Music/Tracks & Mix/Playfield Config")]
 public class PlayfieldConfig : ScriptableObject
 {
-    private const string ResourcesPath = "Config/PlayfieldConfig";
+    private const string ResourcesPath = "Config/Music/Gameplay/PlayfieldConfig";
     private static PlayfieldConfig s_default;
 
-    /// <summary>The assigned config, else Resources/Config/PlayfieldConfig, else field defaults. Never null.</summary>
+    /// <summary>The assigned config, else Resources/Config/Music/Gameplay/PlayfieldConfig, else field defaults. Never null.</summary>
     public static PlayfieldConfig OrDefault(PlayfieldConfig assigned, Object context)
     {
         if (assigned != null) return assigned;

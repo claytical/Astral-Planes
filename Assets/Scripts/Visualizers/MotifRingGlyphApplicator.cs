@@ -34,7 +34,7 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
 {
     [Header("Config")]
     public RingGlyphConfig config;
-    [Tooltip("Record knock physics. Optional; empty = Resources/Config/RecordKnockConfig.")]
+    [Tooltip("Record knock physics. Optional; empty = Resources/Config/Rings & Records/Gameplay/RecordKnockConfig.")]
     [SerializeField] private RecordKnockConfig knockConfig;
     private RecordKnockConfig KnockCfg => RecordKnockConfig.OrDefault(knockConfig, this);
 

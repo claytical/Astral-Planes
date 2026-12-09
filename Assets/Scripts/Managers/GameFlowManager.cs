@@ -25,13 +25,13 @@ public partial class GameFlowManager : MonoBehaviour
 
     [Header("Path Choice")]
     [Tooltip("Gameplay side of path-choice exits: placement, trigger, forces and transition waits. " +
-             "How the roads look lives on Resources/Config/PathExitLookConfig. " +
-             "Unassigned = Resources/Config/PathExitConfig, then built-in defaults.")]
+             "How the roads look lives on Resources/Config/Path Exit/Visual/PathExitLookConfig. " +
+             "Unassigned = Resources/Config/Path Exit/Gameplay/PathExitConfig, then built-in defaults.")]
     [UnityEngine.Serialization.FormerlySerializedAs("pathExitParticleStyle")]
     [SerializeField] private PathExitConfig pathExitConfig;
     private PathExitConfig _pathExitConfigFallback;
 
-    /// <summary>The assigned path-exit config, else Resources/Config/PathExitConfig, else defaults. Never null.</summary>
+    /// <summary>The assigned path-exit config, else Resources/Config/Path Exit/Gameplay/PathExitConfig, else defaults. Never null.</summary>
     public PathExitConfig PathExitConfig
     {
         get
@@ -39,7 +39,7 @@ public partial class GameFlowManager : MonoBehaviour
             if (pathExitConfig != null) return pathExitConfig;
             if (_pathExitConfigFallback == null)
             {
-                _pathExitConfigFallback = Resources.Load<PathExitConfig>("Config/PathExitConfig");
+                _pathExitConfigFallback = Resources.Load<PathExitConfig>("Config/Path Exit/Gameplay/PathExitConfig");
                 if (_pathExitConfigFallback == null)
                 {
                     _pathExitConfigFallback = ScriptableObject.CreateInstance<PathExitConfig>();

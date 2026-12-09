@@ -26,7 +26,7 @@ public class MusicalRolePresentation : ScriptableObject
     [Header("Audio: instrument")]
     [Tooltip("MPTK soundfont preset this instrument plays.")]
     public int midiPreset;
-    // Mixer bus is per role, not per instrument: see AudioMixConfig (Resources/Config/AudioMixConfig).
+    // Mixer bus is per role, not per instrument: see AudioMixConfig (Resources/Config/Music/Audio/AudioMixConfig).
     [Range(0f, 2f)]
     [Tooltip("Per-role MPTK channel volume trim (pure gain multiply, applied per note without altering velocity/timbre). 1 = unchanged.")]
     public float volumeMultiplier = 1f;

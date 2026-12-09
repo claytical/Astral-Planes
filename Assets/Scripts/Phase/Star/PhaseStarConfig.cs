@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// Gameplay side of the PhaseStar, the same for every star: charge timing, motion (swim, steering,
 /// ship bump, entrance, spawn spread), targeting and the tentacle/vine cadence, routing and boring.
-/// How the star, its tentacles and its idle tendrils look lives on PhaseStarLookConfig. One asset (Resources/Config/PhaseStarConfig),
+/// How the star, its tentacles and its idle tendrils look lives on PhaseStarLookConfig. One asset (Resources/Config/Phase & Star/Gameplay/PhaseStarConfig),
 /// referenced by the PhaseStar, PhaseStarMotion2D, PhaseStarVisuals2D, PhaseStarCravingNavigator
 /// and PhaseStarDustAffect components on Star.prefab.
 ///
@@ -15,10 +15,10 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "PhaseStarConfig", menuName = "Astral Planes/Phase & Star/PhaseStar Config (all stars)")]
 public class PhaseStarConfig : ScriptableObject
 {
-    private const string ResourcesPath = "Config/PhaseStarConfig";
+    private const string ResourcesPath = "Config/Phase & Star/Gameplay/PhaseStarConfig";
     private static PhaseStarConfig s_default;
 
-    /// <summary>The assigned config, else Resources/Config/PhaseStarConfig, else field defaults. Never null.</summary>
+    /// <summary>The assigned config, else Resources/Config/Phase & Star/Gameplay/PhaseStarConfig, else field defaults. Never null.</summary>
     public static PhaseStarConfig OrDefault(PhaseStarConfig assigned, UnityEngine.Object context)
     {
         if (assigned != null) return assigned;

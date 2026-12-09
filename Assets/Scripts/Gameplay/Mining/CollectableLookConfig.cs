@@ -6,16 +6,16 @@ using UnityEngine;
 /// carried-trail glow, the arrival-flight desaturation, and the bomb countdown/telegraph. Much of it is
 /// <b>legibility</b> (catchable yet? captured? sealed? release window near? where will the bomb hit?).
 /// Nothing here changes motion, collision, timing or damage; those live on CollectableTuning.
-/// One asset (Resources/Config/CollectableLookConfig), read by Collectable and CollectableParticles.
+/// One asset (Resources/Config/Collectables/Visual/CollectableLookConfig), read by Collectable and CollectableParticles.
 /// (docs/audits/SO_GAMEPLAY_PRESENTATION_AUDIT.md)
 /// </summary>
 [CreateAssetMenu(fileName = "CollectableLookConfig", menuName = "Astral Planes/Collectables/Collectable Look Config")]
 public class CollectableLookConfig : ScriptableObject
 {
-    private const string ResourcesPath = "Config/CollectableLookConfig";
+    private const string ResourcesPath = "Config/Collectables/Visual/CollectableLookConfig";
     private static CollectableLookConfig s_default;
 
-    /// <summary>The assigned config, else Resources/Config/CollectableLookConfig, else field defaults. Never null.</summary>
+    /// <summary>The assigned config, else Resources/Config/Collectables/Visual/CollectableLookConfig, else field defaults. Never null.</summary>
     public static CollectableLookConfig OrDefault(CollectableLookConfig assigned, UnityEngine.Object context)
     {
         if (assigned != null) return assigned;

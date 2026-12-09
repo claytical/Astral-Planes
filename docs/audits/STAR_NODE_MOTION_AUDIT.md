@@ -104,7 +104,7 @@ Bass and Harmony are the floatiest: still coasting a full second after the strok
 
 **Knob:** raise `maxAccel`.
 
-### DiscoveryTrackNode (`Resources/Config/Discoveries/* Discovery Profile`)
+### DiscoveryTrackNode (`Resources/Config/Discovery Nodes/Gameplay/* Discovery Profile`)
 
 | Role | base→max speed | accel | braking | turnRate | hesitation | commit (s) |
 |---|---|---|---|---|---|---|

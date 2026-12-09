@@ -35,7 +35,7 @@ The `PhaseTransitionManager` is new every run, so the recorder resets its wiring
 - Ring saves sync through Steam Auto-Cloud (see [menus-settings-saves.md](menus-settings-saves.md)).
 
 ## Config & tuning
-- `Resources/Config/TelemetryConfig.asset` (the only copy).
+- `Resources/Config/Platform/Meta/TelemetryConfig.asset` (the only copy).
 - `Settings/Platform/SteamStatsExclusionList.asset`.
 - Consent: Options → DATA, or the Living Score first-run prompt.
 

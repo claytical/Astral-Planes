@@ -6,7 +6,7 @@ using UnityEngine.Audio;
 /// <summary>
 /// Single authority for where each musical role and the drum loop are mixed. Live InstrumentTracks,
 /// DrumTrack and the carousel's RingPreviewPlayer all route through this table, so every profile of a
-/// role lands on the same ProceduralMixer bus. Loaded from Resources/Config/AudioMixConfig.
+/// role lands on the same ProceduralMixer bus. Loaded from Resources/Config/Music/Audio/AudioMixConfig.
 /// </summary>
 [CreateAssetMenu(fileName = "AudioMixConfig", menuName = "Astral Planes/Music/Tracks & Mix/Audio Mix Config")]
 public class AudioMixConfig : ScriptableObject
@@ -63,7 +63,7 @@ public class AudioMixConfig : ScriptableObject
     /// <summary>Drum level used when no AudioMixConfig asset is found.</summary>
     public const float DefaultDrumVolume = 0.79f;
 
-    private const string ResourcePath = "Config/AudioMixConfig";
+    private const string ResourcePath = "Config/Music/Audio/AudioMixConfig";
     private static AudioMixConfig _instance;
     private static bool _warnedMissing;
 

@@ -329,7 +329,7 @@ Almost everything in a motif pays the ship energy back. The one thing that costs
 
 Nudges stay within `trapNudgeRadiusCells` (3) of the musical cell. If nothing nearby fits, the note stays put and logs as a fallback.
 
-### Tiers (`Resources/Config/TrapDifficultyTable`)
+### Tiers (`Resources/Config/Dust & Maze/Gameplay/TrapDifficultyTable`)
 
 | Tier | Name | Target cost / note | Max single note |
 |---|---|---|---|
@@ -587,5 +587,5 @@ Paths are relative to `Assets/Scripts/`.
 | Carve seeds | `Dust/DustSeedField.cs`, `CosmicDustGenerator.Seeds.cs` |
 | Drum intensity axes | `Dust/CarveEnergyAccumulator.cs`, `Music/DrumTrack.BeatIntensity.cs:80-225` |
 | Vault size, shape, release | `Managers/RecordRecoveryCoordinator.cs` (`RecordRecoveryTuning.recordDockRadiusCells`, `RecordVaultThickness`, `TryGetRecordVaultSpec`, explode), `Dust/RecordVaultPlanner.cs` (`AnchorPrefsFor`, `BuildVaultTemplate`), `Dust/CosmicDustGenerator.RecordDock.cs` (`PlanRecordVaultForMaze`, `ExplodeRecordVault`) |
-| Grid size | `Music/DrumTrackGridMapper.cs` (`AutoSizeSpawnGridIfEnabled`), `Resources/Config/DrumTrackConfig.asset` |
+| Grid size | `Music/DrumTrackGridMapper.cs` (`AutoSizeSpawnGridIfEnabled`), `Resources/Config/Music/Audio/DrumTrackConfig.asset` |
 | Exit, wisp | `Managers/PathChoiceCoordinator.cs` (`RunPathChoiceAndAdvance`, `SpawnWisp`, `PickWispExit`), `Dust/Wisp.cs` |

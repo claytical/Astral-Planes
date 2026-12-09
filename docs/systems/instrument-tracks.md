@@ -70,8 +70,8 @@ Calls out: `NoteVisualizer` (markers), `MidiVoice` (playback), `CosmicDustGenera
 |---|---|
 | BPM, key, steps, roles, riffs, chords | `MotifProfile` (`roleNoteConfigs`, `chordProgression`, `alternateChordProgressionProfile` gates SuperNodes) |
 | Per-role riff, node expiry, ascend loops | `RoleMotifNoteSetConfig` (`riff`, `mineNodeExpireAfterLoops`, `ascendLoops`) |
-| Ascension default, loops per extra bin, chord root shift, max bins | `Resources/Config/InstrumentTrackConfig.asset` (`defaultAscendLoops` 4, `ascensionLoopsPerExtraBin` 2, `rootShiftNotesByChord`, `maxLoopMultiplier` 4) |
-| Pickup tick clips, volume, jitter | `Resources/Config/InstrumentTrackControllerConfig.asset` |
+| Ascension default, loops per extra bin, chord root shift, max bins | `Resources/Config/Music/Gameplay/InstrumentTrackConfig.asset` (`defaultAscendLoops` 4, `ascensionLoopsPerExtraBin` 2, `rootShiftNotesByChord`, `maxLoopMultiplier` 4) |
+| Pickup tick clips, volume, jitter | `Resources/Config/Music/Audio/AudioMixConfig.asset` → Pickup SFX |
 | Role colours, MIDI preset/range, mix trim, collectable motion, bomb, drum carve weight | `MusicalRoleProfile` (`Resources/Profiles/Musical Roles/`) |
 | Gravity void size / ring / tick | `CosmicDustGeneratorConfig` → Gravity Void (world side); `VehicleConfig` (refuel side) |
 

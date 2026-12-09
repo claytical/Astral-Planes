@@ -11,21 +11,57 @@ public partial class AstralPlanesToolSuiteWindow : EditorWindow
     private const string MenuRootPrefix = "Astral Planes/";
     private const string FallbackFolder = "Assets/Resources/Config";
 
+    // Same order as the systems in docs/systems. Groups are the first segment after "Astral Planes/"
+    // in each type's CreateAssetMenu path; single-asset configs live on disk at
+    // Resources/Config/<Group>/<Gameplay|Visual|Audio|Meta>/ (SO_GAMEPLAY_PRESENTATION_AUDIT §8).
     private static readonly string[] GroupOrder =
-        { "Music", "Dust", "Gameplay", "Phase", "Visualizers", "Platform" };
+    {
+        "Ship", "Collectables", "Phase & Star", "Discovery Nodes", "Dust & Maze",
+        "Path Exit", "Rings & Records", "Music", "Tutorial", "Platform",
+    };
+
+    private const string Cfg = "Assets/Resources/Config/";
 
     private static readonly Dictionary<string, string> DefaultFolderByTypeName = new()
     {
-        { "MusicalRoleProfile", "Assets/Resources/Profiles/Musical Roles" },
-        { "MusicalRoleMovementProfile", "Assets/Resources/Profiles/Movement Archetypes" },
-        { "VehicleConfig", "Assets/Resources/Profiles/Vehicles" },
-        { "ChordProgressionProfile", "Assets/Resources/Profiles/Chord Progressions" },
-        { "MotifProfile", "Assets/Resources/Profiles/Motifs" },
-        { "RiffAsset", "Assets/Resources/Config/Riffs" },
-        { "MazePatternConfig", "Assets/Resources/Mazes" },
-        { "PhaseStarBehaviorProfile", "Assets/Resources/Profiles/Star Behavior" },
-        { "WispConfig", "Assets/Resources" },
-        { "SteamStatsExclusionList", "Assets/Audio" },
+        // Single-asset configs: Config/<system>/<kind>
+        { "VehicleConfig",                       Cfg + "Ship/Gameplay" },
+        { "VehicleLookConfig",                   Cfg + "Ship/Visual" },
+        { "CollectableTuning",                   Cfg + "Collectables/Gameplay" },
+        { "CollectableLookConfig",               Cfg + "Collectables/Visual" },
+        { "PhaseStarConfig",                     Cfg + "Phase & Star/Gameplay" },
+        { "PhaseStarLookConfig",                 Cfg + "Phase & Star/Visual" },
+        { "DiscoveryTrackNodeConfig",            Cfg + "Discovery Nodes/Gameplay" },
+        { "DiscoveryTrackNodeLocomotionProfile", Cfg + "Discovery Nodes/Gameplay" },
+        { "SuperNodeTrackNodeConfig",            Cfg + "Discovery Nodes/Gameplay" },
+        { "DiscoveryNodeLookConfig",             Cfg + "Discovery Nodes/Visual" },
+        { "CosmicDustGeneratorConfig",           Cfg + "Dust & Maze/Gameplay" },
+        { "WispConfig",                          Cfg + "Dust & Maze/Gameplay" },
+        { "TrapDifficultyTable",                 Cfg + "Dust & Maze/Gameplay" },
+        { "CosmicDustLookConfig",                Cfg + "Dust & Maze/Visual" },
+        { "PathExitConfig",                      Cfg + "Path Exit/Gameplay" },
+        { "PathExitLookConfig",                  Cfg + "Path Exit/Visual" },
+        { "RecordKnockConfig",                   Cfg + "Rings & Records/Gameplay" },
+        { "RingGlyphConfig",                     Cfg + "Rings & Records/Visual" },
+        { "PlayfieldConfig",                     Cfg + "Music/Gameplay" },
+        { "InstrumentTrackConfig",               Cfg + "Music/Gameplay" },
+        { "AudioMixConfig",                      Cfg + "Music/Audio" },
+        { "DrumTrackConfig",                     Cfg + "Music/Audio" },
+        { "ControlSandboxConfig",                Cfg + "Tutorial/Gameplay" },
+        { "TelemetryConfig",                     Cfg + "Platform/Meta" },
+
+        // Content (one asset per ship / motif / instrument / maze); siblings sit next to their owner.
+        { "ShipMusicalProfile",          "Assets/Resources/Profiles/Vehicles" },
+        { "MusicalRoleProfile",          "Assets/Resources/Profiles/Musical Roles" },
+        { "MusicalRolePresentation",     "Assets/Resources/Profiles/Musical Roles" },
+        { "MusicalRoleMovementProfile",  "Assets/Resources/Profiles/Movement Archetypes" },
+        { "ChordProgressionProfile",     "Assets/Resources/Profiles/Chord Progressions" },
+        { "MotifProfile",                "Assets/Resources/Profiles/Motifs" },
+        { "MotifAudioProfile",           "Assets/Resources/Profiles/Motifs" },
+        { "RiffAsset",                   "Assets/Resources/Config/Riffs" },
+        { "MazePatternConfig",           "Assets/Resources/Mazes" },
+        { "PhaseStarBehaviorProfile",    "Assets/Resources/Profiles/Star Behavior" },
+        { "SteamStatsExclusionList",     "Assets/Audio" },
     };
 
     private class TypeEntry

@@ -4,16 +4,16 @@ using UnityEngine;
 /// Physics of a collected record being shoved: a kinematic slide that moves the ring collider,
 /// bounces off dust, edges and ships, and must come to rest before the record's exit starts.
 /// Moved out of RingGlyphConfig (which is presentation) because it moves a collider and gates
-/// pacing. One asset (Resources/Config/RecordKnockConfig), read by MotifRingGlyphApplicator.Knock /
+/// pacing. One asset (Resources/Config/Rings & Records/Gameplay/RecordKnockConfig), read by MotifRingGlyphApplicator.Knock /
 /// .SpinOff. (docs/audits/SO_GAMEPLAY_PRESENTATION_AUDIT.md)
 /// </summary>
 [CreateAssetMenu(fileName = "RecordKnockConfig", menuName = "Astral Planes/Rings & Records/Record Knock Config")]
 public class RecordKnockConfig : ScriptableObject
 {
-    private const string ResourcesPath = "Config/RecordKnockConfig";
+    private const string ResourcesPath = "Config/Rings & Records/Gameplay/RecordKnockConfig";
     private static RecordKnockConfig s_default;
 
-    /// <summary>The assigned config, else Resources/Config/RecordKnockConfig, else field defaults. Never null.</summary>
+    /// <summary>The assigned config, else Resources/Config/Rings & Records/Gameplay/RecordKnockConfig, else field defaults. Never null.</summary>
     public static RecordKnockConfig OrDefault(RecordKnockConfig assigned, Object context)
     {
         if (assigned != null) return assigned;
