@@ -146,21 +146,21 @@ Pressure is the mean of three sub-scores, plus 0.5 for a vehicle trap:
 | Sub-score | Formula | Range |
 |---|---|---|
 | **Capture window** | min `mineNodeExpireAfterLoops` × loop seconds; log-scaled, 28 s → 1, 4 s → 5 | Platform Zero has 4.1 s; Funhouse has 28.4 s (8 loops) |
-| **Star** | By personality ([STAR_GAMEPLAY_AUDIT.md](../audits/STAR_GAMEPLAY_AUDIT.md) §4): Curious 0.5, Drifting (Wanderer) 1, Nester 1.5, Patroller 2, Beat Dancer 2.5, Fast (Wanderer) 3, Teaser 3, Skittish 3.5, Quick (Wanderer) 5; Burrower by speed (≈1) plus a terrain effect. A motif's `starPersonalities` mix scores as the weighted mean. | New personalities are starting values until playtested |
+| **Star** | By personality ([STAR_GAMEPLAY_AUDIT.md](../audits/STAR_GAMEPLAY_AUDIT.md) §4): Curious 0.5, Default Star Behavior (Wanderer, was Drifting) 1, Nester 1.5, Patroller 2, Beat Dancer 2.5, Fast (Wanderer) 3, Teaser 3, Skittish 3.5, Quick (Wanderer) 5; Burrower by speed (≈1) plus a terrain effect. A motif's `starPersonalities` mix scores as the weighted mean. | New personalities are starting values until playtested |
 | **Collectable speed** | tempo × note-weighted mean role `collectableSpeed`; linear, 0.8 → 1, 2.1 → 5 | Tempo = clamp(bpm / 120, 0.5, 1.75) (`CollectableTuning.baseMotion.TempoSpeedMul`, added 2026-11-30) |
 
 | Motif | bpm | Tempo × | Collectable speed | Window | Star | Pressure |
 |---|---|---|---|---|---|---|
-| Last Light Boogie | 75 | 0.62 | **0.81** | 12.8 s | Drifting | 1.6 |
-| Assembly Line Shuffle | 100 | 0.83 | 1.14 | 19.2 s | Drifting | 1.6 |
-| Silhouette Ballroom | 75 | 0.62 | **0.81** | 9.6 s | Drifting | 1.7 |
+| Last Light Boogie | 75 | 0.62 | **0.81** | 12.8 s | Default | 1.6 |
+| Assembly Line Shuffle | 100 | 0.83 | 1.14 | 19.2 s | Default | 1.6 |
+| Silhouette Ballroom | 75 | 0.62 | **0.81** | 9.6 s | Default | 1.7 |
 | Deja Vu Disco | 115 | 0.96 | 1.27 | 12.5 s | Fast | 2.7 |
-| Midnight Junction | 161 | 1.34 | 1.82 | 8.9 s | Drifting | 2.8 |
+| Midnight Junction | 161 | 1.34 | 1.82 | 8.9 s | Default | 2.8 |
 | Funhouse Stumble | 135 | 1.12 | 1.47 | 28.4 s | Fast | 2.9 (incl. trap) |
 | Phantom Strut | 160 | 1.33 | 1.64 | 9.0 s | Fast | 3.3 |
 | Parallax Garden | 168 | 1.40 | 1.58 | 8.6 s | Fast | 3.3 |
 | Machine Room | 189 | 1.57 | **2.10** | 15.2 s | Fast | 3.4 |
-| Platform Zero | 175 | 1.46 | 2.00 | **4.1 s** | Drifting | 3.5 |
+| Platform Zero | 175 | 1.46 | 2.00 | **4.1 s** | Default | 3.5 |
 | Switchyard | 160 | 1.33 | 1.63 | 9.0 s | **Quick** | 4.0 |
 | Rooftop Hop | 167 | 1.39 | 1.77 | 8.6 s | **Quick** | 4.1 |
 
@@ -232,7 +232,7 @@ The composite hides shape, and the axes tell you *what kind* of hard a motif is:
 | Navigation | ↑ `genericFillRatio01`; a pattern with gaps or connectors | Boxes or thick-wall patterns; ↓ braid / gaps |
 | Territory | Make the soft role note-heaviest; Rings wedges | Pin a hard role to Continent via `roleGeoConfigs` (as in Parallax Garden) |
 | Work | ↓ `nodesPerStar`, ↓ notes per bin, ↓ Groove/Bass resistance | The reverse |
-| Pressure | ↑ `mineNodeExpireAfterLoops`; Curious or Drifting Star; lower bpm or `tempoSpeedExponent` | Skittish, Teaser or Quick Star; higher bpm; `spawnVehicleTrap` |
+| Pressure | ↑ `mineNodeExpireAfterLoops`; Curious or Default Star Behavior; lower bpm or `tempoSpeedExponent` | Skittish, Teaser or Quick Star; higher bpm; `spawnVehicleTrap` |
 | Trapped notes | ↓ `trapDifficultyTier`, or tier 0 + `trappedNoteShare01` 0; ↑ `trapNudgeRadiusCells` | ↑ `trapDifficultyTier` (overrides the share); thicker or solid mazes ([traps.md](../systems/traps.md)) |
 
 **Filling tier 4:** Funhouse Stumble or Deja Vu Disco with `nodesPerStar` 10 would land at about 3.5–3.6. So would Silhouette Ballroom with a Fast Star and `nodesPerStar` 8.

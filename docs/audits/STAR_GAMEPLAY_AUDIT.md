@@ -70,7 +70,7 @@ Readers were found by grep. "Unreachable" means the code that reads the knob can
 | `invalidTargetRetryFrames`, `invalidTargetRetryMs` | Plumbing / duplicate | Both gates must pass; one would do. |
 | `boreSeconds`, `boreFadeSeconds`, `boreTimeout`, `vineMeander*` (3), `vineRootSlackCells`, `blockedTargetCooldownSeconds` | Player-facing (vine routing) / plumbing | |
 
-### `PhaseStarBehaviorProfile` (per motif: Drifting ×14, Fast ×10, Quick ×2)
+### `PhaseStarBehaviorProfile` (per motif: Default Star Behavior, was Drifting, ×14; Fast ×10; Quick ×2)
 
 | Knob | Kind | Notes |
 |---|---|---|
@@ -124,7 +124,7 @@ Readers were found by grep. "Unreachable" means the code that reads the knob can
 
 | Personality | Charging (ghost) | Ready (solid, until poked) | Catchability |
 |---|---|---|---|
-| **Wanderer** (Drifting / Fast / Quick) | Today's swim | Today's wander | — |
+| **Wanderer** (Default Star Behavior / Fast / Quick) | Today's swim | Today's wander | — |
 | **Curious** | Heading bends fully toward the nearest ship; no shyness. Follows ships around. | Approaches the nearest ship and hovers at a standoff distance. | Easy by design (tutorial / calm motifs) |
 | **Teaser** | Keeps a distance band from the nearest ship: closes in when far, backs off when near. | Same band, solid. When a ship closes, retreats along open corridors (BFS) and leads it through the maze. | The band shrinks with every retreat; cornered = stops |
 | **Skittish** | Strong shyness; strokes harder when a ship is near. | Dashes to the farthest reachable cell (BFS) when a ship comes within range. Each dash costs stamina; out of stamina, it rests. | Stamina; dash speed under ship cruise; rests long enough to reach |
@@ -150,5 +150,5 @@ Readers were found by grep. "Unreachable" means the code that reads the knob can
 | 3 | Curious, Teaser, Skittish | done: `Personalities/ShipAwarePersonalities.cs`, params on the behaviour profile, host helpers in `PhaseStarMotion2D.Persona.cs`, `PhaseStarGridPathfinder.TryPickFarthestFrom`. Ready behaviours act only while `PhaseStar.IsCatchableNow` (armed, not sleeping) |
 | 4 | Beat Dancer, Nester, Patroller | done: `Personalities/MazeAwarePersonalities.cs`; `PhaseStarGridPathfinder.CollectReachable` / `TryPathTo`; drum-step counter on the motion host |
 | 5 | Burrower | done: `BurrowerBehavior`; `SwimIntent.ThroughDust` skips the swim's wall probes and strip-into-dust; `PhaseStarDustAffect` carves ahead for a Burrower in any maze (own radius/interval; same protections as Burrow mode) |
-| 6 | Personality assets (motif assignments unchanged until playtest) | done: Curious / Teaser / Skittish / Dancer / Nester / Patroller / Burrower Star in `Resources/Profiles/Star Behavior/` (Drifting Star's shared values + personality; params at code defaults). No motif lists a personality yet |
+| 6 | Personality assets (motif assignments unchanged until playtest) | done: Curious / Teaser / Skittish / Dancer / Nester / Patroller / Burrower Star in `Resources/Profiles/Star Behavior/` (Drifting Star's shared values + personality; params at code defaults). First assignment (12-09): A New Discovery → Burrower Star ×1. Drifting Star renamed Default Star Behavior (same GUID) |
 | 7 | Docs: stars.md, DIFFICULTY_SCALE, CONFIG_AUDIT | done |

@@ -69,7 +69,7 @@ The puzzle is a routing and scheduling problem:
 | `bpm` / `stepsPerLoop` | 175 / 16 | Fast loops: about 1.37 s each. Discovery expiry ("3 loops") is therefore only **about 4.1 s**. |
 | `keyRootMidi` | 60 (C) | None (musical only). |
 | `nodesPerStar` | **6** | The harvest budget, shared across all roles. It also sets vault shell thickness ⌈6/4⌉ = **2**. |
-| `starBehavior` | Drifting Star | Slow (drift 0.5, hungry 1.1), keep-clear radius 3, jitter 0.2. |
+| `starBehavior` | Default Star Behavior (was Drifting Star) | Slow (drift 0.5, hungry 1.1), keep-clear radius 3, jitter 0.2. |
 | `mazePattern` | Tunnels – Boulevards | See §2. |
 | `roleGeoConfigs` | *(empty)* | Territory comes from defaults (§3). |
 | `genericFillRatio01` | **0** (set 2026-12-01; it was 0.57 for a while) | The pattern's `minGenericFillRatio01` (0.1) wins, so **10%** of the walls are still grey filler, which never regrows once carved. A 12-01 run logged 16 filler cells out of 162. |
@@ -259,7 +259,7 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 ## 5. Layer 4: Stars (who you are feeding)
 
 - **One Star per active role**, so Platform Zero has 4 on screen. A role is skipped while it is walled, mid-sequence, or out of budget.
-- **The Drifting Star personality:** drift 0.5, hungry 1.1, jitter 0.2. It is slow, so the player usually brings food to it rather than chasing it.
+- **The Default Star Behavior (Drifting) personality:** drift 0.5, hungry 1.1, jitter 0.2. It is slow, so the player usually brings food to it rather than chasing it.
 - **Navigation.** Tunnels with nav mode Auto resolves to **CorridorFollow**: a BFS through open cells, looking 2 cells ahead. The Star travels the boulevards and does not cut walls.
 - **Keep-clear pocket.** While its tendrils are active, the Star claims a disk of radius **3** around itself: cells there can't regrow. It does **not** remove standing dust (`forceRemoveExisting: false`). In 5-wide corridors the disk spans the corridor and its walls, so holes a player cuts next to a hunting Star stay open.
 - **Feeding rule.** A Star eats only **bloomed cells of its own role**. Its required zap count is the number of notes in its role's **next bin** (`PhaseStar.ZapState.cs:276-300`). Tendrils (buds) show how many it still needs.
@@ -497,7 +497,7 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | Maze | Boulevards (6/5, walls 2 / 1–2, braid .3, 18 rooms) | Long Hallways (5/4, walls 1–2 / 3, straight .95, braid .15, 24 rooms) | Braided Loops (6/4, **walls 3–4 / 3**, straight .4, braid .8, 18 rooms) |
 | Territory | BudgetedConnected density shares (Bass Ridge; Lead largest, grows first) | **Exact-count**, 20 cells per note, minimum 25 | Defaults |
 | Filler | 10% (pattern floor; motif 0) | **33%** | 10% (floor) |
-| Star | Drifting (slow, pocket 3) | **Quick** (drift 10, pocket 5) | Drifting |
+| Star | Default (slow, pocket 3) | **Quick** (drift 10, pocket 5) | Default |
 | Character | Wide roads, paper walls, one toll role | Long hallways, a Star you chase, leaky grey walls | Slow tempo, real walls, many loops |
 
 ### Recipes

@@ -220,9 +220,11 @@ Real layouts at the busyness each motif actually has (16:9, 40 × 18; simulated 
 ### Star type (`MotifProfile.starBehavior`)
 | Star | Drift / hungry speed | Keep-clear radius | Feel | Used by |
 |---|---|---|---|---|
-| Drifting | 0.5 / 1.1 | 3 cells | Parks; the player brings food to it | Phase One, Platform Zero Remix, Last Light Boogie, Assembly Line Shuffle, Midnight Junction, Silhouette Ballroom, Tutorial |
+| Default Star Behavior (was Drifting) | 0.5 / 1.1 | 3 cells | Parks; the player brings food to it | Phase One (A New Discovery's Stars draw Burrower instead), Platform Zero Remix, Last Light Boogie, Assembly Line Shuffle, Midnight Junction, Silhouette Ballroom, Tutorial |
 | Fast | 2 / 2.5 | 3 | Wanders between feeds | New World, Reverie, Parallax Garden, Machine Room, Phantom Strut |
 | Quick | 10 / 12.5 | 5 | Darts to food; the player chases it | Rooftop Hop, Switchyard |
+
+These three are the **Wanderer** personality at different speeds. A motif can instead give its Stars a weighted mix of personalities (`MotifProfile.starPersonalities`; see [stars.md](../systems/stars.md) Personalities).
 
 - **The keep-clear pocket** stops cells near a hunting Star from regrowing, so holes the player cuts beside it stay open. It doesn't clear standing dust (`PhaseStarDustAffect.cs`, `forceRemoveExisting: false`).
 - **Flowers.** A Star drinks only its own role's bloomed cells, one per note in the next bin. Dense riffs mean more carving before each harvest.
@@ -404,7 +406,7 @@ A discovery node doesn't carve, but every dust cell it pushes into takes on the 
 |---|---|
 | **A chase motif** | Quick Star; high bpm; a Lead with high-pitched notes (fast fleeing) and short notes (zippy collectables); an open pattern (Strokes, Lanes). |
 | **A dig motif** | A solid pattern (Boxes, Fat Ribbons, closed rings); make the densest role a hard one (Bass, hard Groove); long `nodesPerStar`. |
-| **A calm, readable motif** | Rings with 3–4 roles of contrasting hardness; Drifting Star; bpm ≤ 120; sparse riffs (3–5 notes per bin). |
+| **A calm, readable motif** | Rings with 3–4 roles of contrasting hardness; Default Star Behavior; bpm ≤ 120; sparse riffs (3–5 notes per bin). |
 | **One role as a landmark** | Make it about 2× denser than the others (Continent), or list it first on Tunnels (Ridge). Soft makes it a highway; hard makes it a mountain. |
 | **A toll, then a bargain** | ByBin with a heavy config and a light config on the same role. |
 | **A section that takes teamwork** | ByVoice with 2–3 configs: several territories, and the ring needs every voice. |
@@ -413,7 +415,7 @@ A discovery node doesn't carve, but every dust cell it pushes into takes on the 
 | **Louder drums sooner** | Give Bass territory near the start and on the obvious routes: Bass carves push intensity twice as hard. |
 | **Avoid an empty-feeling motif** | Give every role at least 2–3 notes per bin; a 1-note bin makes a tiny territory and a one-flower Star. |
 | **A lean, survival motif** | Soft roles (Rhythm, Lead), sparse bins, an open pattern and a fast tempo: little fuel per harvest and lots of boosting (§8). Don't open a phase with it. |
-| **A rich motif** | A dense Bass line and a Drifting Star: every harvest pays well, and untouched Bass is a fuel bank. |
+| **A rich motif** | A dense Bass line and a Default Star Behavior: every harvest pays well, and untouched Bass is a fuel bank. |
 | **Bombs as tools** | Manual mode with dense Bass or Harmony on a solid pattern (ClearBoxes, Fat Ribbons): a dropped note digs a wide hole, and a good share of it stays open (§9). |
 | **Forgiving drops** | A Lead-heavy motif: small blasts and no craters. |
 | **A shifting maze** | 3–4 roles of similar density on Rings or Lanes: every harvest locks a different wedge or band, and the player picks which (§10). |

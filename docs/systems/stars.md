@@ -54,7 +54,7 @@ Each Star draws a personality when it spawns (`MotifProfile.starPersonalities`, 
 
 | Personality | Charging (ghost swim) | Ready (solid, until poked) |
 |---|---|---|
-| Wanderer (Drifting / Fast / Quick) | The shared swim | The shared drift |
+| Wanderer (Default Star Behavior / Fast / Quick) | The shared swim | The shared drift |
 | Curious | Swims to the nearest ship, never shy | Hovers by a ship at a standoff |
 | Teaser | Keeps a distance band from the nearest ship | Retreats along corridors; the band shrinks each retreat until it gives up |
 | Skittish | Strong shyness, harder strokes near ships | Dashes to the farthest reachable cell; stamina per dash; rests when tired |
