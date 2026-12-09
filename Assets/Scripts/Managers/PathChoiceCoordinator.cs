@@ -622,7 +622,7 @@ public sealed class PathChoiceCoordinator
         // road, ramping up with road progress so it reads as being sucked out.
         var exitCfg = _gameFlow.PathExitConfig;
         float pullAccel = exitCfg.pullAcceleration;
-        float shrinkStart = exitCfg.shrinkStartProgress;
+        float shrinkStart = PathExitLookConfig.OrDefault(null, null).shrinkStartProgress;
         float centerPull = exitCfg.centerPull;
         float roadInnerDist = Mathf.Max(0.1f, winnerExit.RoadInnerDistance);
         float elapsed = 0f;

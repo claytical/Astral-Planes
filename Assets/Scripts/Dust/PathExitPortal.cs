@@ -60,7 +60,7 @@ public class PathExitPortal : MonoBehaviour
     /// <summary>Wires the built road to its config. <paramref name="roadMesh"/> must have
     /// PathExitParticleBuilder.RoadRows rows of vertices (outer rows = feathered edges).</summary>
     public void Init(
-        PathExitConfig cfg, PathExitConfig.RoadLook look,
+        PathExitLookConfig cfg, PathExitLookConfig.RoadLook look,
         Transform road, Material roadMat, Texture2D roadTex, Mesh roadMesh,
         float baseWidth, float length, float innerDistance, bool reverseFlow = false)
     {

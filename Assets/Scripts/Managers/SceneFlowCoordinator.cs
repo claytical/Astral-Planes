@@ -597,7 +597,7 @@ public sealed class SceneFlowCoordinator
         yield return _gameFlow.StartCoroutine(_entry.DriveVehiclesInFromOffscreen(entryCells, entryPortal, entryGeo));
 
         if (entryPortal != null)
-            entryPortal.CloseAndDestroy(_gameFlow.PathExitConfig.entryRoadCloseSeconds);
+            entryPortal.CloseAndDestroy(PathExitLookConfig.OrDefault(null, null).entryRoadCloseSeconds);
 
         // Play begins now. Same tempo as the motif left behind → the drums never stopped and keep
         // their grid (crossing to the new motif's matching intensity clip); otherwise restart on the
