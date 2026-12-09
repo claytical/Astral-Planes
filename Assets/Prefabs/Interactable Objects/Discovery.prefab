@@ -54,6 +54,7 @@ MonoBehaviour:
   coreSprite: {fileID: 3197535283754970742}
   outlineSprite: {fileID: 2442014530722922072}
   config: {fileID: 11400000, guid: 1e481e2fa5214b7d92089f14a4a608b0, type: 2}
+  lookConfig: {fileID: 11400000, guid: 496a1ba64ad745538c22ef135c37e035, type: 2}
   debugSweepContainment: 0
   assertSingleHardCorrectionPerTick: 1
 --- !u!114 &2404411601338668691
@@ -81,7 +82,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: faa4693963b0b40518ccad23f88e8645, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  config: {fileID: 11400000, guid: 1e481e2fa5214b7d92089f14a4a608b0, type: 2}
+  look: {fileID: 0}
   outerSprite: {fileID: 2442014530722922072}
   innerSprite: {fileID: 3197535283754970742}
   spritePivotOuter: {fileID: 0}
