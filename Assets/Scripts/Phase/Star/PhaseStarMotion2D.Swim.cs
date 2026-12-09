@@ -16,6 +16,8 @@ public sealed partial class PhaseStarMotion2D
 
     private DrumTrack _swimDrum;
     private bool _pendingStroke;
+    // The personality's ask for this swim tick (neutral while entering or for Wanderer).
+    private SwimIntent _intent = SwimIntent.Neutral;
     private StrokePhase _strokePhase;
     private float _strokeT;
 
@@ -132,8 +134,10 @@ public sealed partial class PhaseStarMotion2D
         var style = swim.For(SwimRole);
         if (style == null) return;
 
-        int n = Mathf.Max(1, style.stepsPerStroke);
-        int rel = ((step - style.stepOffset) % n + n) % n;
+        bool ownRhythm = _intent.StepsPerStroke > 0 && !_entering;
+        int n = ownRhythm ? _intent.StepsPerStroke : Mathf.Max(1, style.stepsPerStroke);
+        int offset = ownRhythm ? 0 : style.stepOffset;
+        int rel = ((step - offset) % n + n) % n;
         if (rel == 0) _pendingStroke = true;
         else if (step % 4 == 0) _flick01 = 1f; // hears the beat even between strokes
     }
@@ -146,7 +150,8 @@ public sealed partial class PhaseStarMotion2D
         var style = swim.For(SwimRole);
         Vector2 pos = _rb.position;
         Vector2 vel = _rb.linearVelocity;
-        float drag = Mathf.Max(0.05f, style != null ? style.glideDrag : 1f);
+        _intent = (_entering || _persona == null) ? SwimIntent.Neutral : _persona.Charging(dt);
+        float drag = Mathf.Max(0.05f, (style != null ? style.glideDrag : 1f) * _intent.DragMul);
 
         _flick01 = Mathf.MoveTowards(_flick01, 0f, dt / 0.25f);
 
@@ -198,10 +203,11 @@ public sealed partial class PhaseStarMotion2D
         }
         else
         {
-            desired = _swimHeading + ComputeEdgeRepulsion(pos);
+            Vector2 baseHeading = _intent.OverrideHeading ? _intent.Heading : _swimHeading;
+            desired = baseHeading + ComputeEdgeRepulsion(pos);
             if (desired.sqrMagnitude > 0.0001f) desired.Normalize();
             if (_lean01 > 0f)
-                desired = Vector2.Lerp(desired, _leanDir, swim.curiousHeadingBlend * _lean01);
+                desired = Vector2.Lerp(desired, _leanDir, swim.curiousHeadingBlend * _intent.CuriousMul * _lean01);
 
             _reprobeTimer -= dt;
             if (_reprobeTimer <= 0f || _pendingStroke)
@@ -268,7 +274,7 @@ public sealed partial class PhaseStarMotion2D
                 _repelDir = ChooseOpenHeading(pos, awayFromShip, cell, out float repelRoom);
                 if (repelRoom < swim.minStrokeRoomCells * cell) _repelDir = Vector2.zero;
             }
-            vel = AddCapped(vel, _repelDir * (swim.repelAccel * repel01 * dt), swim.maxSwimSpeed * 1.5f);
+            vel = AddCapped(vel, _repelDir * (swim.repelAccel * _intent.RepelMul * repel01 * dt), swim.maxSwimSpeed * 1.5f);
         }
 
         // Glide: everything bleeds off exponentially.
@@ -298,6 +304,8 @@ public sealed partial class PhaseStarMotion2D
         }
         else
         {
+            if (_intent.Hold) { _thrustT = -1f; return; } // the personality pulses in place
+            dv *= _intent.StrokeMul;
             if (_star != null && _star.DustAffect != null && _star.DustAffect.HasActiveTentacles)
                 dv *= swim.vineHoldImpulseMul; // holding on to a vine: barely moves
 

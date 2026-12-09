@@ -145,6 +145,19 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
     private PhaseStarNavMode _navMode = PhaseStarNavMode.Direct;
     private MazeNavGeometry _geom;
 
+    // This Star's personality (STAR_GAMEPLAY_AUDIT §4). Bends the charging swim (Swim.cs) and may
+    // take over the ready motion below. Wanderer leaves both exactly as before.
+    private StarPersonalityBehavior _persona;
+    private bool _personaReady;
+    public StarPersonality Personality => _persona != null ? _persona.Kind : StarPersonality.Wanderer;
+
+    private void SetPersonaPhase(bool ready)
+    {
+        if (ready == _personaReady) return;
+        _personaReady = ready;
+        _persona?.OnPhaseChanged(ready);
+    }
+
     private float EffDriftSpeed  => Mathf.Max(0f, _profile.starDriftSpeed)  * _nav.speedMultiplier;
     private float EffHungrySpeed => Mathf.Max(0f, _profile.starHungrySpeed) * _nav.hungrySpeedMultiplier;
     private float EffJitter      => Mathf.Max(0f, _profile.starDriftJitter) * _nav.jitterMultiplier;
@@ -163,6 +176,8 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         _nav = nav ?? StarNavigationParams.Default;
         _navMode = navMode == PhaseStarNavMode.Auto ? PhaseStarNavMode.Direct : navMode;
         _geom = geom;
+        _persona = StarPersonalityBehavior.Create(this, profile);
+        _personaReady = false;
 
         VehiclePositionsProvider ??= DefaultVehiclePositionsProvider;
 
@@ -249,6 +264,7 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
 
         if (_frozen && _ghostRequested)
         {
+            SetPersonaPhase(false);
             TickGhostDrift(Time.fixedDeltaTime);
             return;
         }
@@ -266,6 +282,15 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         float speed = Mathf.Lerp(EffDriftSpeed, EffHungrySpeed, hunger) * _speedMul;
 
         float jitter = EffJitter * _speedMul;
+
+        SetPersonaPhase(true);
+        if (_persona != null && _persona.TryReady(dt, speed, out Vector2 personaVel, out float personaAccel))
+        {
+            Vector2 v = Vector2.MoveTowards(_rb.linearVelocity, personaVel, personaAccel * dt);
+            v = ApplyPushVelocity(v, dt);
+            ApplyVelocity(v, dt);
+            return;
+        }
 
         // Ready-star wander (the only unfrozen motion: charging stars are frozen into the swim).
         // A "hunt toward dust" branch lived here; it needed tentacles out while unfrozen, which

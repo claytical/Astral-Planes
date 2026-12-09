@@ -94,7 +94,7 @@ public sealed partial class StarPool
 
     // ── Star spawning ─────────────────────────────────────────────────────────
 
-    private Vector2Int PickSpawnCellAvoidingDust(MusicalRole role, bool motifStartWave)
+    private Vector2Int PickSpawnCellAvoidingDust(MusicalRole role, bool motifStartWave, PhaseStarBehaviorProfile profile)
     {
         int w = _drum.GetSpawnGridWidth();
         int h = _drum.GetSpawnGridHeight();
@@ -124,8 +124,8 @@ public sealed partial class StarPool
 
             if (vehicleCells.Count > 0)
             {
-                float falloff = _behaviorProfile != null ? _behaviorProfile.spawnReachabilityFalloff : 0.35f;
-                float floor = _behaviorProfile != null ? _behaviorProfile.spawnUnreachableFloorWeight01 : 0.05f;
+                float falloff = profile != null ? profile.spawnReachabilityFalloff : 0.35f;
+                float floor = profile != null ? profile.spawnUnreachableFloorWeight01 : 0.05f;
                 return StarSpawnReachabilityWeighter.PickWeighted(_drum, candidates, vehicleCells, falloff, floor);
             }
         }
@@ -258,6 +258,21 @@ public sealed partial class StarPool
         return new Vector2(target.x, area.top + outside);
     }
 
+    // Counts Star spawns this motif so each draw gets its own seed.
+    private int _starSpawnSerial;
+
+    private PhaseStarBehaviorProfile DrawStarBehavior(MusicalRole role)
+    {
+        var drawn = _activeMotif != null
+            ? _activeMotif.DrawStarBehavior(SessionGenome.For($"{_activeMotif.name}-star-{role}-{_starSpawnSerial}"))
+            : _behaviorProfile;
+        if (drawn == null) drawn = _behaviorProfile;
+        var used = StarPersonalityOverride.Apply(drawn);
+        Debug.Log($"[STAR:PERSONA] {role} Star #{_starSpawnSerial} → {(used ? used.personality.ToString() : "none")} " +
+                  $"({(used ? used.name : "no profile")}{(used != drawn ? ", override" : "")})");
+        return used;
+    }
+
     private void SpawnStarForRole(MusicalRole role)
     {
         if (_drum == null || !_drum.phaseStarPrefab)
@@ -266,9 +281,13 @@ public sealed partial class StarPool
             return;
         }
 
+        // This Star's personality: a weighted draw from the motif (stable per session, role and
+        // spawn), or the motif's single starBehavior. The playtest override can force one.
+        var profile = DrawStarBehavior(role);
+
         // Pick a dust-free grid cell for the Star's starting position.
         bool motifStartWave = !_motifStartSpawned.Contains(role);
-        Vector2Int cell = PickSpawnCellAvoidingDust(role, motifStartWave);
+        Vector2Int cell = PickSpawnCellAvoidingDust(role, motifStartWave, profile);
         if (cell.x < 0)
         {
             if (!_spawnRetryAt.ContainsKey(role))
@@ -300,7 +319,8 @@ public sealed partial class StarPool
         star.CanCommitEjection = (_, isSuperNode) => CanStarCommitEjection(isSuperNode);
 
         // Initialize and enter in-maze (already at target position, invisible, tentacles will grow).
-        star.Initialize(_drum, _tracks, _behaviorProfile, _activeMotif);
+        star.Initialize(_drum, _tracks, profile, _activeMotif);
+        _starSpawnSerial++;
         star.PreAttuneTo(role);
         star.EnterInMaze(targetWorldPos, EntranceStartFor(targetWorldPos));
 

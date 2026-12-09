@@ -7,6 +7,10 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "Astral Planes/Phase & Star/PhaseStar Behavior Profile", fileName = "PhaseStarBehaviorProfile")]
 public class PhaseStarBehaviorProfile : ScriptableObject
 {
+    [Header("Personality")]
+    [Tooltip("How this Star behaves before capture, both while charging (ghost swim) and once ready to poke. " +
+             "Wanderer = the original swim and drift. See docs/audits/STAR_GAMEPLAY_AUDIT.md §4.")]
+    public StarPersonality personality = StarPersonality.Wanderer;
 
     // =====================================================================
     // Core star gameplay levers (PhaseStar.cs)
