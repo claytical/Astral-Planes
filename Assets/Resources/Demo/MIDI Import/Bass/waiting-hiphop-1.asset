@@ -22,15 +22,15 @@ MonoBehaviour:
       durSteps: 2
       velocity01: 0.78740156
     - step: 2
-      midiNote: 59
+      midiNote: 70
       durSteps: 1
       velocity01: 0.78740156
     - step: 3
-      midiNote: 59
+      midiNote: 70
       durSteps: 1
       velocity01: 0.78740156
     - step: 8
-      midiNote: 56
+      midiNote: 67
       durSteps: 2
       velocity01: 0.78740156
     - step: 10
