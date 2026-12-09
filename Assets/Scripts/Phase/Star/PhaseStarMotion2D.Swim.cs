@@ -41,12 +41,12 @@ public sealed partial class PhaseStarMotion2D
     private float _entranceTimer;
 
     /// <summary>0..1: fraction of tendril length pulled in right now (stroke wind-up × the role's
-    /// contractAmount, or curling up as a ship comes close).</summary>
+    /// contractAmount on PhaseStarLookConfig, or curling up as a ship comes close).</summary>
     public float TendrilPullIn01
     {
         get
         {
-            var style = swim.For(SwimRole);
+            var style = LookCfg.swim.For(SwimRole);
             float amount = style != null ? style.contractAmount : 0.45f;
             return Mathf.Max(_contract01 * amount, _shy01 * 0.6f);
         }
@@ -285,7 +285,7 @@ public sealed partial class PhaseStarMotion2D
             Vector2 trail = Vector2.Lerp(TrailDir, -vel / speed, 1f - Mathf.Exp(-6f * dt));
             if (trail.sqrMagnitude > 0.0001f) TrailDir = trail.normalized;
         }
-        Trail01 = Mathf.Clamp01(speed / Mathf.Max(0.05f, swim.trailFullSpeed)) * swim.trailStrength;
+        Trail01 = Mathf.Clamp01(speed / Mathf.Max(0.05f, LookCfg.swim.trailFullSpeed)) * LookCfg.swim.trailStrength;
     }
 
     // Decide this stroke's total speed gain; TickThrust spreads it over thrustSeconds.

@@ -43,12 +43,16 @@ public partial class PhaseStar : MonoBehaviour
     [SerializeField] private PhaseStarConfig config;
     private PhaseStarConfig _cfg;
     private PhaseStarConfig Cfg => _cfg ??= PhaseStarConfig.OrDefault(config, this);
+    [Tooltip("How the star looks. Optional; empty = Resources/Config/PhaseStarLookConfig.")]
+    [SerializeField] private PhaseStarLookConfig lookConfig;
+    private PhaseStarLookConfig _lookCfg;
+    private PhaseStarLookConfig LookCfg => _lookCfg ??= PhaseStarLookConfig.OrDefault(lookConfig, this);
     // Shared tuning (PhaseStarConfig → 1. Charge & Shards)
     private float disarmedPushScale => Cfg.disarmedPushScale;
-    private float accumulatorRotSpeed => Cfg.accumulatorRotSpeed;
-    private float drainTiltDeg => Cfg.drainTiltDeg;
-    private float drainTiltSpeed => Cfg.drainTiltSpeed;
-    private float chargeDisplayLerpSpeed => Cfg.chargeDisplayLerpSpeed;
+    private float accumulatorRotSpeed => LookCfg.accumulatorRotSpeed;
+    private float drainTiltDeg => LookCfg.drainTiltDeg;
+    private float drainTiltSpeed => LookCfg.drainTiltSpeed;
+    private float chargeDisplayLerpSpeed => LookCfg.chargeDisplayLerpSpeed;
     private float tentacleActivationDelay => Cfg.tentacleActivationDelay;
 
     [SerializeField] private GameObject superNodePrefab;  // rainbow shard prefab (collider + visual)

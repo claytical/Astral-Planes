@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28137ae72cbb40ad9637a9a9c69a91c8, type: 3}
+  m_Name: PhaseStarLookConfig
+  m_EditorClassIdentifier: Assembly-CSharp::PhaseStarLookConfig
+  swim:
+    roles:
+    - role: 0
+      contractAmount: 0.55
+    - role: 1
+      contractAmount: 0.45
+    - role: 2
+      contractAmount: 0.35
+    - role: 3
+      contractAmount: 0.45
+    beatFlickAmount: 2.5
+    trailStrength: 0.6
+    trailFullSpeed: 1.2
+    curiousTendrilLean: 0.45
+  chargeDisplayLerpSpeed: 2.5
+  dimShardTint: {r: 0.3584906, g: 0.3584906, b: 0.3584906, a: 0.6431373}
+  dimRgbMul: 0.08
+  dimUsesFixedTint: 0
+  notReadyShakeSeconds: 0.35
+  notReadyShakeDeg: 18
+  notReadyShakeHz: 7
+  sleepDesaturate01: 0.65
+  sleepAlphaMul: 0.6
+  colorTransitionTime: 0.75
+  budMaxShown: 16
+  budHighlightAlpha: 1
+  budHighlightWidthMul: 2.6
+  budHighlightPulseHz: 1.2
+  accumulatorRotSpeed: 90
+  drainTiltDeg: 5
+  drainTiltSpeed: 1.8
+  diamondAngleSmoothTime: 0.06
+  siphonTravelSeconds: 1
+  siphonBrightness: 0.85
+  tentacleFlowSpeed: 0.5
+  tentacleWidth: 0.1
+  tentacleSortingOrder: 100
+  tentacleRootAlpha: 1
+  tentacleRootHold: 0.15
+  tentacleBodyFadeOuter: 0.9
+  growingRootAlpha: 0.669
+  growingTipAlpha: 0.554
+  drainingBaseAlpha: 0.751
+  noiseAmp: 0.1
+  noiseSpeed: 1.25
+  weaveAmplitude: 0.1
+  weaveWavelength: 2.1
+  weaveSpeed: 0.5
+  vineFollowSharpness: 10
+  shimmerEnabled: 1
+  shimmerRatePerUnit: 5
+  shimmerLifetime: 0.35
+  shimmerSize: 0.04
+  shimmerAlpha: 0.45
+  budLengthCells: 1.2
+  budAlpha: 0.85
+  budRootOffsetCells: 0
+  budCurlAmplitude: 0.3
+  budWidthWorld: 0.07
+  budDimmedAlphaMul: 0.4
+  budWiggleAmplitude: 0.08
+  budSpinDegreesPerSecond: 12

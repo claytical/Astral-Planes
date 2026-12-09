@@ -8,7 +8,7 @@ public partial class PhaseStar
     /// <summary>Star sorting order when the base sprite hasn't reported one yet.</summary>
     public const int DefaultBaseSortingOrder = 2000;
     /// <summary>Sorting order of the star's diamonds. Tentacles draw well below it (and below
-    /// ships) at PhaseStarConfig.tentacleSortingOrder.</summary>
+    /// ships) at PhaseStarLookConfig.tentacleSortingOrder.</summary>
     public int BaseSortingOrder => _baseSortingOrder != 0 ? _baseSortingOrder : DefaultBaseSortingOrder;
 
     private void EnsurePreviewRing()
