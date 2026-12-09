@@ -63,6 +63,8 @@ Each Star draws a personality when it spawns (`MotifProfile.starPersonalities`, 
 | Patroller | Strokes along a loop | Loops corners (or circles the ring centre) at steady speed |
 | Burrower | Swims through dust, carving | Wanders through dust, carving |
 
+**Burrower tells** (the only Star that clears dust; `PhaseStarLookConfig` → Legibility: Burrower): a spinning **drill crown** of shards around the Star from spawn (`PhaseStar.BurrowCrown.cs`, spins faster while digging); dust two cells ahead **shudders** and brightens before it is dug (`CosmicDust.BeginDrainBuildup`); each dug cell **bursts** outward along the heading (`CarveCell` pre-explode with a burst direction). All three key off `PhaseStarDustAffect.Burrows`, so a Burrow-mode maze would show them too.
+
 - **Code:** `Phase/Star/Personalities/` (`StarPersonality`, `SwimIntent`, `StarPersonalityBehavior`, `ShipAwarePersonalities.cs`, `MazeAwarePersonalities.cs`); host helpers in `PhaseStarMotion2D.Persona.cs`. The swim applies the personality's `SwimIntent`; the ready tick uses its velocity only while `PhaseStar.IsCatchableNow` (armed, not sleeping), else the shared drift.
 - **Playtest:** `Tools/Astral Planes/Star Personality/…` forces every new Star to one personality (editor only). `[STAR:PERSONA]` logs each Star's draw; VerboseLogging adds dashes, retreats, nests and loops.
 

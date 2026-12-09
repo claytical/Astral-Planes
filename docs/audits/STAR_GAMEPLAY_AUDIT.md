@@ -131,7 +131,7 @@ Readers were found by grep. "Unreachable" means the code that reads the knob can
 | **Beat Dancer** | Short sharp stroke on every beat, high drag (stops dead between beats). | Hops one cell per beat to an open neighbour, frozen between hops. | The still moment between beats is the window |
 | **Nester** | Swims to a nest pocket near its role's dust and holds there while its vines work. | Parks in a ship-reachable dead end or enclosed pocket (≥3 dust neighbours). | Nest must be reachable from a ship; re-picks if sealed |
 | **Patroller** | Strokes along a loop. | Loops a fixed circuit at steady speed: around the ring centre in Rings mazes, else 3–4 far-apart reachable cells chained by BFS paths. | Predictable; steady speed |
-| **Burrower** | Swims *through* dust, carving ahead. | Wanders straight through dust, carving (the Burrow nav mode's carve, whatever the maze). | Tunnels regrow normally (`StarBurrow`); never carves the vault or Cosmic Blocks |
+| **Burrower** | Swims *through* dust, carving ahead. | Wanders straight through dust, carving (the Burrow nav mode's carve, whatever the maze). | Tunnels regrow normally (`StarBurrow`); never carves the vault or Cosmic Blocks. **Tells** (the only Star that clears dust): drill crown from spawn, dust ahead shudders, dug cells burst along the heading |
 
 **Difficulty:** each personality gets a Star pressure score in [DIFFICULTY_SCALE.md](../design/DIFFICULTY_SCALE.md):
 - Curious 0.5, Wanderer per speed (1 / 3 / 5), Nester 1.5, Patroller 2, Beat Dancer 2.5, Teaser 3, Skittish 3.5.

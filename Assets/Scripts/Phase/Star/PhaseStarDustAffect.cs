@@ -298,7 +298,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         // Burrow runs whenever the star moves (swimming or drifting), not just while tentacles are out:
         // in Burrow mazes (FullFill) for every Star, and anywhere for a Burrower personality.
         bool burrowerPersona = _profile != null && _profile.personality == StarPersonality.Burrower;
-        if (_navMode == PhaseStarNavMode.Burrow || burrowerPersona)
+        if (Burrows)
         {
             float interval = burrowerPersona ? _profile.burrower.carveIntervalSeconds : _nav.burrowCarveInterval;
             int radius = burrowerPersona ? _profile.burrower.carveRadiusCells : _nav.burrowCarveRadiusCells;
@@ -409,6 +409,29 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
     // through mazes with no corridors (FullFill). Regrows normally via DustClearSource.StarBurrow.
     // Leaves the attuned role's cells and any tentacle-reserved cells alone — those are the
     // star's own zap targets and carving them would throw away their energy.
+    /// <summary>This Star digs through dust (Burrow maze mode or the Burrower personality). Drives its tells.</summary>
+    public bool Burrows => _navMode == PhaseStarNavMode.Burrow
+                           || (_profile != null && _profile.personality == StarPersonality.Burrower);
+
+    /// <summary>Time.time of the last burrow carve that removed at least one cell (the crown spins up).</summary>
+    public float LastBurrowCarveTime { get; private set; } = -999f;
+
+    // Cells already shuddering as "next to be dug", with when they started (so each shudders once).
+    private readonly Dictionary<Vector2Int, float> _burrowShuddered = new();
+    private readonly List<Vector2Int> _burrowShudderPrune = new();
+    private readonly HashSet<Vector2Int> _burrowShudderScratch = new();
+
+    private bool CanBurrowCarve(CosmicDustGenerator gen, Vector2Int cell)
+    {
+        if (_reservedCells.ContainsKey(cell)) return false;
+        if (!gen.HasDustAt(cell)) return false;
+        if (gen.IsStarImpassable(cell)) return false; // ClearCell would refuse it anyway
+        if (_attunedRole != MusicalRole.None &&
+            gen.TryGetDustAt(cell, out var dust) && dust != null && dust.Role == _attunedRole)
+            return false;
+        return true;
+    }
+
     private void TickBurrow(int radiusCells)
     {
         if (_rb == null) return;
@@ -432,17 +455,45 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         _burrowCellsScratch.Clear();
         DustGridMath.FillDisk(_burrowCellsScratch, ahead, radiusCells, w, h);
 
+        var look = LookCfg;
+        bool carved = false;
         foreach (var cell in _burrowCellsScratch)
         {
-            if (_reservedCells.ContainsKey(cell)) continue;
-            if (!gen.HasDustAt(cell)) continue;
-            if (gen.IsStarImpassable(cell)) continue; // ClearCell would refuse it anyway
-            if (_attunedRole != MusicalRole.None &&
-                gen.TryGetDustAt(cell, out var dust) && dust != null && dust.Role == _attunedRole)
-                continue;
+            if (!CanBurrowCarve(gen, cell)) continue;
 
+            // Debris tell: the dug cell bursts outward along the heading.
             gen.CarveCell(cell, fadeSeconds: 0.2f, scheduleRegrow: true,
-                source: DustClearSource.StarBurrow, runPreExplode: false);
+                source: DustClearSource.StarBurrow, runPreExplode: look.burrowDebris, burstDirection: dir);
+            _burrowShuddered.Remove(cell);
+            carved = true;
+        }
+        if (carved) LastBurrowCarveTime = Time.time;
+
+        // Intent tell: dust further along the heading shudders and brightens before it is dug.
+        int lead = look.burrowShudderAheadCells;
+        if (lead > 0)
+        {
+            var next = new Vector2Int(
+                starCell.x + Mathf.RoundToInt(dir.x * (1 + lead)),
+                starCell.y + Mathf.RoundToInt(dir.y * (1 + lead)));
+            _burrowShudderScratch.Clear();
+            DustGridMath.FillDisk(_burrowShudderScratch, next, radiusCells, w, h);
+            foreach (var cell in _burrowShudderScratch)
+            {
+                if (_burrowShuddered.ContainsKey(cell) || !CanBurrowCarve(gen, cell)) continue;
+                if (!gen.TryGetDustAt(cell, out var d) || d == null) continue;
+                d.BeginDrainBuildup(look.burrowShudderLeadSeconds);
+                _burrowShuddered[cell] = Time.time;
+            }
+        }
+
+        // Forget shudders the Star turned away from, so the cell can warn again later.
+        if (_burrowShuddered.Count > 0)
+        {
+            _burrowShudderPrune.Clear();
+            foreach (var kv in _burrowShuddered)
+                if (Time.time - kv.Value > 1f) _burrowShudderPrune.Add(kv.Key);
+            for (int i = 0; i < _burrowShudderPrune.Count; i++) _burrowShuddered.Remove(_burrowShudderPrune[i]);
         }
     }
 

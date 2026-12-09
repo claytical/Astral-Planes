@@ -122,9 +122,9 @@ public partial class CosmicDustGenerator
         CarveCell(cell, fadeSeconds, scheduleRegrow: true, source: source, regrowDelaySeconds: regrowDelaySeconds, runPreExplode: runPreExplode);
     }
 
-    public void CarveCell(Vector2Int cell, float fadeSeconds, bool scheduleRegrow = true, DustClearSource source = DustClearSource.VehiclePlow, float regrowDelaySeconds = -1f, bool runPreExplode = true, Color? explosionTintOverride = null)
+    public void CarveCell(Vector2Int cell, float fadeSeconds, bool scheduleRegrow = true, DustClearSource source = DustClearSource.VehiclePlow, float regrowDelaySeconds = -1f, bool runPreExplode = true, Color? explosionTintOverride = null, Vector2 burstDirection = default)
     {
-        var req = new DustClearRequest(DustInteractionMode.Carve, DustClearMode.FadeAndHide, fadeSeconds, scheduleRegrow, source, regrowDelaySeconds, runPreExplode, explosionTintOverride);
+        var req = new DustClearRequest(DustInteractionMode.Carve, DustClearMode.FadeAndHide, fadeSeconds, scheduleRegrow, source, regrowDelaySeconds, runPreExplode, explosionTintOverride, burstDirection);
         ClearCellByInteraction(cell, req);
     }
 
