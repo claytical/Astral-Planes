@@ -13,8 +13,6 @@ public struct TransportFrame
 
 public partial class InstrumentTrackController : MonoBehaviour
 {
-    [Header("Config")]
-    [SerializeField] public InstrumentTrackControllerConfig config;
     public InstrumentTrack[] tracks;
     public NoteVisualizer noteVisualizer;
     /// <summary>Fired whenever RebuildTracksForMotif replaces the tracks array (every motif change, not just session start).</summary>

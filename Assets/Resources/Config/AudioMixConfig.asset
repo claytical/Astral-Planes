@@ -30,3 +30,10 @@ MonoBehaviour:
   effectsGroup: {fileID: 5833623550140716882, guid: 07985bf4f6d469340930e958ef313c14,
     type: 2}
   drumVolume: 1
+  pickupTickVolume: 1.15
+  pickupTickPitchJitter: 0.066
+  pickupTickDefault: {fileID: 8300000, guid: 16b44a33b73884ed08017ba01d7f61bc, type: 3}
+  pickupTickBass: {fileID: 0}
+  pickupTickLead: {fileID: 0}
+  pickupTickHarmony: {fileID: 0}
+  pickupTickGroove: {fileID: 0}
