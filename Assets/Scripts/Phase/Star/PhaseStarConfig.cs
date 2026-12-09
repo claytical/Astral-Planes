@@ -65,8 +65,6 @@ public class PhaseStarConfig : ScriptableObject
         public float exponent = 2.0f;
         [Tooltip("Overall avoidance strength.")]
         public float strength = 1.0f;
-        [Tooltip("Avoidance weight while hunting dust (multiplies Strength).")]
-        [Range(0f, 2f)] public float huntWeight = 1.0f;
     }
 
     [Serializable]
@@ -74,7 +72,7 @@ public class PhaseStarConfig : ScriptableObject
     {
         [Tooltip("Steering acceleration while drifting.")]
         public float maxAccel = 4.0f;
-        [Tooltip("Steering acceleration while hunting dust.")]
+        [Tooltip("Braking acceleration when the ready star is moving faster than 1.5× its wander speed (after a shove). Name kept from the removed hunt mode.")]
         public float huntAccel = 18.0f;
     }
 
@@ -201,40 +199,9 @@ public class PhaseStarConfig : ScriptableObject
     [Header("3. Motion")]
     [Tooltip("Charging stars swim in time with the music and react to ships (see SwimTuning).")]
     public SwimTuning swim = new();
-    public ScreenBoundsTuning bounds = new();
     public VehicleAvoidanceTuning avoidance = new();
     public SteeringTuning steering = new();
     public NavigatorBlendTuning navBlend = new();
-    [Tooltip("Dormant (charging) stars are ghosts: ships pass through, get buffeted, and scatter the star.")]
-    public GhostDriftTuning ghost = new();
-    [Tooltip("How fast a shove from a ship decays (world units/s^2).")]
-    [Min(0f)] public float pushDecayPerSecond = 5f;
-    [Tooltip("While frozen (dormant charging, paused for a sibling) the star doesn't steer, but stays " +
-             "pushable so a ship can never be pinned against it. A shove decays back to rest at this rate (world units/s^2).")]
-    [Min(0f)] public float frozenSettleDeceleration = 20f;
-
-    [Header("3. Motion — screen edge & anti-stuck")]
-    [Tooltip("Snap the star back inside if it overshoots the screen bounds by more than this (world units).")]
-    [Min(0f)] public float hardClampOvershootWorld = 1.0f;
-    [Tooltip("How quickly velocity is damped back inside near the screen edge.")]
-    [Min(0f)] public float softEdgeVelocityDamp = 8f;
-    [Tooltip("Kick the star when it hasn't moved for Stuck Threshold Seconds.")]
-    public bool enableUnstickImpulse = false;
-    [Min(0.05f)] public float stuckThresholdSeconds = 0.22f;
-    [Min(0f)] public float unstickImpulseSpeed = 1f;
-
-    // ───────────────────────── 4. Targeting (PhaseStarCravingNavigator) ─────────────────────────
-
-    [Header("4. Targeting")]
-    [Tooltip("Fallback replan interval while hunting, used only when the motif has no PhaseStarBehaviorProfile " +
-             "(normally PhaseStarBehaviorProfile.mazeNavReplanInterval × the maze's replan multiplier).")]
-    public float replanIntervalSeconds = 0.5f;
-    [Tooltip("If the current cell becomes invalid, immediately reacquire a new target.")]
-    public bool retargetOnTargetLost = true;
-    [Tooltip("How often ambient dust direction is rescanned when not lock-zapping.")]
-    public float snifferIntervalSeconds = 2f;
-    [Tooltip("When no colored dust is reachable, wander to an open cell at least this many steps away.")]
-    [Min(1)] public int wanderMinHops = 6;
 
     // ───────────────────────── 5. Tentacles & vines (PhaseStarDustAffect) ─────────────────────────
 
@@ -243,12 +210,6 @@ public class PhaseStarConfig : ScriptableObject
     public float minContactTime = 1f;
     [Tooltip("Optional pacing between successive tentacle activations. 0 = every available carved cell grows a tentacle immediately, up to the node payload; > 0 = one activation per interval.")]
     [Min(0f)] public float interTentacleStartInterval = 0f;
-    [Tooltip("Tentacle count used only when the star can't report its desired count.")]
-    [Min(1)] public int fallbackTentaclesPerRole = 8;
-    [Tooltip("Frames a tentacle tolerates an invalid target before re-targeting.")]
-    [Min(1)] public int invalidTargetRetryFrames = 3;
-    [Tooltip("Milliseconds a tentacle tolerates an invalid target before re-targeting.")]
-    [Min(0f)] public float invalidTargetRetryMs = 120f;
 
     [Header("5. Tentacles — drain polish")]
     [Tooltip("Anticipation window after contact: the cell shudders/brightens before the drain fires. 0 = instant chip. (Also drives the look.)")]
@@ -277,7 +238,39 @@ public class PhaseStarConfig : ScriptableObject
     [Min(1f)] public float vineMeanderSpacingCells = 2.5f;
     [Tooltip("Star within this many cells of a root breadcrumb → the vine shortens to it (pushed back along itself). Changes route length. (Also drives the look.)")]
     [Min(0.1f)] public float vineRootSlackCells = 0.5f;
+
+    // ───────────────────────── Advanced (plumbing) ─────────────────────────
+    // Recovery, containment, retry and replan knobs. They keep stars from sticking or stalling;
+    // they don't change what the player sees in normal play (STAR_GAMEPLAY_AUDIT §2).
+
+    [Header("Advanced (plumbing)")]
+    public ScreenBoundsTuning bounds = new();
+    [Tooltip("Dormant (charging) stars are ghosts: ships pass through, get buffeted, and scatter the star.")]
+    public GhostDriftTuning ghost = new();
+    [Tooltip("How fast a shove from a ship decays (world units/s^2).")]
+    [Min(0f)] public float pushDecayPerSecond = 5f;
+    [Tooltip("While frozen (dormant charging, paused for a sibling) the star doesn't steer, but stays " +
+             "pushable so a ship can never be pinned against it. A shove decays back to rest at this rate (world units/s^2).")]
+    [Min(0f)] public float frozenSettleDeceleration = 20f;
+    [Tooltip("Snap the star back inside if it overshoots the screen bounds by more than this (world units).")]
+    [Min(0f)] public float hardClampOvershootWorld = 1.0f;
+    [Tooltip("How quickly velocity is damped back inside near the screen edge.")]
+    [Min(0f)] public float softEdgeVelocityDamp = 8f;
+    [Tooltip("Fallback replan interval while hunting, used only when the motif has no PhaseStarBehaviorProfile " +
+             "(normally PhaseStarBehaviorProfile.mazeNavReplanInterval × the maze's replan multiplier).")]
+    public float replanIntervalSeconds = 0.5f;
+    [Tooltip("If the current cell becomes invalid, immediately reacquire a new target.")]
+    public bool retargetOnTargetLost = true;
+    [Tooltip("How often ambient dust direction is rescanned when not lock-zapping.")]
+    public float snifferIntervalSeconds = 2f;
+    [Tooltip("When no colored dust is reachable, wander to an open cell at least this many steps away.")]
+    [Min(1)] public int wanderMinHops = 6;
+    [Tooltip("Tentacle count used only when the star can't report its desired count.")]
+    [Min(1)] public int fallbackTentaclesPerRole = 8;
+    [Tooltip("Frames a tentacle tolerates an invalid target before re-targeting.")]
+    [Min(1)] public int invalidTargetRetryFrames = 3;
+    [Tooltip("Milliseconds a tentacle tolerates an invalid target before re-targeting.")]
+    [Min(0f)] public float invalidTargetRetryMs = 120f;
     [Tooltip("A flower a vine failed to reach (\"vine blocked\") is skipped for this many seconds so other flowers get a turn.")]
     [Min(0f)] public float blockedTargetCooldownSeconds = 3f;
-
 }

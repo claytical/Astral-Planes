@@ -19,10 +19,6 @@ public class PhaseStarBehaviorProfile : ScriptableObject
     [Tooltip("Radius in grid cells for the keep-clear pocket when the star is idle/armed. Each maze adds MazePatternConfig.starNavigation.keepClearRadiusOffset on top. (The ship's own pocket is ShipMusicalProfile.vehicleKeepClearRadiusCells.)")]
     public int starKeepClearRadiusCells = 2;
 
-    [Header("Self-heal / Deadlock Recovery")]
-    [Min(0)]
-    [Tooltip("If waiting for collectables to clear but nothing is in flight, re-arm/advance after this many loop boundaries. 0 disables.")]
-    public int collectableClearTimeoutLoops = 2;
 
     // =====================================================================
     // Star body motion (PhaseStarMotion2D)
@@ -41,12 +37,6 @@ public class PhaseStarBehaviorProfile : ScriptableObject
     [Tooltip("Tendency to arc around avoidance vectors (0 = straight avoidance, 1 = strong tangential orbit).")]
     public float orbitBias = 0f;
 
-    [Header("Craving Navigation (PhaseStarCravingNavigator)")]
-    [Tooltip("Seconds between hunt-target replans (a BFS path replan in CorridorFollow/RingOrbit mazes, " +
-             "a straight-line nearest-cell pick otherwise). Lower = more responsive; higher = cheaper. " +
-             "Scaled per maze by MazePatternConfig.starNavigation.replanIntervalMultiplier. Typical range: 0.3–1.0s.")]
-    [Min(0.1f)]
-    public float mazeNavReplanInterval = 0.5f;
 
     [Tooltip("Optional prefab used for ejection VFX/markers.")]
     public GameObject ejectionPrefab;
@@ -63,4 +53,13 @@ public class PhaseStarBehaviorProfile : ScriptableObject
     [Tooltip("Flat fallback weight given to candidate cells that aren't reachable through any carved path from a vehicle (walled off by solid dust). Never 0 — keeps rare 'lucky' spawns in disconnected pockets possible.")]
     public float spawnUnreachableFloorWeight01 = 0.05f;
 
+    [Header("Advanced (plumbing)")]
+    [Min(0)]
+    [Tooltip("If waiting for collectables to clear but nothing is in flight, re-arm/advance after this many loop boundaries. 0 disables.")]
+    public int collectableClearTimeoutLoops = 2;
+    [Tooltip("Seconds between hunt-target replans (a BFS path replan in CorridorFollow/RingOrbit mazes, " +
+             "a straight-line nearest-cell pick otherwise). Lower = more responsive; higher = cheaper. " +
+             "Scaled per maze by MazePatternConfig.starNavigation.replanIntervalMultiplier. Typical range: 0.3–1.0s.")]
+    [Min(0.1f)]
+    public float mazeNavReplanInterval = 0.5f;
 }

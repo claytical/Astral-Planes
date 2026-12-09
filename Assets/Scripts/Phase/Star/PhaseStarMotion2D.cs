@@ -30,15 +30,11 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
     private PhaseStarConfig.GhostDriftTuning ghost => Cfg.ghost;
     private float pushDecayPerSecond => Cfg.pushDecayPerSecond;
     private float frozenSettleDeceleration => Cfg.frozenSettleDeceleration;
-    private bool enableUnstickImpulse => Cfg.enableUnstickImpulse;
-    private float stuckThresholdSeconds => Cfg.stuckThresholdSeconds;
-    private float unstickImpulseSpeed => Cfg.unstickImpulseSpeed;
     private float hardClampOvershootWorld => Cfg.hardClampOvershootWorld;
     private float softEdgeVelocityDamp => Cfg.softEdgeVelocityDamp;
 
     private Vector2 _pushVelocity = Vector2.zero;
     private float _speedMul = 1f;
-    private float _stuckTimer;
 
     private bool _frozen;
 
@@ -69,7 +65,6 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         if (_parked == parked) return;
         _parked = parked;
         _pushVelocity = Vector2.zero;
-        _stuckTimer = 0f;
         if (parked && _rb)
         {
             EndEntrance(snapToTarget: true);
@@ -83,7 +78,6 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         if (_frozen == frozen) return;
 
         _frozen = frozen;
-        _stuckTimer = 0f;
         _pushVelocity = Vector2.zero;
 
         if (frozen && _rb)
@@ -156,10 +150,6 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
     private float EffJitter      => Mathf.Max(0f, _profile.starDriftJitter) * _nav.jitterMultiplier;
     private float EffOrbitBias   => Mathf.Clamp01((_profile != null ? _profile.orbitBias : 0f) + _nav.orbitBiasOffset);
 
-    // Pathing modes steer around walls, so a brief scrape on a corner is expected; always arm
-    // the unstick nudge for them regardless of the prefab's enableUnstickImpulse.
-    private bool UnstickEnabled => enableUnstickImpulse || StarNavigationParams.UsesPathing(_navMode);
-
     public void Initialize(
         PhaseStarBehaviorProfile profile,
         PhaseStar star,
@@ -205,7 +195,6 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         if (!_rb) return;
 
         _pushVelocity = Vector2.zero;
-        _stuckTimer = 0f;
 
         if (!on)
         {
@@ -278,20 +267,9 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
 
         float jitter = EffJitter * _speedMul;
 
-        Vector2 huntDir = _navigator != null ? _navigator.GetDensitySteerDir() : Vector2.zero;
-        bool isHunting = huntDir.sqrMagnitude > 0.0001f;
-
-        if (isHunting)
-        {
-            Vector2 desiredDir = ResolveDesiredHuntDirection(huntDir, _rb.position);
-            Vector2 desiredVel = desiredDir * speed;
-            Vector2 newVel = Vector2.MoveTowards(_rb.linearVelocity, desiredVel, steering.huntAccel * dt);
-            newVel = ApplyPushVelocity(newVel, dt);
-            ApplyVelocity(newVel, dt);
-            HandleUnstickImpulse(huntDir, speed, dt);
-            return;
-        }
-
+        // Ready-star wander (the only unfrozen motion: charging stars are frozen into the swim).
+        // A "hunt toward dust" branch lived here; it needed tentacles out while unfrozen, which
+        // never happens (STAR_GAMEPLAY_AUDIT §2), so it was removed with its knobs.
         Vector2 desiredDirDrift = ResolveDesiredDriftDirection(_rb.position, jitter);
         Vector2 desiredVelDrift = desiredDirDrift * speed;
         Vector2 curVel = _rb.linearVelocity;
@@ -302,24 +280,6 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         Vector2 newVelDrift = Vector2.MoveTowards(curVel, desiredVelDrift, driftAccel * dt);
         newVelDrift = ApplyPushVelocity(newVelDrift, dt);
         ApplyVelocity(newVelDrift, dt);
-        _stuckTimer = 0f;
-    }
-
-    private Vector2 ResolveDesiredHuntDirection(Vector2 huntDir, Vector2 currentPos)
-    {
-        Vector2 avoid = ComputeVehicleAvoidance(currentPos);
-        Vector2 desiredDir = ShapeForMaze(huntDir, currentPos);
-
-        if (avoid.sqrMagnitude > 0.0001f)
-            // Blend from the maze-shaped heading (STAR_NODE_MOTION_AUDIT S5: this used the raw
-            // huntDir, dropping lane/ring shaping whenever a ship was near).
-            desiredDir = (desiredDir + avoid * avoidance.strength * avoidance.huntWeight).normalized;
-
-        Vector2 edgeRepulsion = ComputeEdgeRepulsion(currentPos);
-        if (edgeRepulsion.sqrMagnitude > 0.0001f)
-            desiredDir = (desiredDir + edgeRepulsion).normalized;
-
-        return desiredDir;
     }
 
     private Vector2 ResolveDesiredDriftDirection(Vector2 currentPos, float jitter)
@@ -438,32 +398,6 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
 
         SoftContainInsideScreen();
         OnVelocityChanged?.Invoke(bounds.kinematicMode ? velocity : _rb.linearVelocity);
-    }
-
-    private void HandleUnstickImpulse(Vector2 huntDir, float speed, float dt)
-    {
-        if (!UnstickEnabled || bounds.kinematicMode || unstickImpulseSpeed <= 0.001f)
-        {
-            _stuckTimer = 0f;
-            return;
-        }
-
-        bool isStuck = _rb.linearVelocity.sqrMagnitude < (speed * 0.12f) * (speed * 0.12f);
-        if (!isStuck)
-        {
-            _stuckTimer = 0f;
-            return;
-        }
-
-        _stuckTimer += dt;
-        if (_stuckTimer < stuckThresholdSeconds)
-            return;
-
-        _stuckTimer = 0f;
-        Vector2 perp = Vector2.Perpendicular(huntDir);
-        if (Random.value > 0.5f) perp = -perp;
-        Vector2 nudge = (perp * 0.75f + huntDir * 0.25f).normalized * unstickImpulseSpeed;
-        ApplyPushImpulse(nudge);
     }
 
     private Vector2 ComputeEdgeRepulsion(Vector2 pos)

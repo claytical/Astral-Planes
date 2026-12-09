@@ -145,7 +145,7 @@ Readers were found by grep. "Unreachable" means the code that reads the knob can
 | Stage | What | Status |
 |---|---|---|
 | 0 | This audit | done |
-| 1 | Remove unreachable code/knobs; plumbing headers | — |
+| 1 | Remove unreachable code/knobs; plumbing headers | done: hunt branch, `ResolveDesiredHuntDirection`, `HandleUnstickImpulse`, `GetDensitySteerDir` removed; `huntWeight` + 3 unstick knobs stripped from code and asset; plumbing under `Advanced (plumbing)` in PhaseStarConfig and the behaviour profile |
 | 2 | Personality framework (Wanderer only, no play change), weighted per-motif draw, dev override menu, `[STAR:PERSONA]` log | — |
 | 3 | Curious, Teaser, Skittish | — |
 | 4 | Beat Dancer, Nester, Patroller | — |
