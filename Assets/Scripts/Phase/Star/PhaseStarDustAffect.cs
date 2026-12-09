@@ -426,8 +426,9 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         if (_reservedCells.ContainsKey(cell)) return false;
         if (!gen.HasDustAt(cell)) return false;
         if (gen.IsStarImpassable(cell)) return false; // ClearCell would refuse it anyway
-        if (_attunedRole != MusicalRole.None &&
-            gen.TryGetDustAt(cell, out var dust) && dust != null && dust.Role == _attunedRole)
+        // Never dig its own role's dust, revealed or not: an unrevealed cell still reads
+        // dust.Role == None while showing (and hiding) this role, so use the shown role.
+        if (_attunedRole != MusicalRole.None && gen.GetCellShownRole(cell) == _attunedRole)
             return false;
         return true;
     }

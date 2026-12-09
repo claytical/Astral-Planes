@@ -198,6 +198,17 @@ public partial class CosmicDustGenerator
     /// Cheap pre-commit guess of the role a cell will regrow as: imprint role, else hidden
     /// Voronoi role, else None (gray). Commit-time ResolveRegrowRole stays authoritative.
     /// </summary>
+    /// <summary>
+    /// The role a solid cell belongs to as the player sees it: its live role, else the role its
+    /// imprint will reveal (an unrevealed cell shows a darkened preview of that role while
+    /// dust.Role is still None). None for filler / role-less dust.
+    /// </summary>
+    public MusicalRole GetCellShownRole(Vector2Int gp)
+    {
+        if (TryGetDustAt(gp, out var dust) && dust != null && dust.Role != MusicalRole.None) return dust.Role;
+        return GetProspectiveRegrowRole(gp);
+    }
+
     private MusicalRole GetProspectiveRegrowRole(Vector2Int gp)
     {
         if (_imprints != null && _imprints.TryGetValue(gp, out var imp))
