@@ -1,0 +1,220 @@
+# ScriptableObject Audit: Gameplay vs Presentation (2026-12-09)
+
+**Goal:** every ScriptableObject field is sorted by what it changes. Values that change play sit apart from values that only change how the game looks or sounds. A balance pass should only need the gameplay assets, and a look pass should only need the presentation assets.
+
+**Status:** the nine splits in §2 and the dead-field removal in §5 are on branch `so-presentation-split`. Each split is its own commit. Values were copied verbatim from the old YAML, and a parity script checked every moved key. All of it compiles with msbuild. **Not opened in Unity or playtested yet** (see §6).
+
+Conventions: paths are relative to `Assets/`. Each new asset lives in `Resources/Config/` and is loaded with the same `OrDefault(assigned, context)` pattern as PhaseStarConfig. The consuming component also has an optional serialized field, but it is left empty, so no prefab or scene needed rewiring.
+
+---
+
+## 0. Buckets and rules
+
+| Tag | Meaning | Example |
+|---|---|---|
+| **G** | Gameplay: changes the simulation (physics, collision, timing windows, energy, spawn counts, damage, maze layout, which notes exist). Scripted waits that hold up play are tagged **G (pacing)**. | `blastRadius`, `regrowDelaySeconds`, `timingWindowSteps` |
+| **L** | Legibility: in code it is only visual or audio, but players use it to read game state. | release cue ring, bomb telegraph, dust core/haze, road kind colours |
+| **V** | Visual presentation | tentacle width, fuel bar wobble, tint diffusion |
+| **A** | Audio presentation | pickup tick clips, occupied-step accent, drum clip choice |
+| **M** | Meta, editor, debug or telemetry | `logEnergyBreakdown`, telemetry URL |
+
+**Rule 1: shared fields stay gameplay.** If a field changes the simulation at all, it stays in the gameplay SO even when it also drives visuals. Its tooltip ends with **"(Also drives the look.)"**. No code was untangled to split such fields.
+
+**Rule 2: legibility lives with presentation, flagged.** In every presentation SO, the `Legibility: …` headers come first, then `Visual: …`, then `Audio: …`. A tuning pass that changes what players can read should check the Legibility headers.
+
+---
+
+## 1. All ScriptableObject types
+
+| Type | Assets | Loaded by | Verdict | Action |
+|---|---|---|---|---|
+| VehicleConfig | 1 | `Vehicle.vehicleConfig` (8 fleet prefabs) | was mixed (45 G / 30 L / 19 V / 2 A) | **split** → VehicleLookConfig |
+| **VehicleLookConfig** *(new)* | 1 | `Vehicle.Look`, VehicleReleaseCue, UI/Fuel | L/V/A | new |
+| ShipMusicalProfile | 8 | `Vehicle.profile` | G (+5 L soul fields) | deferred (§4) |
+| CollectableTuning | 1 | `Collectable.tuning` (Note.prefab) | was mixed (22 G / 20 L / 33 V) | **split** → CollectableLookConfig |
+| **CollectableLookConfig** *(new)* | 1 | `Collectable.Look`, CollectableParticles | L/V | new |
+| PhaseStarConfig | 1 | 5 star components | was mixed (59 G / 15 L / 42 V) | **split** → PhaseStarLookConfig |
+| **PhaseStarLookConfig** *(new)* | 1 | PhaseStar, Visuals2D, Motion2D (swim accents), DustAffect | L/V | new |
+| PhaseStarBehaviorProfile | 3 | `MotifProfile.starBehavior` | G (+1 V `ejectionPrefab`, +1 L `readyRotSpeedMul`) | deferred (§4) |
+| CosmicDustGeneratorConfig | 1 | `CosmicDustGenerator.config` | was mixed (~30 G / 16 L / 14 V) | **split** → CosmicDustLookConfig |
+| **CosmicDustLookConfig** *(new)* | 1 | `CosmicDustGenerator.LookCfg`, InstrumentTrackController (void scale), Wisp | L/V | new |
+| WispConfig | 1 | Wisp.prefab | G (wisp motion/spawn) | 4 maze-pulse fields → CosmicDustLookConfig |
+| PathExitConfig | 1 | `GameFlowManager.PathExitConfig` | was mixed | **split** → PathExitLookConfig |
+| **PathExitLookConfig** *(new)* | 1 | PathExitParticleBuilder, PathExitPortal, 2 coordinators | L/V | new |
+| DiscoveryTrackNodeConfig | 1 | Discovery.prefab | was 6 G / 7 V | **split** → DiscoveryNodeLookConfig |
+| **DiscoveryNodeLookConfig** *(new)* | 1 | DiscoveryTrackNodeCharacterVis, DiscoveryTrackNode (outline) | V | new |
+| DiscoveryTrackNodeLocomotionProfile | 5 | `MusicalRoleProfile.mineNodeLocomotionProfile` | pure G | keep |
+| SuperNodeTrackNodeConfig | 1 | Idea.prefab + static Default | G (+3 V face/wobble) | deferred (§4) |
+| DrumTrackConfig | 1 | `DrumTrack.config` | was ~11 G grid/timing + 16 A + 4 L/V | **split** → PlayfieldConfig (reverse: gameplay moved out) |
+| **PlayfieldConfig** *(new)* | 1 | `DrumTrack.Playfield`, DrumTrackGridMapper, 2 editor reports | G | new |
+| RingGlyphConfig | 4 | applicator, carousel, preview, solar display | ~95 V / 17 L / 4 A / 12 G / ~9 G (pacing) | knock physics → RecordKnockConfig (reverse) |
+| **RecordKnockConfig** *(new)* | 1 | MotifRingGlyphApplicator.Knock/SpinOff | G | new |
+| AudioMixConfig | 1 | static `Instance` | all A | now also holds pickup SFX |
+| ~~InstrumentTrackControllerConfig~~ | 0 | — | was all A | **merged** into AudioMixConfig, type deleted |
+| InstrumentTrackConfig | 1 | InstrumentTrack.prefab | pure G | keep |
+| MotifProfile | 24 | PhaseLibrary | mixed (~27 G / ~15 A / 2 M) | deferred (§4) |
+| RiffAsset | 166 | RoleMotifNoteSetConfig | G content (A rides along; velocity even changes note speed) | keep |
+| RoleMotifNoteSetConfig | 167 | MotifProfile | pure G | keep |
+| ChordProgressionProfile | 29 | MotifProfile, HarmonyDirector | G+A content | keep |
+| MusicalRoleProfile | 36 | `LoadAll` + note sets | mixed (~24 G / ~6 A / ~4 L/V) | deferred (§4) |
+| MusicalRoleMovementProfile | 4 | MusicalRoleProfile | pure G | keep |
+| MazePatternConfig | 45 | `MotifProfile.mazePattern` | pure G (83) | keep |
+| TrapDifficultyTable | 1 | static `Instance` | G + editor-only M | keep |
+| PhaseLibrary | 1 | PhaseTransitionManager, carousel | G structure + M ids | keep |
+| ControlSandboxConfig | 1 | static `LoadOrDefault` | mostly G, 2 L, 1 V, all in one director | keep (not worth splitting) |
+| NarratedTutorialScript | 0 (JSON) | `CreateInstance` + `FromJsonOverwrite` | L content | keep (a JSON container, not a tuning SO) |
+| TelemetryConfig | 1 | MazeTelemetryUploader | all M | keep |
+| SteamStatsExclusionList | 1 | SteamStatsManager | all M | keep |
+| PathExitParticleBuilder | — | — | **not an SO** (static class of consts) | — |
+
+---
+
+## 2. What moved where
+
+| From (stays) | To | What moved | Left behind, tagged "(Also drives the look.)" |
+|---|---|---|---|
+| VehicleConfig | **VehicleLookConfig** | Release cue ring/disc + lookahead + energy cue (L); ring-phase ghost alpha (L); placement resonance (L); drain feedback (L); fuel status tells (L); fuel bar status pulses (L); status glow, cue sorting, tether hull scale (V); fuel bar change FX and drain heaviness (V); occupied-step velocity/octave accent (A). **49 fields** | `manualReleaseArmAheadSteps/MinSeconds` (also sizes ring/tether windows), `plowFadeSeconds`, `recoveryReturnSeconds`, `spawnRestPocketFadeSeconds` |
+| CollectableTuning | **CollectableLookConfig** | `noteContrast`, `trapShell`, `absorbVfx` (whole structs; carry physics is off); `arrivalFlight` saturation/bloom; `noteTrail` glow/drift (not the bounce impulse); `idlePulse` alpha; `bomb` countdown, telegraph, flash, implosion. **55 fields** | `idlePulse.pulseSpeed/pulseScale` and `notePlayPulse` (they scale the root, so the pickup collider breathes), `bomb.blastRadius`, `depositTiming` |
+| PhaseStarConfig | **PhaseStarLookConfig** | Charge display, disarmed/not-ready/sleeping tells, `colorTransitionTime`, bud count/highlight (L); body spin/tilt, angle smoothing, siphon, flow, tentacle line look, shimmer, `vineFollowSharpness`, bud look (V); swim tendril accents: per-role `contractAmount`, beat flick, trail, lean (V). **53 fields** | tentacle grow/retract, `dissolveDuration`, `drainBuildupSeconds`, `boreFadeSeconds`, `vineMeander*` and `vineRootSlackCells` (change route length, so zap timing), `contractSeconds`, `curiousRadiusCells` |
+| CosmicDustGeneratorConfig (+ WispConfig) | **CosmicDustLookConfig** | Core/haze (L); hardness grain (L); maze/filler/inert tints and hidden-role preview (L); footprint, hex grow-in, void visual scale, zap fade/scale-out, tint diffusion (V); wisp maze rainbow pulse (V). **29 + 4 fields** | `cellClearanceWorld`, `voidDustGrowInSeconds`, `voidRingRippleFraction`, `dustTimings` (its `clearFadeOutSeconds` is the vehicle carve fade, which sets how long a cell stays Clearing) |
+| PathExitConfig | **PathExitLookConfig** | The 4 `RoadLook` kinds (L); road texture, vibration, capture FX, `shrinkStartProgress`, open/swallow/entry-close seconds (V). `RoadLook`, `RoadPalette` and `RoadPattern` moved with them. **20 fields** | `leftRightExitInset`, `roadInnerLength`, `sealFadeSeconds`, `closeSeconds`, `dissolveSeconds` |
+| DiscoveryTrackNodeConfig | **DiscoveryNodeLookConfig** | Rhythm outline sprite + 6 character-animation fields (sprite pivots only). **7 fields** | — |
+| DrumTrackConfig → drum audio | **PlayfieldConfig** (gameplay) | Grid sizing (10) + `timingWindowSteps`. **11 fields** | — (DrumTrackConfig keeps the bass-drop shockwave under a Legibility header) |
+| RingGlyphConfig → presentation | **RecordKnockConfig** (gameplay) | Knock slide/bounce/spin/rest, plus the 3D rock (it gates rest, so the exit). **14 fields** | `knockImpactFlashSpeedCells` stays on RingGlyphConfig (V) |
+| InstrumentTrackControllerConfig | **AudioMixConfig** | Pickup tick clips, volume, pitch jitter. **7 fields**; old type and asset deleted | — |
+
+**Migration notes**
+- `inertBlockTint` was still serialized under its old name `solidDustTint`. The new asset writes it as `inertBlockTint`, and `[FormerlySerializedAs("solidDustTint")]` is kept.
+- PhaseStar's per-role `contractAmount` moved from `swim.roles[]` to `PhaseStarLookConfig.swim.roles[]`, with the same roles in the same order.
+- Collectable sub-structs that were split keep their field names under the same parent name (`Look.bomb.warningColor`, `Look.noteTrail.trailIdleAlpha`). New look-only classes: `ArrivalFlightLookParams`, `NoteTrailLookParams`, `IdlePulseLookParams`, `BombLookParams`. `NoteContrastParams`, `TrapShellParams` and `AbsorbVfxParams` moved whole.
+- Unity keeps stale keys until it reserializes, so moved keys were also cut from the old assets by hand. The scenes and prefabs that pointed at the deleted InstrumentTrackControllerConfig still hold a dangling `config:` line on InstrumentTrackController. It is harmless and Unity drops it on the next save.
+
+---
+
+## 3. Field classification (types that were not split)
+
+Readers were confirmed by grep, not guessed from names. The fields that moved are in §2.
+
+**MotifProfile (24).**
+- G: `keyRootMidi` (+A), `bpm` (+A), `stepsPerLoop`, `nodesPerStar`, `starBehavior`, `mazePattern`, `roleGeoConfigs[]`, `fillerPlacement`, `genericFillRatio01`, both chord progressions (+A), `roleNoteConfigs`, all trap fields.
+- A: `entryDrumLoops` (the clip is also the transport clock), `intensityClipTags[]`, `drumVolumeMultiplier` (0.27–2.0 per motif), `entryLoopCount`, `resetFirstCarryOnStart`, `bridgeSamples`, `bridgeSampleVolume`, `quantizeBridgeSampleToBeat`, `driveBeatsFromDensity`.
+- A/G?: `phraseLengthLoopsOverride` (delays the drum deck swap).
+- M: `motifId` (also seeds the trap ledger RNG), `displayName`.
+
+**MusicalRoleProfile (36).**
+- G: `role`, `carveResistance01`, `drainResistance01`, locomotion and movement refs, `evasionCells`, every `collectable*` motion field, `collectableCatchRadiusMul`, bomb multipliers, `configSelectionMode`.
+- G+A: `lowestNote`/`highestNote` (register → pitch → landing row), `sameRootAcrossBins`.
+- A: `midiPreset`, `volumeMultiplier`, `min/maxVelocity`, `overrideDrumIntensity`/`drumCarveWeight` (drum energy only; no asset turns it on).
+- L+V: `dustColors.baseColor` (role identity), `dustColors.shadowColor`, `chordVoiceColors`.
+- V: `baseAlpha`, `collectableVisualScaleMul`.
+
+**ShipMusicalProfile (8).**
+- G: movement, impact damage, fuel, plow and instability fields.
+- A: `hitVelocityMultiplier` (pickup MIDI velocity, not damage).
+- L: `soulMinScale`, `soulMaxScale`, `soulScaleLerpSpeed`, `soulAlphaMin`, `soulAlphaMax`.
+- M: `shipName`, `description` (no reader; designer note).
+
+**PhaseStarBehaviorProfile (3).** All G except `ejectionPrefab` (V) and `readyRotSpeedMul` (L, ready tell).
+
+**SuperNodeTrackNodeConfig (1).**
+- All G except `faceTurnRate`, `wobbleDeg` and `wobbleHzRange`. Those are V, but they rotate the root transform, and Idea.prefab's PolygonCollider2D rotates with it.
+- `dustFadeSeconds` is G+V.
+
+**DrumTrackConfig (after split).**
+- A: carve-driven intensity, axis smoothing, clip poll mode, bass drop, transitions. No gameplay system reads drum intensity; only the record glow does.
+- L: bass-drop shockwave (enabled, speed, flash).
+- V: shockwave whiten.
+
+**RingGlyphConfig (4, after split).**
+- V: layout, fill/contour, carousel highlight, draw-in, rotation, note pulse, travel dot, tether, background, exit tilt/horizon, ring-complete flare, scatter, bloom, dock drift, record beat glow.
+- L: placeholder colours and next-up ring, `directionMatchRatioThreshold`, break vs denial shakes, `dockLungePlayerRadius`, `dockLeanTowardPlayerShare`.
+- A: launch/impact SFX.
+- G (pacing), read by coordinators: `spinOffDuration`, `rollOffDuration`, `recordHoldDuration`, `collectTumbleBeats`, `wholeHoldBeats`, `dockHoldDuration`.
+- G+V: `fitPaddingFraction` (sets the world size of the solid ring collider).
+
+**WispConfig (1, after split).** All G: seek/steer, wander, spawn bands.
+
+**ControlSandboxConfig (1).** G gates and pacing (`driftPracticeSeconds`, `chargePracticeSeconds`, `inputThreshold`, patch size, `skipHoldSeconds`), plus 2 L (`introDelaySeconds`, `stuckHintSeconds`) and 1 V (`panelFadeInSeconds`). They are all read in one coroutine, so it is left whole.
+
+**TrapDifficultyTable (1).** G: `targetCostPerNote`, `maxSingleCost`, `displacementWeight`, `min/targetEnclosedSides`. M: tier `name`, `loadMax`, `severityMax`, `fallbackTolerance` (editor grading and logs only).
+
+**Pure G, nothing to split:**
+- MazePatternConfig
+- InstrumentTrackConfig
+- MusicalRoleMovementProfile (only 2 fields are actually serialized on its 4 assets; the rest run on class defaults)
+- DiscoveryTrackNodeLocomotionProfile
+- RiffAsset
+- RoleMotifNoteSetConfig
+- ChordProgressionProfile
+- PhaseLibrary
+
+**Pure M:** TelemetryConfig, SteamStatsExclusionList.
+
+---
+
+## 4. Deferred: content SOs (designed, not moved)
+
+These are per-content assets (one per motif, role or ship). Splitting them creates a sibling asset per item, so this pass left them alone on purpose.
+
+- **MotifProfile → MotifAudioProfile (24 siblings).**
+  - Moves: the Drums and Bridging Sample blocks plus `driveBeatsFromDensity`. Link it from `MotifProfile.audio`.
+  - **Watch out:** `entryDrumLoops` is also the transport clock (`_clipLengthSec`). Add an OnValidate check that clip length = `stepsPerLoop` steps at `bpm`, so the audio asset can't silently change loop timing.
+- **MusicalRoleProfile.** Two options:
+  - **(a)** An instrument + palette sibling per profile (36), holding `midiPreset`, volume, velocities, colours, `baseAlpha` and visual scale.
+  - **(b)** Per-role gameplay assets (5) for resistance, collectable motion, bombs and catch radius, since those values are already identical within a role. The 36 profiles would then become instrument + palette only.
+  - `lowestNote`/`highestNote` stay with gameplay either way.
+- **ShipMusicalProfile.** The 5 soul fields (L) could become a per-ship look block. They are read only by `Vehicle.NoteTrailVisuals`.
+- **PhaseStarBehaviorProfile.** `ejectionPrefab` and `readyRotSpeedMul` differ per star type. Leave them unless a star-look-per-type SO is wanted.
+- **SuperNode face/wobble.** First move the rotation to a child sprite pivot (as Discovery nodes do) so the collider stops turning. Then the 3 fields can move to a look config.
+
+---
+
+## 5. Dead and inert fields
+
+**Removed in this pass** (grepped for every reader first):
+- `MusicalRoleProfile.maxEnergyUnits`: never read; every role cell is 1 unit. Stripped from 36 assets.
+- `MotifProfile.beatIntroCount`: only clamped in OnValidate. Stripped from 24 assets.
+
+**Still there, flagged:**
+- `DiscoveryTrackNodeConfig.exhaustEnergyFraction`: `RunSkimPaint` reads it, but both `PaintDustExhaust` calls are commented out, so it has no effect. Removing it means deleting RunSkimPaint too.
+- `ShipMusicalProfileLoader`: loads `Resources/ShipProfiles`, which doesn't exist, and `ConfigureTracksFromShips` ignores the list (SceneFlowCoordinator.cs:365).
+- `ShipMusicalProfile.description`: no runtime reader. Kept as a designer note.
+- `CollectableLookConfig.idlePulse.minAlpha/maxAlpha`: unused while `noteContrast.solidBody` is on (it is). `coreSizeMul` and part of `moteCountMul` do nothing while `showCoreMotes` is off.
+- `MazePatternConfig.discoveryNavigation`: the 5 multipliers are ignored unless `preset == Custom`.
+- `Riff.id`, `RoleMotifNoteSetConfig.id`, `Chord.label`: written by tools, never read at runtime.
+- Same value on every asset (read, but never varied):
+  - MotifProfile: `phraseLengthLoopsOverride` (0), `resetFirstCarryOnStart` (0), `quantizeBridgeSampleToBeat` (1), `driveBeatsFromDensity` (1).
+  - MusicalRoleProfile: `overrideDrumIntensity` (off).
+- **Correction to the field survey:** `PhaseStarConfig.shimmerEnabled` looked unused but is read through a private property in PhaseStarDustAffect. It moved to PhaseStarLookConfig and still works.
+
+---
+
+## 6. Verification and playtest checklist
+
+**Done:**
+- A parity script compared every moved key in the new assets against `c4987b82` (the pre-split commit): 0 mismatches, 0 moved keys left in the old assets, and `m_Script` GUIDs match the new `.cs.meta` files.
+- For each split, the set of fields removed from the old class equals the set added to the new one.
+- msbuild compiles Assembly-CSharp and Assembly-CSharp-Editor with no errors after each commit.
+
+**Needs Unity (open the project, let it import the 8 new scripts/assets, then play Phase One / Platform Zero):**
+- [ ] No `[…LookConfig] no config assigned and none at Resources/…` errors in the console.
+- [ ] Manual release: approach ring contracts, disc pulses on window open, energy cue on the tether.
+- [ ] Fuel bar swell/squeeze/shake; low-fuel pulse on ship glow and bar; void refuel shimmer.
+- [ ] Notes: ink rim, solid body, trail glow while carried, absorb flash, grey arrival flight, then bloom on landing.
+- [ ] Bomb: countdown swell, warning colour, telegraph ring + footprint overlay, flash and implosion.
+- [ ] Star: charge fill, disarmed dim, not-ready shake, sleeping desaturation, tentacle look and shimmer, buds and tutorial bud highlight, tendril pull-in on strokes.
+- [ ] Dust: core/haze, hardness grain, maze/filler/inert tints, hidden-role preview, zap fade, tint diffusion, gravity void scale.
+- [ ] Path exits: new vs visited road looks, vibration, capture swell, shrink on carry-out, entry road close.
+- [ ] Wisp consume rainbow pulse.
+- [ ] Discovery node wobble/spin; Rhythm outline sprite.
+- [ ] Record knock: slide, bounces, spin, rock settles, then exit.
+- [ ] Pickup ticks still play.
+- [ ] Grid column count unchanged at 16:9 and ultrawide; carousel and tutorial scenes still size the grid.
+
+---
+
+## 7. Adding a new knob
+
+1. Does it change physics, collision, a timer the game waits on, energy, damage, spawn counts or placement? → the gameplay SO. If it also drives visuals, end the tooltip with "(Also drives the look.)".
+2. Otherwise, can a player read game state from it? → the matching `*LookConfig`, under a `Legibility: …` header.
+3. Otherwise → a `Visual: …` or `Audio: …` header on the look config (audio routing and SFX go to AudioMixConfig).

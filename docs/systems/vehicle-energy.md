@@ -68,17 +68,24 @@ Result: carving costs well under one fuel per cell while a note pays 5–16, so 
 ## Config & tuning
 **Per ship** (`ShipMusicalProfile`, "feel"): Movement, Coast/Stop, Physics (mass), Impact (damage curve, `impactSpeedCap`), Fuel Tradeoffs (capacity, `burnRate` 5–100/s, spool-up), Plow footprint / carving feel / steering, archetypes (Needle, Redline), Soul Sprite.
 
-**All ships** (`Resources/Profiles/Vehicles/DefaultVehicleConfig.asset`, "rules & tells"):
+**All ships, rules** (`Resources/Profiles/Vehicles/DefaultVehicleConfig.asset`):
 | Header | What |
 |---|---|
 | Physics Safety, Heading, Input | Angular cap, turn-rate cap, input timeout |
-| Manual Note Release | Queue size, arm window, grace, auto-commit, `releaseApproachLookaheadSeconds`, `ringBreakMinImpactSpeed`, `ringPhaseGhostAlpha` |
-| Release Cue | Ring and disc size/opacity/pulse/thickness (disc alpha 0.05–0.15), `energyCueAlpha` |
+| Manual Note Release | Queue size, arm window, grace, auto-commit, `ringBreakMinImpactSpeed` |
 | Role Energy | `NoteFuel`, `FreshDustYield` ranges |
 | Carve Pressure | `carveFuelPerCell`, `chipPressureExponent`, `carvePushbackMax`, `carveBiteSpeedLoss`, `carveBiteThreshold` |
 | Recovery, Gravity Void Detection / Refuel | Out of bounds; void probe and refuel rate |
-| Fuel Status Tells, Fuel Bar (HUD) ×3 | `lowFuelThreshold01`, colours, Hz; bar swell/squeeze/shake |
-| Vehicle Resonance, Trail, Spawn Pocket, Note Carry, Drain Feedback, Turbulence | Tells and feel |
+| Trail, Spawn Pocket, Turbulence | Wake protection, spawn pocket, dormant-star buffeting |
+
+**All ships, look and sound** (`Resources/Config/VehicleLookConfig.asset`):
+| Header | What |
+|---|---|
+| Legibility: release cue | `releaseApproachLookaheadSeconds`, ring and disc size/opacity/pulse/thickness (disc alpha 0.05–0.15), `energyCueAlpha` |
+| Legibility: ring phase-through, placement resonance, drain feedback | `ringPhaseGhostAlpha`, hull tint toward the carried note, drain shrink/flicker |
+| Legibility: fuel status tells, fuel bar status pulses | `lowFuelThreshold01`, colours, Hz (ship glow and HUD bar) |
+| Visual: ship, fuel bar change FX, drain heaviness | Status glow size, cue draw order, tether start; bar swell/squeeze/shake/tints |
+| Audio: occupied-step release | Velocity multiplier, octave accent |
 
 ## Debug & tools
 - `[ENERGY]` breakdown by source (`logEnergyBreakdown`).

@@ -25,17 +25,23 @@ Between motifs, after the record spins off, players drive through a small **inte
 5. **Choose.** The first ship into a portal picks it (`OnVehicleReachedExit`); others are redirected (`RedirectLosersAndAdvance`). `SceneFlowCoordinator.StartChosenMotifOrPhase` then builds the new maze and `PathEntrySequence` drives ships in from off-screen along the road. Stubs are destroyed on choice and at the end of `RunPathChoiceAndAdvance`.
 
 ## Config & tuning
-`Resources/Config/PathExitConfig.asset`:
+`Resources/Config/PathExitConfig.asset` (gameplay):
 | Section | What |
 |---|---|
-| 1. Placement | Centre-third Top/Bottom exits |
-| 2. Road kinds | Colour, shape & motion, streamers, halo per kind |
-| 3. Road texture | Stripes |
-| 4. Gravity vibration | Road-side vibration |
-| 5. Capture | Capture surge and suction |
-| 6. Entry | Riding the road into the next motif |
-| 7. Timing | `vehiclePhaseInDelaySeconds` 1.2, `motifBridgeHoldSeconds` 2, other timing |
-Wisps: `Resources/WispConfig.asset`.
+| 1. Placement | Centre-third Top/Bottom exits, side inset, capture depth, trigger size |
+| 5. Capture | `pullAcceleration`, `centerPull` |
+| 6. Entry | `spitSpeed` |
+| 7. Timing | Seal/close/dissolve waits, `vehiclePhaseInDelaySeconds` 1.2, `motifBridgeHoldSeconds` 2, off-screen margin, travel timeout |
+
+`Resources/Config/PathExitLookConfig.asset` (presentation):
+| Section | What |
+|---|---|
+| Legibility: road kinds | Colour, shape & motion, streamers, halo per kind (new/visited × phase/motif) |
+| Visual: road texture, gravity vibration | Stripes, road-side vibration |
+| Visual: capture | Swallow swell, emission surge, burst, vehicle shrink |
+| Visual: road timing | Open, swallow, entry-road close |
+
+Wisps: `Resources/WispConfig.asset` (motion and spawn); the consume rainbow pulse is on `CosmicDustLookConfig`.
 
 ## Debug & tools
 - `[PATH]`, `[MAZE:DIAG] interstitial-built … claimsByOwner=(…)`.

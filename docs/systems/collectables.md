@@ -58,17 +58,26 @@ Most discard paths refund 25% of the note's energy (`Vehicle.NoteRelease.cs`). A
 - Emits `OnDestroyed` (cleanup accounting); pickup itself is a direct call, not an event.
 
 ## Config & tuning
-`Resources/Config/CollectableTuning.asset`:
+`Resources/Config/CollectableTuning.asset` (gameplay):
 | Header | What |
 |---|---|
 | Base Motion (+ Tempo Scaling) | Drift speed, `referenceBpm` 120, `tempoSpeedExponent` 1 |
-| Deposit Timing, Absorb Shield Effect, Idle Pulse, Note Play Pulse | Deposit and pulse feel |
-| Note Trail | Carried-note pulse alphas |
+| Deposit Timing, Idle Pulse, Note Play Pulse | Deposit timing; the pulses scale the root, so the pickup collider breathes with them |
+| Note Trail | `queueFullBounceImpulse` |
 | Dust Collision | `escapeCheckSeconds` 0.5 |
-| Discard → Time Bomb | `blastRadius` 2 (world units), `minFuseSeconds` 2, `dangerWindowSeconds` 2.5, `knockbackImpulse` 6, telegraph pulse, warning/calm colours |
-| Spawn Arrival Flight | Arrival feel |
-| Trap Shell | Crust and bubble |
-| Note Contrast | Ink rims and two-tone motes; uncatchable flight is desaturated |
+| Discard → Time Bomb | `blastRadius` 2 (world units), drain, `minFuseSeconds` 2, grace, `knockbackImpulse` 6 |
+| Spawn Arrival Flight | `landingAvoidsBorder` |
+
+`Resources/Config/CollectableLookConfig.asset` (presentation):
+| Header | What |
+|---|---|
+| Legibility: spawn arrival flight | Grey while uncatchable, bloom on landing |
+| Legibility: carried-note trail | Trail slot follow, drift, release-ready glow and alphas |
+| Legibility: absorb | Pickup swell, lock flash, captured tint |
+| Legibility: trap shell | Crust and bubble |
+| Legibility: bomb countdown + telegraph | Pulse Hz, swell, `dangerWindowSeconds` 2.5, warning/calm colours, ring and overlay alphas, flash, implosion |
+| Visual: note contrast | Ink rims, two-tone motes, solid body |
+| Visual: idle pulse opacity | Glow-sprite alpha range (unused while `solidBody` is on) |
 
 Per role (`MusicalRoleProfile`): `collectableSpeed`, catch size, `bombBlastRadiusMul`, `bombPermanentClearRatio01`, `drainResistance01`. Motion patterns: `MusicalRoleMovementProfile`.
 

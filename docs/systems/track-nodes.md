@@ -66,7 +66,8 @@ grid-sweep containment
 | Category behaviour | `Resources/Profiles/Movement Archetypes/<Role> Movement.asset` → Discovery Node | `territoryAffinityWeight`, `orbitalTurnBias`, burst/pause, `dodge*` |
 | Per instrument | `MusicalRoleProfile.evasionCells` | Evasion and dodge radius |
 | Per maze | `MazePatternConfig` → Discovery Navigation (`Auto` = preset per pattern, or Custom) | speed / flee / turn / commit / evasion multipliers |
-| Shared | `Resources/Config/DiscoveryTrackNodeConfig.asset` | Expiry blast, fallback lifetime (`defaultExpireAfterLoops` 3), in-dust drag (`dustDragScalar`, `escapePushForce`), character animation |
+| Shared | `Resources/Config/DiscoveryTrackNodeConfig.asset` | Expiry blast, fallback lifetime (`defaultExpireAfterLoops` 3), in-dust drag (`dustDragScalar`, `escapePushForce`) |
+| Shared look | `Resources/Config/DiscoveryNodeLookConfig.asset` | Rhythm outline sprite, character animation (spin, face turn, wobble) |
 | Hit damage | `ShipMusicalProfile` damage curve (`impactSpeedCap`, min/max impact damage) | |
 | SuperNode | `Resources/Config/SuperNodeTrackNodeConfig.asset` (29 knobs) | Motion, lifetime, look |
 

@@ -64,7 +64,8 @@ Each tentacle routes with `DustReachability` at clearance 0 (open = 0, dust = 1;
 ## Config & tuning
 | Knob | Where |
 |---|---|
-| Charge, shards, look, poke/sleep, swim (curiosity, bump, entrance, spread), motion, targeting, tentacles (zap cadence, drain, motion, line, shimmer, vine routing, idle tendrils) | `Resources/Config/PhaseStarConfig.asset` sections 1–5 (all stars) |
+| Charge timing, swim (stroke rhythm, curiosity, bump, entrance, spread), motion, targeting, tentacles (zap cadence, drain buildup, grow/retract/dissolve, vine routing and boring) | `Resources/Config/PhaseStarConfig.asset` sections 1–5 (all stars, gameplay) |
+| Charge display, disarmed / not-ready / sleeping tells, body spin and tilt, tentacle line look, siphon, shimmer, idle tendrils, swim tendril accents (per-role pull-in, beat flick, trail, lean) | `Resources/Config/PhaseStarLookConfig.asset` (all stars, presentation) |
 | Speeds, keep-clear radius, spawn bias, ejection prefab | `Resources/Profiles/Star Behavior/*.asset` (`PhaseStarBehaviorProfile`, per star type) |
 | Nav mode and multipliers, keep-clear offset, path lookahead, burrow | `MazePatternConfig.starNavigation` (per maze) |
 | Ejection budget | `MotifProfile.nodesPerStar` |

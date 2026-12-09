@@ -112,22 +112,29 @@ Generic filler never regrows once cleared. Notes no longer clear dust on commit 
 | `PaintDustExhaust` | No live caller (discovery-node calls are commented out); pinned to 1 unit |
 
 ## Config & tuning
-`Resources/Config/CosmicDustGeneratorConfig.asset`:
+`Resources/Config/CosmicDustGeneratorConfig.asset` (gameplay):
 | Header | Knobs |
 |---|---|
 | Regrowth | `regrowDelaySeconds` 3, `regrowCellsPerStep` 1, `regrowColliderEnableDelaySeconds` 0.2 |
 | Regrow Veto | `regrowVetoRetryDelaySeconds` 0.5 |
-| Core / Haze | core layer size and haze dimming |
-| Spawn, Zap Clear, Cell Animation Timing | grow / clear / fade timing (`dustTimings`) |
-| Gravity Void, Gravity Void Density Throttle | void size, ring width, spread, grow-in, ripple; throttle |
+| Grid & Collision, Spawn | `cellClearanceWorld`, spawn frame budget |
+| Cell Animation Timing | grow / clear / fade timing (`dustTimings`; the carve fade also sets how long a cell stays Clearing) |
+| Gravity Void, Gravity Void Density Throttle | ring width, spread, grow-in, ripple; throttle |
 | Generic Fill Resistance | `none*` resistance for role-less dust |
-| Visual | `genericFillTint`, `inertBlockTint`, `hideDustColorAtSpawn`, `hiddenRoleColorDarken01` 0.55 |
-
-Block swell (`roleBlockParticleSizeMul` 4) is a serialized field on the `CosmicDustGenerator` component, not the config asset.
 | Role Territory, Topology, Motif Density Normalization | see [mazes-territory.md](mazes-territory.md) |
-| Tint Diffusion | neighbour tint spread |
 
-Per role (`MusicalRoleProfile` → Dust Energy): colours, carve/drain resistance, energy units, bomb radius and crater ratio. The per-role `regrowthDelay` field is stale and unread. Cell-visual knobs (flower, compression, emission, jiggle; 35–50) are still on the `CosmicDust` prefab components.
+`Resources/Config/CosmicDustLookConfig.asset` (presentation):
+| Header | Knobs |
+|---|---|
+| Legibility: core / haze, hardness grain | core layer size, haze dimming, packed vs loose grain by resistance |
+| Legibility: tints | `mazeTint`, `genericFillTint`, `inertBlockTint`, `hideDustColorAtSpawn`, `hiddenRoleColorDarken01` 0.55 |
+| Visual: cell look, zap clear | `dustFootprintMul`, `hexGrowInSeconds`, gravity void visual scale, zap fade / scale-out |
+| Visual: tint diffusion | neighbour tint spread |
+| Visual: maze rainbow pulse | wisp-consume pulse |
+
+Block swell (`roleBlockParticleSizeMul` 4) is a serialized field on the `CosmicDustGenerator` component, not a config asset.
+
+Per role (`MusicalRoleProfile`): colours, carve/drain resistance, bomb radius and crater ratio (`maxEnergyUnits` was removed 2026-12-09; every role cell is 1 unit). The per-role `regrowthDelay` field is stale and unread. Cell-visual knobs (flower, compression, emission, jiggle; 35–50) are still on the `CosmicDust` prefab components.
 
 ## Debug & tools
 - `[DUST:SUPPLY]` (role supply for stars), `STUCK` probe, `[TRAP:PAD] invisible solid dust`.
