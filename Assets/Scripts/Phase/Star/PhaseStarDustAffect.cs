@@ -456,14 +456,23 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         DustGridMath.FillDisk(_burrowCellsScratch, ahead, radiusCells, w, h);
 
         var look = LookCfg;
+        // Debris tell: the dug cell bursts outward along the heading, in the Star's own colour.
+        // The dug dust is never the Star's role, so its own tint is a dark grey/darkened preview
+        // that vanished against the background (2026-12-09 playtest); the default carve puff is
+        // also faint and short, hence the full burst option.
+        Color? debrisTint = null;
+        if (_star != null && _attunedRole != MusicalRole.None)
+            debrisTint = _star.BodyTint(_star.GetResolvedRoleColor(_attunedRole));
+        var debrisMode = look.burrowDebrisFullBurst ? DustInteractionMode.Zap : DustInteractionMode.Carve;
         bool carved = false;
         foreach (var cell in _burrowCellsScratch)
         {
             if (!CanBurrowCarve(gen, cell)) continue;
 
-            // Debris tell: the dug cell bursts outward along the heading.
-            gen.CarveCell(cell, fadeSeconds: 0.2f, scheduleRegrow: true,
-                source: DustClearSource.StarBurrow, runPreExplode: look.burrowDebris, burstDirection: dir);
+            // ClearCell itself skips cells that aren't solid (empty / clearing / pending regrow).
+            gen.ClearCell(cell, DustClearMode.FadeAndHide, fadeSeconds: 0.2f, scheduleRegrow: true,
+                source: DustClearSource.StarBurrow, runPreExplode: look.burrowDebris,
+                explosionTintOverride: debrisTint, burstDirection: dir, interactionMode: debrisMode);
             _burrowShuddered.Remove(cell);
             carved = true;
         }

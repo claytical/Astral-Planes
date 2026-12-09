@@ -186,6 +186,8 @@ public class PhaseStarLookConfig : ScriptableObject
     [Range(0, 4)] public int burrowShudderAheadCells = 2;
     [Tooltip("Seconds of that shudder.")]
     [Min(0.05f)] public float burrowShudderLeadSeconds = 0.25f;
-    [Tooltip("Dug cells burst outward along the Star's heading instead of a plain fade.")]
+    [Tooltip("Dug cells burst outward along the Star's heading (in the Star's colour) instead of a plain fade.")]
     public bool burrowDebris = true;
+    [Tooltip("On: the dust's full explosion (bigger, longer). Off: the faint carve puff a ship's carve uses.")]
+    public bool burrowDebrisFullBurst = true;
 }
