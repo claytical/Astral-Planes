@@ -55,6 +55,9 @@ public sealed class RecordRecoveryTuning
     [Range(0.4f, 1f)] public float recordSizeInChamber = 0.5f;
     [Tooltip("Longest the camera stays on the collected record after its exit animation, waiting for the interstitial maze.")]
     public float recordExitMaxHoldSeconds = 8f;
+    [Tooltip("A ship whose hull stops within this many cells of the record's edge still collects it (measured " +
+             "shape to shape). Keep it small: anything bigger collects before the ship visibly arrives.")]
+    [Range(0f, 0.5f)] public float recordCollectGraceCells = 0.15f;
 
     [Header("Record Camera")]
     [Tooltip("Zoomed-in framing: half the view height, as a multiple of the record's radius.")]
@@ -539,30 +542,38 @@ public sealed class RecordRecoveryCoordinator
         TutorialEvents.RaiseRecordAccessible();
     }
 
-    // A ship's hull within half a cell of the record itself (a grace for ships that stop just short
-    // of touching it). Measured from the record's live position (it drifts inside the chamber) to
-    // its visible edge — not the chamber's edge: with a one-cell shell, a ship merely resting
-    // against the vault's outside was already "at the record" the moment the shell exploded.
+    // A ship's hull within a small grace (recordCollectGraceCells) of the record itself, for ships
+    // that stop a hair short of touching it. Measured shape to shape (ship polygon ↔ record circle,
+    // Physics2D.Distance) from the record's live position — not centre distance minus the ship's
+    // AABB half-extent plus half a cell, which overshot (most for side-on/diagonal approaches) and
+    // collected while a visible gap was still open. Not the chamber's edge either: a ship resting
+    // against the vault's outside must not be "at the record" the moment the shell explodes.
     private IEnumerator WatchForShipAtRecord(MotifRingGlyphApplicator rings)
     {
-        float cell = _gfm.activeDrumTrack != null ? Mathf.Max(0.01f, _gfm.activeDrumTrack.GetCellWorldSize()) : 0.5f;
+        float cell  = _gfm.activeDrumTrack != null ? Mathf.Max(0.01f, _gfm.activeDrumTrack.GetCellWorldSize()) : 0.5f;
+        float grace = cell * Mathf.Max(0f, _t.recordCollectGraceCells);
         while (RecordReady && RecordCollectable && rings != null)
         {
             Vector2 c = rings.transform.position;
-            float reach = rings.DockWorldRadius + cell * 0.5f;
+            var ringCol = rings.RingCollider;
+            bool ringOk = ringCol != null && ringCol.enabled && ringCol.gameObject.activeInHierarchy;
             var vehicles = _gfm.GetVehicles();
             if (vehicles != null)
                 foreach (var v in vehicles)
                 {
                     if (v == null || !v.isActiveAndEnabled) continue;
-                    float gap = Vector2.Distance(v.transform.position, c) - v.GetColliderBoundingRadiusWorld();
-                    if (gap <= reach)
+                    var shipCol = v.BoundsCollider;
+                    bool exact  = ringOk && shipCol != null && shipCol.enabled;
+                    float gap = exact
+                        ? Physics2D.Distance(shipCol, ringCol).distance
+                        : Vector2.Distance(v.transform.position, c) - v.GetHullRadiusWorld() - rings.DockWorldRadius;
+                    if (gap <= grace)
                     {
                         // TEMP probe (record collected from far away, 2026-11-24; pairs with [RECORD:HIT]
                         // in Vehicle.Damage.cs, which only covers the collision path): remove once explained.
                         Debug.Log($"[RECORD:NEAR] ship={v.name}@{(Vector2)v.transform.position} record={c} " +
-                                  $"gap={gap:F3} reach={reach:F3} dockR={rings.DockWorldRadius:F3} " +
-                                  $"dockPos={(Vector2)rings.DockWorldPosition} shipR={v.GetColliderBoundingRadiusWorld():F3} cell={cell:F3}");
+                                  $"shapeGap={gap:F3} grace={grace:F3} method={(exact ? "dist" : "fallback")} " +
+                                  $"dockR={rings.DockWorldRadius:F3} dockPos={(Vector2)rings.DockWorldPosition} cell={cell:F3}");
                         TryCollectRecord(v);
                         yield break;
                     }
@@ -601,6 +612,8 @@ public sealed class RecordRecoveryCoordinator
         // Collect close-up (all co-op/solo play, not just the tutorial; RecordExitRoutine films it).
         // The controls go now; the ships coast on their momentum while still in frame.
         FreezePlayersForCloseUp(true);
+        // The ships fade out at once, so they are gone by the time the camera closes in on the record.
+        FadeVehiclesForCloseUp(Mathf.Clamp(_t.recordCollectTwoShotMinSeconds * 0.6f, 0.15f, 0.4f));
 
         if (_recordExitRoutine != null) _gfm.StopCoroutine(_recordExitRoutine);
         _recordExitRoutine = _gfm.StartCoroutine(RecordExitRoutine(rings, vehicle));
@@ -638,17 +651,17 @@ public sealed class RecordRecoveryCoordinator
         if (rings == null) { _gfm.BeginMotifBridge("RecordCollected"); yield break; }
 
         // Shot 2 — the record spirals out into the third dimension: push in to a medium framing
-        // as the ships fade into the dark. Pulled back enough to see the whole flight, the
-        // timeline's committed notes replay into the record in step order, each flying from its
-        // spot on the timeline to its own ring and digging its dent back in (NoteReplay.cs); the
-        // last lands in the final ring. The rings only start collecting once every note is in.
+        // (the ships already faded out on the hit, Vehicle.CloseUpFade.cs). While it wobbles, the
+        // timeline's committed notes become fountain bases and fill the screen with fireworks, a
+        // wave sweeping in step order on the 16th grid (TimelineFountains.cs). The rings only start
+        // collecting once the display has cleared.
         if (rings.RingCollider != null) rings.RingCollider.enabled = false; // ships leave the scene
         {
             float beatSec = Mathf.Max(0.05f, rings.ScatterBeatSeconds);
             float window  = Mathf.Max(1f, (rings.config != null ? rings.config.collectTumbleBeats : 4f) * beatSec);
             var   markers = _gfm.noteViz != null ? _gfm.noteViz.TakeLoopMarkersForReplay() : null;
-            float landAt  = rings.ReplayNotesIntoRecord(markers, pushSm * 0.8f, window);
-            rings.RescheduleScatterCollectAt(Mathf.Max(pushSm * 1.5f, landAt - Time.time + 0.25f * beatSec));
+            float clearAt = rings.CelebrateTimelineNotes(markers, pushSm * 0.8f, window);
+            rings.RescheduleScatterCollectAt(Mathf.Max(pushSm * 1.5f, clearAt - Time.time));
         }
         float spiralHalf = closeHalf * Mathf.Max(1f, _t.recordCollectSpiralFraming);
         float pushStart  = Time.time;
@@ -747,6 +760,21 @@ public sealed class RecordRecoveryCoordinator
                - recR - ship.GetColliderBoundingRadiusWorld();
     }
 
+    // The ships fade out as the camera pushes in on the record (and stay hidden until the cut back).
+    private void FadeVehiclesForCloseUp(float seconds)
+    {
+        var vehicles = _gfm.GetVehicles();
+        if (vehicles == null) return;
+        foreach (var v in vehicles) if (v != null) v.FadeForCloseUp(seconds);
+    }
+
+    private void RestoreVehiclesFromCloseUp()
+    {
+        var vehicles = _gfm.GetVehicles();
+        if (vehicles == null) return;
+        foreach (var v in vehicles) if (v != null) v.RestoreFromCloseUp();
+    }
+
     private void StopVehicles()
     {
         var vehicles = _gfm.GetVehicles();
@@ -764,6 +792,7 @@ public sealed class RecordRecoveryCoordinator
     // a lock it made itself.
     private void FreezePlayersForCloseUp(bool freeze)
     {
+        if (!freeze) RestoreVehiclesFromCloseUp(); // the cut back: ships reappear at once
         if (freeze == _closeUpLockedInput) return;
         _closeUpLockedInput = freeze;
         if (_gfm.SessionState != null)

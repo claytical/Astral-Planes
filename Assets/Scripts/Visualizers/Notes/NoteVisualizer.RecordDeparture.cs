@@ -59,7 +59,7 @@ public partial class NoteVisualizer
 
     /// <summary>
     /// Collect close-up: hands the committed notes' markers, keyed by (track, step), to the record so
-    /// each can fly to its own ring (MotifRingGlyphApplicator.NoteReplay.cs). Markers with no note
+    /// each can erupt in place (MotifRingGlyphApplicator.TimelineFountains.cs). Markers with no note
     /// (ghost / tag-only) are destroyed. Marker creation stays off until the next motif, as with
     /// SendLoopMarkersWithRecord.
     /// </summary>

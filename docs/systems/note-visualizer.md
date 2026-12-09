@@ -14,7 +14,7 @@ The timeline at the bottom of the screen: one row per track, one marker per step
 | `NoteVisualizer.MarkerQueries.cs` | `TryGetNextUnlitStepExcluding`, `TryGetNearestUnlitStepExcluding`, `SetManualReleaseCuePosition`, carry highlights |
 | `NoteVisualizer.Playhead.cs` | Playhead, release pulse, `MarkGhostPadding` |
 | `NoteVisualizer.AnimationTasks.cs` | First-play confirm orbs, note-play tint |
-| `NoteVisualizer.RecordDeparture.cs` | `SendLoopMarkersWithRecord`: markers swirl into the record and leave with it |
+| `NoteVisualizer.RecordDeparture.cs` | `SendLoopMarkersWithRecord`: markers swirl into the record and leave with it; `TakeLoopMarkersForReplay`: hands the committed markers to the collect close-up, where each becomes a fountain base (`MotifRingGlyphApplicator.TimelineFountains.cs`) |
 | `Visualizers/Notes/NoteMarkerRegistry.cs` | `(track, step) → Transform` storage |
 | `Visualizers/Notes/VisualNoteMarker.cs`, `MarkerLight.cs`, `Utilities/MarkerTag.cs` | Marker look and state (`isPlaceholder`, `isAscending`, `burstId`) |
 | `Visualizers/Notes/NoteTether.cs` | Shared cable renderer (carry tether, release cue, ring preview tethers) |
@@ -26,7 +26,8 @@ The timeline at the bottom of the screen: one row per track, one marker per step
 - **Markers:** grey placeholders when a burst spawns (and ghost padding for a newly allocated bin) → lit in the track colour when the note commits (`AddNoteToLoop` → `PlacePersistentNoteMarker`) → ascend when their burst completes (`TriggerBurstAscend`; loops = config `ascendLoops` + `ascensionLoopsPerExtraBin` per extra bin, rounded up to a leader-bin multiple) → removed. A second burst on the same track resets every ascending countdown on that track.
 - **Retirement:** every marker destroy goes through `RetireFromTimeline`, which drops the registry entry and takes the marker out of its row *before* the deferred `Destroy`. This removed the old class of bugs where a doomed marker was re-picked as a step's canonical marker in the same frame.
 - **Grid resize:** `RequestLeaderGridChange` at each boundary after an expand or collapse; `ForceSyncMarkersToPersistentLoop` repositions without deleting ascending markers. `InstrumentTrackController.VisualizerSync` calls it only when a track's loop hash changes.
-- **Record departure:** at the bridge, markers swirl into the spinning-off record, reparent onto it, tilt and scale away, and are destroyed. While `_loopMarkersDetached` is set, layout, canonicalize, sync and placement are no-ops; the loop keeps playing through the interstitial with no markers until `BeginNewMotif_ClearAll`.
+- **Collect close-up:** when a ship collects the record, the committed markers are handed over (`TakeLoopMarkersForReplay`), lifted above the zoom's dim, and each fires a fountain of fireworks up the screen before fading out; the spin-off then skips its swirl (`_markersSentEarly`).
+- **Record departure:** at the bridge (when no close-up took the markers), markers swirl into the spinning-off record, reparent onto it, tilt and scale away, and are destroyed. While `_loopMarkersDetached` is set, layout, canonicalize, sync and placement are no-ops; the loop keeps playing through the interstitial with no markers until `BeginNewMotif_ClearAll`.
 
 ## Data flow
 | Caller | Method |

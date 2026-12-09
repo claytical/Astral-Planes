@@ -14,7 +14,7 @@ The motif's music is shown as a **record**: concentric rings, one band per compl
 | `MotifRingGlyphApplicator.Wave.cs` | Carousel note-pulse mode and rotation |
 | `MotifRingGlyphApplicator.SpinOff.cs` | Spin / tilt / roll-off exit (`SpinAndRollOffActiveRings`) |
 | `MotifRingGlyphApplicator.Dock.cs`, `.Beat.cs` | Record docked in its vault; beat throb, lunges, ring glow |
-| `MotifRingGlyphApplicator.Knock.cs`, `.Scatter.cs`, `.NoteReplay.cs`, `.NoteBloom.cs` | Collect: shove, scatter, timeline notes replay into the record, star-seed bloom |
+| `MotifRingGlyphApplicator.Knock.cs`, `.Scatter.cs`, `.TimelineFountains.cs`; `Vehicle.CloseUpFade.cs` | Collect: shove; scatter wobble + collect; timeline fireworks (each note a fountain base, streams + shell bursts up the screen, step order on the 16th grid, above the dim); ships fade out on the hit |
 | `MotifRingGlyphApplicator.RingCompleteFlare.cs` | Last note lands → burst + pulse + ripple through placeholders |
 | `MotifRingGlyphApplicator.Still.cs` | Still render for album art |
 | `Visualizers/MotifRingGlyphGenerator.cs`, `GlyphPolyline.cs` | Contour geometry |
@@ -40,7 +40,14 @@ The motif's music is shown as a **record**: concentric rings, one band per compl
 4. **Each bin filled.** `OnBinFilled` → `SpawnBinRing` → `DeformBinRingCoroutine`: each note gets a `NoteTether` from its timeline marker to its ring anchor; the travel dot launches on the note's step. The shell retints toward the ring's role. The last note lands with the ring-complete flare.
 5. **Ring breaking (Flow G).** A ship that hits the ring collider deliberately (boosting, or `relativeVelocity ≥ VehicleConfig.ringBreakMinImpactSpeed`) breaks the nearest pending tether: the note is undone (`RemovePersistentNoteAtStep` + `RemoveCommittedMarkerAtStep`), with a spring shake and burst. A soft hit plucks the tether; a hit with nothing pending plays a stiff denial shake. When the stack snaps to full height over a ship, the ship phases through (`Vehicle.BeginRingPhase`) instead of teleporting. A refilled bin replaces its ring in place.
 6. **Record ready.** StarPool's gate passes → role walls release, dust stops growing, the final ring's notes land, the shell takes the final colour and explodes as a chain reaction (~1.8 s cap). The record is collectable.
-7. **Collect.** The ship shoves the record (slide, spin, 3D rock off dust and edges). The collect close-up (any mode, not tutorial-gated): eased two-shot of ship + record → push in while rings spiral out → the timeline's notes replay into the record as star seeds. Then the record spins off (0.8 s spin, 1.2 s tilt, 1.5 s shrink) with the loop markers, and the bridge starts once the camera settles. The exit zoom releases at the next motif, end of path choice, `recordExitMaxHoldSeconds`, or game over.
+7. **Collect.** The ship shoves the record (slide, spin, 3D rock off dust and edges). The collect close-up (any mode, not tutorial-gated) runs in this order:
+   1. **Hit:** the ships fade out at once (`Vehicle.FadeForCloseUp`, 0.15–0.4 s; hull, soul, glow, trails, particles, tether) while the camera eases in on the record.
+   2. **Wobble:** push in to a medium frame as the rings burst out of plane and precess (`Scatter.cs`).
+   3. **Fireworks:** the timeline's committed notes (`NoteVisualizer.TakeLoopMarkersForReplay`) fire in step order, the loop compressed into `collectTumbleBeats` and quantised to 16ths. Each note grows (`fountainBaseScale`) and turns see-through (`fountainBaseAlpha`) to become a fountain base, streams sparks most of the way to the top of the screen and throws shells that burst near the top. The display fills the screen like a refresh. Markers and sparks sort at Foreground 9, above the dim (6) and spotlight (8). The sparks come from two code-built ParticleSystems on the timeline's camera-space canvas (Local sim, Hierarchy scale), so they keep their on-screen size through the zoom. Nothing flies to the rings; they keep their gameplay dents.
+   4. **Settle:** once the display has cleared (`CelebrateTimelineNotes` returns the clear time → `RescheduleScatterCollectAt`), the rings collect innermost-first on the beat, the whole record pulses for `wholeHoldBeats`.
+   5. **Exit:** the record rises toward the horizon and the camera cuts home when the interstitial maze has grown; the ships reappear on the cut (`RestoreFromCloseUp`, also on reset / disable).
+
+   Then the record spins off (0.8 s spin, 1.2 s tilt, 1.5 s shrink) with the loop markers, and the bridge starts once the camera settles. The exit zoom releases at the next motif, end of path choice, `recordExitMaxHoldSeconds`, or game over.
 8. **Bridge.** `BridgeCoordinator` builds the `MotifSnapshot`, saves it, and calls `SpinAndRollOffActiveRings`. `DetachPendingRingTethers` retracts any still-pending tethers without undoing notes.
 
 **Camera zooms are tutorial-only** for the intro and per-ring spotlight (`RecordZoomsEnabled` = `NarratedTutorialController.IsRunning`); the collect close-up is exempt. Competitive modes have no vault: the record shows full-size, holds and fades.
@@ -60,6 +67,7 @@ The motif's music is shown as a **record**: concentric rings, one band per compl
 | Vault shape per maze | `MazePatternConfig.recordVault` |
 | Record knock (slide, bounce, spin, 3D rock, rest that gates the exit) | `Resources/Config/Rings & Records/Gameplay/RecordKnockConfig.asset` (gameplay); impact flash threshold stays on `RingGlyphConfig` |
 | Vault look | `CosmicDustGenerator` (`recordVaultParticleSizeMul` 3, `recordVaultRoleTint01` 0.45, `recordVaultFlashLift01` 0.35); `CosmicDustLookConfig.inertBlockTint` |
+| Collect close-up fireworks | `In Game Ring Glyph.asset` → "Close-Up Timeline Fountains": `fountainBaseScale`/`BaseAlpha`, `fountainStreamSeconds`/`StreamRate`/`ConeDeg`, `fountainGravity`, `fountainReachMin/Max`, `fountainSparkSize`, `fountainShellsPerNote`, `fountainBurstCount`/`Speed`/`Lifetime`/`Gravity`/`Drag`/`SparkSize`, `fountainHueJitter`. Wave length = `collectTumbleBeats` |
 | Carousel tilt/spin/spacing | `PhaseLibraryCarousel` component (26 knobs) |
 
 ## Debug & tools
@@ -67,10 +75,11 @@ The motif's music is shown as a **record**: concentric rings, one band per compl
 - **Ring Session Manager** window (`Assets/Editor/RingSessionManagerWindow.cs`): album art, MIDI and audio export.
 
 ## Open items
-- 12-08: a record was collected while the ship was far away (pre-existing). Next time paste both `[RECORD:HIT]` and `[RECORD:NEAR]` lines.
+- 12-09: early collects (before the ship reached the record) traced to the proximity watcher: centre distance − ship AABB half-extent + ½-cell grace overshot, most for side-on/diagonal approaches. It now measures shape-to-shape (`Physics2D.Distance`, ship hull ↔ record circle) with a `recordCollectGraceCells` grace (0.15, GameFlowManager → Record Recovery). Compiled, not playtested; `[RECORD:NEAR]` now logs `shapeGap`/`method`.
 - Playtest matrix: every maze pattern, `nodesPerStar` 2/4/8/12/16, multiplayer, SuperNode motif, zero-capture restart, game over while ready and during the exit zoom.
 - Note angle and polar math are duplicated in 6 places; track-colour matching 4 ways. `SolarSystemRecordDisplay.CountRingKeys` mirrors private applicator logic.
 - `ShakeRoutine` resets `localPosition` to zero, correct only if the applicator's parent sits at the origin.
+- 12-09 collect close-up rework (ship fade on hit, timeline fireworks) compiles but is not playtested. `In Game Ring Glyph.asset` still holds the removed `seed*`/`bloom*` keys until it is reserialized.
 - `RecordExitRoutine` phase split and `RecordVaultFx` extraction are open.
 - Unfinished-record rings get role None and default speed (open question).
 - History: [RECORD_RECOVERY_STATUS.md](../audits/RECORD_RECOVERY_STATUS.md), [MAZE_VAULT_AUDIT.md](../audits/MAZE_VAULT_AUDIT.md), [COMPLEXITY_AUDIT.md](../audits/COMPLEXITY_AUDIT.md) T3-1/T3-2/T3-12.

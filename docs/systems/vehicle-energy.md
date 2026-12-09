@@ -12,6 +12,7 @@ The `Vehicle` is the player's ship: arcade physics, a boost that burns fuel, a p
 | `Vehicle.Damage.cs` | Collisions: node damage + knockback, ring break, `TriggerDrainFeedback`, `[RECORD:HIT]` |
 | `Vehicle.ManualRelease.cs`, `Vehicle.NoteRelease.cs` | Pending queue, `TryReleaseQueuedNote` (held button cascades), `CommitManualReleaseAtStep`, discard refunds |
 | `Vehicle.RingPhase.cs` | Ghost phase-through when a ring stack lands on a ship |
+| `Vehicle.CloseUpFade.cs` | Record collect close-up: `FadeForCloseUp` fades every renderer (and the unparented tether) out and keeps them off; `RestoreFromCloseUp` on the cut back, reset or `OnDisable` |
 | `Vehicle.Recovery.cs` | Out-of-bounds / stuck recovery, gravity-void refuel |
 | `Vehicle.StatusGlow.cs` | Low-fuel warm pulse, void-refuel cool shimmer |
 | `Vehicle.NoteTrailVisuals.cs` | Carried-note trail |

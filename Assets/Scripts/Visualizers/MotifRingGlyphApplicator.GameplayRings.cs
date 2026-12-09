@@ -442,7 +442,6 @@ public partial class MotifRingGlyphApplicator
                 onLaunch: () =>
                 {
                     revealedNotes.Add(capturedNote);
-                    RememberRingNote(ring, track, role, color, binSteps, outerR, capturedNote);
                     if (OnNoteRecordedToRing != null)
                     {
                         Vector3 dentWorld = ring.Root != null
@@ -704,7 +703,7 @@ public partial class MotifRingGlyphApplicator
         ClearScatter();
         _exitHorizon = null;
         _markersSentEarly = false;
-        _ringRecords.Clear();
+        DestroyTimelineFountains();
         if (_knockActive) transform.rotation = Quaternion.identity;
         _knockActive             = false;
         _knockRoutine            = null; // killed by StopAllCoroutines above

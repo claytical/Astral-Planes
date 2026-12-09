@@ -623,6 +623,7 @@ public partial class Vehicle : MonoBehaviour
     void OnDisable()
     {
         CancelRingPhase();
+        RestoreFromCloseUp();
         if (gfm == null || gfm.dustGenerator == null) return;
 
         gfm.dustGenerator.ReleaseVehicleKeepClear(_id);
@@ -682,6 +683,16 @@ public partial class Vehicle : MonoBehaviour
     }
 
     private Collider2D _boundsCollider;
+
+    /// <summary>The ship's own hull collider (the one on this GameObject).</summary>
+    public Collider2D BoundsCollider
+    {
+        get
+        {
+            if (_boundsCollider == null) _boundsCollider = GetComponent<Collider2D>();
+            return _boundsCollider;
+        }
+    }
 
     public float GetColliderBoundingRadiusWorld()
     {

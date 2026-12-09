@@ -107,7 +107,7 @@ public partial class MotifRingGlyphApplicator
         _superNodeMode           = false;
         _docked                  = false;
         _markersSentEarly        = false;
-        _ringRecords.Clear();
+        DestroyTimelineFountains();
         _pendingDeformationCount = 0;
         transform.localScale     = Vector3.zero;
         transform.rotation       = Quaternion.identity;

@@ -418,31 +418,40 @@ public class RingGlyphConfig : ScriptableObject
     [Tooltip("Zoomed-in record: opacity of sparks and note-marker particles at full zoom (1 = as authored).")]
     [Range(0f, 1f)] public float closeUpParticleAlpha = 0.5f;
 
-    [Header("Record Note Seed / Bloom (collect close-up)")]
-    [Tooltip("Size of the flying star-seed, as a fraction of the current view's half-height (constant on screen).")]
-    [Range(0.005f, 0.15f)] public float seedScreenSize = 0.035f;
-    [Tooltip("How fast the seed's rays turn and twinkle.")]
-    [Range(0f, 10f)] public float seedTwinkleSpeed = 3f;
-    [Tooltip("How far the seed's colour is lifted from the role colour toward white.")]
-    [Range(0f, 1f)] public float seedWhiteLift = 0.45f;
-    [Tooltip("Petals that open from the dent when a replayed note lands.")]
-    [Range(1, 8)] public int bloomPetals = 3;
-    [Tooltip("Petal length, × the ring's outer radius.")]
-    [Range(0.02f, 1f)] public float bloomPetalLength = 0.22f;
-    [Tooltip("Half the angular width of each petal, in degrees.")]
-    [Range(5f, 80f)] public float bloomPetalHalfWidthDeg = 26f;
-    [Tooltip("Seconds for the petals to open.")]
-    [Range(0.05f, 1f)] public float bloomOpenSeconds = 0.18f;
-    [Tooltip("Seconds for the opened petals to fade and drift outward.")]
-    [Range(0.05f, 2f)] public float bloomFadeSeconds = 0.45f;
-    [Tooltip("How far the contour swells outward around the dent before springing in, × outer radius.")]
-    [Range(0f, 0.3f)] public float bloomSwellFraction = 0.06f;
-    [Tooltip("Angular spread of the contour swell around the dent, in degrees.")]
-    [Range(1f, 180f)] public float bloomSwellSpreadDeg = 35f;
-    [Tooltip("Petals in the last note's bloom (the final ring's closing flower).")]
-    [Range(1, 12)] public int finalBloomPetals = 5;
-    [Tooltip("Size of the last note's bloom, × a normal bloom.")]
-    [Range(0.5f, 3f)] public float finalBloomScale = 1.5f;
+    [Header("Close-Up Timeline Fountains (collect close-up)")]
+    [Tooltip("Each timeline note becomes a fountain base: its size × this while it fires.")]
+    [Range(1f, 4f)] public float fountainBaseScale = 1.6f;
+    [Tooltip("The note's opacity while it is a fountain base (× its own).")]
+    [Range(0f, 1f)] public float fountainBaseAlpha = 0.45f;
+    [Tooltip("Seconds each note's fountain streams sparks upward.")]
+    [Range(0.1f, 3f)] public float fountainStreamSeconds = 0.7f;
+    [Tooltip("Stream sparks per second per note.")]
+    [Range(5f, 300f)] public float fountainStreamRate = 70f;
+    [Tooltip("Half-angle of the stream's upward cone, in degrees.")]
+    [Range(0f, 45f)] public float fountainConeDeg = 6f;
+    [Tooltip("Pull on the stream, × the screen height per second² (higher = faster, snappier rise).")]
+    [Range(0.2f, 8f)] public float fountainGravity = 2.4f;
+    [Tooltip("How far up the screen the stream reaches, as a fraction of the distance to the top (min..max).")]
+    [Range(0.2f, 1f)] public float fountainReachMin = 0.7f;
+    [Range(0.2f, 1.2f)] public float fountainReachMax = 0.98f;
+    [Tooltip("Stream spark size, × the screen height.")]
+    [Range(0.002f, 0.08f)] public float fountainSparkSize = 0.018f;
+    [Tooltip("Shells per note: sparks that rise to the top of the stream and burst there.")]
+    [Range(0, 6)] public int fountainShellsPerNote = 2;
+    [Tooltip("Sparks in each shell's burst.")]
+    [Range(4, 120)] public int fountainBurstCount = 40;
+    [Tooltip("Burst spark speed, × the screen height per second.")]
+    [Range(0.05f, 1.5f)] public float fountainBurstSpeed = 0.4f;
+    [Tooltip("Seconds each burst spark lives (the display clears once the last one is gone).")]
+    [Range(0.3f, 3f)] public float fountainBurstLifetime = 1.4f;
+    [Tooltip("Pull on burst sparks, × the screen height per second² (low = they hang and drift down).")]
+    [Range(0f, 3f)] public float fountainBurstGravity = 0.25f;
+    [Tooltip("Air drag on burst sparks (0 = none).")]
+    [Range(0f, 0.3f)] public float fountainBurstDrag = 0.06f;
+    [Tooltip("Burst spark size, × the screen height.")]
+    [Range(0.002f, 0.08f)] public float fountainBurstSparkSize = 0.014f;
+    [Tooltip("Random hue shift of each spark around its role colour (0..0.5 of the hue wheel).")]
+    [Range(0f, 0.5f)] public float fountainHueJitter = 0.12f;
 
     [Header("Record Dock (trapped drift)")]
     [Tooltip("Speed of the docked record's slow wander inside its chamber.")]
