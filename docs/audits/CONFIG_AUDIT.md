@@ -68,7 +68,8 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 ### Phase star, discovery nodes, collectables
 | Knob family | Where |
 |---|---|
-| Star drift/hungry speed, keep-clear, spawn bias | `Resources/Profiles/Star Behavior/*.asset` (PhaseStarBehaviorProfile) |
+| Star personality (how it moves before capture), drift speed, keep-clear, spawn bias | `Resources/Profiles/Star Behavior/*.asset` (PhaseStarBehaviorProfile: `personality` + its "Only for …" block) |
+| Which personalities a motif's Stars draw | `MotifProfile.starPersonalities` (weighted; empty = `starBehavior`) |
 | Star speed, keep-clear, ejection prefab (**per star type**) | PhaseStarBehaviorProfile (above) |
 | Star charge timing, motion, targeting, tentacle/vine cadence and routing (**all stars**) | `Resources/Config/Phase & Star/Gameplay/PhaseStarConfig.asset`, sections 1–5 *(T3-1)* |
 | Star look: charge display, disarmed/sleep tells, tentacle line, shimmer, idle tendrils, swim tendril accents (**all stars**) | `Resources/Config/Phase & Star/Visual/PhaseStarLookConfig.asset` |
@@ -144,7 +145,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | PathExitLookConfig | 1 | Path Exit/Path Exit Look Config | Exit road looks (2026-12-09) |
 | ControlSandboxConfig | 1 | Tutorial/Control Sandbox Config | Pre-motif control sandbox |
 | PhaseLibrary | 1 | Phase & Star/Phase Chapter Library | Phase order |
-| PhaseStarBehaviorProfile | 3 | Phase & Star/PhaseStar Behavior Profile | Per-star-type speed, keep-clear, ejection |
+| PhaseStarBehaviorProfile | 10 | Phase & Star/PhaseStar Behavior Profile | Per-star personality (Wanderer ×3, Curious, Teaser, Skittish, Dancer, Nester, Patroller, Burrower), speed, keep-clear, ejection |
 | PhaseStarConfig | 1 | Phase & Star/PhaseStar Config (all stars) | Shared star charge, motion, targeting, tentacles |
 | PhaseStarLookConfig | 1 | Phase & Star/PhaseStar Look Config (all stars) | Shared star look (2026-12-09) |
 | DiscoveryTrackNodeLocomotionProfile | 5 | Discovery Nodes/Locomotion Profile (per role) | Node motion, strength, stun, knockback |
