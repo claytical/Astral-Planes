@@ -3,12 +3,12 @@ using UnityEngine;
 /// <summary>
 /// Tuning for the pre-motif control sandbox (ControlSandboxDirector). Dialogue lives in
 /// Resources/Tutorial/ControlSandbox.json; this asset is pacing, the control panel and the dust field.
-/// Loaded from Resources/Config/ControlSandboxConfig; code defaults apply if the asset is missing.
+/// Loaded from Resources/Config/Tutorial/Gameplay/ControlSandboxConfig; code defaults apply if the asset is missing.
 /// </summary>
-[CreateAssetMenu(menuName = "Astral Planes/Control Sandbox Config", fileName = "ControlSandboxConfig")]
+[CreateAssetMenu(menuName = "Astral Planes/Tutorial/Control Sandbox Config", fileName = "ControlSandboxConfig")]
 public class ControlSandboxConfig : ScriptableObject
 {
-    public const string ResourcePath = "Config/ControlSandboxConfig";
+    public const string ResourcePath = "Config/Tutorial/Gameplay/ControlSandboxConfig";
 
     [Header("Narration")]
     [Tooltip("Quiet beat after the sandbox starts before the first line fades in.")]

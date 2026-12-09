@@ -242,7 +242,7 @@ Real layouts at the busyness each motif actually has (16:9, 40 × 18; simulated 
 
 ## 8. Energy: what your motif pays and what it costs
 
-Everything here comes from role energy (2026-12-04) and carve pressure (2026-12-07). Both are compiled but **not playtested** *(reading)*. Code: `Gameplay/Core/Vehicle*.cs`, `VehicleConfig` (`NoteFuel`, `FreshDustYield`, `CarvePressure01`); values in `Resources/Profiles/Vehicles/DefaultVehicleConfig.asset`. Full model: [ENERGY_AUDIT](../audits/ENERGY_AUDIT.md) §6–§8.
+Everything here comes from role energy (2026-12-04) and carve pressure (2026-12-07). Both are compiled but **not playtested** *(reading)*. Code: `Gameplay/Core/Vehicle*.cs`, `VehicleConfig` (`NoteFuel`, `FreshDustYield`, `CarvePressure01`); values in `Resources/Config/Ship/Gameplay/DefaultVehicleConfig.asset`. Full model: [ENERGY_AUDIT](../audits/ENERGY_AUDIT.md) §6–§8.
 
 ### The ledger
 | Income | Amount |
@@ -295,7 +295,7 @@ Every motif: **Tools/Astral Planes/Report Motif Energy Budget** → [ENERGY_AUDI
 
 ## 9. Bombs: what a dropped note does to the map
 
-Code: `Gameplay/Mining/Collectable.Bomb.cs`, `.BombTelegraph.cs`, `Gameplay/Core/Vehicle.NoteRelease.cs`, `Dust/CosmicDustGenerator.DiscardBlast.cs`. Values: `Resources/Config/CollectableTuning.asset` (bomb block) and each role profile's Collectable Bomb fields. Not playtested *(reading)*.
+Code: `Gameplay/Mining/Collectable.Bomb.cs`, `.BombTelegraph.cs`, `Gameplay/Core/Vehicle.NoteRelease.cs`, `Dust/CosmicDustGenerator.DiscardBlast.cs`. Values: `Resources/Config/Collectables/Gameplay/CollectableTuning.asset` (bomb block) and each role profile's Collectable Bomb fields. Not playtested *(reading)*.
 
 ### When a note becomes a bomb
 Bombs exist **only in Manual release mode**, where caught notes ride the ship until the player releases them on their step. A carried note becomes a bomb when:

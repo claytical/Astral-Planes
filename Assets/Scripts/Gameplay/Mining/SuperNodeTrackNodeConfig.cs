@@ -5,10 +5,10 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "SuperNodeTrackNodeConfig", menuName = "Astral Planes/Discovery Nodes/SuperNode Config")]
 public class SuperNodeTrackNodeConfig : ScriptableObject
 {
-    private const string ResourcesPath = "Config/SuperNodeTrackNodeConfig";
+    private const string ResourcesPath = "Config/Discovery Nodes/Gameplay/SuperNodeTrackNodeConfig";
     private static SuperNodeTrackNodeConfig s_default;
 
-    /// <summary>Resources/Config/SuperNodeTrackNodeConfig, else field defaults. Never null.
+    /// <summary>Resources/Config/Discovery Nodes/Gameplay/SuperNodeTrackNodeConfig, else field defaults. Never null.
     /// For callers that need a SuperNode value without holding a SuperNodeTrackNode.</summary>
     public static SuperNodeTrackNodeConfig Default
     {

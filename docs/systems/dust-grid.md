@@ -112,7 +112,7 @@ Generic filler never regrows once cleared. Notes no longer clear dust on commit 
 | `PaintDustExhaust` | No live caller (discovery-node calls are commented out); pinned to 1 unit |
 
 ## Config & tuning
-`Resources/Config/CosmicDustGeneratorConfig.asset` (gameplay):
+`Resources/Config/Dust & Maze/Gameplay/CosmicDustGeneratorConfig.asset` (gameplay):
 | Header | Knobs |
 |---|---|
 | Regrowth | `regrowDelaySeconds` 3, `regrowCellsPerStep` 1, `regrowColliderEnableDelaySeconds` 0.2 |
@@ -123,7 +123,7 @@ Generic filler never regrows once cleared. Notes no longer clear dust on commit 
 | Generic Fill Resistance | `none*` resistance for role-less dust |
 | Role Territory, Topology, Motif Density Normalization | see [mazes-territory.md](mazes-territory.md) |
 
-`Resources/Config/CosmicDustLookConfig.asset` (presentation):
+`Resources/Config/Dust & Maze/Visual/CosmicDustLookConfig.asset` (presentation):
 | Header | Knobs |
 |---|---|
 | Legibility: core / haze, hardness grain | core layer size, haze dimming, packed vs loose grain by resistance |

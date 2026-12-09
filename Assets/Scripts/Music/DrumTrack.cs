@@ -27,7 +27,7 @@ public partial class DrumTrack : MonoBehaviour
     public AudioSource drumAudioSource;
     [Header("Config")]
     [SerializeField] public DrumTrackConfig config;
-    [Tooltip("Grid sizing + pickup timing window. Optional; empty = Resources/Config/PlayfieldConfig.")]
+    [Tooltip("Grid sizing + pickup timing window. Optional; empty = Resources/Config/Music/Gameplay/PlayfieldConfig.")]
     [SerializeField] private PlayfieldConfig playfieldConfig;
     public PlayfieldConfig Playfield => PlayfieldConfig.OrDefault(playfieldConfig, this);
     public float timingWindowSteps => Playfield.timingWindowSteps;

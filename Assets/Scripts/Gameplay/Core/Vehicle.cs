@@ -35,7 +35,7 @@ public partial class Vehicle : MonoBehaviour
     public ShipMusicalProfile profile;
     [SerializeField] private VehicleConfig vehicleConfig;
     public VehicleConfig Config => vehicleConfig;
-    [Tooltip("Release cue, fuel tells, resonance, occupied-step accent. Optional; empty = Resources/Config/VehicleLookConfig.")]
+    [Tooltip("Release cue, fuel tells, resonance, occupied-step accent. Optional; empty = Resources/Config/Ship/Visual/VehicleLookConfig.")]
     [SerializeField] private VehicleLookConfig lookConfig;
     /// <summary>Shared look/sound tuning for ships. Never null.</summary>
     public VehicleLookConfig Look => VehicleLookConfig.OrDefault(lookConfig, this);

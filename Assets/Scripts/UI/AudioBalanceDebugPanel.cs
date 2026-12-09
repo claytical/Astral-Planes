@@ -232,7 +232,7 @@ public class AudioBalanceDebugPanel : MonoBehaviour
         var mix = AudioMixConfig.Instance;
         if (mix == null)
         {
-            GUILayout.Label("AudioMixConfig missing (Resources/Config/AudioMixConfig).");
+            GUILayout.Label("AudioMixConfig missing (Resources/Config/Music/Audio/AudioMixConfig).");
             return;
         }
 

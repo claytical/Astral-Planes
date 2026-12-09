@@ -5,17 +5,17 @@ using UnityEngine;
 /// How every PhaseStar looks: charge display and disarmed/not-ready/sleeping states (legibility),
 /// body spin and tilt, the tentacle line look, siphon, shimmer, and the idle tendrils (one per note
 /// still needed). Nothing here changes how the star moves, what it targets, or when a zap lands;
-/// those live on PhaseStarConfig. One asset (Resources/Config/PhaseStarLookConfig), read by PhaseStar,
+/// those live on PhaseStarConfig. One asset (Resources/Config/Phase & Star/Visual/PhaseStarLookConfig), read by PhaseStar,
 /// PhaseStarVisuals2D, PhaseStarMotion2D (tendril swim accents) and PhaseStarDustAffect.
 /// (docs/audits/SO_GAMEPLAY_PRESENTATION_AUDIT.md)
 /// </summary>
 [CreateAssetMenu(fileName = "PhaseStarLookConfig", menuName = "Astral Planes/Phase & Star/PhaseStar Look Config (all stars)")]
 public class PhaseStarLookConfig : ScriptableObject
 {
-    private const string ResourcesPath = "Config/PhaseStarLookConfig";
+    private const string ResourcesPath = "Config/Phase & Star/Visual/PhaseStarLookConfig";
     private static PhaseStarLookConfig s_default;
 
-    /// <summary>The assigned config, else Resources/Config/PhaseStarLookConfig, else field defaults. Never null.</summary>
+    /// <summary>The assigned config, else Resources/Config/Phase & Star/Visual/PhaseStarLookConfig, else field defaults. Never null.</summary>
     public static PhaseStarLookConfig OrDefault(PhaseStarLookConfig assigned, UnityEngine.Object context)
     {
         if (assigned != null) return assigned;

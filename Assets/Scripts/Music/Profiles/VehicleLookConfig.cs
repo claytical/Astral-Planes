@@ -5,16 +5,16 @@ using UnityEngine;
 /// resonance, drain/fuel tells (ship glow + HUD fuel bar), and the occupied-step accent. Most of it is
 /// <b>legibility</b> (players read release windows and fuel state from it). Nothing here changes how a
 /// ship moves, carves, spends fuel or places notes; those live on VehicleConfig (shared rules) and
-/// ShipMusicalProfile (per-ship feel). One asset (Resources/Config/VehicleLookConfig), read by Vehicle,
+/// ShipMusicalProfile (per-ship feel). One asset (Resources/Config/Ship/Visual/VehicleLookConfig), read by Vehicle,
 /// VehicleReleaseCue and the HUD Fuel bar. (docs/audits/SO_GAMEPLAY_PRESENTATION_AUDIT.md)
 /// </summary>
 [CreateAssetMenu(fileName = "VehicleLookConfig", menuName = "Astral Planes/Ship/Vehicle Look Config (all ships)")]
 public class VehicleLookConfig : ScriptableObject
 {
-    private const string ResourcesPath = "Config/VehicleLookConfig";
+    private const string ResourcesPath = "Config/Ship/Visual/VehicleLookConfig";
     private static VehicleLookConfig s_default;
 
-    /// <summary>The assigned config, else Resources/Config/VehicleLookConfig, else field defaults. Never null.</summary>
+    /// <summary>The assigned config, else Resources/Config/Ship/Visual/VehicleLookConfig, else field defaults. Never null.</summary>
     public static VehicleLookConfig OrDefault(VehicleLookConfig assigned, Object context)
     {
         if (assigned != null) return assigned;

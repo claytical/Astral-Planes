@@ -343,7 +343,7 @@ Each tier has two numbers:
   - add dust;
   - change the music.
 - **When it can't hit the target.** If nothing in range fits, the note stays near its musical cell and the shortfall rolls forward. A motif can end a run under target.
-- **Tuning.** Targets and caps live in `Resources/Config/TrapDifficultyTable` (*Astral Planes/Music/Trap Difficulty Table*). The editor report reads its bands from the same asset.
+- **Tuning.** Targets and caps live in `Resources/Config/Dust & Maze/Gameplay/TrapDifficultyTable` (*Astral Planes/Music/Trap Difficulty Table*). The editor report reads its bands from the same asset.
 
 | Tier | Target cost per note | Max single cost |
 |---|---|---|

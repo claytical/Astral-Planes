@@ -6,7 +6,7 @@ Where every sound is routed and how loud it is. One ScriptableObject maps each m
 ## Owning code
 | File | Responsibility |
 |---|---|
-| `Music/Config/AudioMixConfig.cs` | `roleBuses` (role → `AudioMixerGroup`), `drumsGroup`, `effectsGroup`, `drumVolume`; `DrumVolumeFor(motif)`, `ResolveEffects`. Loaded from `Resources/Config/AudioMixConfig` (`AudioMixConfig.Instance`) |
+| `Music/Config/AudioMixConfig.cs` | `roleBuses` (role → `AudioMixerGroup`), `drumsGroup`, `effectsGroup`, `drumVolume`; `DrumVolumeFor(motif)`, `ResolveEffects`. Loaded from `Resources/Config/Music/Audio/AudioMixConfig` (`AudioMixConfig.Instance`) |
 | `Utilities/MidiVoice.cs` | One MPTK voice: preset, mixer group, `SetGainTrim`, `PlayNoteTicks`, `PlayOneShotMs127`, volume ramps |
 | `Managers/AudioManager.cs` | Plain one-shot player routed to the Effects bus |
 | `Managers/CollectionSoundManager.cs` | Collection sound one-shots |
@@ -28,7 +28,7 @@ The gain trim is pushed with each note instead of scaling velocity, so velocity 
 ## Config & tuning
 | Knob | Where |
 |---|---|
-| Bus per role, drum bus, effects bus, drum level (default 0.79) | `Resources/Config/AudioMixConfig.asset` |
+| Bus per role, drum bus, effects bus, drum level (default 0.79) | `Resources/Config/Music/Audio/AudioMixConfig.asset` |
 | Per-motif drum level | `MotifAudioProfile.drumVolumeMultiplier` (0–2) |
 | Per-role level, MIDI preset and range | `MusicalRoleProfile` → Audio Mix / Presets / MIDI Range |
 | Pickup tick clips, volume (1.15), pitch jitter (0.066) | `AudioMixConfig` → SFX: Collection (moved from InstrumentTrackControllerConfig 2026-12-09) |

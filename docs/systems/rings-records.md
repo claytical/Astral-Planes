@@ -52,13 +52,13 @@ The motif's music is shown as a **record**: concentric rings, one band per compl
 ## Config & tuning
 | Knob | Where |
 |---|---|
-| Ring look per context | `Resources/Config/RingGlyph Canvas.asset` (carousel selected), `RingGlyph Canvas Not Selected.asset`, `In Game Ring Glyph.asset` (gameplay), `Final Rings.asset` (TrackFinished) |
+| Ring look per context | `Resources/Config/Rings & Records/Visual/RingGlyph Canvas.asset` (carousel selected), `RingGlyph Canvas Not Selected.asset`, `In Game Ring Glyph.asset` (gameplay), `Final Rings.asset` (TrackFinished) |
 | Layout | `innerRadius`, `ringThickness`, `ringSpacing`, `interBinSpacing` (literal in free layout; ratio only in fixed-fit; proportions in gameplay) |
 | Contour | `tugDepthFraction`, `tugHalfWidthRad` (0, π], `waveRestDepth`, `segments`; editor warns at depth ≥ 0.95, half-width ≥ 1.2, segments < 128 |
 | Record hold / fade, next-up cycle, strain, dock drift, beat | `RingGlyphConfig` (`recordHoldDuration`, `recordFadeOutDuration`, `nextUpColorCycleDuration`, `nextUpStrain*`, `dockDrift*`), ring collision feedback knobs |
 | Vault size, record size, exit hold, camera | `GameFlowManager` → `RecordRecoveryTuning` (`recordDockRadiusCells` 2, `recordDockMinShipDistanceCells` 5, `recordSizeInChamber` 0.5, `recordExitMaxHoldSeconds` 8, Record Camera framing/fill/two-shot/spiral/settle) |
 | Vault shape per maze | `MazePatternConfig.recordVault` |
-| Record knock (slide, bounce, spin, 3D rock, rest that gates the exit) | `Resources/Config/RecordKnockConfig.asset` (gameplay); impact flash threshold stays on `RingGlyphConfig` |
+| Record knock (slide, bounce, spin, 3D rock, rest that gates the exit) | `Resources/Config/Rings & Records/Gameplay/RecordKnockConfig.asset` (gameplay); impact flash threshold stays on `RingGlyphConfig` |
 | Vault look | `CosmicDustGenerator` (`recordVaultParticleSizeMul` 3, `recordVaultRoleTint01` 0.45, `recordVaultFlashLift01` 0.35); `CosmicDustLookConfig.inertBlockTint` |
 | Carousel tilt/spin/spacing | `PhaseLibraryCarousel` component (26 knobs) |
 

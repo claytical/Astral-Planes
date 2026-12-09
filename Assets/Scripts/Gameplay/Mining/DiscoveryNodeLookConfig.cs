@@ -4,16 +4,16 @@ using UnityEngine;
 /// How a discovery node looks: outline sprite and the character animation (spin, face turn, wobble),
 /// plus the SuperNode's face turn and wobble.
 /// Nothing here changes how the node moves or what it does; that lives on DiscoveryTrackNodeConfig and
-/// the per-role DiscoveryTrackNodeLocomotionProfile. One asset (Resources/Config/DiscoveryNodeLookConfig).
+/// the per-role DiscoveryTrackNodeLocomotionProfile. One asset (Resources/Config/Discovery Nodes/Visual/DiscoveryNodeLookConfig).
 /// (docs/audits/SO_GAMEPLAY_PRESENTATION_AUDIT.md)
 /// </summary>
 [CreateAssetMenu(fileName = "DiscoveryNodeLookConfig", menuName = "Astral Planes/Discovery Nodes/Discovery Node Look Config")]
 public class DiscoveryNodeLookConfig : ScriptableObject
 {
-    private const string ResourcesPath = "Config/DiscoveryNodeLookConfig";
+    private const string ResourcesPath = "Config/Discovery Nodes/Visual/DiscoveryNodeLookConfig";
     private static DiscoveryNodeLookConfig s_default;
 
-    /// <summary>The assigned config, else Resources/Config/DiscoveryNodeLookConfig, else field defaults. Never null.</summary>
+    /// <summary>The assigned config, else Resources/Config/Discovery Nodes/Visual/DiscoveryNodeLookConfig, else field defaults. Never null.</summary>
     public static DiscoveryNodeLookConfig OrDefault(DiscoveryNodeLookConfig assigned, Object context)
     {
         if (assigned != null) return assigned;

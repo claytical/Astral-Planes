@@ -6,15 +6,15 @@ using UnityEngine;
 /// and closes. The road kind (colour = new, black-and-white = explored; phase vs motif) is
 /// <b>legibility</b>: players read where an exit leads from it. Nothing here changes the trigger, the
 /// forces on vehicles or the transition waits; those live on PathExitConfig.
-/// One asset (Resources/Config/PathExitLookConfig). (docs/audits/SO_GAMEPLAY_PRESENTATION_AUDIT.md)
+/// One asset (Resources/Config/Path Exit/Visual/PathExitLookConfig). (docs/audits/SO_GAMEPLAY_PRESENTATION_AUDIT.md)
 /// </summary>
 [CreateAssetMenu(menuName = "Astral Planes/Path Exit/Path Exit Look Config", fileName = "PathExitLookConfig")]
 public class PathExitLookConfig : ScriptableObject
 {
-    private const string ResourcesPath = "Config/PathExitLookConfig";
+    private const string ResourcesPath = "Config/Path Exit/Visual/PathExitLookConfig";
     private static PathExitLookConfig s_default;
 
-    /// <summary>The assigned config, else Resources/Config/PathExitLookConfig, else field defaults. Never null.</summary>
+    /// <summary>The assigned config, else Resources/Config/Path Exit/Visual/PathExitLookConfig, else field defaults. Never null.</summary>
     public static PathExitLookConfig OrDefault(PathExitLookConfig assigned, Object context)
     {
         if (assigned != null) return assigned;

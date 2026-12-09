@@ -3,7 +3,7 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody2D))]
 public class DiscoveryTrackNodeCharacterVis : MonoBehaviour
 {
-    [Tooltip("Optional; empty = Resources/Config/DiscoveryNodeLookConfig.")]
+    [Tooltip("Optional; empty = Resources/Config/Discovery Nodes/Visual/DiscoveryNodeLookConfig.")]
     [SerializeField] private DiscoveryNodeLookConfig look;
     private DiscoveryNodeLookConfig config;
 

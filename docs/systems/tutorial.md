@@ -27,7 +27,7 @@ Teaches a new player in two steps: a **control sandbox** (drive, boost, carve on
 ## Config & tuning
 | Knob | Where |
 |---|---|
-| Sandbox panel present/dock, practice gates, role dust patches, skip hold, pacing | `Resources/Config/ControlSandboxConfig.asset` |
+| Sandbox panel present/dock, practice gates, role dust patches, skip hold, pacing | `Resources/Config/Tutorial/Gameplay/ControlSandboxConfig.asset` |
 | Sandbox copy | `Resources/Tutorial/ControlSandbox.json` |
 | Narration copy, gates, spotlight lines, cue lines, Auto variants | `Resources/Tutorial/NarratedTutorial.json` |
 | Diagram label/button animation | `ControlTutorialHighlight` components (23 knobs, tutorial-only) |

@@ -6,16 +6,16 @@ using UnityEngine.Serialization;
 /// resistance from them), maze/filler/inert tints and the hidden-role preview, sprite footprint and
 /// grow-in, zap-clear fade, tint diffusion, and the maze rainbow pulse when a wisp is consumed.
 /// Nothing here changes colliders, regrowth or carving; those live on CosmicDustGeneratorConfig.
-/// One asset (Resources/Config/CosmicDustLookConfig), read by CosmicDustGenerator, GravityVoidController
+/// One asset (Resources/Config/Dust & Maze/Visual/CosmicDustLookConfig), read by CosmicDustGenerator, GravityVoidController
 /// (via InstrumentTrackController) and Wisp. (docs/audits/SO_GAMEPLAY_PRESENTATION_AUDIT.md)
 /// </summary>
 [CreateAssetMenu(fileName = "CosmicDustLookConfig", menuName = "Astral Planes/Dust & Maze/Cosmic Dust Look Config")]
 public class CosmicDustLookConfig : ScriptableObject
 {
-    private const string ResourcesPath = "Config/CosmicDustLookConfig";
+    private const string ResourcesPath = "Config/Dust & Maze/Visual/CosmicDustLookConfig";
     private static CosmicDustLookConfig s_default;
 
-    /// <summary>The assigned config, else Resources/Config/CosmicDustLookConfig, else field defaults. Never null.</summary>
+    /// <summary>The assigned config, else Resources/Config/Dust & Maze/Visual/CosmicDustLookConfig, else field defaults. Never null.</summary>
     public static CosmicDustLookConfig OrDefault(CosmicDustLookConfig assigned, Object context)
     {
         if (assigned != null) return assigned;
