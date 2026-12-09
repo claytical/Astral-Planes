@@ -15,36 +15,7 @@ MonoBehaviour:
   motifId: descent
   displayName: Midnight Junction
   keyRootMidi: 60
-  entryDrumLoops:
-  - {fileID: 8300000, guid: a9a20e9fe971c472089c314b966df47c, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: a9a20e9fe971c472089c314b966df47c, type: 3}
-    depth01: 0
-    breadth01: 0
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: a6d0cc64946f74db8b546e2c16125bb0, type: 3}
-    depth01: 0
-    breadth01: 0.35
-    pressure01: 0.05
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 42dde4d4b2ad6483f9e5187f5a96411b, type: 3}
-    depth01: 0.15
-    breadth01: 0.65
-    pressure01: 0.1
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 3889f407768ba4c0dacb5884e974c0f3, type: 3}
-    depth01: 0.35
-    breadth01: 0.9
-    pressure01: 0.2
-    maxConsecutiveLoopSeconds: 0
-  drumVolumeMultiplier: 0.49
-  entryLoopCount: 1
-  resetFirstCarryOnStart: 0
-  bridgeSamples:
-  - {fileID: 8300000, guid: ff8c03cecabbe415eb454cf97a448fc9, type: 3}
-  bridgeSampleVolume: 1
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: 3827fedb2ba4411f98413720aacd35f5, type: 2}
   bpm: 161
   stepsPerLoop: 32
   phraseLengthLoopsOverride: 0
@@ -65,7 +36,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 838ccfdde7364419f8358cf3b179b947, type: 2}
   - {fileID: 11400000, guid: 11167fa4617b441d7aa6dec4267a12b0, type: 2}
   - {fileID: 11400000, guid: e318268b8e9cf41f7b785e9f4a14e1fa, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3

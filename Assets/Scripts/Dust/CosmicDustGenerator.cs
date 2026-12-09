@@ -523,7 +523,7 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
             Color denyColor = Color.darkGray;
             if (roleProfile != null)
             {
-                var shadow = roleProfile.dustColors.shadowColor;
+                var shadow = roleProfile.Presentation.dustColors.shadowColor;
                 denyColor = (shadow != Color.clear && shadow != Color.magenta) ? shadow : Color.darkGray;
             }
             dust.SetFeedbackColors(Color.white, denyColor);

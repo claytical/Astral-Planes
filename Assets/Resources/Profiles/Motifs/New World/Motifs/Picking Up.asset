@@ -15,33 +15,7 @@ MonoBehaviour:
   motifId: Picking Up
   displayName: Picking Up What You're Putting Down
   keyRootMidi: 60
-  entryDrumLoops:
-  - {fileID: 8300000, guid: e908dc6fffea74e59ab82d6377ca3893, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: 1c5a85196830d44ba99540eb03bf5925, type: 3}
-    depth01: 0
-    breadth01: 0
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 2
-    requiresFullCoverage: 0
-  - clip: {fileID: 8300000, guid: b24bab77edc2c4896b1c2de515d20eec, type: 3}
-    depth01: 0.023
-    breadth01: 0.018
-    pressure01: 0.015
-    maxConsecutiveLoopSeconds: 2
-    requiresFullCoverage: 0
-  - clip: {fileID: 8300000, guid: 5a4cbbb647e9641bb8755d40eb97058a, type: 3}
-    depth01: 0.123
-    breadth01: 0.133
-    pressure01: 0.079
-    maxConsecutiveLoopSeconds: 4
-    requiresFullCoverage: 0
-  drumVolumeMultiplier: 0.51
-  entryLoopCount: 2
-  resetFirstCarryOnStart: 0
-  bridgeSamples: []
-  bridgeSampleVolume: 1
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: 69783d1267cb473f9829b8467ec38b3b, type: 2}
   bpm: 140
   stepsPerLoop: 64
   phraseLengthLoopsOverride: 0
@@ -61,7 +35,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 701e4b8a9af07470ca285c21405654d2, type: 2}
   - {fileID: 11400000, guid: eec0a14d3ad4a40e5b7a03293eb02911, type: 2}
   - {fileID: 11400000, guid: 59c6c74a2b87d450bad21f78be5e4b40, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3

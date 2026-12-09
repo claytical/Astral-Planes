@@ -15,41 +15,7 @@ MonoBehaviour:
   motifId: herewego
   displayName: Assembly Line Shuffle
   keyRootMidi: 61
-  entryDrumLoops:
-  - {fileID: 8300000, guid: b7c3aed6a3db04dc8bd9183cf9be1935, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: b65a895d1f8dc4d039cc4b8b10069829, type: 3}
-    depth01: 0
-    breadth01: 0
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 4a85485e48c7a4c61ae85501bf08d36b, type: 3}
-    depth01: 0.1
-    breadth01: 0.1
-    pressure01: 0.1
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 20a81122eb435432cb1086a932a44d5c, type: 3}
-    depth01: 0.3
-    breadth01: 0.3
-    pressure01: 0.2
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: b278c9e5108ad49279c6c2bdf1e1097f, type: 3}
-    depth01: 0.5
-    breadth01: 0.4
-    pressure01: 0.2
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 068b2e5c637654f4b80c89b0e1eeaaf0, type: 3}
-    depth01: 0.4
-    breadth01: 0.5
-    pressure01: 0.5
-    maxConsecutiveLoopSeconds: 0
-  drumVolumeMultiplier: 0.77
-  entryLoopCount: 16
-  resetFirstCarryOnStart: 0
-  bridgeSamples:
-  - {fileID: 8300000, guid: ead024bca124544e8930af43bdaf8dcf, type: 3}
-  bridgeSampleVolume: 0.192
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: 903983478dec4735982862958872fd55, type: 2}
   bpm: 100
   stepsPerLoop: 16
   phraseLengthLoopsOverride: 0
@@ -77,7 +43,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 40d253705d5424d2daf8320638abb40a, type: 2}
   - {fileID: 11400000, guid: 4bbaeece5e66448bfa4d80134f7d1272, type: 2}
   - {fileID: 11400000, guid: 6f9a282ea6b5e497d9a0881c9b5a2ed3, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3

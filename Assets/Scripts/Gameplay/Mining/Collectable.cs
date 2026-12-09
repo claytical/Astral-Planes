@@ -353,7 +353,7 @@ public partial class Collectable : MonoBehaviour
         if (_pickupCollider != null)
             _pickupCollider.radius = _baseCatchRadius * (_roleProfile != null ? Mathf.Max(0.01f, _roleProfile.collectableCatchRadiusMul) : 1f);
         if (energySprite != null)
-            energySprite.transform.localScale = _baseVisualScale * (_roleProfile != null ? Mathf.Max(0.01f, _roleProfile.collectableVisualScaleMul) : 1f);
+            energySprite.transform.localScale = _baseVisualScale * (_roleProfile != null ? Mathf.Max(0.01f, _roleProfile.Presentation.collectableVisualScaleMul) : 1f);
     }
 
     private static (MusicalRole role, MusicalRoleProfile profile) ResolveRoleAndProfile(InstrumentTrack track)

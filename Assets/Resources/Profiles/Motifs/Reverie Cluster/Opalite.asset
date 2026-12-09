@@ -15,35 +15,7 @@ MonoBehaviour:
   motifId: opalite
   displayName: Deja Vu Disco
   keyRootMidi: 36
-  entryDrumLoops:
-  - {fileID: 8300000, guid: 3c9f309705dc04044a30b93a95c1f602, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: f55708c412ccd43c58f2cac60163e859, type: 3}
-    depth01: 0
-    breadth01: 0
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 5127ee3d5d7124886a8354623c7ca6be, type: 3}
-    depth01: 0.1
-    breadth01: 0.067
-    pressure01: 0.1
-    maxConsecutiveLoopSeconds: 4
-  - clip: {fileID: 8300000, guid: c0a3e914e20ec4dbb85251411c5307f7, type: 3}
-    depth01: 0.225
-    breadth01: 0.217
-    pressure01: 0.242
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: b8d70a701a43744aba7e60f7ef507860, type: 3}
-    depth01: 0.433
-    breadth01: 0.392
-    pressure01: 0.417
-    maxConsecutiveLoopSeconds: 0
-  drumVolumeMultiplier: 0.27
-  entryLoopCount: 4
-  resetFirstCarryOnStart: 0
-  bridgeSamples: []
-  bridgeSampleVolume: 1
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: 08deb9bb82b24b07bdd3530008fe437a, type: 2}
   bpm: 115
   stepsPerLoop: 32
   phraseLengthLoopsOverride: 0
@@ -68,7 +40,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e23d770bf30a54497b39381ebfb38b5b, type: 2}
   - {fileID: 11400000, guid: 52980ebc737bf4780ab89e4e9e3764f8, type: 2}
   - {fileID: 11400000, guid: 707d19869762c4392aa1e801137f9785, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3

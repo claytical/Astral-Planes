@@ -236,15 +236,15 @@ public partial class DrumTrack
     private void CommitMotifRefs(MotifProfile motif, MotifDelta delta, bool restartTransport)
     {
         _motif               = motif;
-        _entryLoops          = _motif?.entryDrumLoops;
-        _intensityTags       = _motif?.intensityClipTags;
-        _driveFromDensity    = _motif != null && _motif.driveBeatsFromDensity;
+        _entryLoops          = _motif?.Audio.entryDrumLoops;
+        _intensityTags       = _motif?.Audio.intensityClipTags;
+        _driveFromDensity    = _motif != null && _motif.Audio.driveBeatsFromDensity;
 
         PreloadMotifDrumClips();
 
         // Carry latch is one-way for the session: survives motif changes unless the incoming
         // motif opts into re-arming the intro hold. A hard transport restart always re-arms.
-        if (restartTransport || (delta.Changed && _motif != null && _motif.resetFirstCarryOnStart))
+        if (restartTransport || (delta.Changed && _motif != null && _motif.Audio.resetFirstCarryOnStart))
             _carryLatched = false;
 
         // Only reset entry window and intensity sampling when the motif actually changed,
@@ -252,7 +252,7 @@ public partial class DrumTrack
         if (delta.Changed || restartTransport)
         {
             ClearBassDropState();
-            _entryLoopsRemaining  =_motif != null ? Mathf.Max(0, _motif.entryLoopCount) : 0;
+            _entryLoopsRemaining  =_motif != null ? Mathf.Max(0, _motif.Audio.entryLoopCount) : 0;
             // Preserve intensity when timing is identical — same BPM/steps means no perceptual
             // discontinuity and resetting would cause a spurious intensity dip.
             if (delta.TimingChanged)
@@ -264,10 +264,10 @@ public partial class DrumTrack
         }
 
         if (_motif == null) return;
-        if (!_motif.driveBeatsFromDensity)
+        if (!_motif.Audio.driveBeatsFromDensity)
             Debug.LogWarning($"[DRUM][MOTIF] Motif {_motif.motifId} has driveBeatsFromDensity=FALSE. Beat intensity will never run.");
-        int entryCt = _motif.entryDrumLoops?.Count ?? 0;
-        int tagCt   = _motif.intensityClipTags?.Count ?? 0;
+        int entryCt = _motif.Audio.entryDrumLoops?.Count ?? 0;
+        int tagCt   = _motif.Audio.intensityClipTags?.Count ?? 0;
         if (entryCt == 0) Debug.LogWarning($"[DRUM][MOTIF] Motif {_motif.motifId} has 0 entryDrumLoops.");
         if (tagCt   == 0) Debug.LogWarning($"[DRUM][MOTIF] Motif {_motif.motifId} has 0 intensityClipTags. Intensity changes cannot occur.");
     }

@@ -25,7 +25,7 @@ public class MidiVoice : MonoBehaviour
     // once MPTK_Channels exists, the same way preset/bank already do.
     private float _volume = 1f;
 
-    // Per-role gain trim (MusicalRoleProfile.volumeMultiplier), pushed live by the owning
+    // Per-role gain trim (MusicalRolePresentation.volumeMultiplier), pushed live by the owning
     // track before each note. Multiplies _volume (the base/ramp level) into the MPTK channel
     // volume, which is a linear amplitude multiply at voice start — unlike velocity, it
     // doesn't depend on the SoundFont's vel2att modulators or velocity layers.

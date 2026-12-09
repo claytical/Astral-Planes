@@ -15,41 +15,7 @@ MonoBehaviour:
   motifId: two
   displayName: Silhouette Ballroom
   keyRootMidi: 45
-  entryDrumLoops:
-  - {fileID: 8300000, guid: a6b537cd91fc44bc2a4357aa1a154bea, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: 4999a62c67b26451cb5ebf6ca5f3582e, type: 3}
-    depth01: 0
-    breadth01: 0
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: e095cc2787fa74168ab460cb92fb1259, type: 3}
-    depth01: 0.35
-    breadth01: 0.25
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: c0d471632abfa453a919a93eeef1406a, type: 3}
-    depth01: 0.25
-    breadth01: 0.35
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: c6203f9021ee148bbadff648d3e20ffe, type: 3}
-    depth01: 0.5
-    breadth01: 0.4
-    pressure01: 0.1
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 29918de9d949044b8bc0299e58bc63e7, type: 3}
-    depth01: 0.4
-    breadth01: 0.5
-    pressure01: 0.386
-    maxConsecutiveLoopSeconds: 0
-  drumVolumeMultiplier: 2
-  entryLoopCount: 8
-  resetFirstCarryOnStart: 0
-  bridgeSamples:
-  - {fileID: 8300000, guid: 9cd80b32a196747aca22eb0da4edc2c8, type: 3}
-  bridgeSampleVolume: 0.265
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: 423f881071974524b5767984457b6fd4, type: 2}
   bpm: 75
   stepsPerLoop: 16
   phraseLengthLoopsOverride: 0
@@ -69,7 +35,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3a1a260ea77db4067b236c35b0c48d53, type: 2}
   - {fileID: 11400000, guid: 1aa280d63d8ee4f57af0c4b759071080, type: 2}
   - {fileID: 11400000, guid: 3a1fded69c5cc46b89be4b9727c84728, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3

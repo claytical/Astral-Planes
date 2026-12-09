@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a37863509f964713b283404c2c08e39, type: 3}
+  m_Name: The View Audio
+  m_EditorClassIdentifier: Assembly-CSharp::MotifAudioProfile
+  entryDrumLoops:
+  - {fileID: 8300000, guid: e908dc6fffea74e59ab82d6377ca3893, type: 3}
+  intensityClipTags:
+  - clip: {fileID: 8300000, guid: 1c5a85196830d44ba99540eb03bf5925, type: 3}
+    depth01: 0
+    breadth01: 0
+    pressure01: 0
+    maxConsecutiveLoopSeconds: 2
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: b24bab77edc2c4896b1c2de515d20eec, type: 3}
+    depth01: 0.023
+    breadth01: 0.018
+    pressure01: 0.015
+    maxConsecutiveLoopSeconds: 2
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: 5a4cbbb647e9641bb8755d40eb97058a, type: 3}
+    depth01: 0.123
+    breadth01: 0.133
+    pressure01: 0.079
+    maxConsecutiveLoopSeconds: 4
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: c8463e0747d9b43d4bcd4df9366d74ea, type: 3}
+    depth01: 0.123
+    breadth01: 0.133
+    pressure01: 0.079
+    maxConsecutiveLoopSeconds: 4
+    requiresFullCoverage: 1
+  drumVolumeMultiplier: 0.42
+  entryLoopCount: 2
+  resetFirstCarryOnStart: 0
+  driveBeatsFromDensity: 1
+  bridgeSamples: []
+  bridgeSampleVolume: 1
+  quantizeBridgeSampleToBeat: 1

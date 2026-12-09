@@ -2,7 +2,7 @@
 
 **Goal:** every ScriptableObject field is sorted by what it changes. Values that change play sit apart from values that only change how the game looks or sounds. A balance pass should only need the gameplay assets, and a look pass should only need the presentation assets.
 
-**Status:** the nine splits in §2 and the dead-field removal in §5 are on branch `so-presentation-split`. Each split is its own commit. Values were copied verbatim from the old YAML, and a parity script checked every moved key. All of it compiles with msbuild. **Not opened in Unity or playtested yet** (see §6).
+**Status:** the nine config splits in §2 and the dead-field removal in §5 were merged to main on 2026-12-09 (8d90ade6) after a clean Unity import. The content SO splits in §4 (MotifAudioProfile, MusicalRolePresentation) are on branch `content-so-split`. Each split is its own commit. Values were copied verbatim from the old YAML, and a parity script checked every moved key. All of it compiles with msbuild. **Not playtested yet** (see §6).
 
 Conventions: paths are relative to `Assets/`. Each new asset lives in `Resources/Config/` and is loaded with the same `OrDefault(assigned, context)` pattern as PhaseStarConfig. The consuming component also has an optional serialized field, but it is left empty, so no prefab or scene needed rewiring.
 
@@ -52,11 +52,13 @@ Conventions: paths are relative to `Assets/`. Each new asset lives in `Resources
 | AudioMixConfig | 1 | static `Instance` | all A | now also holds pickup SFX |
 | ~~InstrumentTrackControllerConfig~~ | 0 | — | was all A | **merged** into AudioMixConfig, type deleted |
 | InstrumentTrackConfig | 1 | InstrumentTrack.prefab | pure G | keep |
-| MotifProfile | 24 | PhaseLibrary | mixed (~27 G / ~15 A / 2 M) | deferred (§4) |
+| MotifProfile | 24 | PhaseLibrary | was mixed (~27 G / ~15 A / 2 M) | **split** → MotifAudioProfile (§4) |
+| **MotifAudioProfile** *(new)* | 24 (one per motif, `<Motif> Audio.asset`) | `MotifProfile.Audio` | A | new |
 | RiffAsset | 166 | RoleMotifNoteSetConfig | G content (A rides along; velocity even changes note speed) | keep |
 | RoleMotifNoteSetConfig | 167 | MotifProfile | pure G | keep |
 | ChordProgressionProfile | 29 | MotifProfile, HarmonyDirector | G+A content | keep |
-| MusicalRoleProfile | 36 | `LoadAll` + note sets | mixed (~24 G / ~6 A / ~4 L/V) | deferred (§4) |
+| MusicalRoleProfile | 36 | `LoadAll` + note sets | was mixed (~24 G / ~6 A / ~4 L/V) | **split** → MusicalRolePresentation (§4) |
+| **MusicalRolePresentation** *(new)* | 36 (one per instrument, `<Instrument> Presentation.asset`) | `MusicalRoleProfile.Presentation` | L/V/A | new |
 | MusicalRoleMovementProfile | 4 | MusicalRoleProfile | pure G | keep |
 | MazePatternConfig | 45 | `MotifProfile.mazePattern` | pure G (83) | keep |
 | TrapDifficultyTable | 1 | static `Instance` | G + editor-only M | keep |
@@ -152,17 +154,25 @@ Readers were confirmed by grep, not guessed from names. The fields that moved ar
 
 ---
 
-## 4. Deferred: content SOs (designed, not moved)
+## 4. Content SOs
 
-These are per-content assets (one per motif, role or ship). Splitting them creates a sibling asset per item, so this pass left them alone on purpose.
+These are per-content assets (one per motif or instrument), so each split adds a **sibling asset** next to the original, linked by a field. Siblings sit in the same folder with a suffix, so they are easy to find. Loaders use typed `LoadAll<T>`, so the siblings never get picked up as motifs or roles.
 
-- **MotifProfile → MotifAudioProfile (24 siblings).**
-  - Moves: the Drums and Bridging Sample blocks plus `driveBeatsFromDensity`. Link it from `MotifProfile.audio`.
-  - **Watch out:** `entryDrumLoops` is also the transport clock (`_clipLengthSec`). Add an OnValidate check that clip length = `stepsPerLoop` steps at `bpm`, so the audio asset can't silently change loop timing.
-- **MusicalRoleProfile.** Two options:
-  - **(a)** An instrument + palette sibling per profile (36), holding `midiPreset`, volume, velocities, colours, `baseAlpha` and visual scale.
-  - **(b)** Per-role gameplay assets (5) for resistance, collectable motion, bombs and catch radius, since those values are already identical within a role. The 36 profiles would then become instrument + palette only.
-  - `lowestNote`/`highestNote` stay with gameplay either way.
+**Done (branch `content-so-split`):**
+- **MotifProfile → MotifAudioProfile** (24 siblings, `<Motif> Audio.asset`, linked from `MotifProfile.audio`).
+  - Moved: `entryDrumLoops`, `intensityClipTags`, `drumVolumeMultiplier`, `entryLoopCount`, `resetFirstCarryOnStart`, `driveBeatsFromDensity`, `bridgeSamples`, `bridgeSampleVolume`, `quantizeBridgeSampleToBeat`.
+  - Readers use `motif.Audio.X`. `Audio` is never null: with no asset linked it returns a silent stand-in (no loops, class defaults).
+  - **Transport clock:** the entry loop's clip length is also the loop clock. `MotifProfile.OnValidate` checks every clip on the linked audio asset against `bpm × stepsPerLoop` (`MotifAudioProfile.ValidateClipsAgainst`). Editing the audio asset alone doesn't trigger that check, so run **Tools/Astral Planes/Validate Content Siblings** after swapping clips.
+  - Stays on MotifProfile: `bpm`, `stepsPerLoop`, `keyRootMidi` and `phraseLengthLoopsOverride` (they set timing for play, not just sound).
+- **MusicalRoleProfile → MusicalRolePresentation** (36 siblings, `<Instrument> Presentation.asset`, linked from `MusicalRoleProfile.presentation`).
+  - Moved: Legibility `dustColors`, `baseAlpha`, `chordVoiceColors`; Visual `collectableVisualScaleMul`; Audio `midiPreset`, `volumeMultiplier`, `minVelocity`, `maxVelocity`.
+  - Readers use `profile.Presentation.X`. The colour helpers (`GetBaseColor`, `GetColorForVoice`, `GetRandomVoiceColor`) stayed on MusicalRoleProfile and read through it, so most colour readers didn't change.
+  - `Presentation` is never null: with no asset linked it logs one error and returns a **magenta** stand-in, so a missing link is obvious in play.
+  - Stays on MusicalRoleProfile: carve/drain resistance, locomotion and movement refs, `evasionCells`, every collectable motion field, `collectableCatchRadiusMul`, bomb multipliers, `lowestNote`/`highestNote`, chord-voice selection, drum carve weight.
+  - **Correction to the earlier design:** option (b), per-role gameplay assets, assumed gameplay values were identical within a role. They aren't. Carve resistance varies by instrument in every role (Groove: 0.55–0.85), and one Bass, one Lead and one Harmony instrument have their own collectable home radius/pull. Flattening them would change play, so the split is per instrument (option a).
+- **New tools:** Tools/Astral Planes/**Validate Content Siblings** (missing links + clip/phrase check) and **Create Missing Content Siblings** (makes an empty sibling next to each unlinked motif/instrument). A new motif or instrument made from the Create menu needs its sibling: make it with the second tool, then fill it in.
+
+**Still deferred:**
 - **ShipMusicalProfile.** The 5 soul fields (L) could become a per-ship look block. They are read only by `Vehicle.NoteTrailVisuals`.
 - **PhaseStarBehaviorProfile.** `ejectionPrefab` and `readyRotSpeedMul` differ per star type. Leave them unless a star-look-per-type SO is wanted.
 - **SuperNode face/wobble.** First move the rotation to a child sprite pivot (as Discovery nodes do) so the collider stops turning. Then the 3 fields can move to a look config.
@@ -211,6 +221,14 @@ These are per-content assets (one per motif, role or ship). Splitting them creat
 - [ ] Pickup ticks still play.
 - [ ] Grid column count unchanged at 16:9 and ultrawide; carousel and tutorial scenes still size the grid.
 
+**Content split (branch `content-so-split`):**
+- [ ] Tools/Astral Planes/Validate Content Siblings reports 0 problems (any clip/phrase warnings it prints were already true before the split).
+- [ ] No magenta dust, notes or tracks anywhere (magenta = an instrument with no presentation linked).
+- [ ] Drums: entry loop, intensity changes, per-motif drum level, first-carry hold, all as before; the loop doesn't drift.
+- [ ] Wisp bridge sample plays (and lands on the beat) going into a motif.
+- [ ] Each role's instrument sound, loudness and colour match before; ByVoice chord voices (e.g. Opalite Rhythm) keep their per-voice colours.
+- [ ] Carousel preview and the D-key audio balance panel still play and save drum level and role gain.
+
 ---
 
 ## 7. Adding a new knob
@@ -218,3 +236,4 @@ These are per-content assets (one per motif, role or ship). Splitting them creat
 1. Does it change physics, collision, a timer the game waits on, energy, damage, spawn counts or placement? → the gameplay SO. If it also drives visuals, end the tooltip with "(Also drives the look.)".
 2. Otherwise, can a player read game state from it? → the matching `*LookConfig`, under a `Legibility: …` header.
 3. Otherwise → a `Visual: …` or `Audio: …` header on the look config (audio routing and SFX go to AudioMixConfig).
+4. Per motif or per instrument rather than global? Same test, but the look/sound side goes on the sibling: MotifAudioProfile or MusicalRolePresentation.

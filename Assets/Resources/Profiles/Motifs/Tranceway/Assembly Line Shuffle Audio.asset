@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a37863509f964713b283404c2c08e39, type: 3}
+  m_Name: Assembly Line Shuffle Audio
+  m_EditorClassIdentifier: Assembly-CSharp::MotifAudioProfile
+  entryDrumLoops:
+  - {fileID: 8300000, guid: b7c3aed6a3db04dc8bd9183cf9be1935, type: 3}
+  intensityClipTags:
+  - clip: {fileID: 8300000, guid: b65a895d1f8dc4d039cc4b8b10069829, type: 3}
+    depth01: 0
+    breadth01: 0
+    pressure01: 0
+    maxConsecutiveLoopSeconds: 0
+  - clip: {fileID: 8300000, guid: 4a85485e48c7a4c61ae85501bf08d36b, type: 3}
+    depth01: 0.1
+    breadth01: 0.1
+    pressure01: 0.1
+    maxConsecutiveLoopSeconds: 0
+  - clip: {fileID: 8300000, guid: 20a81122eb435432cb1086a932a44d5c, type: 3}
+    depth01: 0.3
+    breadth01: 0.3
+    pressure01: 0.2
+    maxConsecutiveLoopSeconds: 0
+  - clip: {fileID: 8300000, guid: b278c9e5108ad49279c6c2bdf1e1097f, type: 3}
+    depth01: 0.5
+    breadth01: 0.4
+    pressure01: 0.2
+    maxConsecutiveLoopSeconds: 0
+  - clip: {fileID: 8300000, guid: 068b2e5c637654f4b80c89b0e1eeaaf0, type: 3}
+    depth01: 0.4
+    breadth01: 0.5
+    pressure01: 0.5
+    maxConsecutiveLoopSeconds: 0
+  drumVolumeMultiplier: 0.77
+  entryLoopCount: 16
+  resetFirstCarryOnStart: 0
+  driveBeatsFromDensity: 1
+  bridgeSamples:
+  - {fileID: 8300000, guid: ead024bca124544e8930af43bdaf8dcf, type: 3}
+  bridgeSampleVolume: 0.192
+  quantizeBridgeSampleToBeat: 1

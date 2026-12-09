@@ -18,8 +18,8 @@ Where every sound is routed and how loud it is. One ScriptableObject maps each m
 
 ## How volume is layered
 ```
-drum AudioSource volume = AudioMixConfig.drumVolume × MotifProfile.drumVolumeMultiplier   (capped at 1)
-note channel volume     = MusicalRoleProfile.volumeMultiplier as MPTK channel gain trim  (MidiVoice.SetGainTrim)
+drum AudioSource volume = AudioMixConfig.drumVolume × MotifAudioProfile.drumVolumeMultiplier   (capped at 1)
+note channel volume     = MusicalRolePresentation.volumeMultiplier as MPTK channel gain trim  (MidiVoice.SetGainTrim)
 bus                     = AudioMixConfig.roleBuses[role]  /  drumsGroup  /  effectsGroup
 player                  = Master × Music (or Effects) mixer params from settings.json
 ```
@@ -29,7 +29,7 @@ The gain trim is pushed with each note instead of scaling velocity, so velocity 
 | Knob | Where |
 |---|---|
 | Bus per role, drum bus, effects bus, drum level (default 0.79) | `Resources/Config/AudioMixConfig.asset` |
-| Per-motif drum level | `MotifProfile.drumVolumeMultiplier` (0–2) |
+| Per-motif drum level | `MotifAudioProfile.drumVolumeMultiplier` (0–2) |
 | Per-role level, MIDI preset and range | `MusicalRoleProfile` → Audio Mix / Presets / MIDI Range |
 | Pickup tick clips, volume (1.15), pitch jitter (0.066) | `AudioMixConfig` → SFX: Collection (moved from InstrumentTrackControllerConfig 2026-12-09) |
 | Player volumes | Options → AUDIO (Master / Music / Effects) |

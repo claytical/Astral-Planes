@@ -84,7 +84,7 @@ public class AudioMixConfig : ScriptableObject
 
     /// <summary>Drum AudioSource volume for a motif: global drumVolume × the motif's drumVolumeMultiplier, capped at 1.</summary>
     public float DrumVolumeFor(MotifProfile motif) =>
-        Mathf.Clamp01(drumVolume * (motif != null ? Mathf.Max(0f, motif.drumVolumeMultiplier) : 1f));
+        Mathf.Clamp01(drumVolume * (motif != null ? Mathf.Max(0f, motif.Audio.drumVolumeMultiplier) : 1f));
 
     /// <summary>Same as DrumVolumeFor, falling back to <paramref name="fallback"/> when no config asset exists.</summary>
     public static float DrumVolumeOrDefault(MotifProfile motif, float fallback)

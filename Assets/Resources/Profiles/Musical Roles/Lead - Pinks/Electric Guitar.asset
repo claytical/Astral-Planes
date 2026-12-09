@@ -13,10 +13,7 @@ MonoBehaviour:
   m_Name: Electric Guitar
   m_EditorClassIdentifier: 
   role: 2
-  dustColors:
-    baseColor: {r: 0.92941177, g: 0.49019608, b: 0.6156863, a: 0.7607843}
-    shadowColor: {r: 0.645, g: 0.34115705, b: 0.4264463, a: 1}
-  baseAlpha: 0.708
+  presentation: {fileID: 11400000, guid: 5340875687ab4ba28c55c0c56b433b0d, type: 2}
   carveResistance01: 0.3
   drainResistance01: 0.75
   mineNodeLocomotionProfile: {fileID: 11400000, guid: 729b36cbed0cf40df8012d4b5b1866b2,
@@ -31,17 +28,11 @@ MonoBehaviour:
   collectableFleeRadiusCells: 2
   collectableFleeSpeedMul: 1.3
   collectableCatchRadiusMul: 1
-  collectableVisualScaleMul: 1
-  midiPreset: 22
   lowestNote: 49
   highestNote: 72
-  volumeMultiplier: 0.211
-  minVelocity: 80
-  maxVelocity: 127
   bombBlastRadiusMul: 1
   bombPermanentClearRatio01: 0
   configSelectionMode: 2
-  chordVoiceColors: []
   sameRootAcrossBins: 0
   overrideDrumIntensity: 0
   drumCarveWeight: 1

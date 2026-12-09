@@ -15,36 +15,7 @@ MonoBehaviour:
   motifId: grind
   displayName: Machine Room
   keyRootMidi: 62
-  entryDrumLoops:
-  - {fileID: 8300000, guid: ebf887400a50545d8b3af501ab7528a3, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: ebf887400a50545d8b3af501ab7528a3, type: 3}
-    depth01: 0
-    breadth01: 0.03
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 7a4ca993f79334e68894c5ba815ef3d6, type: 3}
-    depth01: 0.036
-    breadth01: 0.009
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 7cc5ac41478c44067b2f16732fbbf5bb, type: 3}
-    depth01: 0.1
-    breadth01: 0.1
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 21a5b38eec1b543c28d11c6626db2532, type: 3}
-    depth01: 0.106
-    breadth01: 0.109
-    pressure01: 0.2
-    maxConsecutiveLoopSeconds: 0
-  drumVolumeMultiplier: 1
-  entryLoopCount: 1
-  resetFirstCarryOnStart: 0
-  bridgeSamples:
-  - {fileID: 8300000, guid: 9462c445749c841b08e23b7506e90f77, type: 3}
-  bridgeSampleVolume: 1
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: e8b63f60233c4a41a87d3d0db950f491, type: 2}
   bpm: 189
   stepsPerLoop: 64
   phraseLengthLoopsOverride: 0
@@ -80,7 +51,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 78866b7dd2ae548e58701513e594c6f8, type: 2}
   - {fileID: 11400000, guid: 084784ba43b68423f9639d66c00a30fb, type: 2}
   - {fileID: 11400000, guid: 1111cabdb9975409ab3a137aa59ae5bc, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3

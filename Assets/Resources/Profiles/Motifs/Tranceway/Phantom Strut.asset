@@ -15,46 +15,7 @@ MonoBehaviour:
   motifId: yidz
   displayName: Phantom Strut
   keyRootMidi: 38
-  entryDrumLoops:
-  - {fileID: 8300000, guid: 60d71d1820b5c4dfb9131e4bd6c3e232, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: 60d71d1820b5c4dfb9131e4bd6c3e232, type: 3}
-    depth01: 0
-    breadth01: 0
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: a4ce7cad166404a499a9a0a5b238d146, type: 3}
-    depth01: 0
-    breadth01: 0
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 2dde7a63450bd4fcfb99cada56b1eef7, type: 3}
-    depth01: 0.2
-    breadth01: 0.3
-    pressure01: 0.1
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: a0c64147ed40b423ba6305507a2d0c2b, type: 3}
-    depth01: 0.3
-    breadth01: 0.2
-    pressure01: 0.1
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: 4ba1d574d2ae3407198c018bb007acbd, type: 3}
-    depth01: 0.5
-    breadth01: 0.4
-    pressure01: 0.1
-    maxConsecutiveLoopSeconds: 0
-  - clip: {fileID: 8300000, guid: e040c75e3f2bf4f47b3fcb93db90fbae, type: 3}
-    depth01: 0.086
-    breadth01: 0.5
-    pressure01: 0.2
-    maxConsecutiveLoopSeconds: 0
-  drumVolumeMultiplier: 2
-  entryLoopCount: 1
-  resetFirstCarryOnStart: 0
-  bridgeSamples:
-  - {fileID: 8300000, guid: bfc65bcb301c64a22b68667f7c3166db, type: 3}
-  bridgeSampleVolume: 0.5
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: 114fd2ebdd04410aac7d561fc5bb4df7, type: 2}
   bpm: 160
   stepsPerLoop: 32
   phraseLengthLoopsOverride: 0
@@ -80,7 +41,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: b5c4598d22f794ee0b49f5c146c61005, type: 2}
   - {fileID: 11400000, guid: 2224cdccffe22446e93fd71aba82c740, type: 2}
   - {fileID: 11400000, guid: cd0adbd603cc449da9abd772582197c1, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3

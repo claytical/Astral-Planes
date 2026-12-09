@@ -43,7 +43,7 @@ Use `WaitForNextLoopBoundary(abort)` in coroutines: it unsubscribes in a `finall
 **Intensity (Flow D)** — carve energy only:
 ```
 loop boundary (or poll, per ClipPollMode) → EvaluateAndScheduleClip()
-  gates: no bass drop holding, motif.driveBeatsFromDensity, entry-loop window elapsed,
+  gates: no bass drop holding, motif.Audio.driveBeatsFromDensity, entry-loop window elapsed,
          carry latch (first carry/catch, NotifyFirstCollect), intensity tags present
   I = CosmicDustGenerator.GetCarveEnergy01()   (CarveEnergyAccumulator, weighted per role)
   target axes (depth·I, breadth·I, I) → nearest IntensityClipTag → schedule on the inactive deck
@@ -70,7 +70,7 @@ loop boundary (or poll, per ClipPollMode) → EvaluateAndScheduleClip()
 | Clip Poll Mode | `clipPollMode` (LoopBoundary / BinFill / Continuous), `binFillPollDebounceSeconds` |
 | Transitions | `defaultTransitionPhraseLengthLoops` 1, `deckCrossfadeSeconds` 0.15 |
 
-Per motif (`MotifProfile`): BPM, `stepsPerLoop`, `entryDrumLoops`, intensity clip tags, `entryLoopCount`, `driveBeatsFromDensity`, `drumVolumeMultiplier`. Drum mix level: [audio-mix.md](audio-mix.md).
+Per motif (`MotifProfile`): BPM, `stepsPerLoop`. Its drums (`MotifAudioProfile`, `<Motif> Audio.asset`): `entryDrumLoops` (the entry clip is also the loop clock, see Tools/Astral Planes/Validate Content Siblings), intensity clip tags, `entryLoopCount`, `driveBeatsFromDensity`, `drumVolumeMultiplier`. Drum mix level: [audio-mix.md](audio-mix.md).
 
 ## Debug & tools
 - `[DRUM]` logs (handoff, continue, deferred timing). `logBeatSeqGates` on DrumTrack logs which intensity gate blocked a swap.

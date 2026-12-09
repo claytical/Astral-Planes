@@ -378,8 +378,8 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
         }
 
         // Ask LoopPattern for notes at this bin/step (velocity returned already gain-scaled per your API).
-        int minVel127 = _activeProfile?.minVelocity ?? 60;
-        int maxVel127 = _activeProfile?.maxVelocity ?? 127;
+        int minVel127 = _activeProfile?.Presentation.minVelocity ?? 60;
+        int maxVel127 = _activeProfile?.Presentation.maxVelocity ?? 127;
         loopPattern.GetNotesAt(this, trackBin, localStep, gain, minVel127, maxVel127, _tmpStepNotes);
 
         for (int i = 0; i < _tmpStepNotes.Count; i++)
@@ -587,7 +587,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
         // Read volumeMultiplier live off the active role profile each note (so tuning takes effect
         // immediately) and apply it as channel gain, not velocity — velocity scaling clamps at 127
         // and its loudness effect depends on each SoundFont preset's modulators/velocity layers.
-        midiVoice.SetGainTrim(_activeProfile?.volumeMultiplier ?? 1f);
+        midiVoice.SetGainTrim(_activeProfile?.Presentation.volumeMultiplier ?? 1f);
         midiVoice.PlayNoteTicks(note, durationTicks, velocity);
     }
 
@@ -829,7 +829,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
     public void PlayCollectionConfirm(int note, float velocity)
     {
         if (midiVoice == null) return;
-        midiVoice.SetGainTrim(_activeProfile?.volumeMultiplier ?? 1f);
+        midiVoice.SetGainTrim(_activeProfile?.Presentation.volumeMultiplier ?? 1f);
         midiVoice.PlayCollectionConfirm(note, velocity);
     }
     

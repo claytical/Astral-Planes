@@ -15,33 +15,7 @@ MonoBehaviour:
   motifId: Grand Entrance
   displayName: A Grand Entrance
   keyRootMidi: 60
-  entryDrumLoops:
-  - {fileID: 8300000, guid: e908dc6fffea74e59ab82d6377ca3893, type: 3}
-  intensityClipTags:
-  - clip: {fileID: 8300000, guid: 1c5a85196830d44ba99540eb03bf5925, type: 3}
-    depth01: 0
-    breadth01: 0
-    pressure01: 0
-    maxConsecutiveLoopSeconds: 2
-    requiresFullCoverage: 0
-  - clip: {fileID: 8300000, guid: b24bab77edc2c4896b1c2de515d20eec, type: 3}
-    depth01: 0.023
-    breadth01: 0.018
-    pressure01: 0.015
-    maxConsecutiveLoopSeconds: 2
-    requiresFullCoverage: 0
-  - clip: {fileID: 8300000, guid: 5a4cbbb647e9641bb8755d40eb97058a, type: 3}
-    depth01: 0.123
-    breadth01: 0.133
-    pressure01: 0.079
-    maxConsecutiveLoopSeconds: 4
-    requiresFullCoverage: 0
-  drumVolumeMultiplier: 0.37
-  entryLoopCount: 2
-  resetFirstCarryOnStart: 0
-  bridgeSamples: []
-  bridgeSampleVolume: 1
-  quantizeBridgeSampleToBeat: 1
+  audio: {fileID: 11400000, guid: c2a51de32543422c8e6e292d2d37b249, type: 2}
   bpm: 140
   stepsPerLoop: 64
   phraseLengthLoopsOverride: 0
@@ -59,7 +33,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c7fdce28fe9ea4560bdcd9993f3b969c, type: 2}
   - {fileID: 11400000, guid: 0cce859e7393b46adb1c9a09f17ef0a3, type: 2}
   - {fileID: 11400000, guid: 33a1425d7db7e418e9227e7ffadcaa14, type: 2}
-  driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0
   trapRadius: 3
