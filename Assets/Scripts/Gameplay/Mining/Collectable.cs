@@ -30,6 +30,10 @@ public partial class Collectable : MonoBehaviour
     [SerializeField] private CollectableTuning tuning;
     /// <summary>The shared tuning asset (read by the note spawner off the prefab).</summary>
     public CollectableTuning Tuning => tuning;
+    [Tooltip("How notes look (contrast, trap shell, absorb VFX, trail glow, bomb telegraph). Optional; empty = Resources/Config/CollectableLookConfig.")]
+    [SerializeField] private CollectableLookConfig lookConfig;
+    /// <summary>The shared look config. Never null.</summary>
+    public CollectableLookConfig Look => CollectableLookConfig.OrDefault(lookConfig, this);
 
     private void EnsureTuning()
     {
@@ -83,13 +87,13 @@ public partial class Collectable : MonoBehaviour
     public Transform ribbonMarker;           // assigned when spawned
     public int intendedStep = -1;       // set at spawn (authoritative target)
 
-    private float absorbGrowSeconds => tuning.absorbVfx.absorbGrowSeconds;
-    private float absorbHoldSeconds => tuning.absorbVfx.absorbHoldSeconds;
-    private float absorbShrinkSeconds => tuning.absorbVfx.absorbShrinkSeconds;
-    private float absorbScalePeakMultiplier => tuning.absorbVfx.absorbScalePeakMultiplier;
-    private Color lockFlashColor => tuning.absorbVfx.lockFlashColor;
-    private float lockFlashSeconds => tuning.absorbVfx.lockFlashSeconds;
-    private float capturedTintAmount => tuning.absorbVfx.capturedTintAmount;
+    private float absorbGrowSeconds => Look.absorbVfx.absorbGrowSeconds;
+    private float absorbHoldSeconds => Look.absorbVfx.absorbHoldSeconds;
+    private float absorbShrinkSeconds => Look.absorbVfx.absorbShrinkSeconds;
+    private float absorbScalePeakMultiplier => Look.absorbVfx.absorbScalePeakMultiplier;
+    private Color lockFlashColor => Look.absorbVfx.lockFlashColor;
+    private float lockFlashSeconds => Look.absorbVfx.lockFlashSeconds;
+    private float capturedTintAmount => Look.absorbVfx.capturedTintAmount;
 
     private Transform _carryParent;
     // Idempotency flags
@@ -97,9 +101,9 @@ public partial class Collectable : MonoBehaviour
     private bool _destroyNotified;    // prevents double OnDestroyed
 
     private float pulseSpeed => tuning.idlePulse.pulseSpeed;
-    private float minAlpha => SolidBody ? tuning.noteContrast.bodyAlpha : tuning.idlePulse.minAlpha;
-    private float maxAlpha => SolidBody ? tuning.noteContrast.bodyAlpha : tuning.idlePulse.maxAlpha;
-    private bool SolidBody => tuning != null && tuning.noteContrast != null && tuning.noteContrast.solidBody;
+    private float minAlpha => SolidBody ? Look.noteContrast.bodyAlpha : Look.idlePulse.minAlpha;
+    private float maxAlpha => SolidBody ? Look.noteContrast.bodyAlpha : Look.idlePulse.maxAlpha;
+    private bool SolidBody => Look.noteContrast != null && Look.noteContrast.solidBody;
 
     // Solid body (NoteContrastParams.solidBody): swap the soft glow for one ink-outlined circle.
     // The role tint (energySprite.color) fills the centre; the outline stays dark for every role.
@@ -108,7 +112,7 @@ public partial class Collectable : MonoBehaviour
     {
         if (energySprite == null) return;
         if (_glowBodySprite == null) _glowBodySprite = energySprite.sprite;
-        var p = tuning != null ? tuning.noteContrast : null;
+        var p = Look.noteContrast;
         energySprite.sprite = p != null && p.solidBody
             ? InkDot.Sprite(128, p.bodyRimWidth01, p.inkValue, p.bodyDiameter, p.bodyFillAlpha)
             : _glowBodySprite;
@@ -170,16 +174,16 @@ public partial class Collectable : MonoBehaviour
     private bool _inCarry;
 
 // ---- Note Trail (Manual Release) ----
-    private float trailFollowLerp => tuning.noteTrail.trailFollowLerp;
-    private float trailIdleScaleMin => tuning.noteTrail.trailIdleScaleMin;
-    private float trailReadyScaleMax => tuning.noteTrail.trailReadyScaleMax;
-    private float trailReadyPulseSpeed => tuning.noteTrail.trailReadyPulseSpeed;
-    private float trailDriftRadius => tuning.noteTrail.trailDriftRadius;
-    private float trailDriftSpeed => tuning.noteTrail.trailDriftSpeed;
-    private float trailDriftFocusMul => tuning.noteTrail.trailDriftFocusMul;
-    private float trailIdleAlpha => tuning.noteTrail.trailIdleAlpha;
-    private float trailReadyAlpha => tuning.noteTrail.trailReadyAlpha;
-    private float trailAlphaLerp => tuning.noteTrail.trailAlphaLerp;
+    private float trailFollowLerp => Look.noteTrail.trailFollowLerp;
+    private float trailIdleScaleMin => Look.noteTrail.trailIdleScaleMin;
+    private float trailReadyScaleMax => Look.noteTrail.trailReadyScaleMax;
+    private float trailReadyPulseSpeed => Look.noteTrail.trailReadyPulseSpeed;
+    private float trailDriftRadius => Look.noteTrail.trailDriftRadius;
+    private float trailDriftSpeed => Look.noteTrail.trailDriftSpeed;
+    private float trailDriftFocusMul => Look.noteTrail.trailDriftFocusMul;
+    private float trailIdleAlpha => Look.noteTrail.trailIdleAlpha;
+    private float trailReadyAlpha => Look.noteTrail.trailReadyAlpha;
+    private float trailAlphaLerp => Look.noteTrail.trailAlphaLerp;
 
     /// <summary>
     /// The prefab's particle systems all use Scaling Mode = Local (each reads only its own

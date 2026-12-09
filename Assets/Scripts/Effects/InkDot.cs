@@ -5,7 +5,7 @@ using UnityEngine;
 /// Procedural "ink dot" textures/sprites for notes: white centre, dark rim, soft alpha edge.
 /// Renderers multiply the texture by their colour (SpriteRenderer.color / particle vertex colour),
 /// so the role tint lands on the centre while the rim stays dark for every role. Cached per
-/// (size, rim width, ink value) and shared by every note. See CollectableTuning.noteContrast.
+/// (size, rim width, ink value) and shared by every note. See CollectableLookConfig.noteContrast.
 /// </summary>
 public static class InkDot
 {
