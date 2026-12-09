@@ -101,7 +101,7 @@ public partial class CosmicDustGenerator
                     existingGo.TryGetComponent<CosmicDust>(out var existingDust) && existingDust != null &&
                     HasDustAt(gp))
                 {
-                    existingDust.ApplyRoleAndCharge(MusicalRole.None, config.mazeTint, c.a);
+                    existingDust.ApplyRoleAndCharge(MusicalRole.None, LookCfg.mazeTint, c.a);
                     _imprints.ApplyHiddenHintToDust(gp, existingDust, _resolveRoleProfileDelegate);
                     var resistance = ResolveResistanceProfile(gp, imprintRole, context: "GrowVoidDustDisk:existing");
                     existingDust.clearing.drainResistance01 = resistance.drainResistance01;
@@ -192,7 +192,7 @@ public partial class CosmicDustGenerator
                 _imprints[gp] = new DustImprint
                 {
                     role              = MusicalRole.None,
-                    color             = config.mazeTint,
+                    color             = LookCfg.mazeTint,
                     carveResistance01 = 0f,
                     drainResistance01 = 0f,
                     maxEnergyUnits    = 1,
@@ -223,7 +223,7 @@ public partial class CosmicDustGenerator
             _imprints[gp] = new DustImprint
             {
                 role              = MusicalRole.None,
-                color             = config.mazeTint,
+                color             = LookCfg.mazeTint,
                 carveResistance01 = 0f,
                 drainResistance01 = 0f,
                 maxEnergyUnits    = 1,
@@ -272,7 +272,7 @@ public partial class CosmicDustGenerator
                 existingGo.TryGetComponent<CosmicDust>(out var existingDust) &&
                 existingDust != null && HasDustAt(gp))
             {
-                existingDust.ApplyRoleAndCharge(MusicalRole.None, config.mazeTint, c.a);
+                existingDust.ApplyRoleAndCharge(MusicalRole.None, LookCfg.mazeTint, c.a);
                 _imprints.ApplyHiddenHintToDust(gp, existingDust);
                 if (solid) existingDust.HideFlower(); // bypass-proof wall: no bud
                 var res = ResolveResistanceProfile(gp, role, context: "SpawnDustAtCells:existing");
@@ -387,7 +387,7 @@ public partial class CosmicDustGenerator
             dust.Begin();
 
             // Organic grow-in: start at maze gray and fade to role color over the full visual duration.
-            Color dormantStart = config.mazeTint;
+            Color dormantStart = LookCfg.mazeTint;
             dormantStart.a = tintWithAlpha.a;
             dust.ApplyTintVisual(dormantStart);
             // Fade to the legibility-resolved rest tint (darkened unless bloomed / hint preview

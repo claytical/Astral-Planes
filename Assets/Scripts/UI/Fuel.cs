@@ -7,31 +7,13 @@ public class Fuel : MonoBehaviour
     [Header("Runtime Fuel")]
     public Image fuelFill;
 
-    // All tuning lives on VehicleConfig → "Fuel Bar (HUD)" and "Fuel Status Tells".
-    // PlayerStats.SetStats passes the vehicle's config in; until then the Resources default is used.
-    private const string DefaultConfigPath = "Profiles/Vehicles/DefaultVehicleConfig";
-    private static VehicleConfig s_defaultConfig;
-    private VehicleConfig _config;
+    // All tuning lives on VehicleLookConfig → "Fuel bar" and "Fuel status tells".
+    // PlayerStats.SetStats passes the vehicle's look config in; until then the Resources default is used.
+    private VehicleLookConfig _config;
 
-    private VehicleConfig C
-    {
-        get
-        {
-            if (_config != null) return _config;
-            if (s_defaultConfig == null)
-            {
-                s_defaultConfig = Resources.Load<VehicleConfig>(DefaultConfigPath);
-                if (s_defaultConfig == null)
-                {
-                    Debug.LogError($"[Fuel] No VehicleConfig at Resources/{DefaultConfigPath}; using field defaults.");
-                    s_defaultConfig = ScriptableObject.CreateInstance<VehicleConfig>();
-                }
-            }
-            return s_defaultConfig;
-        }
-    }
+    private VehicleLookConfig C => VehicleLookConfig.OrDefault(_config, this);
 
-    public void SetConfig(VehicleConfig config) => _config = config;
+    public void SetConfig(VehicleLookConfig config) => _config = config;
 
     private bool _refueling;
 

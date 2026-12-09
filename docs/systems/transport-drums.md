@@ -55,13 +55,17 @@ loop boundary (or poll, per ClipPollMode) → EvaluateAndScheduleClip()
 **Grid:** grid columns scale with aspect between `minColumns`/`maxColumns` (36 / 80). Narrower than the minimum aspect letterboxes and wider than the maximum pillarboxes through `SessionAspectLock`; `UI/Boundaries.cs` follows the locked box.
 
 ## Config & tuning
-`Resources/Config/DrumTrackConfig.asset`:
+`Resources/Config/PlayfieldConfig.asset` (gameplay):
 | Header | Knobs |
 |---|---|
-| Grid Sizing | `referenceColumns` 36, `scaleColumnsWithAspect`, `minColumns` 36, `maxColumns` 80, UI padding, `lockPlayAreaAfterInit` |
-| Beat Timing | `timingWindowSteps` 0.25 |
+| Grid Sizing | `referenceColumns` 40, `scaleColumnsWithAspect`, `minColumns` 36, `maxColumns` 80, UI padding, `gridPadding` 0.1, `lockPlayAreaAfterInit` |
+| Beat Timing | `timingWindowSteps` 4 |
+
+`Resources/Config/DrumTrackConfig.asset` (drum audio; no gameplay system reads drum intensity):
+| Header | Knobs |
+|---|---|
 | Carve-Driven Intensity | `carveActivityHalfLifeSeconds` 3, `carveActivitySaturation` 12, `bassCarveWeight` 1, `otherCarveWeight` 0.5 (a per-role override on `MusicalRoleProfile` wins when enabled), `intensityPollIntervalSeconds`, `intensitySmoothFactor` |
-| Bass Drop | `bassDropEnabled`, `bassDropHoldLoops` 2, shockwave speed / flash / whiten |
+| Bass Drop | `bassDropEnabled`, `bassDropHoldLoops` 2; Legibility: shockwave speed / flash / whiten |
 | Axis Smoothing | `axisSmoothFactor` 0.35, `axisHysteresis` 0.08, `minClipDwellSeconds` 4 |
 | Clip Poll Mode | `clipPollMode` (LoopBoundary / BinFill / Continuous), `binFillPollDebounceSeconds` |
 | Transitions | `defaultTransitionPhraseLengthLoops` 1, `deckCrossfadeSeconds` 0.15 |

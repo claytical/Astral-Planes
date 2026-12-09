@@ -158,27 +158,27 @@ public partial class Collectable
             // length — unlike t (whole-fuse progress), which still drives pulse Hz/swell below.
             // A long fuse (many seconds, up to a full loop) stays at urgency01=0 (calm) for most
             // of its length; only the final dangerWindowSeconds ramp to full warning.
-            float urgency01 = 1f - Mathf.Clamp01(remaining / Mathf.Max(0.0001f, tuning.bomb.dangerWindowSeconds));
+            float urgency01 = 1f - Mathf.Clamp01(remaining / Mathf.Max(0.0001f, Look.bomb.dangerWindowSeconds));
 
-            float hz = Mathf.Lerp(tuning.bomb.minPulseHz, tuning.bomb.maxPulseHz, t);
+            float hz = Mathf.Lerp(Look.bomb.minPulseHz, Look.bomb.maxPulseHz, t);
             float pulse = (Mathf.Sin(Time.time * hz * Mathf.PI * 2f) * 0.5f) + 0.5f;
             // maxPulseScale is the whole swell target now (e.g. 2 = "about twice its size") —
             // root and every attached particle system scale together, so the sprite and the
             // ambient particles visibly swell as one connected object, not two disconnected
             // effects.
-            float scaleMul = Mathf.Lerp(1f, tuning.bomb.maxPulseScale, t * pulse);
+            float scaleMul = Mathf.Lerp(1f, Look.bomb.maxPulseScale, t * pulse);
             BombVisualRoot.localScale = _bombBaseScale * scaleMul;
             _bombParticles.Apply(scaleMul);
             UpdateBombTelegraphRing(urgency01);
             UpdateBombBlastOverlay(urgency01);
 
             if (energySprite != null)
-                energySprite.color = Color.Lerp(_bombBaseColor, tuning.bomb.warningColor, urgency01);
+                energySprite.color = Color.Lerp(_bombBaseColor, Look.bomb.warningColor, urgency01);
 
             if (_bombCoreParticles != null)
             {
                 var coreMain = _bombCoreParticles.main;
-                coreMain.startColor = Color.Lerp(_bombCoreBaseColor, tuning.bomb.warningColor, urgency01);
+                coreMain.startColor = Color.Lerp(_bombCoreBaseColor, Look.bomb.warningColor, urgency01);
             }
 
             yield return null;
@@ -236,7 +236,7 @@ public partial class Collectable
                         ? Mathf.Lerp(1f, tuning.bomb.edgeDamageFraction, Mathf.Clamp01(dist / radius))
                         : 1f;
                     v.DrainEnergy(baseDrain * roleScale * falloff, "TimeBombCollectable");
-                    v.TriggerDrainFeedback(tuning.bomb.warningColor);
+                    v.TriggerDrainFeedback(Look.bomb.warningColor);
 
                     Vector2 away = (Vector2)v.transform.position - (Vector2)transform.position;
                     away = away.sqrMagnitude > 0.0001f ? away.normalized : UnityEngine.Random.insideUnitCircle.normalized;
@@ -281,11 +281,11 @@ public partial class Collectable
         // reaches Destroy(gameObject) below.
         try
         {
-            if (energySprite != null) energySprite.color = tuning.bomb.warningColor;
+            if (energySprite != null) energySprite.color = Look.bomb.warningColor;
             if (_bombCoreParticles != null)
             {
                 var coreMain = _bombCoreParticles.main;
-                coreMain.startColor = tuning.bomb.warningColor;
+                coreMain.startColor = Look.bomb.warningColor;
             }
 
             // No new particles mid-flash/collapse — only what's already alive rides along with it.
@@ -301,10 +301,10 @@ public partial class Collectable
 
         float blastRatio = _bombBaseVisualRadius > 0.0001f
             ? _bombEffectiveBlastRadius / _bombBaseVisualRadius
-            : tuning.bomb.maxPulseScale;
+            : Look.bomb.maxPulseScale;
         Vector3 flashTargetRootScale = _bombBaseScale * blastRatio;
 
-        float flashDuration = Mathf.Max(0.01f, tuning.bomb.detonationFlashSeconds);
+        float flashDuration = Mathf.Max(0.01f, Look.bomb.detonationFlashSeconds);
         float flashElapsed = 0f;
         while (flashElapsed < flashDuration)
         {
@@ -319,7 +319,7 @@ public partial class Collectable
 
         Vector3 peakRootScale = BombVisualRoot.localScale;
 
-        float duration = Mathf.Max(0.01f, tuning.bomb.implosionSeconds);
+        float duration = Mathf.Max(0.01f, Look.bomb.implosionSeconds);
         float elapsed = 0f;
         while (elapsed < duration)
         {

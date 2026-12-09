@@ -30,7 +30,7 @@ public partial class PhaseStarDustAffect
     public float TendrilReachWorld()
     {
         float cell = CellWorld(GameRefs.Drums);
-        return (Cfg.budRootOffsetCells + Cfg.budLengthCells) * cell;
+        return (LookCfg.budRootOffsetCells + LookCfg.budLengthCells) * cell;
     }
 
     private int BudsWanted()
@@ -38,7 +38,7 @@ public partial class PhaseStarDustAffect
         if (_attunedRole == MusicalRole.None || _star == null || !_star.ShowsHungerTendrils)
             return 0;
         int wanted = _star.RemainingZapCount - CountZapBudgetInFlight();
-        return Mathf.Clamp(wanted, 0, Mathf.Max(1, Cfg.budMaxShown));
+        return Mathf.Clamp(wanted, 0, Mathf.Max(1, LookCfg.budMaxShown));
     }
 
     private void TickBuds(float dt)
@@ -49,7 +49,7 @@ public partial class PhaseStarDustAffect
             if (t.state == TentacleState.Idle && t.role == _attunedRole) idle++;
         int shown = Mathf.Min(wanted, idle);
 
-        _budSpin += dt * Cfg.budSpinDegreesPerSecond;
+        _budSpin += dt * LookCfg.budSpinDegreesPerSecond;
         _budHighlight01 = Mathf.MoveTowards(_budHighlight01, _budHighlightTarget ? 1f : 0f, dt / 0.4f);
         Vector2 starPos = transform.position;
         float cell = CellWorld(GameRefs.Drums);
@@ -88,14 +88,14 @@ public partial class PhaseStarDustAffect
         if (line == null) return;
 
         float grow = Mathf.SmoothStep(0f, 1f, t.budGrow01);
-        float root = Cfg.budRootOffsetCells * cell;
-        float len  = Cfg.budLengthCells * cell * grow;
+        float root = LookCfg.budRootOffsetCells * cell;
+        float len  = LookCfg.budLengthCells * cell * grow;
         float rad  = t.budAngle * Mathf.Deg2Rad;
         Vector2 dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
         float z = transform.position.z;
         float time = Time.time * Mathf.Max(0.01f, noiseSpeed) * 2f + t.flowOffset * 10f;
-        float curl = Cfg.budCurlAmplitude * cell * grow;
-        float sway = Cfg.budWiggleAmplitude * cell;
+        float curl = LookCfg.budCurlAmplitude * cell * grow;
+        float sway = LookCfg.budWiggleAmplitude * cell;
 
         // Swim personality (PhaseStarMotion2D.Swim.cs): pull in on the stroke, stream behind
         // while gliding, lean toward a curious ship, flick on the beat. The tutorial callout
@@ -115,7 +115,7 @@ public partial class PhaseStarDustAffect
                 if (bent.sqrMagnitude > 0.0001f) dir = bent.normalized;
             }
 
-            float lean = motion.ShipLean01 * Cfg.swim.curiousTendrilLean;
+            float lean = motion.ShipLean01 * LookCfg.swim.curiousTendrilLean;
             if (lean > 0f)
             {
                 // Tendrils already facing the ship reach for it most.
@@ -124,7 +124,7 @@ public partial class PhaseStarDustAffect
                 if (bent.sqrMagnitude > 0.0001f) dir = bent.normalized;
             }
 
-            sway += motion.BeatFlick01 * Cfg.swim.beatFlickAmount * Cfg.budWiggleAmplitude * cell;
+            sway += motion.BeatFlick01 * LookCfg.swim.beatFlickAmount * LookCfg.budWiggleAmplitude * cell;
         }
         Vector2 nrm = new Vector2(-dir.y, dir.x);
         // Each tendril curls its own way (and slowly breathes) so the tangle doesn't look combed.
@@ -146,11 +146,11 @@ public partial class PhaseStarDustAffect
         float h = 0f;
         if (_budHighlight01 > 0f)
         {
-            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * Mathf.PI * 2f * Mathf.Max(0.01f, Cfg.budHighlightPulseHz));
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * Mathf.PI * 2f * Mathf.Max(0.01f, LookCfg.budHighlightPulseHz));
             h = _budHighlight01 * Mathf.Lerp(0.55f, 1f, pulse);
         }
-        float a = Mathf.Lerp(Cfg.budAlpha, Cfg.budHighlightAlpha, h);
-        float dimMul = _star != null && _star.IsDimmedVisual ? Cfg.budDimmedAlphaMul : 1f;
+        float a = Mathf.Lerp(LookCfg.budAlpha, LookCfg.budHighlightAlpha, h);
+        float dimMul = _star != null && _star.IsDimmedVisual ? LookCfg.budDimmedAlphaMul : 1f;
         a *= dimMul;
 
         // The callout also lifts the colour toward white at its peak, so it reads at a glance.
@@ -170,7 +170,7 @@ public partial class PhaseStarDustAffect
         line.colorGradient = t.gradient;
 
         if (!t.budCurveApplied) { line.widthCurve = BudWidthCurve; t.budCurveApplied = true; }
-        line.widthMultiplier = Cfg.budWidthWorld * Mathf.Lerp(1f, Cfg.budHighlightWidthMul, h);
+        line.widthMultiplier = LookCfg.budWidthWorld * Mathf.Lerp(1f, LookCfg.budHighlightWidthMul, h);
         line.enabled = true;
     }
 

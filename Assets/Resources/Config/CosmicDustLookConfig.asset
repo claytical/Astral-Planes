@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00dd4ccac51f4a37b4f31eb3a2e08d78, type: 3}
+  m_Name: CosmicDustLookConfig
+  m_EditorClassIdentifier: Assembly-CSharp::CosmicDustLookConfig
+  dustCoreEnabled: 1
+  dustCoreFootprintMul: 1.053
+  dustCoreScatter: 0.08
+  dustCoreParticleSize: 0.885
+  dustCoreEmissionMul: 0.6
+  dustCoreAlphaMul: 1
+  dustHazeAlphaMul: 0.599
+  mazeTint: {r: 0.3962264, g: 0.3962264, b: 0.3962264, a: 0.6}
+  genericFillTint: {r: 0.16037738, g: 0.16037738, b: 0.16037738, a: 0.6}
+  inertBlockTint: {r: 0.2599235, g: 0.299533, b: 0.31132078, a: 1}
+  hideDustColorAtSpawn: 0
+  hiddenRoleColorDarken01: 0.55
+  dustFootprintMul: 1.25
+  hexGrowInSeconds: 0.45
+  gravityVoidScale: 1
+  zapFadeSeconds: 1.5
+  zapScaleOutSeconds: 0.12
+  enableTintDiffusion: 1
+  tintDiffusionInterval: 0.12
+  tintDiffusionMaxCellsPerTick: 256
+  tintDiffusionRadius: 1
+  tintDiffusionStrength: 0.12
+  tintDiffusionPropagateOnChange: 1
+  tintDiffusionMinDelta: 0.0025
+  tintDirtyMarkRadius: 1
+  mazePulseSeconds: 1.2
+  mazePulseHueCyclesPerSecond: 0.8
+  mazePulseSaturation: 0.85
+  mazePulseValue: 1

@@ -114,20 +114,6 @@ MonoBehaviour:
   nextUpMaximizeBrightness: 1
   nextUpStrainPeriod: 1.2
   nextUpStrainScale: 1.06
-  knockSpeedFromShip: 0.6
-  knockMinSpeedCells: 3
-  knockMaxSpeedCells: 14
-  knockLinearDrag: 2
-  knockRestitution: 0.55
-  knockTangentFriction: 0.15
-  knockSpinDegPerCell: 45
-  knockAngularDrag: 1.5
-  knockRollGrip: 0.5
-  knockTumbleDegrees: 12
-  knockTumbleFrequency: 1.6
-  knockTumbleDamping: 4
-  knockRestSpeedCells: 0.25
-  knockMaxSeconds: 3
   knockImpactFlashSpeedCells: 1.5
   ringScatterMinDeg: 60
   ringScatterMaxDeg: 85

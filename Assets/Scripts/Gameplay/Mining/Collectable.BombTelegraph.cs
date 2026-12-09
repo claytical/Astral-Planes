@@ -44,7 +44,7 @@ public partial class Collectable
     }
 
     /// <summary>
-    /// urgency01: 0 while more than tuning.bomb.dangerWindowSeconds remain before detonation,
+    /// urgency01: 0 while more than Look.bomb.dangerWindowSeconds remain before detonation,
     /// ramping to 1 at detonation. NOT full-fuse progress — that's `t` in BombFuseRoutine, which
     /// still separately drives pulse Hz and swell scale, unaffected by this. Both color AND alpha
     /// lerp off urgency01 now (previously the ring was always warningColor, only alpha ramped).
@@ -53,16 +53,16 @@ public partial class Collectable
     {
         if (_bombTelegraphRing == null) return;
 
-        float pulseHz = tuning.bomb.telegraphPulseHz;
+        float pulseHz = Look.bomb.telegraphPulseHz;
         float pulse = (Mathf.Sin(Time.time * pulseHz * Mathf.PI * 2f) * 0.5f) + 0.5f;
         // Pulse only ever shrinks below the true radius (max multiplier is exactly 1), so the
         // ring never overstates the real danger zone.
-        float scaleMul = Mathf.Lerp(tuning.bomb.telegraphPulseMin, 1f, pulse);
+        float scaleMul = Mathf.Lerp(Look.bomb.telegraphPulseMin, 1f, pulse);
         float diameter = _bombEffectiveBlastRadius * 2f * scaleMul;
         _bombTelegraphRing.transform.localScale = Vector3.one * diameter;
 
-        var c = Color.Lerp(tuning.bomb.calmColor, tuning.bomb.warningColor, urgency01);
-        c.a = Mathf.Lerp(0f, tuning.bomb.telegraphMaxAlpha, urgency01);
+        var c = Color.Lerp(Look.bomb.calmColor, Look.bomb.warningColor, urgency01);
+        c.a = Mathf.Lerp(0f, Look.bomb.telegraphMaxAlpha, urgency01);
         _bombTelegraphRing.color = c;
         _bombTelegraphRing.enabled = true;
     }
@@ -106,8 +106,8 @@ public partial class Collectable
         float diameter = _bombEffectiveBlastRadius * 2f;
         _bombBlastOverlay.transform.localScale = Vector3.one * diameter;
 
-        var c = Color.Lerp(tuning.bomb.calmColor, tuning.bomb.warningColor, urgency01);
-        c.a = Mathf.Lerp(tuning.bomb.overlayMinAlpha, tuning.bomb.overlayMaxAlpha, urgency01);
+        var c = Color.Lerp(Look.bomb.calmColor, Look.bomb.warningColor, urgency01);
+        c.a = Mathf.Lerp(Look.bomb.overlayMinAlpha, Look.bomb.overlayMaxAlpha, urgency01);
         _bombBlastOverlay.color = c;
         _bombBlastOverlay.enabled = true;
     }

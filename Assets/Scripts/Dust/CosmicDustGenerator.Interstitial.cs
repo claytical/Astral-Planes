@@ -113,7 +113,7 @@ public partial class CosmicDustGenerator
                 // Explicit: MusicalRole's default (0) is Bass, and a hidden role makes the
                 // legibility rule paint the wall as a darkened Bass hint (brown/purple).
                 hiddenRole        = MusicalRole.None,
-                color             = config.inertBlockTint,
+                color             = LookCfg.inertBlockTint,
                 carveResistance01 = 1f,
                 drainResistance01 = 1f,
                 maxEnergyUnits    = 1,

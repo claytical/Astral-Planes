@@ -38,7 +38,7 @@ public partial class CosmicDustGenerator
         if (profile == null) return;
 
         // Darkened exactly like latent dust (CosmicDust.Legibility.cs): a seed is never ripe.
-        Color c = Color.Lerp(profile.GetBaseColor(), Color.black, Mathf.Clamp01(config.hiddenRoleColorDarken01));
+        Color c = Color.Lerp(profile.GetBaseColor(), Color.black, Mathf.Clamp01(LookCfg.hiddenRoleColorDarken01));
         Seeds?.Show(cell, c, delaySeconds);
     }
 

@@ -24,9 +24,9 @@ public partial class GameFlowManager : MonoBehaviour
     [SerializeField] private ParticleSystem vehiclePhaseInFxPrefab;
 
     [Header("Path Choice")]
-    [Tooltip("Everything about path-choice exits — placement, the four road looks, feel and " +
-             "timing — lives on this one asset. Unassigned = Resources/Config/PathExitConfig, " +
-             "then built-in defaults.")]
+    [Tooltip("Gameplay side of path-choice exits: placement, trigger, forces and transition waits. " +
+             "How the roads look lives on Resources/Config/PathExitLookConfig. " +
+             "Unassigned = Resources/Config/PathExitConfig, then built-in defaults.")]
     [UnityEngine.Serialization.FormerlySerializedAs("pathExitParticleStyle")]
     [SerializeField] private PathExitConfig pathExitConfig;
     private PathExitConfig _pathExitConfigFallback;

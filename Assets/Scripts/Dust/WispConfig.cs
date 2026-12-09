@@ -50,13 +50,4 @@ public class WispConfig : ScriptableObject
     [Tooltip("Carried-over wisp (player took its exit without catching it): BFS step distance from the next maze's entry cell where it reappears, so it shows up deep in the maze instead of at the entry road.")]
     public Vector2Int carrySpawnCellRange = new Vector2Int(10, 18);
 
-    [Header("Consume — Maze Pulse")]
-    [Tooltip("Seconds the whole maze rainbow-pulses for when this wisp is consumed.")]
-    [Min(0f)] public float mazePulseSeconds = 1.2f;
-
-    [Tooltip("How many full rainbow hue cycles per second during the pulse.")]
-    [Min(0f)] public float mazePulseHueCyclesPerSecond = 0.8f;
-
-    [Range(0f, 1f)] public float mazePulseSaturation = 0.85f;
-    [Range(0f, 1f)] public float mazePulseValue = 1f;
 }

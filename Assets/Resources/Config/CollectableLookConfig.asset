@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0769c8f57abd4385a5a025089dbc8c21, type: 3}
+  m_Name: CollectableLookConfig
+  m_EditorClassIdentifier: Assembly-CSharp::CollectableLookConfig
+  arrivalFlight:
+    flightSaturation01: 0.15
+    landColorBloomSeconds: 0.3
+  noteTrail:
+    trailFollowLerp: 12
+    trailIdleScaleMin: 0.85
+    trailReadyScaleMax: 1.25
+    trailReadyPulseSpeed: 6
+    trailDriftRadius: 0.18
+    trailDriftSpeed: 1.1
+    trailDriftFocusMul: 0.15
+    trailIdleAlpha: 0.45
+    trailReadyAlpha: 0.95
+    trailAlphaLerp: 0.15
+  absorbVfx:
+    absorbGrowSeconds: 0.08
+    absorbHoldSeconds: 0.5
+    absorbShrinkSeconds: 0.1
+    absorbScalePeakMultiplier: 1.1
+    lockFlashColor: {r: 1, g: 1, b: 1, a: 1}
+    lockFlashSeconds: 0.12
+    capturedTintAmount: 0.35
+  trapShell:
+    enabled: 1
+    emphasis01: 0.8
+    crustTint01: 1
+    bubblePushCells: 0.3
+    bubbleEaseSeconds: 0.35
+  bomb:
+    minPulseHz: 0.6
+    maxPulseHz: 4
+    maxPulseScale: 1.6
+    warningColor: {r: 1, g: 0.22521083, b: 0.07800001, a: 0.85}
+    detonationFlashSeconds: 0.15
+    implosionSeconds: 0.25
+    telegraphMaxAlpha: 0.35
+    calmColor: {r: 0.05, g: 0.05, b: 0.08, a: 0.9}
+    dangerWindowSeconds: 2.5
+    overlayMinAlpha: 0.12
+    overlayMaxAlpha: 0.55
+    telegraphPulseHz: 1.5
+    telegraphPulseMin: 0.9
+  noteContrast:
+    inkRimWidth01: 0.4
+    inkValue: 0.05
+    contrastShare01: 0.3
+    contrastLighten01: 0.6
+    contrastHueShiftDegrees: 0
+    moteSizeMul: 0.65
+    coreSizeMul: 1
+    trailAlpha: 0.4
+    moteCountMul: 0.5
+    solidBody: 1
+    bodyDiameter: 1.2
+    bodyRimWidth01: 0.16
+    bodyFillAlpha: 0.5
+    bodyAlpha: 1
+    showCoreMotes: 0
+    showHaze: 0
+  idlePulse:
+    minAlpha: 0.25
+    maxAlpha: 0.65

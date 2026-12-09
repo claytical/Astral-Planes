@@ -1,7 +1,7 @@
 using UnityEngine;
 using Random = UnityEngine.Random;
 
-// SFX: Collection "Pickup Tick" (A2)
+// SFX: Collection "Pickup Tick" (A2). Clips and levels live on AudioMixConfig.
 public partial class InstrumentTrackController
 {
     private void EnsurePickupSfxSource()
@@ -20,33 +20,24 @@ public partial class InstrumentTrackController
         pickupSfxSource.outputAudioMixerGroup = AudioMixConfig.ResolveEffects(effectsMixerGroup);
     }
 
-    private AudioClip GetPickupTickClip(MusicalRole role)
-    {
-        switch (role)
-        {
-            case MusicalRole.Bass:    return config.pickupTickBass    != null ? config.pickupTickBass    : config.pickupTickDefault;
-            case MusicalRole.Lead:    return config.pickupTickLead    != null ? config.pickupTickLead    : config.pickupTickDefault;
-            case MusicalRole.Harmony: return config.pickupTickHarmony != null ? config.pickupTickHarmony : config.pickupTickDefault;
-            case MusicalRole.Groove:  return config.pickupTickGroove  != null ? config.pickupTickGroove  : config.pickupTickDefault;
-            default:                  return config.pickupTickDefault;
-        }
-    }
-
     private void PlayPickupTick(InstrumentTrack track)
     {
         if (track == null) return;
 
+        var mix = AudioMixConfig.Instance;
+        if (mix == null) return;
+
         EnsurePickupSfxSource();
         if (pickupSfxSource == null) return;
 
-        var clip = GetPickupTickClip(track.assignedRole);
+        var clip = mix.PickupTickFor(track.assignedRole);
         if (clip == null) return; // nothing configured yet
 
         float prevPitch = pickupSfxSource.pitch;
-        if (config.pickupTickPitchJitter > 0f)
-            pickupSfxSource.pitch = 1f + Random.Range(-config.pickupTickPitchJitter, config.pickupTickPitchJitter);
+        if (mix.pickupTickPitchJitter > 0f)
+            pickupSfxSource.pitch = 1f + Random.Range(-mix.pickupTickPitchJitter, mix.pickupTickPitchJitter);
 
-        pickupSfxSource.PlayOneShot(clip, config.pickupTickVolume);
+        pickupSfxSource.PlayOneShot(clip, mix.pickupTickVolume);
         pickupSfxSource.pitch = prevPitch;
     }
 

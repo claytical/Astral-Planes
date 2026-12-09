@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40426258e14b497a97126ee2e2bdbac3, type: 3}
+  m_Name: PlayfieldConfig
+  m_EditorClassIdentifier: Assembly-CSharp::PlayfieldConfig
+  referenceWidthPx: 1920
+  referenceColumns: 40
+  uiBottomPaddingPx: 160
+  uiTopPaddingPx: 52
+  gridPadding: 0.1
+  autoSizeSpawnGridToScreen: 1
+  lockPlayAreaAfterInit: 1
+  timingWindowSteps: 4

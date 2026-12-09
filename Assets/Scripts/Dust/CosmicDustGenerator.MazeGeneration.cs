@@ -207,7 +207,7 @@ public partial class CosmicDustGenerator
             {
                 role               = MusicalRole.None,
                 hiddenRole         = MusicalRole.None, // set by the Voronoi pass; default(MusicalRole) is Bass
-                color              = config.mazeTint,
+                color              = LookCfg.mazeTint,
                 carveResistance01  = config.noneCarveResistance01,
                 drainResistance01  = config.noneDrainResistance01,
                 maxEnergyUnits     = config.noneMaxEnergyUnits,
@@ -247,22 +247,22 @@ public partial class CosmicDustGenerator
         foreach (var kv in map.owner)
             _imprints.SetHiddenRole(kv.Key, kv.Value.role, kv.Value.voiceIndex);
         foreach (var c in map.filler)
-            _imprints.SetHiddenRoleGenericFill(c, config.genericFillTint);
+            _imprints.SetHiddenRoleGenericFill(c, LookCfg.genericFillTint);
     }
 
 
     // Cosmetic only — leaves imprint.role at MusicalRole.None (and therefore Role/targeting/
-    // star-arming) untouched. When config.hideDustColorAtSpawn is false (default), gives each
+    // star-arming) untouched. When LookCfg.hideDustColorAtSpawn is false (default), gives each
     // cell a darkened preview of its secret hiddenRole color instead of flat mazeTint, so a
     // motif's dust reads as "roughly what it is" before any carving. Carving still promotes the
     // real Role and full color exactly as today (FinalizeVehicleCarve / PromoteHiddenRole).
     private void ApplyHiddenColorPreview(List<Vector2Int> cells)
     {
-        if (config.hideDustColorAtSpawn) return;
+        if (LookCfg.hideDustColorAtSpawn) return;
         if (cells == null) return;
 
-        float mazeAlpha = config.mazeTint.a;
-        float darken = Mathf.Clamp01(config.hiddenRoleColorDarken01);
+        float mazeAlpha = LookCfg.mazeTint.a;
+        float darken = Mathf.Clamp01(LookCfg.hiddenRoleColorDarken01);
 
         for (int i = 0; i < cells.Count; i++)
         {

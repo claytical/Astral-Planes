@@ -33,7 +33,7 @@ public partial class Collectable
 
     // ── Grey-in-flight tell ─────────────────────────────────────────────────────────────
     // A note in its protected spawn flight can't be caught, so it flies desaturated and
-    // blooms back to its role colour on landing (CollectableTuning.arrivalFlight).
+    // blooms back to its role colour on landing (CollectableLookConfig.arrivalFlight).
     // 1 = full role colour; ApplyTrackVisuals reads it through VisualTint.
     private float _colorSat01 = 1f;
     private Coroutine _landColorBloomRoutine;
@@ -66,7 +66,7 @@ public partial class Collectable
     private IEnumerator LandColorBloomRoutine(InstrumentTrack track)
     {
         float from = _colorSat01;
-        float dur = tuning.arrivalFlight.landColorBloomSeconds;
+        float dur = Look.arrivalFlight.landColorBloomSeconds;
         float t = 0f;
         while (t < dur)
         {
@@ -124,7 +124,7 @@ public partial class Collectable
         // Fly grey: uncatchable until it lands.
         EnsureTuning();
         if (_landColorBloomRoutine != null) { StopCoroutine(_landColorBloomRoutine); _landColorBloomRoutine = null; }
-        _colorSat01 = Mathf.Clamp01(tuning.arrivalFlight.flightSaturation01);
+        _colorSat01 = Mathf.Clamp01(Look.arrivalFlight.flightSaturation01);
         ApplySaturationTint(track);
 
         // Where this note will be once it lands — Cosmic Block doorways keep it reachable
@@ -316,7 +316,7 @@ public partial class Collectable
 
         if (_colorSat01 < 1f)
         {
-            if (tuning.arrivalFlight.landColorBloomSeconds > 0f)
+            if (Look.arrivalFlight.landColorBloomSeconds > 0f)
                 _landColorBloomRoutine = StartCoroutine(LandColorBloomRoutine(track));
             else { _colorSat01 = 1f; ApplySaturationTint(track); }
         }
@@ -353,12 +353,12 @@ public partial class Collectable
     }
 
     // Dust shell: the sealed cell's dust reads as a hardened, role-tinted crust while the note is
-    // inside it (CosmicDust.TrapShell.cs; CollectableTuning.trapShell).
+    // inside it (CosmicDust.TrapShell.cs; CollectableLookConfig.trapShell).
     private void SetShell(CosmicDustGenerator dustGen, InstrumentTrack track, bool on)
     {
         if (!on) { if (_shellDust != null) _shellDust.SetTrapShell(false, default, 0f, 0f); _shellDust = null; return; }
         EnsureTuning();
-        var p = tuning.trapShell;
+        var p = Look.trapShell;
         if (p == null || !p.enabled || dustGen == null || track == null) return;
         // Bubble: neighbouring dust draws pushed away, so the note reads as in its own cell.
         var dt = track.drumTrack;

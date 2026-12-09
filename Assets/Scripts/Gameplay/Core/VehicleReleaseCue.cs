@@ -8,8 +8,8 @@ using UnityEngine;
 ///    It stays up across a held-button cascade while each next note's window is open, so a run of
 ///    quick notes reads as one continuous "hold" window.
 ///
-/// All tuning (radii, opacity, pulse, thickness, sorting) lives on VehicleConfig under
-/// "Release Cue" and is read every frame, so Inspector tweaks show live in Play mode.
+/// All tuning (radii, opacity, pulse, thickness, sorting) lives on VehicleLookConfig under
+/// "Legibility: release cue" and is read every frame, so Inspector tweaks show live in Play mode.
 /// Driven every frame by Vehicle.TickReleaseApproachCue, which also assigns <see cref="config"/>.
 /// Self-contained: Vehicle adds this component at runtime if the prefab lacks it, and the
 /// ring/disc sprites are generated procedurally.
@@ -17,7 +17,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class VehicleReleaseCue : MonoBehaviour
 {
-    // Fallbacks used only if no VehicleConfig is assigned (mirror VehicleConfig defaults).
+    // Fallbacks used only if no VehicleLookConfig is assigned (mirror VehicleLookConfig defaults).
     private const float kDefRingStartRadiusMul = 2.5f;
     private const float kDefRingEndRadiusMul = 1.15f;
     private const float kDefRingAlphaStart = 0.10f;
@@ -29,8 +29,8 @@ public class VehicleReleaseCue : MonoBehaviour
     private const float kDefDiscPulseHz = 3f;
     private const int kDefSortingOffset = 1;
 
-    /// <summary>Shared tuning source (Vehicle.vehicleConfig). Assigned by Vehicle each frame.</summary>
-    [System.NonSerialized] public VehicleConfig config;
+    /// <summary>Shared tuning source (Vehicle.Look). Assigned by Vehicle each frame.</summary>
+    [System.NonSerialized] public VehicleLookConfig config;
 
     /// <summary>World point the ring is centered on (Vehicle.NoteCoreAnchor); falls back to this transform.</summary>
     [System.NonSerialized] public Transform centerAnchor;

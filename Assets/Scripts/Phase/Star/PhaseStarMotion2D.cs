@@ -17,6 +17,10 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
     [SerializeField] private PhaseStarConfig config;
     private PhaseStarConfig _cfg;
     private PhaseStarConfig Cfg => _cfg ??= PhaseStarConfig.OrDefault(config, this);
+    [Tooltip("How the star looks. Optional; empty = Resources/Config/PhaseStarLookConfig.")]
+    [SerializeField] private PhaseStarLookConfig lookConfig;
+    private PhaseStarLookConfig _lookCfg;
+    private PhaseStarLookConfig LookCfg => _lookCfg ??= PhaseStarLookConfig.OrDefault(lookConfig, this);
     // Shared tuning (PhaseStarConfig → 3. Motion). Dormant stars are ghosts: ships pass through,
     // get buffeted, and scatter the star elsewhere (ghost.*).
     private PhaseStarConfig.ScreenBoundsTuning bounds => Cfg.bounds;

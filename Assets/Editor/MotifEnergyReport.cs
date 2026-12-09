@@ -123,7 +123,7 @@ public static class MotifEnergyReport
             .Where(s => s != null).OrderBy(s => s.name).ToList();
 
         var dustCfg = LoadFirst<CosmicDustGeneratorConfig>("CosmicDustGeneratorConfig");
-        var drumCfg = LoadFirst<DrumTrackConfig>("DrumTrackConfig");
+        var drumCfg = LoadFirst<PlayfieldConfig>("PlayfieldConfig");
         var itCfg = LoadFirst<InstrumentTrackConfig>("InstrumentTrackConfig");
         int maxBins = itCfg != null ? Mathf.Max(1, itCfg.maxLoopMultiplier) : 4;
         int noteAmount = ReadNoteAmount();
@@ -329,7 +329,7 @@ public static class MotifEnergyReport
 
 
     // DrumTrackGridMapper.AutoSizeSpawnGridIfEnabled at the reference aspect.
-    private static Vector2Int GridSize(DrumTrackConfig cfg)
+    private static Vector2Int GridSize(PlayfieldConfig cfg)
     {
         int cols = cfg != null && cfg.referenceColumns > 0 ? cfg.referenceColumns : 40;
         float cellPx = (cfg != null && cfg.referenceWidthPx > 0 ? cfg.referenceWidthPx : 1920) / (float)cols;

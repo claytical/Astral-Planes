@@ -58,7 +58,8 @@ The motif's music is shown as a **record**: concentric rings, one band per compl
 | Record hold / fade, next-up cycle, strain, dock drift, beat | `RingGlyphConfig` (`recordHoldDuration`, `recordFadeOutDuration`, `nextUpColorCycleDuration`, `nextUpStrain*`, `dockDrift*`), ring collision feedback knobs |
 | Vault size, record size, exit hold, camera | `GameFlowManager` → `RecordRecoveryTuning` (`recordDockRadiusCells` 2, `recordDockMinShipDistanceCells` 5, `recordSizeInChamber` 0.5, `recordExitMaxHoldSeconds` 8, Record Camera framing/fill/two-shot/spiral/settle) |
 | Vault shape per maze | `MazePatternConfig.recordVault` |
-| Vault look | `CosmicDustGenerator` (`recordVaultParticleSizeMul` 3, `recordVaultRoleTint01` 0.45, `recordVaultFlashLift01` 0.35); `CosmicDustGeneratorConfig.inertBlockTint` |
+| Record knock (slide, bounce, spin, 3D rock, rest that gates the exit) | `Resources/Config/RecordKnockConfig.asset` (gameplay); impact flash threshold stays on `RingGlyphConfig` |
+| Vault look | `CosmicDustGenerator` (`recordVaultParticleSizeMul` 3, `recordVaultRoleTint01` 0.45, `recordVaultFlashLift01` 0.35); `CosmicDustLookConfig.inertBlockTint` |
 | Carousel tilt/spin/spacing | `PhaseLibraryCarousel` component (26 knobs) |
 
 ## Debug & tools

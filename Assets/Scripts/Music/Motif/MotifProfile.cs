@@ -88,8 +88,6 @@ public class MotifProfile : ScriptableObject
     public List<RoleMotifNoteSetConfig> roleNoteConfigs = new List<RoleMotifNoteSetConfig>();
 
     
-    [Tooltip("How many entries at the front of beatProfileSequence play once per motif, then are skipped on wrap.")]
-    public int beatIntroCount = 0;
 
     [FormerlySerializedAs("driveBeatsFromEnergy")]
     [Tooltip("If true, the drum loop follows live intensity: recent carving energy (Bass carves weigh double), loop depth and bin coverage pick the nearest intensityClipTags entry. False = intensity mapping off.")]
@@ -124,11 +122,9 @@ public class MotifProfile : ScriptableObject
     private void OnValidate() {
         if (trapDifficultyTier > 0 && trappedNoteShare01 >= 0f)
             Debug.LogWarning($"[MotifProfile] {name}: Trap Difficulty Tier ({trapDifficultyTier}) overrides Trapped Note Share ({trappedNoteShare01:0.00}). Set the share to -1 to silence this.", this);
-        if (beatIntroCount < 0) beatIntroCount = 0;
         if (entryDrumLoops == null) entryDrumLoops = new List<AudioClip>();
         if (intensityClipTags == null) intensityClipTags = new List<IntensityClipTag>();
         if (bridgeSamples == null) bridgeSamples = new List<AudioClip>();
-        if (beatIntroCount > entryDrumLoops.Count) beatIntroCount = entryDrumLoops.Count;
         ValidateTimingAgainstClips();
         if (!IsPlayable)
             Debug.LogWarning($"[MotifProfile:{name}] no roleNoteConfigs — this motif has no tracks and can't spawn a Star. " +

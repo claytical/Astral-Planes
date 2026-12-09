@@ -542,8 +542,9 @@ public class Wisp : MonoBehaviour
         var dustGen = GameRefs.Dust;
         if (dustGen == null) return;
 
+        var dustLook = dustGen.LookCfg;
         dustGen.BeginRainbowPulseAllDust(
-            config.mazePulseSeconds, config.mazePulseHueCyclesPerSecond,
-            config.mazePulseSaturation, config.mazePulseValue);
+            dustLook.mazePulseSeconds, dustLook.mazePulseHueCyclesPerSecond,
+            dustLook.mazePulseSaturation, dustLook.mazePulseValue);
     }
 }

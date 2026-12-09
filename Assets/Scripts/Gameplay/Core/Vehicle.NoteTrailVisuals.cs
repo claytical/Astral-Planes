@@ -200,7 +200,7 @@ public partial class Vehicle
 
                 if (_vehicleTether.IsShown)
                     viz?.SetManualReleaseCuePosition(transform, _vehicleTether.EvaluatePosition01(_vehicleTether.ReleaseProgress01), _vehicleTether.IsApproaching,
-                        vehicleConfig != null ? vehicleConfig.energyCueAlpha : 1f);
+                        Look.energyCueAlpha);
                 else
                     viz?.ClearManualReleaseCue(transform);
             }
@@ -307,7 +307,7 @@ public partial class Vehicle
 
     private void UpdateVehiclePlacementResonance(float pulse01, InstrumentTrack cueTrack, bool isAuthoritative = true)
     {
-        if (!vehicleConfig.useVehiclePlacementResonance)
+        if (!Look.useVehiclePlacementResonance)
             return;
 
         Color roleColor = _vehicleDefaultColor;
@@ -316,7 +316,7 @@ public partial class Vehicle
 
         float tint01 = 0f;
         if (cueTrack != null && pulse01 > 0f)
-            tint01 = Mathf.Clamp01(Mathf.Max(vehicleConfig.vehiclePlacementMinTint, pulse01));
+            tint01 = Mathf.Clamp01(Mathf.Max(Look.vehiclePlacementMinTint, pulse01));
 
         // -----------------------------------------------------------------
         // Root vehicle sprite: color resonance only
@@ -330,7 +330,7 @@ public partial class Vehicle
             baseSprite.color = Color.Lerp(
                 baseSprite.color,
                 targetVehicleColor,
-                vehicleConfig.vehiclePlacementColorLerpSpeed * Time.deltaTime
+                Look.vehiclePlacementColorLerpSpeed * Time.deltaTime
             );
         }
 

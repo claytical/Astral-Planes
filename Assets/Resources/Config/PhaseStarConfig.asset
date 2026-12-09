@@ -13,20 +13,7 @@ MonoBehaviour:
   m_Name: PhaseStarConfig
   m_EditorClassIdentifier: Assembly-CSharp::PhaseStarConfig
   tentacleActivationDelay: 0.5
-  chargeDisplayLerpSpeed: 2.5
-  accumulatorRotSpeed: 90
-  drainTiltDeg: 5
-  drainTiltSpeed: 1.8
   disarmedPushScale: 0.1
-  diamondAngleSmoothTime: 0.06
-  dimShardTint: {r: 0.3584906, g: 0.3584906, b: 0.3584906, a: 0.6431373}
-  dimRgbMul: 0.08
-  dimUsesFixedTint: 0
-  notReadyShakeSeconds: 0.35
-  notReadyShakeDeg: 18
-  notReadyShakeHz: 7
-  sleepDesaturate01: 0.65
-  sleepAlphaMul: 0.6
   swim:
     roles:
     - role: 0
@@ -34,39 +21,31 @@ MonoBehaviour:
       stepOffset: 0
       strokeImpulse: 0.9
       glideDrag: 0.6
-      contractAmount: 0.55
     - role: 1
       stepsPerStroke: 8
       stepOffset: 0
       strokeImpulse: 0.7
       glideDrag: 0.8
-      contractAmount: 0.45
     - role: 2
       stepsPerStroke: 4
       stepOffset: 0
       strokeImpulse: 0.45
       glideDrag: 1.1
-      contractAmount: 0.35
     - role: 3
       stepsPerStroke: 8
       stepOffset: 6
       strokeImpulse: 0.6
       glideDrag: 0.9
-      contractAmount: 0.45
     contractSeconds: 0.12
     thrustSeconds: 0.5
     maxSwimSpeed: 1.4
     turnDegreesPerSecond: 70
-    beatFlickAmount: 2.5
-    trailStrength: 0.6
-    trailFullSpeed: 1.2
     vineHoldImpulseMul: 0.15
     strokeProbeCells: 4
     minStrokeRoomCells: 0.75
     headingRechooseSeconds: {x: 2.5, y: 5}
     curiousRadiusCells: 5
     curiousHeadingBlend: 0.6
-    curiousTendrilLean: 0.45
     repelRadiusCells: 3
     repelAccel: 2.5
     bumpSkinCells: 0.15
@@ -110,54 +89,19 @@ MonoBehaviour:
   snifferIntervalSeconds: 2
   wanderMinHops: 6
   minContactTime: 1
-  colorTransitionTime: 0.75
   interTentacleStartInterval: 0
   fallbackTentaclesPerRole: 8
   invalidTargetRetryFrames: 3
   invalidTargetRetryMs: 120
   drainBuildupSeconds: 0.35
-  siphonTravelSeconds: 1
-  siphonBrightness: 0.85
   tentacleGrowSpeed: 1.5
   tentacleRetractSpeed: 4
-  tentacleFlowSpeed: 0.5
   dissolveDuration: 1
-  tentacleWidth: 0.1
-  tentacleSortingOrder: 100
-  tentacleRootAlpha: 1
-  tentacleRootHold: 0.15
-  tentacleBodyFadeOuter: 0.9
-  growingRootAlpha: 0.669
-  growingTipAlpha: 0.554
-  drainingBaseAlpha: 0.751
-  noiseAmp: 0.1
-  noiseSpeed: 1.25
-  weaveAmplitude: 0.1
-  weaveWavelength: 2.1
-  weaveSpeed: 0.5
-  shimmerEnabled: 1
-  shimmerRatePerUnit: 5
-  shimmerLifetime: 0.35
-  shimmerSize: 0.04
-  shimmerAlpha: 0.45
   boreSeconds: 0.25
   boreFadeSeconds: 0.15
   boreTimeout: 1
-  vineFollowSharpness: 10
   vineMeander: 0.512
   vineMeanderMaxCells: 1.25
   vineMeanderSpacingCells: 2.5
   vineRootSlackCells: 0.5
   blockedTargetCooldownSeconds: 3
-  budLengthCells: 1.2
-  budAlpha: 0.85
-  budRootOffsetCells: 0
-  budCurlAmplitude: 0.3
-  budWidthWorld: 0.07
-  budMaxShown: 16
-  budDimmedAlphaMul: 0.4
-  budWiggleAmplitude: 0.08
-  budSpinDegreesPerSecond: 12
-  budHighlightAlpha: 1
-  budHighlightWidthMul: 2.6
-  budHighlightPulseHz: 1.2

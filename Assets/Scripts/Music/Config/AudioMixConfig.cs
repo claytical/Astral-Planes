@@ -31,6 +31,35 @@ public class AudioMixConfig : ScriptableObject
     [Tooltip("Base AudioSource volume of the drum loop, live and in the carousel preview.")]
     public float drumVolume = DefaultDrumVolume;
 
+    // Pickup SFX moved here from InstrumentTrackControllerConfig (2026-12-09, SO_GAMEPLAY_PRESENTATION_AUDIT).
+    [Header("SFX: Collection (pickup tick)")]
+    [Range(0f, 2f)] public float pickupTickVolume = 1.15f;
+    [Range(0f, 0.15f)] public float pickupTickPitchJitter = 0.03f;
+    [Tooltip("Fallback clip if role-specific clips are not set.")]
+    public AudioClip pickupTickDefault;
+    [Tooltip("Pickup tick for Bass notes (falls back to Pickup Tick Default).")]
+    public AudioClip pickupTickBass;
+    [Tooltip("Pickup tick for Lead notes (falls back to Pickup Tick Default).")]
+    public AudioClip pickupTickLead;
+    [Tooltip("Pickup tick for Harmony notes (falls back to Pickup Tick Default).")]
+    public AudioClip pickupTickHarmony;
+    [Tooltip("Pickup tick for Groove notes (falls back to Pickup Tick Default).")]
+    public AudioClip pickupTickGroove;
+
+    /// <summary>The pickup tick clip for a role, falling back to pickupTickDefault.</summary>
+    public AudioClip PickupTickFor(MusicalRole role)
+    {
+        AudioClip c = role switch
+        {
+            MusicalRole.Bass    => pickupTickBass,
+            MusicalRole.Lead    => pickupTickLead,
+            MusicalRole.Harmony => pickupTickHarmony,
+            MusicalRole.Groove  => pickupTickGroove,
+            _                   => null,
+        };
+        return c != null ? c : pickupTickDefault;
+    }
+
     /// <summary>Drum level used when no AudioMixConfig asset is found.</summary>
     public const float DefaultDrumVolume = 0.79f;
 

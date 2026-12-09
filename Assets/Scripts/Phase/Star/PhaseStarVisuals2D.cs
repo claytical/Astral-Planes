@@ -18,16 +18,20 @@ public sealed class PhaseStarVisuals2D : MonoBehaviour
     [SerializeField] private PhaseStarConfig config;
     private PhaseStarConfig _cfg;
     private PhaseStarConfig Cfg => _cfg ??= PhaseStarConfig.OrDefault(config, this);
+    [Tooltip("How the star looks. Optional; empty = Resources/Config/PhaseStarLookConfig.")]
+    [SerializeField] private PhaseStarLookConfig lookConfig;
+    private PhaseStarLookConfig _lookCfg;
+    private PhaseStarLookConfig LookCfg => _lookCfg ??= PhaseStarLookConfig.OrDefault(lookConfig, this);
     // Shared tuning (PhaseStarConfig → 2. Look)
-    private float diamondAngleSmoothTime => Cfg.diamondAngleSmoothTime;
-    private float dimRgbMul => Cfg.dimRgbMul;
-    private bool dimUsesFixedTint => Cfg.dimUsesFixedTint;
-    private float notReadyShakeSeconds => Cfg.notReadyShakeSeconds;
-    private float notReadyShakeDeg => Cfg.notReadyShakeDeg;
-    private float notReadyShakeHz => Cfg.notReadyShakeHz;
-    private float sleepDesaturate01 => Cfg.sleepDesaturate01;
-    private float sleepAlphaMul => Cfg.sleepAlphaMul;
-    private Color dimShardTint => Cfg.dimShardTint;
+    private float diamondAngleSmoothTime => LookCfg.diamondAngleSmoothTime;
+    private float dimRgbMul => LookCfg.dimRgbMul;
+    private bool dimUsesFixedTint => LookCfg.dimUsesFixedTint;
+    private float notReadyShakeSeconds => LookCfg.notReadyShakeSeconds;
+    private float notReadyShakeDeg => LookCfg.notReadyShakeDeg;
+    private float notReadyShakeHz => LookCfg.notReadyShakeHz;
+    private float sleepDesaturate01 => LookCfg.sleepDesaturate01;
+    private float sleepAlphaMul => LookCfg.sleepAlphaMul;
+    private Color dimShardTint => LookCfg.dimShardTint;
 
     private float _notReadyShakeStart = -999f;
     public bool Sleeping { get; set; }

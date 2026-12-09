@@ -50,7 +50,8 @@ public static class PathExitParticleBuilder
             cfg = GameFlowManager.Instance != null
                 ? GameFlowManager.Instance.PathExitConfig
                 : ScriptableObject.CreateInstance<PathExitConfig>();
-        var look = cfg.Look(kind);
+        var lookCfg = PathExitLookConfig.OrDefault(null, parent);
+        var look = lookCfg.Look(kind);
 
         var stripes = BuildStripeColors(look, roleColors);
         var gradient = GradientFrom(stripes);
@@ -65,7 +66,7 @@ public static class PathExitParticleBuilder
         // Road runs from part-way into the capture lane (the trigger is NOT grown to match it),
         // through the wall face and the UI band (Top/Bottom), off past the screen edge.
         float innerDist = g.ScreenEdgeDistance + g.CaptureDepth * cfg.roadInnerLength;
-        float length = innerDist + cfg.offscreenTailLength;
+        float length = innerDist + lookCfg.offscreenTailLength;
         // Fraction of the road's length at the wall face (the maze edge being exited): the road
         // fades from transparent at its inner end up to fully opaque exactly there.
         float wallFrac = Mathf.Clamp((innerDist - g.ScreenEdgeDistance) / length, 0.02f, 0.95f);
@@ -77,14 +78,14 @@ public static class PathExitParticleBuilder
         roadGo.transform.SetParent(root.transform, false);
         roadGo.transform.localPosition = mouthLocal;
         roadGo.transform.localRotation = Quaternion.Euler(0f, 0f, outwardDeg);
-        var roadMesh = BuildRoadMesh(wallFrac, cfg.edgeFeather);
+        var roadMesh = BuildRoadMesh(wallFrac, lookCfg.edgeFeather);
         roadGo.AddComponent<MeshFilter>().sharedMesh = roadMesh;
         var roadRenderer = roadGo.AddComponent<MeshRenderer>();
         roadRenderer.sortingLayerName = Layer;
         roadRenderer.sortingOrder = OrderRoad;
         roadRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         roadRenderer.receiveShadows = false;
-        var roadTex = BuildRoadTexture(stripes, look, cfg);
+        var roadTex = BuildRoadTexture(stripes, look, lookCfg);
         var roadMat = new Material(Shader.Find("Sprites/Default")) { mainTexture = roadTex };
         roadRenderer.sharedMaterial = roadMat;
 
@@ -105,7 +106,7 @@ public static class PathExitParticleBuilder
         }
 
         var portal = root.AddComponent<PathExitPortal>();
-        portal.Init(cfg, look, roadGo.transform, roadMat, roadTex, roadMesh, width, length, innerDist, reverseFlow: entry);
+        portal.Init(lookCfg, look, roadGo.transform, roadMat, roadTex, roadMesh, width, length, innerDist, reverseFlow: entry);
 
         foreach (var ps in root.GetComponentsInChildren<ParticleSystem>(true))
             ps.Play();
@@ -121,7 +122,7 @@ public static class PathExitParticleBuilder
     // Fat speed-lines fired from `originLocal` along `travelDeg`, accelerating as they go: from the
     // mouth outward off-screen on an exit, from the screen edge inward out of the mouth on an entry.
     private static void BuildStreamers(Transform root, Vector3 originLocal, float travelDeg, float width,
-        float travelDist, PathExitConfig.RoadLook look, Gradient colors, float alpha)
+        float travelDist, PathExitLookConfig.RoadLook look, Gradient colors, float alpha)
     {
         if (look.streamerRate <= 0.01f) return;
 
@@ -183,7 +184,7 @@ public static class PathExitParticleBuilder
     // road (local -Y == Outward for this emitter). Strays share the emitter shape but have a weak
     // pull, long life and heavy noise, so some wander off instead of falling in.
     private static void BuildHalo(Transform root, PathExitGeometry g, Vector3 mouthLocal,
-        PathExitConfig.RoadLook look, float halfWidth, Gradient colors, float alpha, bool strays)
+        PathExitLookConfig.RoadLook look, float halfWidth, Gradient colors, float alpha, bool strays)
     {
         float rate = look.haloRate * (strays ? look.haloStrayFraction : 1f);
         if (rate <= 0.01f) return;
@@ -311,10 +312,10 @@ public static class PathExitParticleBuilder
     //    padded with lighter/darker variants so the road still reads as striped. Falls back to
     //    the spectrum if the motif has no colours at all.
     //  - Monochrome: a white -> light-grey ramp, alternating so neighbours differ (never black).
-    private static List<Color> BuildStripeColors(PathExitConfig.RoadLook look, List<Color> roleColors)
+    private static List<Color> BuildStripeColors(PathExitLookConfig.RoadLook look, List<Color> roleColors)
     {
         var colors = new List<Color>();
-        bool useRoles = look.palette == PathExitConfig.RoadPalette.MotifRoles && roleColors != null && roleColors.Count > 0;
+        bool useRoles = look.palette == PathExitLookConfig.RoadPalette.MotifRoles && roleColors != null && roleColors.Count > 0;
         if (useRoles)
         {
             colors.AddRange(roleColors);
@@ -445,14 +446,14 @@ public static class PathExitParticleBuilder
     // at its edges, these instead blend softly into the NEIGHBOURING stripe's colour, so the road
     // stays fully opaque with nothing dark between the lines. Shimmer and the flowing pattern
     // (Chevrons for phase roads, Streaks for motif roads) only ever ADD light.
-    private static Texture2D BuildRoadTexture(List<Color> stripes, PathExitConfig.RoadLook look, PathExitConfig cfg)
+    private static Texture2D BuildRoadTexture(List<Color> stripes, PathExitLookConfig.RoadLook look, PathExitLookConfig cfg)
     {
         const int w = 128, h = 256;
         float blendWidth = Mathf.Clamp(cfg.stripeBlend, 0.001f, 0.5f);
         float coreGlow = cfg.coreGlow;
         float corePower = Mathf.Max(1f, cfg.corePower);
         float highlight = look.highlight;
-        bool chevrons = look.pattern == PathExitConfig.RoadPattern.Chevrons;
+        bool chevrons = look.pattern == PathExitLookConfig.RoadPattern.Chevrons;
 
         var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
         {

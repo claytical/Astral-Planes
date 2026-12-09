@@ -4,6 +4,8 @@
 
 **Status:** Tiers 1–3 were implemented 2026-11-17/18 and compile; the prefabs were checked in Unity, but nothing has been playtested yet. Remaining items are the smaller T3 notes in §3.
 
+**2026-12-09:** presentation fields were split out of the mixed configs into `*LookConfig` assets, plus PlayfieldConfig and RecordKnockConfig ([SO_GAMEPLAY_PRESENTATION_AUDIT.md](SO_GAMEPLAY_PRESENTATION_AUDIT.md)). §1 and §2 below are updated to match. The tier history in §5 describes the layout as it was at the time.
+
 Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bold `[Header]` group you'll see when you select the asset. All config types are created from **Create → Astral Planes → …**.
 
 ---
@@ -19,8 +21,8 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Plow footprint & carving feel | same | Plow — Footprint / Carving Feel |
 | Soul sprite fade (timing pulse copy of the ship art) | same | Soul Sprite (`soulAlphaMin/Max`) |
 | Angular-velocity safety cap, input timeout | `Resources/Profiles/Vehicles/DefaultVehicleConfig.asset` (VehicleConfig, **all ships**) | Physics Safety / Input |
-| Low-fuel & void-refuel colors, Hz, threshold (ship glow **and** fuel bar) | DefaultVehicleConfig | Fuel Status Tells |
-| Fuel **bar UI** (swell, squeeze, shake, tints, status pulses) | DefaultVehicleConfig | Fuel Bar (HUD) ×3 *(T2-4)* |
+| Low-fuel & void-refuel colors, Hz, threshold (ship glow **and** fuel bar) | `Resources/Config/VehicleLookConfig.asset` | Legibility: fuel status tells |
+| Fuel **bar UI** (swell, squeeze, shake, tints, status pulses) | VehicleLookConfig | Visual: fuel bar ×2, Legibility: fuel bar status pulses |
 | Recovery (out of bounds / stuck in void) | DefaultVehicleConfig | Recovery |
 | Turbulence through a dormant star | DefaultVehicleConfig | Turbulence |
 
@@ -28,49 +30,56 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Knob family | Where | Inspector header |
 |---|---|---|
 | Queue size, arm window, grace, auto-commit | DefaultVehicleConfig | Manual Note Release |
-| Ring-break impact speed, ghost alpha while phasing | DefaultVehicleConfig | Manual Note Release |
-| **Release cue: approach ring + open-window disc** (size, opacity, pulse, thickness, draw order) | DefaultVehicleConfig | **Release Cue** *(new — was per-prefab)* |
-| How early the approach ring appears | DefaultVehicleConfig | Manual Note Release (`releaseApproachLookaheadSeconds`) |
-| Tether start point on hull | DefaultVehicleConfig | Note Carry |
+| Ring-break impact speed | DefaultVehicleConfig | Manual Note Release |
+| Ghost alpha while phasing through a ring | VehicleLookConfig | Legibility: ring phase-through |
+| **Release cue: approach ring + open-window disc** (size, opacity, pulse, thickness, draw order) | VehicleLookConfig | Legibility: release cue (draw order: Visual: ship) |
+| How early the approach ring appears | VehicleLookConfig | Legibility: release cue (`releaseApproachLookaheadSeconds`) |
+| Tether start point on hull | VehicleLookConfig | Visual: ship (`tetherHullRadiusScale`) |
+| Occupied-step release accent (velocity, octave) | VehicleLookConfig | Audio: occupied-step release |
 | Tether look (sag, noise, shimmer, widths, drip) | `Prefabs/Effects/Collection/Tether Effect.prefab` → NoteTether (single prefab, tooltipped; *T3-3*) | — |
 
 ### Dust & maze
 | Knob family | Where |
 |---|---|
-| Spawn, regrow delays, zap, tint diffusion, None-dust resistance | `Resources/Config/CosmicDustGeneratorConfig.asset` |
-| Gravity void: size, ring width, spread speed, dust grow-in, ripple | CosmicDustGeneratorConfig → Gravity Void *(T3-2)*; the ship side (probe radius, refuel, eject) is on DefaultVehicleConfig |
+| Collision clearance, regrow delays and veto, None-dust resistance | `Resources/Config/CosmicDustGeneratorConfig.asset` |
+| Dust look: core/haze, hardness grain, maze/filler/inert tints, hidden-role preview, footprint, zap fade, tint diffusion | `Resources/Config/CosmicDustLookConfig.asset` |
+| Gravity void: ring width, spread speed, dust grow-in, ripple | CosmicDustGeneratorConfig → Gravity Void *(T3-2)*; visual scale on CosmicDustLookConfig; the ship side (probe radius, refuel, eject) is on DefaultVehicleConfig |
 | Dust grow/clear/fade animation timing | CosmicDustGeneratorConfig → Cell Animation Timing *(T2-1)* |
 | Per-role dust color, resistance, energy, regrowth, bomb | `Resources/Profiles/Musical Roles/<Role>.asset` (MusicalRoleProfile) |
 | Maze layout per pattern + star navigation per maze | `Resources/Mazes/<Pattern>.asset` (MazePatternConfig) |
 | Filler floor per pattern (overrides a lower motif `genericFillRatio01`) | MazePatternConfig `minGenericFillRatio01` |
 | Role territory size, harvest floor, growth order | CosmicDustGeneratorConfig → Role Territory (`densityShareFloor01`, `harvestCellsPerNote`, `growLargestBudgetFirst`, `logTerritoryComparison`); per motif `roleGeoConfigs` / exact-count |
-| Wisps | `Resources/WispConfig.asset` |
+| Wisps | `Resources/WispConfig.asset`; the maze rainbow pulse on consume is on CosmicDustLookConfig |
 
 ### Music
 | Knob family | Where |
 |---|---|
 | A level: BPM, key, drums, maze, chords, riffs, trap | `Resources/Profiles/Motifs/**/<Motif>.asset` (MotifProfile) |
 | Per-role riff, discovery-node expiry, ascend loops for a motif | RoleMotifNoteSetConfig assets referenced by the motif |
-| Drum grid sizing, carve→intensity, bass drop, clip swapping | `Resources/Config/DrumTrackConfig.asset` |
+| Grid sizing (columns, UI bands, aspect), pickup timing window | `Resources/Config/PlayfieldConfig.asset` |
+| Carve→drum intensity, bass drop, clip swapping | `Resources/Config/DrumTrackConfig.asset` |
 | Double-time drum tier (only when every allocated bin holds every instrument) | MotifProfile → Intensity Clip Tags → `requiresFullCoverage` on an authored double-time clip (same BPM/length) |
 | Mix bus per role, drum level | `Resources/Config/AudioMixConfig.asset` (layered with `MotifProfile.drumVolumeMultiplier` and `MusicalRoleProfile.volumeMultiplier`) |
 | Ascension default, loop multiplier | `Resources/Config/InstrumentTrackConfig.asset` |
-| Pickup ticks, cohort window | `Resources/Config/InstrumentTrackControllerConfig.asset` |
+| Pickup ticks | AudioMixConfig → SFX: Collection (InstrumentTrackControllerConfig removed 2026-12-09) |
 
 ### Phase star, discovery nodes, collectables
 | Knob family | Where |
 |---|---|
 | Star drift/hungry speed, keep-clear, spawn bias | `Resources/Profiles/Star Behavior/*.asset` (PhaseStarBehaviorProfile) |
 | Star speed, keep-clear, ejection prefab (**per star type**) | PhaseStarBehaviorProfile (above) |
-| Star charge display, look, motion, targeting, tentacles/vines (**all stars**) | `Resources/Config/PhaseStarConfig.asset`, sections 1–5 *(T3-1)* |
+| Star charge timing, motion, targeting, tentacle/vine cadence and routing (**all stars**) | `Resources/Config/PhaseStarConfig.asset`, sections 1–5 *(T3-1)* |
+| Star look: charge display, disarmed/sleep tells, tentacle line, shimmer, idle tendrils, swim tendril accents (**all stars**) | `Resources/Config/PhaseStarLookConfig.asset` |
 | Discovery node motion, strength, stun, knockback per role | `Resources/Config/Discoveries/<Role> Discovery Profile.asset` (Bass, Harmony, Lead, Groove, Rhythm; each instrument's `MusicalRoleProfile.mineNodeLocomotionProfile` points at its role's asset) |
 | Discovery node territory hold (Bass), Lead dodge | `Resources/Profiles/Movement Archetypes/<Role> Movement.asset` → "Discovery Node" headers (`territoryAffinityWeight`, `dodge*`) |
 | Discovery node evasion radius | `MusicalRoleProfile.evasionCells` (per instrument) |
 | Discovery node per-maze scaling (speed / flee / turn / commit / evasion) | `MazePatternConfig` → Discovery Navigation (`Auto` = preset per pattern in `DiscoveryNavigationParams.ResolveFor`; set Custom to author) |
 | Discovery node hit damage / knockback base | `ShipMusicalProfile` damage curve (`impactSpeedCap`, `min/maxImpactDamage`, …); knockback × LocomotionProfile `knockbackScale` |
-| Discovery node expiry blast, dust drag, spin/wobble | `Resources/Config/DiscoveryTrackNodeConfig.asset` (Expiry / In Dust / Character Animation) *(T2-2)* |
+| Discovery node expiry blast, dust drag | `Resources/Config/DiscoveryTrackNodeConfig.asset` (Expiry / In Dust) *(T2-2)* |
+| Discovery node spin/wobble, Rhythm outline sprite | `Resources/Config/DiscoveryNodeLookConfig.asset` |
 | SuperNode motion, lifetime, look (29 knobs) | `Resources/Config/SuperNodeTrackNodeConfig.asset` *(T2-3)* |
-| Collectable motion/deposit/trail/bomb (shared) | `Resources/Config/CollectableTuning.asset` |
+| Collectable motion/deposit/pulses/bomb damage (shared) | `Resources/Config/CollectableTuning.asset` |
+| Collectable look: contrast/body, trap shell, absorb VFX, carried-trail glow, arrival grey, bomb telegraph | `Resources/Config/CollectableLookConfig.asset` |
 | How often a note checks whether ships can still reach it (its only dust clearing besides the spawn flight) | CollectableTuning → Dust Collision (`escapeCheckSeconds`) |
 | Collectable motion per role | MusicalRoleProfile + `Resources/Profiles/Movement Archetypes/*.asset` |
 
@@ -78,8 +87,10 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Knob family | Where |
 |---|---|
 | Ring glyph layout/alpha/draw-in/shake (4 contexts) | `Resources/Config/{RingGlyph Canvas, RingGlyph Canvas Not Selected, Final Rings, In Game Ring Glyph}.asset` |
+| Record knock (slide, bounce, spin, rock, rest) | `Resources/Config/RecordKnockConfig.asset` |
 | Carousel tilt/spin/spacing | `PhaseLibraryCarousel` component ⚠ |
-| Path exits (rainbow road), phase-in delay, bridge fallback hold | `Resources/Config/PathExitConfig.asset` (7. Timing) |
+| Path exits: placement, trigger, pull/spit, transition waits, phase-in delay, bridge fallback hold | `Resources/Config/PathExitConfig.asset` (7. Timing) |
+| Path exit road looks (4 kinds), texture, vibration, capture FX | `Resources/Config/PathExitLookConfig.asset` |
 | Control sandbox: panel present/dock, practice gates, role dust patches, skip hold | `Resources/Config/ControlSandboxConfig.asset` (dialogue: `Resources/Tutorial/ControlSandbox.json`) |
 | Competitive points per note, discovery multiplier | GameFlowManager in `Main.unity` → Competitive Mode |
 | Phase/chapter order | `Resources/Phase Library.asset` |
@@ -89,25 +100,26 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 ### In-world visual tells: where each one's look is set
 | Tell | Opacity / color / size set in | Kind |
 |---|---|---|
-| Release approach ring (outline closing on hull) | DefaultVehicleConfig → Release Cue | ✅ config |
-| Release open-window disc (filled pulsing disc on note anchor) | DefaultVehicleConfig → Release Cue (`releaseDiscAlphaMin/Max`) | ✅ config |
-| Status glow (low fuel / void refuel) | DefaultVehicleConfig → Fuel Status Tells | ✅ config |
-| Placement resonance tint on hull | DefaultVehicleConfig → Vehicle Resonance | ✅ config |
-| Ring phase-through ghost | DefaultVehicleConfig (`ringPhaseGhostAlpha`) | ✅ config |
+| Release approach ring (outline closing on hull) | VehicleLookConfig → Legibility: release cue | ✅ config |
+| Release open-window disc (filled pulsing disc on note anchor) | VehicleLookConfig → Legibility: release cue (`releaseDiscAlphaMin/Max`) | ✅ config |
+| Status glow (low fuel / void refuel) | VehicleLookConfig → Legibility: fuel status tells | ✅ config |
+| Placement resonance tint on hull | VehicleLookConfig → Legibility: placement resonance | ✅ config |
+| Ring phase-through ghost | VehicleLookConfig (`ringPhaseGhostAlpha`) | ✅ config |
 | Soul sprite pulse | ShipMusicalProfile (per ship); only FloTilla and Tumble assign a soul sprite | ✅ config |
-| Bass-drop shockwave | DrumTrackConfig → Bass Drop | ✅ config |
-| Energy Cue (circle riding the tether) | DefaultVehicleConfig → Release Cue (`energyCueAlpha`); color/sprite still on `Prefabs/Effects/Energy Cue.prefab` | ✅ config |
-| Carried-note pulse on tether | CollectableTuning → Note Trail (`trailIdleAlpha`, `trailReadyAlpha`, `trailAlphaLerp`) | ✅ config |
+| Bass-drop shockwave | DrumTrackConfig → Legibility: bass-drop shockwave | ✅ config |
+| Energy Cue (circle riding the tether) | VehicleLookConfig → Legibility: release cue (`energyCueAlpha`); color/sprite still on `Prefabs/Effects/Energy Cue.prefab` | ✅ config |
+| Carried-note pulse on tether | CollectableLookConfig → Legibility: carried-note trail (`trailIdleAlpha`, `trailReadyAlpha`, `trailAlphaLerp`) | ✅ config |
 | Tether line | `Tether Effect.prefab` → NoteTether | single prefab *(T3-3)* |
 
 ---
 
-## 2. Config inventory (25 types, after T3-1)
+## 2. Config inventory (32 types, after the 2026-12-09 split)
 
 | Type | Assets | Menu (Astral Planes/…) | Purpose |
 |---|---|---|---|
 | ShipMusicalProfile | 8 | Ship/Ship Musical Profile (per ship) | Per-ship movement, impact, fuel, plow, soul |
-| VehicleConfig | 1 | Ship/Vehicle Config (all ships) | Shared ship rules: release, cue, recovery, void, tells |
+| VehicleConfig | 1 | Ship/Vehicle Config (all ships) | Shared ship rules: release windows, recovery, void, energy, carve pressure |
+| VehicleLookConfig | 1 | Ship/Vehicle Look Config (all ships) | Release cue, fuel tells, fuel bar FX, resonance (2026-12-09) |
 | MotifProfile | 13 | Music/Motif/Motif Profile | One level |
 | RiffAsset | 123 | Music/Motif/Riff Asset | One authored riff |
 | RoleMotifNoteSetConfig | 124 | Music/Motif/Role Motif NoteSet Config | Role + riff + node expiry + ascend loops |
@@ -117,20 +129,27 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | AudioMixConfig | 1 (Resources load) | Music/Tracks & Mix/Audio Mix Config | Mixer bus per role, drum level |
 | DrumTrackConfig | 1 | Music/Tracks & Mix/Drum Track Config | Grid, intensity, bass drop, clip polling |
 | InstrumentTrackConfig | 1 | Music/Tracks & Mix/Instrument Track Config | Ascension, root shift, loop multiplier |
-| InstrumentTrackControllerConfig | 1 | Music/Tracks & Mix/Instrument Track Controller Config | Pickup SFX |
+| ~~InstrumentTrackControllerConfig~~ | 0 | — | removed 2026-12-09; pickup SFX are on AudioMixConfig |
+| PlayfieldConfig | 1 | Music/Tracks & Mix/Playfield Config | Grid sizing + pickup timing window (from DrumTrackConfig, 2026-12-09) |
 | CosmicDustGeneratorConfig | 1 | Dust & Maze/Cosmic Dust Generator Config | Dust lifecycle + cell animation timing |
+| CosmicDustLookConfig | 1 | Dust & Maze/Cosmic Dust Look Config | Dust look + wisp maze pulse (2026-12-09) |
 | MazePatternConfig | 43 | Dust & Maze/Maze Pattern Config | Maze generation + star nav |
 | WispConfig | 1 | Dust & Maze/Wisp Config | Wisps |
 | PathExitConfig | 1 | Path Exit/Path Exit Config | Exit portals |
+| PathExitLookConfig | 1 | Path Exit/Path Exit Look Config | Exit road looks (2026-12-09) |
 | ControlSandboxConfig | 1 | Control Sandbox Config | Pre-motif control sandbox |
 | PhaseLibrary | 1 | Phase & Star/Phase Chapter Library | Phase order |
 | PhaseStarBehaviorProfile | 3 | Phase & Star/PhaseStar Behavior Profile | Per-star-type speed, keep-clear, ejection |
-| PhaseStarConfig | 1 | Phase & Star/PhaseStar Config (all stars) | Shared star charge, look, motion, targeting, tentacles |
+| PhaseStarConfig | 1 | Phase & Star/PhaseStar Config (all stars) | Shared star charge, motion, targeting, tentacles |
+| PhaseStarLookConfig | 1 | Phase & Star/PhaseStar Look Config (all stars) | Shared star look (2026-12-09) |
 | DiscoveryTrackNodeLocomotionProfile | 5 | Discovery Nodes/Locomotion Profile (per role) | Node motion, strength, stun, knockback |
-| DiscoveryTrackNodeConfig | 1 | Discovery Nodes/Discovery Track Node Config | Expiry blast, rhythm sprite, in-dust drag, character animation |
+| DiscoveryTrackNodeConfig | 1 | Discovery Nodes/Discovery Track Node Config | Expiry blast, in-dust drag |
+| DiscoveryNodeLookConfig | 1 | Discovery Nodes/Discovery Node Look Config | Rhythm sprite, character animation (2026-12-09) |
 | SuperNodeTrackNodeConfig | 1 | Discovery Nodes/SuperNode Config | SuperNode motion, lifetime, look |
 | CollectableTuning | 1 | Collectables/Collectable Tuning | Shared collectable behavior |
+| CollectableLookConfig | 1 | Collectables/Collectable Look Config | Shared note look (2026-12-09) |
 | RingGlyphConfig | 4 | Rings & Records/Ring Glyph Config | Ring glyph look per context |
+| RecordKnockConfig | 1 | Rings & Records/Record Knock Config | Record knock physics (2026-12-09) |
 | TelemetryConfig | 1 | Platform/Telemetry Config | Telemetry endpoint |
 | SteamStatsExclusionList | 1 | Platform/Steam Stats Exclusion List | Dev accounts excluded from stats |
 

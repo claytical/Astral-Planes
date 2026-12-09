@@ -23,7 +23,7 @@ public class CollectableParticles : MonoBehaviour
         get
         {
             if (_owner == null) TryGetComponent(out _owner);
-            var t = _owner != null ? _owner.Tuning : null;
+            var t = _owner != null ? _owner.Look : CollectableLookConfig.OrDefault(null, this);
             return t != null && t.noteContrast != null ? t.noteContrast : s_defaultContrast;
         }
     }

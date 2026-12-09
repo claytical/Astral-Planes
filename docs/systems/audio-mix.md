@@ -31,7 +31,7 @@ The gain trim is pushed with each note instead of scaling velocity, so velocity 
 | Bus per role, drum bus, effects bus, drum level (default 0.79) | `Resources/Config/AudioMixConfig.asset` |
 | Per-motif drum level | `MotifProfile.drumVolumeMultiplier` (0–2) |
 | Per-role level, MIDI preset and range | `MusicalRoleProfile` → Audio Mix / Presets / MIDI Range |
-| Pickup tick clips, volume (1.15), pitch jitter (0.03) | `Resources/Config/InstrumentTrackControllerConfig.asset` |
+| Pickup tick clips, volume (1.15), pitch jitter (0.066) | `AudioMixConfig` → SFX: Collection (moved from InstrumentTrackControllerConfig 2026-12-09) |
 | Player volumes | Options → AUDIO (Master / Music / Effects) |
 
 ## Debug & tools

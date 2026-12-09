@@ -14,41 +14,45 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
     [SerializeField] private PhaseStarConfig config;
     private PhaseStarConfig _cfg;
     private PhaseStarConfig Cfg => _cfg ??= PhaseStarConfig.OrDefault(config, this);
+    [Tooltip("How the star looks. Optional; empty = Resources/Config/PhaseStarLookConfig.")]
+    [SerializeField] private PhaseStarLookConfig lookConfig;
+    private PhaseStarLookConfig _lookCfg;
+    private PhaseStarLookConfig LookCfg => _lookCfg ??= PhaseStarLookConfig.OrDefault(lookConfig, this);
     // Shared tuning (PhaseStarConfig → 5. Tentacles)
     private float minContactTime => Cfg.minContactTime;
-    private float colorTransitionTime => Cfg.colorTransitionTime;
+    private float colorTransitionTime => LookCfg.colorTransitionTime;
     private float drainBuildupSeconds => Cfg.drainBuildupSeconds;
-    private float siphonTravelSeconds => Cfg.siphonTravelSeconds;
-    private float siphonBrightness => Cfg.siphonBrightness;
+    private float siphonTravelSeconds => LookCfg.siphonTravelSeconds;
+    private float siphonBrightness => LookCfg.siphonBrightness;
     private float tentacleGrowSpeed => Cfg.tentacleGrowSpeed;
     private float tentacleRetractSpeed => Cfg.tentacleRetractSpeed;
-    private float tentacleFlowSpeed => Cfg.tentacleFlowSpeed;
-    private float tentacleWidth => Cfg.tentacleWidth;
+    private float tentacleFlowSpeed => LookCfg.tentacleFlowSpeed;
+    private float tentacleWidth => LookCfg.tentacleWidth;
     private float dissolveDuration => Cfg.dissolveDuration;
     private int fallbackTentaclesPerRole => Cfg.fallbackTentaclesPerRole;
     private int invalidTargetRetryFrames => Cfg.invalidTargetRetryFrames;
     private float invalidTargetRetryMs => Cfg.invalidTargetRetryMs;
-    private float growingRootAlpha => Cfg.growingRootAlpha;
-    private float growingTipAlpha => Cfg.growingTipAlpha;
-    private float drainingBaseAlpha => Cfg.drainingBaseAlpha;
+    private float growingRootAlpha => LookCfg.growingRootAlpha;
+    private float growingTipAlpha => LookCfg.growingTipAlpha;
+    private float drainingBaseAlpha => LookCfg.drainingBaseAlpha;
     private float boreSeconds => Cfg.boreSeconds;
     private float boreFadeSeconds => Cfg.boreFadeSeconds;
     private float boreTimeout => Cfg.boreTimeout;
-    private float vineFollowSharpness => Cfg.vineFollowSharpness;
+    private float vineFollowSharpness => LookCfg.vineFollowSharpness;
     private float vineMeander => Cfg.vineMeander;
     private float vineMeanderMaxCells => Cfg.vineMeanderMaxCells;
     private float vineMeanderSpacingCells => Cfg.vineMeanderSpacingCells;
     private float vineRootSlackCells => Cfg.vineRootSlackCells;
-    private float noiseAmp => Cfg.noiseAmp;
-    private float noiseSpeed => Cfg.noiseSpeed;
-    private float weaveAmplitude => Cfg.weaveAmplitude;
-    private float weaveWavelength => Cfg.weaveWavelength;
-    private float weaveSpeed => Cfg.weaveSpeed;
-    private bool shimmerEnabled => Cfg.shimmerEnabled;
-    private float shimmerRatePerUnit => Cfg.shimmerRatePerUnit;
-    private float shimmerLifetime => Cfg.shimmerLifetime;
-    private float shimmerSize => Cfg.shimmerSize;
-    private float shimmerAlpha => Cfg.shimmerAlpha;
+    private float noiseAmp => LookCfg.noiseAmp;
+    private float noiseSpeed => LookCfg.noiseSpeed;
+    private float weaveAmplitude => LookCfg.weaveAmplitude;
+    private float weaveWavelength => LookCfg.weaveWavelength;
+    private float weaveSpeed => LookCfg.weaveSpeed;
+    private bool shimmerEnabled => LookCfg.shimmerEnabled;
+    private float shimmerRatePerUnit => LookCfg.shimmerRatePerUnit;
+    private float shimmerLifetime => LookCfg.shimmerLifetime;
+    private float shimmerSize => LookCfg.shimmerSize;
+    private float shimmerAlpha => LookCfg.shimmerAlpha;
     private float interTentacleStartInterval => Cfg.interTentacleStartInterval;
 
     private const int   SplinePoints      = 32;
@@ -498,7 +502,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         lr.widthCurve = VineWidthCurve;
         // Ground layer of the star: above dust, below ships (they ride over the vines) and below
         // the star's diamonds (which cover the roots so vine and body read as one creature).
-        lr.sortingOrder = Cfg.tentacleSortingOrder;
+        lr.sortingOrder = LookCfg.tentacleSortingOrder;
 
         lr.SetPosition(0, transform.position);
         lr.SetPosition(1, transform.position);
@@ -534,7 +538,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
             rend.sharedMaterial   = SharedMaterials.SpriteDefault;
             // Same layer as the vine, just above it, so the sparkle stays under ships too.
             rend.sortingLayerID   = lr.sortingLayerID;
-            rend.sortingOrder     = Cfg.tentacleSortingOrder + 1;
+            rend.sortingOrder     = LookCfg.tentacleSortingOrder + 1;
 
             tentacle.shimmerPS = ps;
         }

@@ -31,7 +31,7 @@ public partial class PhaseStarDustAffect
     {
         Color rc = GetRoleColor(role);
         Color body = _star != null ? _star.BodyTint(rc) : rc.WithAlpha(1f);
-        rootAlpha = Cfg.tentacleRootAlpha * body.a;
+        rootAlpha = LookCfg.tentacleRootAlpha * body.a;
         return body;
     }
 
@@ -47,7 +47,7 @@ public partial class PhaseStarDustAffect
         if (_star == null || lineLen <= 1e-4f) return;
         _star.GetBodyRadii(out float hub, out float outer);
         if (outer <= 1e-4f) return;
-        outer *= Cfg.tentacleBodyFadeOuter;
+        outer *= LookCfg.tentacleBodyFadeOuter;
         hub = Mathf.Min(hub, outer * 0.9f);
         // Capped so the tentacle's own gradient (flare, pulse, dust tip) keeps room past the body.
         edge01 = Mathf.Clamp((outer - startOffset) / lineLen, 0f, 0.4f);
@@ -70,7 +70,7 @@ public partial class PhaseStarDustAffect
     {
         float alpha = tentacle.alphaScale;
         Color root = RootTint(tentacle.role, out float rootA);
-        float hold = Mathf.Min(edge01 + Cfg.tentacleRootHold, 0.45f);
+        float hold = Mathf.Min(edge01 + LookCfg.tentacleRootHold, 0.45f);
 
         // Body-coloured root out to `hold`, then the white flare and role-coloured tip.
         C(root, 0f);

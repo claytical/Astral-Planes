@@ -24,7 +24,3 @@ MonoBehaviour:
   wanderNoiseFrequency: 0.15
   spawnMinCellsFromVehicle: 4
   spawnMinCellsFromExit: 4
-  mazePulseSeconds: 1.2
-  mazePulseHueCyclesPerSecond: 0.8
-  mazePulseSaturation: 0.85
-  mazePulseValue: 1

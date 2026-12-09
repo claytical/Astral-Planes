@@ -56,6 +56,10 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
     private bool _cellGridReady;
     [Header("Config")]
     [SerializeField] public CosmicDustGeneratorConfig config;
+    [Tooltip("How dust looks (core/haze, grain, tints, zap fade, diffusion). Optional; empty = Resources/Config/CosmicDustLookConfig.")]
+    [SerializeField] private CosmicDustLookConfig lookConfig;
+    /// <summary>Dust look tuning. Never null.</summary>
+    public CosmicDustLookConfig LookCfg => CosmicDustLookConfig.OrDefault(lookConfig, this);
     public bool toroidal => config != null ? config.toroidal : false;
     public float cellClearanceWorld => config != null ? config.cellClearanceWorld : 0f;
     private bool _mazeAlreadyGenerated = false;
@@ -309,13 +313,13 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
         _imprints.EnsureAllocated();
         // Dust brightness legibility (CosmicDust.Legibility.cs) must darken exactly like the
         // spawn-time hidden-role preview (ApplyHiddenColorPreview).
-        CosmicDust.SetLegibilityParams(config.hiddenRoleColorDarken01, !config.hideDustColorAtSpawn);
+        CosmicDust.SetLegibilityParams(LookCfg.hiddenRoleColorDarken01, !LookCfg.hideDustColorAtSpawn);
         // Core/haze split (CosmicDust.CoreHaze.cs) — must precede the first cell Instantiate.
-        CosmicDust.SetCoreHazeParams(config.dustCoreEnabled, config.dustCoreFootprintMul, config.dustCoreScatter,
-                                     config.dustCoreEmissionMul, config.dustCoreAlphaMul, config.dustHazeAlphaMul,
-                                     config.dustCoreParticleSize);
-        CosmicDust.SetHardnessGrainParams(config.hardnessGrainEnabled, config.coreSoftEmissionMul,
-                                          config.coreHardEmissionMul, config.coreHardSizeMul);
+        CosmicDust.SetCoreHazeParams(LookCfg.dustCoreEnabled, LookCfg.dustCoreFootprintMul, LookCfg.dustCoreScatter,
+                                     LookCfg.dustCoreEmissionMul, LookCfg.dustCoreAlphaMul, LookCfg.dustHazeAlphaMul,
+                                     LookCfg.dustCoreParticleSize);
+        CosmicDust.SetHardnessGrainParams(LookCfg.hardnessGrainEnabled, LookCfg.coreSoftEmissionMul,
+                                          LookCfg.coreHardEmissionMul, LookCfg.coreHardSizeMul);
         TryEnsureRefs();
         EnsureCellGrid();
         // Init extracted systems (no pooling/legacy queues required).
@@ -469,7 +473,7 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
 
             // --- Color from role profile (authoritative source) ---
             var roleProfile = _roleDensity.GetResolvedRoleProfile(regrowRole);
-            Color regrowTint = (roleProfile != null) ? roleProfile.GetRandomVoiceColor() : config.mazeTint;
+            Color regrowTint = (roleProfile != null) ? roleProfile.GetRandomVoiceColor() : LookCfg.mazeTint;
 
             // Which DustClearSource triggered this regrow cycle — determines whether the
             // flower bloom tell is allowed to show (VehiclePlow only).
@@ -644,7 +648,7 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
         _registry.GoToCell[go] = gp;
 
         go.transform.position = drums.GridToWorldPosition(gp);
-        d.SetCellSizeDrivenScale(Mathf.Max(0.001f, drums.GetCellWorldSize()), config.dustFootprintMul, cellClearanceWorld);
+        d.SetCellSizeDrivenScale(Mathf.Max(0.001f, drums.GetCellWorldSize()), LookCfg.dustFootprintMul, cellClearanceWorld);
 
         bool blocks =
             d.terrainCollider != null &&
@@ -717,8 +721,8 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
                 return dust.RestTintRaw;
         }
 
-        // Default: current maze tint (CosmicDustGeneratorConfig.mazeTint).
-        return config.mazeTint;
+        // Default: current maze tint (CosmicDustLookConfig.mazeTint).
+        return LookCfg.mazeTint;
     }
 
     private DustResistanceProfile ResolveResistanceProfile(Vector2Int cell, MusicalRole fallbackRole, string context) =>
@@ -771,12 +775,12 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
 
     public Color MazeColor()
     {
-        return config.mazeTint;
+        return LookCfg.mazeTint;
     }
 
     public Color InertBlockColor()
     {
-        return config.inertBlockTint;
+        return LookCfg.inertBlockTint;
     }
     public void ApplyActiveRoles(MotifProfile motif)
     {
@@ -825,7 +829,7 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
 
                     // Skip cells that carry a role imprint — their color is authoritative
                     // (set by BuildMazeRoleImprints / DiscoveryTrackNode carve). Overwriting them with
-                    // config.mazeTint (a flat gray) would erase the 4-color Voronoi layout.
+                    // LookCfg.mazeTint (a flat gray) would erase the 4-color Voronoi layout.
                     // Also skip cells still hidden (role == None) but carrying a hiddenRole — those
                     // show ApplyHiddenColorPreview's darkened preview, not a flat-gray placeholder;
                     // erasing it here was silently reverting every not-yet-carved cell to gray
@@ -839,7 +843,7 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
                         && (imp.role != MusicalRole.None || imp.hiddenRole != MusicalRole.None || imp.hiddenRoleIsGenericFill))
                         continue;
 
-                    d.RetintOverManaged(seconds, config.mazeTint);
+                    d.RetintOverManaged(seconds, LookCfg.mazeTint);
                 }
             }
             return;
@@ -869,7 +873,7 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
                         continue;
                 }
 
-                d.RetintOverManaged(seconds, config.mazeTint);
+                d.RetintOverManaged(seconds, LookCfg.mazeTint);
             }
         }
     }
@@ -899,17 +903,17 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
     }
     private void ProcessTintDiffusion(float dt)
     {
-        if (!config.enableTintDiffusion) return;
+        if (!LookCfg.enableTintDiffusion) return;
         if (_tintDiffusionSystem == null) return;
         _tintDiffusionSystem.Tick(
             dt: dt,
-            enabled: config.enableTintDiffusion,
-            maxCellsPerTick: config.tintDiffusionMaxCellsPerTick,
-            neighborRadius: config.tintDiffusionRadius,
-            strength: config.tintDiffusionStrength,
-            minDelta: config.tintDiffusionMinDelta,
-            propagateOnChange: config.tintDiffusionPropagateOnChange,
-            intervalSeconds: config.tintDiffusionInterval);
+            enabled: LookCfg.enableTintDiffusion,
+            maxCellsPerTick: LookCfg.tintDiffusionMaxCellsPerTick,
+            neighborRadius: LookCfg.tintDiffusionRadius,
+            strength: LookCfg.tintDiffusionStrength,
+            minDelta: LookCfg.tintDiffusionMinDelta,
+            propagateOnChange: LookCfg.tintDiffusionPropagateOnChange,
+            intervalSeconds: LookCfg.tintDiffusionInterval);
     }
     /// <summary>
     /// Returns true if any solid dust cell's component Role is non-None.

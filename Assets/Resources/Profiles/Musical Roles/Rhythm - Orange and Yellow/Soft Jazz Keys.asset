@@ -17,7 +17,6 @@ MonoBehaviour:
     baseColor: {r: 0.990566, g: 0.8136164, b: 0.4719206, a: 1}
     shadowColor: {r: 1, g: 0.9699985, b: 0.5424528, a: 0.72156864}
   baseAlpha: 0.65
-  maxEnergyUnits: 10
   carveResistance01: 0.1
   drainResistance01: 0.854
   mineNodeLocomotionProfile: {fileID: 11400000, guid: 416bf57ecabc4e4e82b16727dd26a97e,

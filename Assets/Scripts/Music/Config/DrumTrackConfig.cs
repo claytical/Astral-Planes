@@ -1,34 +1,14 @@
 using UnityEngine;
 
+/// <summary>
+/// The drum loop: which intensity clip plays (carve-driven selection, smoothing, poll mode), the bass
+/// drop and its shockwave tell, and deck transitions. Drum intensity is audio only: no gameplay system
+/// reads it (the record glow does, as a visual). Grid sizing and the pickup timing window moved to
+/// PlayfieldConfig (docs/audits/SO_GAMEPLAY_PRESENTATION_AUDIT.md).
+/// </summary>
 [CreateAssetMenu(fileName = "DrumTrackConfig", menuName = "Astral Planes/Music/Tracks & Mix/Drum Track Config")]
 public class DrumTrackConfig : ScriptableObject
 {
-    [Header("Grid Sizing")]
-    [Tooltip("Reference screen width (px) for grid auto-sizing; with Reference Columns this fixes the cell size in pixels.")]
-    public int referenceWidthPx = 1920;
-    [Tooltip("Number of grid columns at the reference width. Cell px = Reference Width Px / Reference Columns.")]
-    public int referenceColumns = 36;
-    [Tooltip("Pixels reserved at the bottom of the screen (note visualizer strip) that the play area must not cover.")]
-    public int uiBottomPaddingPx = 160;
-    [Tooltip("Pixels reserved at the top of the screen that the play area must not cover.")]
-    public int uiTopPaddingPx = 52;
-    [Tooltip("Extra world-unit inset applied to each edge of the play area.")]
-    public float gridPadding = 0f;
-    [Tooltip("Compute grid columns/rows from the screen size using the reference values above.")]
-    public bool autoSizeSpawnGridToScreen = true;
-    [Tooltip("Freeze the play area once computed so a resolution/camera change mid-session doesn't shift the grid.")]
-    public bool lockPlayAreaAfterInit = true;
-    [Tooltip("Scale the column count with the screen aspect ratio (Reference Columns at the reference aspect) so cells stay square and ultrawide screens get extra playfield instead of stretched cells.")]
-    public bool scaleColumnsWithAspect = true;
-    [Tooltip("Minimum grid width. A window narrower than this many columns keeps them and is letterboxed, so dust, vehicles and UI all scale down together (36 ≈ 16:10 / Steam Deck).")]
-    [Min(2)] public int minColumns = 36;
-    [Tooltip("Maximum grid width (32:9 ≈ 71). Wider screens are pillarboxed.")]
-    [Min(2)] public int maxColumns = 80;
-
-    [Header("Beat Timing")]
-    [Tooltip("Width (in steps) of the on-beat timing window used when judging collectable pickup timing.")]
-    public float timingWindowSteps = 0.25f;
-
     [Header("Carve-Driven Intensity")]
     [Min(0.1f), Tooltip("Half-life (seconds) of the pooled carve-energy accumulator — how fast the beat drains back to the idle clip after the player stops carving.")]
     public float carveActivityHalfLifeSeconds = 3f;
@@ -48,6 +28,7 @@ public class DrumTrackConfig : ScriptableObject
     public bool bassDropEnabled = true;
     [Min(1), Tooltip("Loop boundaries the drop clip holds once audible before carve-driven selection resumes.")]
     public int bassDropHoldLoops = 2;
+    [Header("Legibility: bass-drop shockwave")]
     [Tooltip("Visual tell: when the drop clip becomes audible, a Bass-colored ring flash sweeps out through the dust from the play-area center.")]
     public bool bassDropShockwaveEnabled = true;
     [Min(1f), Tooltip("Shockwave expansion speed in grid cells per second.")]
