@@ -13,7 +13,7 @@ public class RoleMotifNoteSetConfig : ScriptableObject
     [Header("Authored Riff")]
     public RiffAsset riff;
     
-    [Tooltip("Number of loop boundaries after spawn before the discovery node expires if not captured. When > 0 this WINS over the role's DiscoveryTrackNodeLocomotionProfile.expireAfterLoops; 0 = fall back to that profile.")]
+    [Tooltip("Number of loop boundaries after spawn before the discovery node expires if not captured. This is the only per-motif source of node lifetime; 0 = DiscoveryTrackNodeConfig.defaultExpireAfterLoops (3).")]
     [Min(0)]
     public int mineNodeExpireAfterLoops = 3;
 

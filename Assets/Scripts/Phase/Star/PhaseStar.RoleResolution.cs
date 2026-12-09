@@ -25,8 +25,13 @@ public partial class PhaseStar
         var controller = _gfm?.controller;
         if (controller == null || controller.tracks == null) return null;
 
-        var roleProfile = MusicalRoleProfileLibrary.GetProfile(role);
-        if (roleProfile != null && roleProfile.configSelectionMode == RoleConfigSelectionMode.ByVoice)
+        // Several tracks for one role = a ByVoice role (MotifProfile.GetActiveVoices made one track
+        // per voice). Count the motif's real tracks rather than asking MusicalRoleProfileLibrary,
+        // which only knows the first-loaded profile per role and can disagree with this motif.
+        int voiceTracks = 0;
+        foreach (var t in controller.tracks)
+            if (t != null && t.assignedRole == role) voiceTracks++;
+        if (voiceTracks > 1)
         {
             // Cycle through voices: pick the first one whose current-target bin isn't allocated yet.
             // This ensures each ejection targets a different voice (A → C → E) rather than

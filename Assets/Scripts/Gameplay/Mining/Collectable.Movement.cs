@@ -285,7 +285,35 @@ public partial class Collectable
                 _leadSwervePhase = _rng.Next(2) == 0 ? 0f : Mathf.PI;
                 break;
 
-            default: // Fallback (None/Rhythm): fresh heading from the full 360°.
+            case MusicalRole.Rhythm:
+            {
+                // Staccato hop: one short move in a cardinal direction per pulse, never straight
+                // back the way it came, then a dead stop until the next pulse (see
+                // ComputeDesiredVelocity). Distinct from Groove's left/right burst-pause dashes.
+                Vector2 prev = _intentDir;
+                Vector2 dir;
+                int guard = 0;
+                do
+                {
+                    switch (_rng.Next(4))
+                    {
+                        case 0:  dir = Vector2.up;    break;
+                        case 1:  dir = Vector2.down;  break;
+                        case 2:  dir = Vector2.left;  break;
+                        default: dir = Vector2.right; break;
+                    }
+                } while (prev != Vector2.zero && Vector2.Dot(dir, prev) < -0.5f && ++guard < 8);
+                _intentDir = dir;
+                var arch = _roleProfile?.movementArchetype;
+                float hopSeconds = Mathf.Min(arch != null ? arch.collectableHopSeconds : 0.15f, 0.5f * _intentInterval);
+                hopSeconds = Mathf.Max(0.05f, hopSeconds);
+                float hopRadii = arch != null ? arch.collectableHopRadii : 1f;
+                _rhythmHopTimer = hopSeconds;
+                _rhythmHopSpeed = Mathf.Max(_speed, _profileSpeedMul * hopRadii * _homeFreeRadius / hopSeconds);
+                break;
+            }
+
+            default: // Fallback (None): fresh heading from the full 360°.
                 float a = (float)_rng.NextDouble() * Mathf.PI * 2f;
                 _intentDir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
                 break;
@@ -356,7 +384,12 @@ public partial class Collectable
                 return _intentDir * pulseSpeed;
             }
 
-            default: // Fallback (None/Rhythm): straight dart on the current heading.
+            case MusicalRole.Rhythm:
+                if (_rhythmHopTimer <= 0f) return Vector2.zero;
+                _rhythmHopTimer -= fdt;
+                return _intentDir * _rhythmHopSpeed;
+
+            default: // Fallback (None): straight dart on the current heading.
                 return _intentDir * _speed;
         }
     }

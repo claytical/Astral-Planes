@@ -17,6 +17,12 @@ public class MusicalRoleMovementProfile : ScriptableObject
     [Tooltip("Rhythmic (Groove): seconds at near-standstill after each burst.")]
     [Min(0.05f)] public float pauseDuration = 0.35f;
 
+    [Header("Hop (Rhythm collectables)")]
+    [Tooltip("Rhythm notes hop on each pulse (the playhead crossing their step) in one of 4 directions, then stop dead until the next pulse. Hop length in seconds; capped at half the note's duration so a hop always ends before the next one.")]
+    [Min(0.05f)] public float collectableHopSeconds = 0.15f;
+    [Tooltip("Rhythm hop distance, in multiples of the note's home (cage) radius.")]
+    [Range(0.25f, 3f)] public float collectableHopRadii = 1f;
+
     [Header("Discovery Node — Territory (all roles; Deliberate/Bass leans on it)")]
     [Tooltip("Discovery node corridor scoring: bonus for headings into this role's own territory. " +
              "0.3 = legacy. Bass (Deliberate) holds its corridors with ~1.2, so it is met inside its own expensive dust.")]

@@ -173,7 +173,8 @@ public sealed class PathChoiceCoordinator
 
         // GenerateInterstitialMaze always modulates at a fixed busyness01=0.5 (see its
         // busyness01Override below), so grow the authored width until the modulated result
-        // still clears the widest active ship, instead of assuming the ~0.95x factor away.
+        // still clears the widest active ship, instead of assuming the ~0.95x factor away
+        // (Tunnels width is the one knob not neutral at 0.5; see MazeDensityModulation).
         int corridorWidth = minCorridorWidthCells;
         while (MazeDensityModulation.TunnelsCorridorWidth(corridorWidth, 0.5f) < minCorridorWidthCells)
             corridorWidth++;

@@ -259,6 +259,8 @@ public partial class Collectable : MonoBehaviour
     private float _orbitalChirality = 1f;   // +1 CCW, -1 CW — locked per instance
     private bool _grooveBurstActive = true;
     private float _groovePhaseTimer = 0f;
+    private float _rhythmHopTimer = 0f;       // > 0 while a Rhythm hop is moving; 0 = stopped
+    private float _rhythmHopSpeed;
     private Vector2 _intentDir = Vector2.zero; // current directional intent (unit)
     private float _intentTimer;                // counts down to the next intent pick
     private float _intentInterval = 1f;        // seconds; the note's duration in musical time

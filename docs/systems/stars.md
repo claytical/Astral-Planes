@@ -18,12 +18,12 @@ Each active role has a **Star** (`PhaseStar`; player-facing text always says "St
 | `PhaseStar.EjectionLogic.cs` | `SpawnNodeCommon`, `SpawnSuperNodeCommon`, `ShouldSpawnSuperNodeForTrack` |
 | `PhaseStar.PokeFeedback.cs` | Rejected-poke head-shake, sleep visual |
 | `PhaseStar.SuperNodeTell.cs` | Role-striped ring when the next ejection would be a SuperNode |
-| `PhaseStar.RoleResolution.cs`, `.PreviewShard.cs`, `.DiamondBody.cs`, `.VisualUpdate.cs`, `.Diagnostics.cs` | Role, preview shard, body, visuals, logs |
+| `PhaseStar.RoleResolution.cs`, `.PreviewShard.cs`, `.DiamondBody.cs`, `.VisualUpdate.cs`, `.Diagnostics.cs` | Role and target track (a ByVoice role, i.e. more than one track for the role, cycles ejections to the first voice whose bin isn't allocated; since 2026-12-08 it counts the motif's tracks instead of asking `MusicalRoleProfileLibrary`), preview shard, body, visuals, logs |
 | `Phase/Star/PhaseStarMotion2D.cs` (+ `.Swim.cs`) | Movement integration, screen containment, maze steering, jellyfish swim |
 | `Phase/Star/PhaseStarCravingNavigator.cs` | Target acquisition and steering intent |
 | `Phase/Star/PhaseStarGridPathfinder.cs` | Multi-goal BFS (nearest by path), throttled, buffer reuse |
 | `Phase/Star/StarSpawnReachabilityWeighter.cs` | Spawn bias toward ship-reachable space |
-| `Phase/Star/PhaseStarDustAffect.cs` (+ `.Vine`, `.TargetAcquisition`, `.TentacleLifecycle`, `.LineRendering`, `.Gradients`, `.Buds`) | Drain tentacles, keep-clear pocket, buds/tendrils |
+| `Phase/Star/PhaseStarDustAffect.cs` (+ `.Vine`, `.TargetAcquisition`, `.TentacleLifecycle`, `.LineRendering`, `.Gradients`, `.Buds`) | Drain tentacles, keep-clear pocket (claims cells against regrowth while tendrils are active; does not remove standing dust), buds/tendrils |
 | `Phase/Star/TentacleVineRoute.cs` | `TentacleVineRoute` + `TentacleVinePlanner` |
 | `Phase/Star/PhaseStarVisuals2D.cs` | Bright/dim/hidden/sleeping states, not-ready shake |
 | `Phase/Star/PhaseStarInteractionState.cs` | Poke interaction state |
@@ -84,4 +84,4 @@ Components read config through properties; if unassigned, the Resources asset is
 - History: [COMPLEXITY_AUDIT.md](../audits/COMPLEXITY_AUDIT.md) T3-7, [STAR_NODE_MOTION_AUDIT.md](../audits/STAR_NODE_MOTION_AUDIT.md), [LEGIBILITY_AUDIT.md](../audits/LEGIBILITY_AUDIT.md) B1/B2/B4.
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-08 (code-oddities branch).

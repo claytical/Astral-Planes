@@ -72,7 +72,7 @@ public class MotifProfile : ScriptableObject
     [Tooltip("Where permanent filler goes. Default = CosmicDustGeneratorConfig.defaultFillerPlacement.")]
     public FillerPlacement fillerPlacement = FillerPlacement.Default;
 
-    [Range(0f, 1f), Tooltip("Fraction of ALL occupied maze cells — every generation mode (default Voronoi, single-voice, exact-count) — reserved as generic filler BEFORE role-territory assignment runs. 0 = no universal filler (default; existing motifs unaffected). Composes additively with exact-count mode's own per-voice leftover-becomes-filler math: cells reserved here are removed from the pool exact-count voices claim from, so an exact-count motif can end up with MORE total filler than this ratio alone implies. All filler is permanent once cleared (single filler type since 2026-11-17).")]
+    [Range(0f, 1f), Tooltip("Fraction of ALL occupied maze cells — every generation mode (density shares, single-voice, exact-count) — becomes generic filler; the effective ratio is max(this, the maze's minGenericFillRatio01). With FillerPlacement.OutsideCores (the default) filler is taken from territory seams after growth, never below a voice's harvest floor. 0 = no universal filler (default; existing motifs unaffected). Composes additively with exact-count mode's own per-voice leftover-becomes-filler math: cells reserved here are removed from the pool exact-count voices claim from, so an exact-count motif can end up with MORE total filler than this ratio alone implies. All filler is permanent once cleared (single filler type since 2026-11-17).")]
     public float genericFillRatio01 = 0f;
 
 
@@ -92,7 +92,7 @@ public class MotifProfile : ScriptableObject
     public int beatIntroCount = 0;
 
     [FormerlySerializedAs("driveBeatsFromEnergy")]
-    [Tooltip("If true, drums are driven by live CosmicDust density through beatProfileSequence.")]
+    [Tooltip("If true, the drum loop follows live intensity: recent carving energy (Bass carves weigh double), loop depth and bin coverage pick the nearest intensityClipTags entry. False = intensity mapping off.")]
     public bool driveBeatsFromDensity = true;
 
     [Header("Vehicle Trap")]
@@ -285,7 +285,8 @@ public class MotifProfile : ScriptableObject
 
     /// <summary>
     /// Returns distinct MusicalRoles present in roleNoteConfigs, in first-appearance order.
-    /// The first role in this list is treated as primary (gets the largest Voronoi territory).
+    /// Order matters for territory only on Tunnels mazes, where the first role becomes the Ridge
+    /// (dust at both ends of the long axis). Territory size comes from note density, not order.
     /// </summary>
     public List<MusicalRole> GetActiveRoles()
     {
@@ -300,15 +301,6 @@ public class MotifProfile : ScriptableObject
         return result;
     }
 
-    /// <summary>
-    /// Returns distinct (role, voiceIndex) voices present in roleNoteConfigs, in first-appearance
-    /// role order. A role only produces more than one voice (index &gt; 0) when it has multiple
-    /// configs AND its profile's configSelectionMode is ByVoice — the same flag GetConfigForRoleAtBin
-    /// and InstrumentTrackController.ResolveMotifRoleProfile already use to pin per-voice configs, so
-    /// what the player hears (voice-panned chord identity) and what they'll see (maze territory) stay
-    /// consistent. Every currently-shipped motif is ByBin, so this returns exactly GetActiveRoles()'s
-    /// roles at voice 0 for all existing content.
-    /// </summary>
     /// <summary>
     /// Base color of each active role (see GetActiveRoles()), in the same order, pulled from
     /// this motif's own roleNoteConfigs entries — not MusicalRoleProfileLibrary — so it always
@@ -333,6 +325,15 @@ public class MotifProfile : ScriptableObject
         return colors;
     }
 
+    /// <summary>
+    /// Returns distinct (role, voiceIndex) voices present in roleNoteConfigs, in first-appearance
+    /// role order. A role only produces more than one voice (index &gt; 0) when it has multiple
+    /// configs AND its profile's configSelectionMode is ByVoice — the same flag GetConfigForRoleAtBin
+    /// and InstrumentTrackController.ResolveMotifRoleProfile already use to pin per-voice configs, so
+    /// what the player hears (voice-panned chord identity) and what they'll see (maze territory) stay
+    /// consistent. ByBin and RandomPerBin roles always give a single voice 0; a ByVoice role with N
+    /// configs gives N voices (e.g. Opalite's Rhythm).
+    /// </summary>
     public List<RoleVoiceKey> GetActiveVoices()
     {
         var configsByRole = new Dictionary<MusicalRole, List<RoleMotifNoteSetConfig>>();

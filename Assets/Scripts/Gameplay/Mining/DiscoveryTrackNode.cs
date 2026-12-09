@@ -133,13 +133,12 @@ public partial class DiscoveryTrackNode : TrackNode
             ? _track.ActiveProfile
             : MusicalRoleProfileLibrary.GetProfile(_role);
         _activeLocomotionProfile = ResolveLocomotionProfile(prof);
-        // Strength and expiration resolve through the same locomotion profile that drives speed.
-        // NoteSet value wins for expiration only when authored (>0); otherwise the role/archetype
-        // baseline stands, falling back to the config default if no profile resolved at all.
+        // Strength comes from the locomotion profile that drives speed. Expiry is per motif: the
+        // note set config's mineNodeExpireAfterLoops, or the shared config default when it's 0.
         _maxStrength = _activeLocomotionProfile != null ? _activeLocomotionProfile.strength : kDefaultStrength;
-        int roleExpire = _activeLocomotionProfile != null ? _activeLocomotionProfile.expireAfterLoops : 0;
+        int fallbackExpire = config != null ? config.defaultExpireAfterLoops : 3;
         _expireAfterLoops = (noteSet != null && noteSet.expireAfterLoops > 0) ? noteSet.expireAfterLoops
-                           : roleExpire;
+                           : fallbackExpire;
         _roleProfile = prof;
         _behaviorCategory = _role.GetBehaviorCategory();
         _orbitSign = UnityEngine.Random.value < 0.5f ? 1 : -1;

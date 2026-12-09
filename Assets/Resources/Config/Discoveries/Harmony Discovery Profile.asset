@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Harmony Discovery Profile
   m_EditorClassIdentifier: Assembly-CSharp::DiscoveryTrackNodeLocomotionProfile
   baseSpeed: 3
-  maxSpeed: 3
+  maxSpeed: 4.5
   acceleration: 15
   braking: 2
   turnRate: 6

@@ -12,6 +12,7 @@
 - File and line references are collected in the appendix.
 
 **Companions:**
+- [COMPOSING_FOR_MAZES.md](COMPOSING_FOR_MAZES.md): the composer's view: what role choice, riff density, voices, pitch and duration do in each maze pattern.
 - [docs/systems/](../systems/README.md): current reference per system, especially [mazes-territory](../systems/mazes-territory.md), [dust-grid](../systems/dust-grid.md), [stars](../systems/stars.md), [track-nodes](../systems/track-nodes.md), [traps](../systems/traps.md), [vehicle-energy](../systems/vehicle-energy.md) and [rings-records](../systems/rings-records.md).
 - [ECOSYSTEM.md](../../ECOSYSTEM.md): how the systems connect.
 - [DIFFICULTY_SCALE.md](DIFFICULTY_SCALE.md): motif difficulty tiers.
@@ -104,7 +105,7 @@ Things to notice:
 | Knob | Value | Meaning |
 |---|---|---|
 | `corridorStep` | 6 | Room-to-room pitch. |
-| `corridorWidth` | 5 | Corridors and rooms are **5 cells wide**, so walls are 6 − 5 = **1 cell thick**. |
+| `corridorWidth` | 5 | Corridors and rooms are **5 cells wide**. The step only sets the room count (⌊40/6⌋ × ⌊18/6⌋ = 6 × 3); rooms are then spread evenly across the grid (`BuildRoomAnchors`), so walls are **2 cells** between room columns and **1–2** between room rows, not 6 − 5 = 1. Busyness also moves the width (`MazeDensityModulation`): below ≈ 0.12 it is 6 (5 × 2 rooms, a ~6-cell band between the rows; this is Phase One Platform Zero), above ≈ 0.63 it is 4 (3–4-cell walls). The Remix sits at 0.15. |
 | `straightness01` | 0.8 | The DFS carver usually keeps its heading, which gives long straight boulevards. |
 | `braid01` | 0.3 | Each dead-end room has a 30% chance of being knocked through to a neighbour, creating a loop. |
 | `plazaChance01` | 0 | No oversized chambers. |
@@ -122,19 +123,29 @@ Simulated over 300 seeds with the real algorithm (est.):
 - about **1.8 routes** between an average pair of rooms
 
 ```
- #####################################   <- top border wall (porous gaps)
- #.....#...........................#..
- #.....#...........................#..   5-wide boulevards,
- #.....#.....#######.....#.....#####..   1-cell walls (#)
- #.....#.....#.....#.....#.....#......
- #.................#.....#............
- #######.....#######.....#######......
- ......#...........#..................   (no bottom border wall)
+............##..........................
+............##..........................
+............##..........................
+............##..........................
+............##..........................
+.....##.....##.....################.....
+.....##.....##.....################.....
+.....##.....##...................##.....
+.....##.....##...................##.....
+.....##.....##...................##.....
+.....##.....##...................##.....
+.....##.....##...................##.....
+.....##.....#######################.....
+........................................
+........................................
+........................................
+........................................
+........................................
 ```
-*(Illustrative only; every seed differs.)*
+*(One seed from a port of the generator, 2026-12-08: pattern walls only; the porous border, Star pocket, ship holes and vault are not drawn. About 85% of the grid is open on average.)*
 
 **Why it matters.**
-- **Thin walls make the maze advisory, not absolute.** One 1-cell wall separates every pair of neighbouring rooms, and there are 27 − 17 = **10 unused neighbour pairs** in a typical layout. Each is one short boost away from being a shortcut.
+- **Thin walls make the maze advisory, not absolute.** A 1–2-cell wall separates every pair of neighbouring rooms, and there are 27 − 17 = **10 unused neighbour pairs** in a typical layout. Each is one short boost away from being a shortcut.
 - The cost of that shortcut is set by **whose dust the wall is** (§4). A Rhythm wall (0.10) is almost free. A Bass wall (0.78) takes about 4 × as long to cut as a Rhythm wall, and its hull drag burns fuel about 3 × faster. The real maze is therefore the pattern **weighted by role resistance**.
 - **Stale field:** `dustTiming.regrowDelay: 4` is still serialized in this asset, but the code no longer has the field. Regrowth is a constant 3 s (§4).
 
@@ -153,7 +164,7 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 2. **Harvest floor (2026-12-01).** Every voice gets at least ⌈largest bin's notes × `harvestCellsPerNote`⌉ cells (`CosmicDustGeneratorConfig`, default 3). Shortfalls are taken proportionally from voices above their floor. If the floors alone exceed the maze, they are scaled down and a warning is logged.
 3. **Seeds.** Each role's geography feature places its seeds:
    - **Tunnels:** the first-listed role gets **Ridge**, 2 seeds at opposite ends of the long axis.
-   - **Every other role** gets a feature from its weight: ≥ 0.66 → Continent, ≤ 0.33 → Island, anything between → Archipelago.
+   - **Every other role** gets a feature from its weight: ≥ 0.66 → Continent, ≤ 0.33 → Island, anything between → Archipelago. Continent and Island grow identically (one seed); only the budget differs. An authored Glade is grown as Continent.
 4. **Growth.** Each role grows outward through wall cells only, so a territory follows the walls instead of jumping corridors.
    - **The role with the largest budget grows its whole territory first (2026-12-01, `growLargestBudgetFirst`).** Before this, Lead in Platform Zero was boxed in by the smaller roles and split into 8 fragments (largest piece 27%, `reseeds=6`).
    - The other roles then take turns by fill ratio.
@@ -250,7 +261,7 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 - **One Star per active role**, so Platform Zero has 4 on screen. A role is skipped while it is walled, mid-sequence, or out of budget.
 - **The Drifting Star personality:** drift 0.5, hungry 1.1, jitter 0.2. It is slow, so the player usually brings food to it rather than chasing it.
 - **Navigation.** Tunnels with nav mode Auto resolves to **CorridorFollow**: a BFS through open cells, looking 2 cells ahead. The Star travels the boulevards and does not cut walls.
-- **Keep-clear pocket.** The Star holds a dust-free disk of radius **3** around itself. In 5-wide corridors that almost fills the corridor, so a Star parked in a room makes the room an open plaza.
+- **Keep-clear pocket.** While its tendrils are active, the Star claims a disk of radius **3** around itself: cells there can't regrow. It does **not** remove standing dust (`forceRemoveExisting: false`). In 5-wide corridors the disk spans the corridor and its walls, so holes a player cuts next to a hunting Star stay open.
 - **Feeding rule.** A Star eats only **bloomed cells of its own role**. Its required zap count is the number of notes in its role's **next bin** (`PhaseStar.ZapState.cs:276-300`). Tendrils (buds) show how many it still needs.
 - **The budget.** `nodesPerStar` = 6 successful harvests, shared by all roles. Expired, escaped, empty and SuperNode outcomes **refund** their slot. Only one ejection can be in flight at a time.
 
@@ -260,7 +271,8 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 
 ## 6. Layer 5: Capture and its consequences
 
-- **Discovery node.** A fed Star ejects a node, which expires after `mineNodeExpireAfterLoops` = **3 loops**. At 175 bpm that is about **4.1 s**, a tight window. An expired node refunds its budget slot.
+- **Discovery node.** A fed Star ejects a node, which expires after `mineNodeExpireAfterLoops` = **3 loops** (set on each note set config; it overrides the role's locomotion-profile `expireAfterLoops`, and every shipped config sets it). At 175 bpm that is about **4.1 s**, a tight window. An expired node refunds its budget slot.
+- **Nodes repaint dust.** A node doesn't carve, but every dust cell it pushes into takes on the node's role (`DiscoveryTrackNodeDustInteractor`). A chase through another role's walls slowly moves territory, star food and the next wall.
 - **Catching it is role-shaped (2026-12-07, `DISCOVERY_NODE_BEHAVIOR.md`).** The chase mirrors the energy trade:
   - **Bass** (hardest dust, richest notes) is easy to reach but takes work. It holds its own territory, so you meet it inside expensive Bass dust, and it takes 2–5 hits depending on the ship.
   - **Lead** (soft dust, lean notes) is hard to reach but easy to finish. It dodges a ship that closes in, then can't dodge again for 1.2 s. One full-speed hit captures it, and a hit barely knocks it away.
@@ -286,7 +298,7 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
   - The walled role has no Star: the ejecting Star is destroyed at ejection and isn't respawned while its role is walled (`StarPool.Spawning.cs`). It swims back in when the wall reverts.
   - Exceptions: no wall rises if no **other** role can still make progress (it would deadlock the motif), and re-walling the same role leaves the existing wall standing.
   - Doorways (cells that keep every ship, note and Star reachable) stay as grey **passage**: carvable, never star food.
-  - In Boulevards, where every wall is 1 cell thick, a wall turns that role's shortcuts back into **hard walls**. Walling Harmony's Island is local. Walling Lead's Continent reshapes most of the map.
+  - In Boulevards, where walls are only 1–2 cells thick, a wall turns that role's shortcuts back into **hard walls**. Walling Harmony's Island is local. Walling Lead's Continent reshapes most of the map.
 - **Next-wall preview (2026-12-01).** From the moment a burst spawns, the burst's role's dust swells part-way toward block form, growing as its notes resolve (`CosmicBlockField` → `CosmicDustGenerator.SetPreBlockPreview`). The standing wall shimmers at the same time. When the ring lands, the blocks finish the swell rather than pop in. The preview is suppressed when the outcome is uncertain (SuperNode shards: several bursts live) or no wall will rise. **Previewed cells are still carvable**, so cutting a path through the coming wall before it lands is a readable strategy. Knobs on `CosmicBlockField`: `preBlockEnabled`, `preBlockMaxShare01`, `preBlockFloor01`.
 - **Lead's alternation.** `GetConfigForRoleAtBin` hands Lead bin 0 → lead-bounce (16 notes) and bin 1 → lead-bounce-alt (1 note). The first Lead harvest is the most expensive action in the motif; the second is the cheapest.
 - **SuperNode.**
@@ -375,7 +387,7 @@ An intentional trap is **sealed**: the note lands in its cell's dust and stays t
 ## 8. Layer 7: Vault and exit
 
 - **Shape.** Tunnels with vault shape Auto gives **RoomCell**: a square chamber `|dx|,|dy| ≤ recordDockRadiusCells` (2), so **5 × 5**, which is exactly one Boulevards room.
-- **Shell.** It is ⌈6/4⌉ = **2 cells** thick, giving a footprint of about 9 × 9 (est.). The shell is wider than a 1-cell Boulevards wall, so the vault **eats about one cell into each neighbouring corridor**.
+- **Shell.** It is ⌈6/4⌉ = **2 cells** thick, giving a footprint of about 9 × 9 (est.). The shell matches the 2-cell walls between room columns and is wider than the 1-cell walls between some room rows, so it can **eat a cell into the corridor** on those sides.
 - **Placement.** The vault is planned before the maze grows. On Tunnels, PatternAnchor scores spots by how open the chamber is (a room) and how much of the shell lands on the pattern's walls, equally weighted, then picks at random among the best. Distance from the Star only counts on RingChokepoints.
 - **Seal.** Shell cells are `Solid`: no clear path can touch them. The hatch opens only for a ship already inside.
 - **Release.** When the budget is spent:
@@ -431,7 +443,7 @@ Rooms = ⌊W_grid/step⌋ × ⌊H_grid/step⌋, so Boulevards gives 6 × 3 = 18 
 | Braided Loops–style (.2 / .8) | about 2.8 | about 5.0 |
 | Every wall carved open (complete 6 × 3 grid) | 10 | mean **189**, max 415 (corner to corner: 414) |
 
-Routes grow roughly as 2ᵏ, with k ≈ `braid01` × (number of dead ends). Because Boulevards walls are 1 cell thick, carving moves the real figure from the braided row toward the bottom row. Resistance sets how far: soft roles and filler open up, Bass stays mostly closed.
+Routes grow roughly as 2ᵏ, with k ≈ `braid01` × (number of dead ends). Because Boulevards walls are only 1–2 cells thick, carving moves the real figure from the braided row toward the bottom row. Resistance sets how far: soft roles and filler open up, Bass stays mostly closed.
 
 ### D. Feeding: which bloomed cells
 
@@ -461,7 +473,7 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | Carve resistance | C | Decides which walls are really walls. |
 | `braid01` | C | Increases loops k, so ρ ≈ 2ᵏ. |
 | `straightness01` | C | Fewer dead ends, which means fewer braid opportunities and longer sightlines. |
-| `corridorStep − corridorWidth` | C | Wall thickness. 1 = carvable maze (Boulevards); 2+ = real maze (Braided Loops). |
+| `corridorStep`, `corridorWidth` | C | Room count (from step) and wall thickness ((grid ÷ rooms) − width, since rooms spread evenly). About 1–2 = carvable maze (Boulevards); 3+ = real maze (Braided Loops). |
 | `corridorStep` | C | Room count ≈ (40/step) × (18/step). |
 | `genericFillRatio01` | C | Permanent free holes, so walls leak. |
 | `mineNodeExpireAfterLoops`, bpm | — | Execution difficulty, not solution count: they shorten the capture window. |
@@ -482,7 +494,7 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | bpm | 175 | 160 | 75 |
 | `nodesPerStar` | 6 | 5 | 6 |
 | Roles | 4 (B, R, H, L) | 5 (B, R, H, L, Groove); **Rhythm has 4 ByVoice configs, so 4 Rhythm voices** | 4 (B, R, H, L) |
-| Maze | Boulevards (6/5, walls 1, braid .3) | Long Hallways (4/3, walls 1, braid .1, about 40 rooms) | Braided Loops (5/3, **walls 2**, braid .8, about 24 rooms) |
+| Maze | Boulevards (6/5, walls 2 / 1–2, braid .3, 18 rooms) | Long Hallways (5/4, walls 1–2 / 3, straight .95, braid .15, 24 rooms) | Braided Loops (6/4, **walls 3–4 / 3**, straight .4, braid .8, 18 rooms) |
 | Territory | BudgetedConnected density shares (Bass Ridge; Lead largest, grows first) | **Exact-count**, 20 cells per note, minimum 25 | Defaults |
 | Filler | 10% (pattern floor; motif 0) | **33%** | 10% (floor) |
 | Star | Drifting (slow, pocket 3) | **Quick** (drift 10, pocket 5) | Drifting |
@@ -490,7 +502,7 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 
 ### Recipes
 
-- **Harder Platform Zero.** Switch to *Tunnels – Braided Loops*. Walls become 2 thick and stop being shortcuts, so routes actually matter. Keep `braid01` high so there are still about 5 routes per pair.
+- **Harder Platform Zero.** Switch to *Tunnels – Braided Loops*. Walls become 3–4 thick and stop being shortcuts, so routes actually matter. Keep `braid01` high so there are still about 5 routes per pair.
 - **Remove the toll.** Replace `lead-16` with an 8-note riff. The bands merge and Lead stops dominating strategy. (It also shrinks Lead's Continent, since density rank uses note counts.)
 - **Make Bass the hub.** Add `roleGeoConfigs { Bass: Continent }`. The hardest dust now dominates the map, so routes curve around it.
 - **Leaky maze for new players.** Set `genericFillRatio01 = 0.3`. Carved grey holes never close, so the maze opens up permanently as you play.
@@ -498,8 +510,8 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 - **More room for a heavy role / bigger walls.** Raise `harvestCellsPerNote` (`CosmicDustGeneratorConfig`) so note-heavy roles keep a large wall after their harvest. Lower `densityShareFloor01` to make every share follow note counts more closely.
 - **Truly no filler.** Set the motif's `genericFillRatio01` to 0 **and** the pattern's `minGenericFillRatio01` to 0. The pattern floor otherwise keeps 10%.
 - **Longer capture window at speed.** Raise `mineNodeExpireAfterLoops` on each NoteSetConfig to 5–6. At 175 bpm, 3 loops is only about 4 s.
-- **Easier node chases for new players.** Set the maze's Discovery Navigation to Custom with `evasionMultiplier` ≈ 0.5 (Lead dodges only point-blank) and `fleeSpeedMultiplier` ≈ 0.8. To make Lead harder instead, raise `dodgeSpeedMultiplier` or shorten `dodgeCooldownSeconds` on `Lead Movement.asset`.
-- **Dig-heavy motif.** Set `trapDifficultyTier` to the top tier the report marks ✓ for this maze. Thick walls (Braided Loops, Nested Boxes) give the placer deep cells to use; 1-cell Boulevards walls do not.
+- **Easier node chases for new players.** No maze has a Custom block yet; add one on the maze asset. Set its Discovery Navigation to Custom with `evasionMultiplier` ≈ 0.5 (Lead dodges only point-blank) and `fleeSpeedMultiplier` ≈ 0.8. To make Lead harder instead, raise `dodgeSpeedMultiplier` or shorten `dodgeCooldownSeconds` on `Lead Movement.asset`.
+- **Dig-heavy motif.** Set `trapDifficultyTier` to the top tier the report marks ✓ for this maze. Thick walls (Braided Loops, Nested Boxes) give the placer deep cells to use; 1–2-cell Boulevards walls do not.
 - **Soften a motif's traps.** Lower the tier, or set it to 0 and `trappedNoteShare01 = 0` (nudge buried notes out to open space). If the floor is set by hard dust next to the music (Phase One Platform Zero's Bass ridge), raise `trapNudgeRadiusCells` for that motif or lower the role's carve resistance instead.
 - **Make hardness bite harder.** Raise `carvePushbackMax` / `carveBiteSpeedLoss` on `DefaultVehicleConfig`. Hard walls then cost time, not only fuel, for light ships.
 
@@ -529,6 +541,10 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | §4 (12-04 → 12-07) | Role-energy carve cost charged per chip application | Now charged once per broken cell, × carve pressure (ENERGY_AUDIT.md §8). |
 | §1 (first draft → 12-07) | Platform Zero asset path | The worked example was renamed `Somnambulist Station/Platform Zero Remix.asset`; the 12-07 pass wrongly pointed at the unrelated Phase One motif. Fixed 2026-12-08. |
 | CONFIG_AUDIT.md:43, 107 | Lists "regrowth" as a per-role setting | Not per-role any more. |
+| §5 (to 12-08) | Keep-clear pocket "dust-free disk … open plaza" | It only blocks regrowth; standing dust stays. Fixed 2026-12-08. |
+| §10 sibling table (to 12-08) | Switchyard Long Hallways 4/3, braid .1, ~40 rooms; Last Light Boogie Braided Loops 5/3, ~24 rooms | 5/4, braid .15, ~24 rooms; 6/4, ~18 rooms. The 5/3 asset is *Braided Loops Existing* (Adventure Awaits, A New Discovery). Fixed 2026-12-08. |
+| §2, §6, §8–§10 (to 12-08) | Boulevards walls are 6 − 5 = 1 cell; Braided Loops 2 | Rooms are spread evenly across the grid (`BuildRoomAnchors`, since 2026-08), so walls are (grid ÷ rooms) − width: Boulevards 2 across / 1–2 between rows, Braided Loops 3–4 / 3. Busyness can also change the room grid (Phase One Platform Zero: 5 × 2). Measured with a port of the generator; fixed 2026-12-08. |
+| §3 (to 12-08) | Continent vs. Island read as different shapes | Same growth, different size; Glade falls back to Continent. |
 
 ---
 
