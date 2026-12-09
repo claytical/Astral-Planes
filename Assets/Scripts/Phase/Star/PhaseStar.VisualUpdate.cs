@@ -91,6 +91,7 @@ public partial class PhaseStar
         // Paused (SiblingActive) stars keep updating too — Sleeping desaturates them and the
         // rotation runs slowed (PhaseStar.PokeFeedback.cs), instead of freezing mid-frame.
         UpdateStarBody(dt, rotA, dominantReady);
+        UpdateBurrowCrown(dt);
 
         if (visuals == null || _burstOffScreen || _sleepVisual || _disarmReason == PhaseStarDisarmReason.SiblingActive)
             return;

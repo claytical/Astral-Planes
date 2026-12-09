@@ -19,7 +19,8 @@ Each active role has a **Star** (`PhaseStar`; player-facing text always says "St
 | `PhaseStar.PokeFeedback.cs` | Rejected-poke head-shake, sleep visual |
 | `PhaseStar.SuperNodeTell.cs` | Role-striped ring when the next ejection would be a SuperNode |
 | `PhaseStar.RoleResolution.cs`, `.PreviewShard.cs`, `.DiamondBody.cs`, `.VisualUpdate.cs`, `.Diagnostics.cs` | Role and target track (a ByVoice role, i.e. more than one track for the role, cycles ejections to the first voice whose bin isn't allocated; since 2026-12-08 it counts the motif's tracks instead of asking `MusicalRoleProfileLibrary`), preview shard, body, visuals, logs |
-| `Phase/Star/PhaseStarMotion2D.cs` (+ `.Swim.cs`) | Movement integration, screen containment, maze steering, jellyfish swim |
+| `Phase/Star/PhaseStarMotion2D.cs` (+ `.Swim.cs`, `.Persona.cs`) | Movement integration, screen containment, maze steering, jellyfish swim, personality hooks |
+| `Phase/Star/Personalities/*.cs` | Star personalities (see Personalities below) |
 | `Phase/Star/PhaseStarCravingNavigator.cs` | Target acquisition and steering intent |
 | `Phase/Star/PhaseStarGridPathfinder.cs` | Multi-goal BFS (nearest by path), throttled, buffer reuse |
 | `Phase/Star/StarSpawnReachabilityWeighter.cs` | Spawn bias toward ship-reachable space |
@@ -48,6 +49,25 @@ Two axes plus stacking overlays (documented at the top of `PhaseStar.cs`; delibe
 
 **Sleep:** while an armed star is blocked by work elsewhere (pickup lock, pending expansion, budget gate) or paused for a sibling, it shows desaturated diamonds at ×0.25 rotation.
 
+## Personalities
+Each Star draws a personality when it spawns (`MotifProfile.starPersonalities`, weighted; an empty list uses `starBehavior` for every Star). The personality changes both phases before capture; the full spec and catchability rules are in [STAR_GAMEPLAY_AUDIT.md](../audits/STAR_GAMEPLAY_AUDIT.md) §4.
+
+| Personality | Charging (ghost swim) | Ready (solid, until poked) |
+|---|---|---|
+| Wanderer (Drifting / Fast / Quick) | The shared swim | The shared drift |
+| Curious | Swims to the nearest ship, never shy | Hovers by a ship at a standoff |
+| Teaser | Keeps a distance band from the nearest ship | Retreats along corridors; the band shrinks each retreat until it gives up |
+| Skittish | Strong shyness, harder strokes near ships | Dashes to the farthest reachable cell; stamina per dash; rests when tired |
+| Beat Dancer | Sharp stroke every beat, stops dead between | Hops one cell per beat, still between hops |
+| Nester | Swims to a ship-reachable pocket and holds there | Parks in the pocket |
+| Patroller | Strokes along a loop | Loops corners (or circles the ring centre) at steady speed |
+| Burrower | Swims through dust, carving | Wanders through dust, carving |
+
+**Burrower tells** (the only Star that clears dust; `PhaseStarLookConfig` → Legibility: Burrower): a spinning **drill crown** of shards around the Star from spawn (`PhaseStar.BurrowCrown.cs`, spins faster while digging); dust two cells ahead **shudders** and brightens before it is dug (`CosmicDust.BeginDrainBuildup`); each dug cell **bursts** outward along the heading (`CarveCell` pre-explode with a burst direction). All three key off `PhaseStarDustAffect.Burrows`, so a Burrow-mode maze would show them too.
+
+- **Code:** `Phase/Star/Personalities/` (`StarPersonality`, `SwimIntent`, `StarPersonalityBehavior`, `ShipAwarePersonalities.cs`, `MazeAwarePersonalities.cs`); host helpers in `PhaseStarMotion2D.Persona.cs`. The swim applies the personality's `SwimIntent`; the ready tick uses its velocity only while `PhaseStar.IsCatchableNow` (armed, not sleeping), else the shared drift.
+- **Playtest:** `Tools/Astral Planes/Star Personality/…` forces every new Star to one personality (editor only). `[STAR:PERSONA]` logs each Star's draw; VerboseLogging adds dashes, retreats, nests and loops.
+
 ## Movement
 - **Swim (charging):** jellyfish stroke on its role's drum step: tendrils pull in, eased thrust along a slowly turning heading, then glide. Curious about a nearby ship, shy when one comes close.
 - **Navigation modes** (`PhaseStarNavMode`, on `MazePatternConfig.starNavigation`): Direct, CorridorFollow (BFS), LaneGlide, RingOrbit (BFS + tangential swirl), Burrow (carves ahead). `Auto`: FullFill→Burrow, ClearBoxes/CA/Tunnels→CorridorFollow, RingChokepoints→RingOrbit, DiagonalLanes→LaneGlide, DrunkenStrokes→Direct.
@@ -66,7 +86,8 @@ Each tentacle routes with `DustReachability` at clearance 0 (open = 0, dust = 1;
 |---|---|
 | Charge timing, swim (stroke rhythm, curiosity, bump, entrance, spread), motion, targeting, tentacles (zap cadence, drain buildup, grow/retract/dissolve, vine routing and boring) | `Resources/Config/Phase & Star/Gameplay/PhaseStarConfig.asset` sections 1–5 (all stars, gameplay) |
 | Charge display, disarmed / not-ready / sleeping tells, body spin and tilt, tentacle line look, siphon, shimmer, idle tendrils, swim tendril accents (per-role pull-in, beat flick, trail, lean) | `Resources/Config/Phase & Star/Visual/PhaseStarLookConfig.asset` (all stars, presentation) |
-| Speeds, keep-clear radius, spawn bias, ejection prefab | `Resources/Profiles/Star Behavior/*.asset` (`PhaseStarBehaviorProfile`, per star type) |
+| Personality and its parameters, wander speed, keep-clear radius, spawn bias, ejection prefab | `Resources/Profiles/Star Behavior/*.asset` (`PhaseStarBehaviorProfile`, per Star) |
+| Which personalities a motif's Stars draw | `MotifProfile.starPersonalities` (weighted) |
 | Nav mode and multipliers, keep-clear offset, path lookahead, burrow | `MazePatternConfig.starNavigation` (per maze) |
 | Ejection budget | `MotifProfile.nodesPerStar` |
 
@@ -85,4 +106,4 @@ Components read config through properties; if unassigned, the Resources asset is
 - History: [COMPLEXITY_AUDIT.md](../audits/COMPLEXITY_AUDIT.md) T3-7, [STAR_NODE_MOTION_AUDIT.md](../audits/STAR_NODE_MOTION_AUDIT.md), [LEGIBILITY_AUDIT.md](../audits/LEGIBILITY_AUDIT.md) B1/B2/B4.
 
 ---
-Last verified against code: 2026-12-08 (code-oddities branch).
+Last verified against code: 2026-12-09 (star-personalities branch).

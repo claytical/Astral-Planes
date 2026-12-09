@@ -149,6 +149,112 @@ public sealed class PhaseStarGridPathfinder
         return true;
     }
 
+    /// <summary>
+    /// Star personalities (Skittish, Teaser): the open cell within <paramref name="maxHops"/> of
+    /// <paramref name="from"/> that is farthest (straight line) from <paramref name="threat"/>, and
+    /// the path to it. False when nothing reachable is farther from the threat than
+    /// <paramref name="from"/> by at least <paramref name="minGainCells"/> (cornered).
+    /// </summary>
+    public bool TryPickFarthestFrom(DrumTrack drum, Vector2Int from, Vector2Int threat, int maxHops,
+        float minGainCells, out Vector2Int cell)
+    {
+        cell = default;
+        Clear();
+        if (drum == null) return false;
+
+        int w = drum.GetSpawnGridWidth();
+        int h = drum.GetSpawnGridHeight();
+        if (w <= 0 || h <= 0) return false;
+        from.x = Mathf.Clamp(from.x, 0, w - 1);
+        from.y = Mathf.Clamp(from.y, 0, h - 1);
+
+        _queue.Clear();
+        _parents.Clear();
+        _dist.Clear();
+        _queue.Enqueue(from);
+        _parents[from] = from;
+        _dist[from] = 0;
+
+        float startD = (from - threat).magnitude;
+        float bestD = startD + Mathf.Max(0f, minGainCells);
+        bool found = false;
+        int visited = 0;
+        while (_queue.Count > 0 && visited < kBfsBudget)
+        {
+            var c = _queue.Dequeue();
+            visited++;
+            int d = _dist[c];
+            float td = (c - threat).magnitude;
+            if (td > bestD) { bestD = td; cell = c; found = true; }
+            if (d >= maxHops) continue;
+
+            for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
+            {
+                var nb = c + DustGridMath.Dirs4[i];
+                if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
+                if (_parents.ContainsKey(nb)) continue;
+                if (drum.HasDustAt(nb)) continue;
+                _parents[nb] = c;
+                _dist[nb] = d + 1;
+                _queue.Enqueue(nb);
+            }
+        }
+
+        if (!found) return false;
+        BuildWaypoints(from, cell);
+        HasPath = true;
+        return true;
+    }
+
+    /// <summary>
+    /// Star personalities (Nester, Patroller): open cells reachable from <paramref name="from"/>
+    /// (4-neighbour, dust blocks), with their hop distance, up to <paramref name="maxCells"/>.
+    /// Does not touch the stored path.
+    /// </summary>
+    public void CollectReachable(DrumTrack drum, Vector2Int from, int maxCells,
+        List<Vector2Int> cells, Dictionary<Vector2Int, int> hops)
+    {
+        cells.Clear();
+        hops?.Clear();
+        if (drum == null) return;
+        int w = drum.GetSpawnGridWidth();
+        int h = drum.GetSpawnGridHeight();
+        if (w <= 0 || h <= 0) return;
+        from.x = Mathf.Clamp(from.x, 0, w - 1);
+        from.y = Mathf.Clamp(from.y, 0, h - 1);
+
+        _queue.Clear();
+        _dist.Clear();
+        _queue.Enqueue(from);
+        _dist[from] = 0;
+        int cap = Mathf.Min(maxCells, kBfsBudget);
+        while (_queue.Count > 0 && cells.Count < cap)
+        {
+            var c = _queue.Dequeue();
+            int d = _dist[c];
+            cells.Add(c);
+            hops?.Add(c, d);
+            for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
+            {
+                var nb = c + DustGridMath.Dirs4[i];
+                if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
+                if (_dist.ContainsKey(nb)) continue;
+                if (drum.HasDustAt(nb)) continue;
+                _dist[nb] = d + 1;
+                _queue.Enqueue(nb);
+            }
+        }
+    }
+
+    /// <summary>Path through open cells to a specific open <paramref name="goal"/> cell.</summary>
+    public bool TryPathTo(DrumTrack drum, Vector2Int from, Vector2Int goal)
+    {
+        if (from == goal) { Clear(); HasPath = true; return true; }
+        if (!TryFindPathToAny(drum, from, c => c == goal, out _)) return false;
+        _waypoints.Add(goal); // TryFindPathToAny stops at the cell next to the target
+        return true;
+    }
+
     /// <summary>Drops leading waypoints the star has already reached (it is standing on or past them).</summary>
     public void AdvancePast(Vector2Int currentCell)
     {

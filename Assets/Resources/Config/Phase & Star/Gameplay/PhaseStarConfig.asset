@@ -66,7 +66,6 @@ MonoBehaviour:
     radius: 3
     exponent: 2
     strength: 1
-    huntWeight: 1
   steering:
     maxAccel: 4
     huntAccel: 18
@@ -81,9 +80,6 @@ MonoBehaviour:
   frozenSettleDeceleration: 20
   hardClampOvershootWorld: 1
   softEdgeVelocityDamp: 8
-  enableUnstickImpulse: 0
-  stuckThresholdSeconds: 0.22
-  unstickImpulseSpeed: 1
   replanIntervalSeconds: 0.5
   retargetOnTargetLost: 1
   snifferIntervalSeconds: 2

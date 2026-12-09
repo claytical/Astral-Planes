@@ -168,4 +168,26 @@ public class PhaseStarLookConfig : ScriptableObject
     [Min(0f)] public float budWiggleAmplitude = 0.08f;
     [Tooltip("How fast the ring of buds slowly turns (degrees per second).")]
     public float budSpinDegreesPerSecond = 12f;
+
+    // ── Read by PhaseStar.BurrowCrown.cs and PhaseStarDustAffect.TickBurrow ──
+    [Header("Legibility: Burrower (the only Star that digs dust)")]
+    [Tooltip("Shards in the drill crown around a burrowing Star (shown from spawn, both phases).")]
+    [Range(3, 12)] public int burrowCrownShards = 6;
+    [Tooltip("Crown radius in grid cells.")]
+    [Min(0.1f)] public float burrowCrownRadiusCells = 0.55f;
+    [Tooltip("Shard sprite scale (x = width, y = length) relative to the body diamond sprite.")]
+    public Vector2 burrowCrownShardScale = new Vector2(0.16f, 0.42f);
+    [Tooltip("Crown spin (degrees/s) while not digging.")]
+    public float burrowCrownSpinDegPerSec = 90f;
+    [Tooltip("Spin multiplier while the Star is actually carving dust.")]
+    [Min(1f)] public float burrowCrownDigSpinMul = 4f;
+    [Range(0f, 1f)] public float burrowCrownAlpha = 0.9f;
+    [Tooltip("Dust this many cells beyond the carve shudders and brightens first (where it will dig next).")]
+    [Range(0, 4)] public int burrowShudderAheadCells = 2;
+    [Tooltip("Seconds of that shudder.")]
+    [Min(0.05f)] public float burrowShudderLeadSeconds = 0.25f;
+    [Tooltip("Dug cells burst outward along the Star's heading (in the Star's colour) instead of a plain fade.")]
+    public bool burrowDebris = true;
+    [Tooltip("On: the dust's full explosion (bigger, longer). Off: the faint carve puff a ship's carve uses.")]
+    public bool burrowDebrisFullBurst = true;
 }

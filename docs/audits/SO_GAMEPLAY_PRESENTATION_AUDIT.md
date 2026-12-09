@@ -264,6 +264,6 @@ Single-asset configs (one asset for the whole game) sit in `Resources/Config/<Sy
 | Platform | | | | TelemetryConfig |
 
 - **Moved 2026-12-09** with their `.meta` files, so GUIDs (and every prefab/scene link) are unchanged. Every `Resources.Load` path (the `ResourcesPath` constants) was updated and checked against the files.
-- **Content stays where it was:** per-ship, per-motif, per-instrument and per-maze assets live under `Resources/Profiles/…` and `Resources/Mazes/`, with their siblings next to them. `Resources/Config/Riffs/` holds riff content, not config.
+- **Content stays where it was:** per-ship, per-motif, per-instrument and per-maze assets live under `Resources/Profiles/…` and `Resources/Mazes/`, with their siblings next to them. Riff content (`RiffAsset`s and their source MIDI) lives in `Resources/Riffs/` (moved out of `Config/` on 2026-12-09).
 - **Moving a config later:** a `git mv` of the asset and its `.meta` keeps links; then grep for its `"Config/<Name>"` load path and `Resources/Config/<Name>` mentions in tooltips and docs.
 - **Tool Suite** (`Tools/Astral Planes/Tool Suite`): groups follow the order above, and "Create New…" opens in the matching folder (`DefaultFolderByTypeName`).

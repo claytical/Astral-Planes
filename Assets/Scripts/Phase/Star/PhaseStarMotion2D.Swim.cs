@@ -16,6 +16,8 @@ public sealed partial class PhaseStarMotion2D
 
     private DrumTrack _swimDrum;
     private bool _pendingStroke;
+    // The personality's ask for this swim tick (neutral while entering or for Wanderer).
+    private SwimIntent _intent = SwimIntent.Neutral;
     private StrokePhase _strokePhase;
     private float _strokeT;
 
@@ -128,12 +130,17 @@ public sealed partial class PhaseStarMotion2D
 
     private void OnSwimStep(int step, int leaderSteps)
     {
+        // Every drum step, whatever the phase: Star personalities (Beat Dancer) hop on it when ready.
+        _drumStepSerial++;
+        _lastDrumStep = step;
         if (!GhostWanted && !_entering) return;
         var style = swim.For(SwimRole);
         if (style == null) return;
 
-        int n = Mathf.Max(1, style.stepsPerStroke);
-        int rel = ((step - style.stepOffset) % n + n) % n;
+        bool ownRhythm = _intent.StepsPerStroke > 0 && !_entering;
+        int n = ownRhythm ? _intent.StepsPerStroke : Mathf.Max(1, style.stepsPerStroke);
+        int offset = ownRhythm ? 0 : style.stepOffset;
+        int rel = ((step - offset) % n + n) % n;
         if (rel == 0) _pendingStroke = true;
         else if (step % 4 == 0) _flick01 = 1f; // hears the beat even between strokes
     }
@@ -146,7 +153,8 @@ public sealed partial class PhaseStarMotion2D
         var style = swim.For(SwimRole);
         Vector2 pos = _rb.position;
         Vector2 vel = _rb.linearVelocity;
-        float drag = Mathf.Max(0.05f, style != null ? style.glideDrag : 1f);
+        _intent = (_entering || _persona == null) ? SwimIntent.Neutral : _persona.Charging(dt);
+        float drag = Mathf.Max(0.05f, (style != null ? style.glideDrag : 1f) * _intent.DragMul);
 
         _flick01 = Mathf.MoveTowards(_flick01, 0f, dt / 0.25f);
 
@@ -198,16 +206,24 @@ public sealed partial class PhaseStarMotion2D
         }
         else
         {
-            desired = _swimHeading + ComputeEdgeRepulsion(pos);
+            Vector2 baseHeading = _intent.OverrideHeading ? _intent.Heading : _swimHeading;
+            desired = baseHeading + ComputeEdgeRepulsion(pos);
             if (desired.sqrMagnitude > 0.0001f) desired.Normalize();
             if (_lean01 > 0f)
-                desired = Vector2.Lerp(desired, _leanDir, swim.curiousHeadingBlend * _lean01);
+                desired = Vector2.Lerp(desired, _leanDir, swim.curiousHeadingBlend * _intent.CuriousMul * _lean01);
 
-            _reprobeTimer -= dt;
-            if (_reprobeTimer <= 0f || _pendingStroke)
+            if (_intent.ThroughDust)
             {
-                _reprobeTimer = 0.3f;
-                _desiredOpen = ChooseOpenHeading(pos, desired, cell, out _);
+                _desiredOpen = desired; // Burrower: straight through, the dust ahead is carved
+            }
+            else
+            {
+                _reprobeTimer -= dt;
+                if (_reprobeTimer <= 0f || _pendingStroke)
+                {
+                    _reprobeTimer = 0.3f;
+                    _desiredOpen = ChooseOpenHeading(pos, desired, cell, out _);
+                }
             }
             desired = _desiredOpen;
         }
@@ -268,14 +284,14 @@ public sealed partial class PhaseStarMotion2D
                 _repelDir = ChooseOpenHeading(pos, awayFromShip, cell, out float repelRoom);
                 if (repelRoom < swim.minStrokeRoomCells * cell) _repelDir = Vector2.zero;
             }
-            vel = AddCapped(vel, _repelDir * (swim.repelAccel * repel01 * dt), swim.maxSwimSpeed * 1.5f);
+            vel = AddCapped(vel, _repelDir * (swim.repelAccel * _intent.RepelMul * repel01 * dt), swim.maxSwimSpeed * 1.5f);
         }
 
         // Glide: everything bleeds off exponentially.
         vel *= Mathf.Exp(-drag * dt);
         // STAR_NODE_MOTION_AUDIT S4: assigning velocity every tick re-imposed the into-wall
         // component the solver had just removed, so a gliding star sank into dust and shuddered.
-        if (!_entering || _entranceSolid) vel = StripVelocityIntoDust(pos, vel);
+        if ((!_entering || _entranceSolid) && !_intent.ThroughDust) vel = StripVelocityIntoDust(pos, vel);
         _rb.linearVelocity = vel;
 
         // Smoothed so a bump off a wall doesn't flip the whole tendril trail in one frame.
@@ -298,14 +314,19 @@ public sealed partial class PhaseStarMotion2D
         }
         else
         {
+            if (_intent.Hold) { _thrustT = -1f; return; } // the personality pulses in place
+            dv *= _intent.StrokeMul;
             if (_star != null && _star.DustAffect != null && _star.DustAffect.HasActiveTentacles)
                 dv *= swim.vineHoldImpulseMul; // holding on to a vine: barely moves
 
             // Only as hard as the room ahead allows (an exp-drag glide travels speed/drag), so the
             // star glides to a stop short of the wall. Boxed in → pulse in place.
-            float room = OpenRoomAhead(pos, _moveHeading, cell);
-            if (room < swim.minStrokeRoomCells * cell) { _thrustT = -1f; return; }
-            dv = Mathf.Min(dv, room * drag * 0.7f);
+            if (!_intent.ThroughDust)
+            {
+                float room = OpenRoomAhead(pos, _moveHeading, cell);
+                if (room < swim.minStrokeRoomCells * cell) { _thrustT = -1f; return; }
+                dv = Mathf.Min(dv, room * drag * 0.7f);
+            }
             _swimHeading = _desiredOpen; // keep following the corridor it found
         }
         _thrustDv = dv;
@@ -320,7 +341,7 @@ public sealed partial class PhaseStarMotion2D
         _thrustT += dt;
         if (_thrustT >= T) { _thrustT = -1f; return vel; }
 
-        if (!_entering && OpenRoomAhead(pos, _moveHeading, cell) < swim.minStrokeRoomCells * cell)
+        if (!_entering && !_intent.ThroughDust && OpenRoomAhead(pos, _moveHeading, cell) < swim.minStrokeRoomCells * cell)
         {
             _thrustT = -1f; // turning into a wall: stop pushing, just glide
             return vel;

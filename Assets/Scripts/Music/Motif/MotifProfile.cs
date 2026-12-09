@@ -40,8 +40,33 @@ public class MotifProfile : ScriptableObject
     [Min(1), Tooltip("Total successful node harvests for this motif, shared across all active roles. Stars spawn reactively per role but never beyond this budget; expired/escaped/SuperNode outcomes refund their slot. The bridge unlocks once this many mine bursts have been collected.")]
     public int nodesPerStar = 4;
 
-    [Tooltip("Star behavior profile for this motif (speed, drift, keep-clear, safety bubble, etc.). Overrides the phase-level personality registry.")]
+    [Tooltip("Star behavior profile for this motif (speed, drift, keep-clear, safety bubble, etc.). Used for every Star when Star Personalities is empty, and for motif-wide dust/spawn settings.")]
     public PhaseStarBehaviorProfile starBehavior;
+
+    [Tooltip("Optional mix of Star personalities. Each Star spawned in this motif draws one profile, weighted (stable per session). Empty = every Star uses Star Behavior. See docs/audits/STAR_GAMEPLAY_AUDIT.md §4.")]
+    public List<WeightedStarBehavior> starPersonalities = new();
+
+    /// <summary>
+    /// The behaviour profile for one Star: a weighted draw from <see cref="starPersonalities"/>,
+    /// or <see cref="starBehavior"/> when the list is empty or has no positive weight.
+    /// </summary>
+    public PhaseStarBehaviorProfile DrawStarBehavior(System.Random rng)
+    {
+        float total = 0f;
+        if (starPersonalities != null)
+            foreach (var e in starPersonalities)
+                if (e != null && e.profile != null && e.weight > 0f) total += e.weight;
+        if (total <= 0f) return starBehavior;
+
+        double pick = rng.NextDouble() * total;
+        foreach (var e in starPersonalities)
+        {
+            if (e == null || e.profile == null || e.weight <= 0f) continue;
+            pick -= e.weight;
+            if (pick <= 0) return e.profile;
+        }
+        return starBehavior;
+    }
 
     [Header("Maze")]
     [Tooltip("Pattern config for maze generation while this motif is active. If null, falls back to FullFill.")]
@@ -316,4 +341,12 @@ public class MotifProfile : ScriptableObject
         return result;
     }
 
+}
+
+/// <summary>One entry of MotifProfile.starPersonalities.</summary>
+[Serializable]
+public class WeightedStarBehavior
+{
+    public PhaseStarBehaviorProfile profile;
+    [Min(0f)] public float weight = 1f;
 }

@@ -230,7 +230,6 @@ public sealed class PhaseStarCravingNavigator : MonoBehaviour
     public void ReserveCell(Vector2Int cell) => _reservedCells.Add(cell);
     public void ReleaseCellReservation(Vector2Int cell) => _reservedCells.Remove(cell);
 
-    public Vector2 GetDensitySteerDir() => (_huntingEnabled && _hasTarget) ? _targetDir : Vector2.zero;
     
     public Vector2 GetDominantSnifferDir()
     {
@@ -305,7 +304,7 @@ public sealed class PhaseStarCravingNavigator : MonoBehaviour
                 return;
             }
             // Nothing reachable through open cells: fall through to straight-line selection so
-            // the star never stalls (it may still scrape a wall, which the unstick impulse handles).
+            // the star never stalls (it may still scrape a wall).
             ClearPath();
         }
 

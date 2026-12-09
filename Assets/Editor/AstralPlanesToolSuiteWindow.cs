@@ -58,7 +58,7 @@ public partial class AstralPlanesToolSuiteWindow : EditorWindow
         { "ChordProgressionProfile",     "Assets/Resources/Profiles/Chord Progressions" },
         { "MotifProfile",                "Assets/Resources/Profiles/Motifs" },
         { "MotifAudioProfile",           "Assets/Resources/Profiles/Motifs" },
-        { "RiffAsset",                   "Assets/Resources/Config/Riffs" },
+        { "RiffAsset",                   "Assets/Resources/Riffs" },
         { "MazePatternConfig",           "Assets/Resources/Mazes" },
         { "PhaseStarBehaviorProfile",    "Assets/Resources/Profiles/Star Behavior" },
         { "SteamStatsExclusionList",     "Assets/Audio" },
