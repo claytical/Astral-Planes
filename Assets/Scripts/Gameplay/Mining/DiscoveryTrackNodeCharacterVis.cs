@@ -3,7 +3,9 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody2D))]
 public class DiscoveryTrackNodeCharacterVis : MonoBehaviour
 {
-    [SerializeField] private DiscoveryTrackNodeConfig config;
+    [Tooltip("Optional; empty = Resources/Config/DiscoveryNodeLookConfig.")]
+    [SerializeField] private DiscoveryNodeLookConfig look;
+    private DiscoveryNodeLookConfig config;
 
     [Header("Sprites (outer/inner optional)")]
     [SerializeField] SpriteRenderer outerSprite;
@@ -30,8 +32,7 @@ public class DiscoveryTrackNodeCharacterVis : MonoBehaviour
         if (!outerSprite) outerSprite = GetComponentInChildren<SpriteRenderer>(true);
         if (!spritePivotOuter && outerSprite) spritePivotOuter = outerSprite.transform;
         if (innerSprite && !spritePivotInner) spritePivotInner = innerSprite.transform;
-        Debug.Assert(config != null,
-            $"[DiscoveryTrackNodeCharacterVis] {name} has no config asset assigned — visuals will be inert.");
+        config = DiscoveryNodeLookConfig.OrDefault(look, this);
     }
 
     private void OnEnable()
