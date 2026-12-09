@@ -130,6 +130,9 @@ public sealed partial class PhaseStarMotion2D
 
     private void OnSwimStep(int step, int leaderSteps)
     {
+        // Every drum step, whatever the phase: Star personalities (Beat Dancer) hop on it when ready.
+        _drumStepSerial++;
+        _lastDrumStep = step;
         if (!GhostWanted && !_entering) return;
         var style = swim.For(SwimRole);
         if (style == null) return;

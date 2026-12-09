@@ -91,6 +91,9 @@ public abstract class StarPersonalityBehavior
             case StarPersonality.Curious:  return new CuriousBehavior(host, profile);
             case StarPersonality.Teaser:   return new TeaserBehavior(host, profile);
             case StarPersonality.Skittish: return new SkittishBehavior(host, profile);
+            case StarPersonality.BeatDancer: return new BeatDancerBehavior(host, profile);
+            case StarPersonality.Nester:     return new NesterBehavior(host, profile);
+            case StarPersonality.Patroller:  return new PatrollerBehavior(host, profile);
             default:
                 return new WandererBehavior(host, profile);
         }

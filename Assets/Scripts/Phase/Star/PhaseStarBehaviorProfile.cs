@@ -18,6 +18,12 @@ public class PhaseStarBehaviorProfile : ScriptableObject
     public TeaserParams teaser = new();
     [Header("Only for Skittish")]
     public SkittishParams skittish = new();
+    [Header("Only for Beat Dancer")]
+    public BeatDancerParams beatDancer = new();
+    [Header("Only for Nester")]
+    public NesterParams nester = new();
+    [Header("Only for Patroller")]
+    public PatrollerParams patroller = new();
 
     // =====================================================================
     // Core star gameplay levers (PhaseStar.cs)
@@ -129,5 +135,56 @@ public class SkittishParams
     [Min(0f)] public float restSeconds = 3.5f;
     [Tooltip("Ready: seconds without being startled to regain one dash.")]
     [Min(0.1f)] public float staminaRegenSeconds = 5f;
+}
+
+[System.Serializable]
+public class BeatDancerParams
+{
+    [Tooltip("Charging: stroke every N drum steps (4 = every beat), replacing the role's rhythm.")]
+    [Min(1)] public int chargingStepsPerStroke = 4;
+    [Tooltip("Charging: stroke strength (× the role's stroke).")]
+    [Min(0f)] public float chargingStrokeMul = 0.8f;
+    [Tooltip("Charging: glide drag (× the role's). High = stops dead between beats.")]
+    [Min(0.1f)] public float chargingDragMul = 3.5f;
+    [Tooltip("Ready: hop every N drum steps (4 = every beat).")]
+    [Min(1)] public int hopEverySteps = 4;
+    [Tooltip("Ready: hop length in cells.")]
+    [Min(0.25f)] public float hopCells = 1f;
+    [Tooltip("Ready: seconds a hop takes. The rest of the beat it stands still: the catch window.")]
+    [Min(0.05f)] public float hopSeconds = 0.16f;
+    [Tooltip("Ready: how much hops lean away from a ship within 3 cells (0 = ignores ships).")]
+    [Range(0f, 1f)] public float awayFromShipBias = 0.3f;
+}
+
+[System.Serializable]
+public class NesterParams
+{
+    [Tooltip("How far (path cells) the Star looks for a nest.")]
+    [Min(2)] public int searchHops = 14;
+    [Tooltip("A nest needs at least this many dust cells among its 8 neighbours (a pocket or dead end).")]
+    [Range(0, 8)] public int minEnclosure = 4;
+    [Tooltip("Score bonus for a nest touching dust of the Star's own role.")]
+    [Min(0f)] public float ownRoleBonus = 1.5f;
+    [Tooltip("Seconds between nest re-checks (re-picks if the nest is sealed or no ship can reach it).")]
+    [Min(0.5f)] public float recheckSeconds = 5f;
+    [Tooltip("Ready: speed back to the nest (world u/s).")]
+    [Min(0f)] public float nestSpeed = 1.2f;
+    [Tooltip("Within this many cells of the nest the Star settles.")]
+    [Min(0.1f)] public float arriveCells = 0.5f;
+}
+
+[System.Serializable]
+public class PatrollerParams
+{
+    [Tooltip("Corners of the patrol loop (outside Rings mazes).")]
+    [Range(2, 6)] public int corners = 4;
+    [Tooltip("Corners at least this many cells apart.")]
+    [Min(1f)] public float minCornerSpacingCells = 6f;
+    [Tooltip("Ready: patrol speed (world u/s). Steady, so a ship can read the route and intercept.")]
+    [Min(0f)] public float patrolSpeed = 1.6f;
+    [Tooltip("In a Rings maze, circle the ring centre instead of corner-to-corner.")]
+    public bool orbitRings = true;
+    [Tooltip("Seconds between loop rebuilds (carving changes the open space).")]
+    [Min(2f)] public float rebuildSeconds = 15f;
 }
 

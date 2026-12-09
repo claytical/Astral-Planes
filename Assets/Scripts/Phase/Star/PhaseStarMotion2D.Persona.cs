@@ -14,6 +14,12 @@ public sealed partial class PhaseStarMotion2D
     internal float PersonaMaxSwimSpeed => swim.maxSwimSpeed;
     internal float PersonaMaxAccel => steering.maxAccel;
 
+    private int _drumStepSerial;
+    private int _lastDrumStep;
+    /// <summary>Increments on every drum step (16th); with <see cref="PersonaLastDrumStep"/>, lets a personality act on beats.</summary>
+    internal int PersonaDrumStepSerial => _drumStepSerial;
+    internal int PersonaLastDrumStep => _lastDrumStep;
+
     /// <summary>Nearest ship's position and distance (world). False when there are no ships.</summary>
     internal bool TryNearestShip(out Vector2 shipPos, out float dist)
     {
