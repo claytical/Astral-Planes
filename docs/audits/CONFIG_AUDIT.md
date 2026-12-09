@@ -45,7 +45,8 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Dust look: core/haze, hardness grain, maze/filler/inert tints, hidden-role preview, footprint, zap fade, tint diffusion | `Resources/Config/CosmicDustLookConfig.asset` |
 | Gravity void: ring width, spread speed, dust grow-in, ripple | CosmicDustGeneratorConfig → Gravity Void *(T3-2)*; visual scale on CosmicDustLookConfig; the ship side (probe radius, refuel, eject) is on DefaultVehicleConfig |
 | Dust grow/clear/fade animation timing | CosmicDustGeneratorConfig → Cell Animation Timing *(T2-1)* |
-| Per-role dust color, resistance, energy, regrowth, bomb | `Resources/Profiles/Musical Roles/<Role>.asset` (MusicalRoleProfile) |
+| Per-role dust resistance, energy, regrowth, bomb | `Resources/Profiles/Musical Roles/<Role>/<Instrument>.asset` (MusicalRoleProfile) |
+| Per-instrument colour, note size, soundfont preset, gain, velocity range | `…/<Instrument> Presentation.asset` (MusicalRolePresentation) |
 | Maze layout per pattern + star navigation per maze | `Resources/Mazes/<Pattern>.asset` (MazePatternConfig) |
 | Filler floor per pattern (overrides a lower motif `genericFillRatio01`) | MazePatternConfig `minGenericFillRatio01` |
 | Role territory size, harvest floor, growth order | CosmicDustGeneratorConfig → Role Territory (`densityShareFloor01`, `harvestCellsPerNote`, `growLargestBudgetFirst`, `logTerritoryComparison`); per motif `roleGeoConfigs` / exact-count |
@@ -54,12 +55,13 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 ### Music
 | Knob family | Where |
 |---|---|
-| A level: BPM, key, drums, maze, chords, riffs, trap | `Resources/Profiles/Motifs/**/<Motif>.asset` (MotifProfile) |
+| A level: BPM, key, maze, chords, riffs, trap | `Resources/Profiles/Motifs/**/<Motif>.asset` (MotifProfile) |
+| A level's drums, drum level, bridge sample | `…/<Motif> Audio.asset` (MotifAudioProfile) |
 | Per-role riff, discovery-node expiry, ascend loops for a motif | RoleMotifNoteSetConfig assets referenced by the motif |
 | Grid sizing (columns, UI bands, aspect), pickup timing window | `Resources/Config/PlayfieldConfig.asset` |
 | Carve→drum intensity, bass drop, clip swapping | `Resources/Config/DrumTrackConfig.asset` |
-| Double-time drum tier (only when every allocated bin holds every instrument) | MotifProfile → Intensity Clip Tags → `requiresFullCoverage` on an authored double-time clip (same BPM/length) |
-| Mix bus per role, drum level | `Resources/Config/AudioMixConfig.asset` (layered with `MotifProfile.drumVolumeMultiplier` and `MusicalRoleProfile.volumeMultiplier`) |
+| Double-time drum tier (only when every allocated bin holds every instrument) | MotifAudioProfile → Intensity Clip Tags → `requiresFullCoverage` on an authored double-time clip (same BPM/length) |
+| Mix bus per role, drum level | `Resources/Config/AudioMixConfig.asset` (layered with `MotifAudioProfile.drumVolumeMultiplier` and `MusicalRolePresentation.volumeMultiplier`) |
 | Ascension default, loop multiplier | `Resources/Config/InstrumentTrackConfig.asset` |
 | Pickup ticks | AudioMixConfig → SFX: Collection (InstrumentTrackControllerConfig removed 2026-12-09) |
 
@@ -113,18 +115,20 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 
 ---
 
-## 2. Config inventory (32 types, after the 2026-12-09 split)
+## 2. Config inventory (34 types, after the 2026-12-09 splits)
 
 | Type | Assets | Menu (Astral Planes/…) | Purpose |
 |---|---|---|---|
 | ShipMusicalProfile | 8 | Ship/Ship Musical Profile (per ship) | Per-ship movement, impact, fuel, plow, soul |
 | VehicleConfig | 1 | Ship/Vehicle Config (all ships) | Shared ship rules: release windows, recovery, void, energy, carve pressure |
 | VehicleLookConfig | 1 | Ship/Vehicle Look Config (all ships) | Release cue, fuel tells, fuel bar FX, resonance (2026-12-09) |
-| MotifProfile | 13 | Music/Motif/Motif Profile | One level |
+| MotifProfile | 24 | Music/Motif/Motif Profile | One level: tempo, maze, chords, riffs, stars, traps |
+| MotifAudioProfile | 24 (`<Motif> Audio`, linked from MotifProfile.audio) | Music/Motif/Motif Audio Profile | One level's drum loops, intensity tags, drum level, bridge sample (2026-12-09) |
 | RiffAsset | 123 | Music/Motif/Riff Asset | One authored riff |
 | RoleMotifNoteSetConfig | 124 | Music/Motif/Role Motif NoteSet Config | Role + riff + node expiry + ascend loops |
 | ChordProgressionProfile | 29 | Music/Motif/Chord Progression Profile | Chord sequence |
-| MusicalRoleProfile | 36 (loaded via `LoadAll`) | Music/Roles/Musical Role Profile | Per-role dust, collectable, MIDI, mix, regrow, bomb |
+| MusicalRoleProfile | 36 (loaded via `LoadAll`) | Music/Roles/Musical Role Profile | Per-instrument dust resistance, collectable motion, MIDI range, bomb |
+| MusicalRolePresentation | 36 (`<Instrument> Presentation`, linked from MusicalRoleProfile.presentation) | Music/Roles/Musical Role Presentation | Per-instrument colours, note scale, preset, gain, velocities (2026-12-09) |
 | MusicalRoleMovementProfile | 4 | Music/Roles/Musical Role Movement Profile | Collectable orbit/dart/launch |
 | AudioMixConfig | 1 (Resources load) | Music/Tracks & Mix/Audio Mix Config | Mixer bus per role, drum level |
 | DrumTrackConfig | 1 | Music/Tracks & Mix/Drum Track Config | Grid, intensity, bass drop, clip polling |
@@ -173,7 +177,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Pickup SFX | InstrumentTrackControllerConfig | odd home | T3: move to AudioMixConfig |
 | Ship rules | ShipMusicalProfile (per ship) vs VehicleConfig (shared) | intended split | keep; the rule is "per-ship = feel, shared = rules & tells" |
 | Keep-clear radius | PhaseStarBehaviorProfile + MazePatternConfig offset + ShipMusicalProfile (ship's own) | star = profile + maze offset | keep; tooltips now cross-reference |
-| Volume | AudioMixConfig × MotifProfile × MusicalRoleProfile | multiply | keep; one table in AudioMixConfig's class doc |
+| Volume | AudioMixConfig × MotifAudioProfile × MusicalRolePresentation | multiply | keep; one table in AudioMixConfig's class doc |
 | Phase star | PhaseStarBehaviorProfile (per type) + PhaseStarConfig (shared) + MazePatternConfig StarNavigationParams (per maze) | layered | ✅ done (T3-1) |
 | Path-exit timing | PathExitConfig → 7. Timing (GameFlowManager getters forward to it) | — | ✅ done (T2-5) |
 
