@@ -162,9 +162,12 @@ public partial class PhaseStarDustAffect
         for (int i = 0; i < tentacle.lineCount; i++)
             tentacle.line.SetPosition(i, tentacle.linePts[i]);
 
+        // Fade the root out under the (translucent) body so the vine reads as growing out of it.
+        BodyFade(ComputeCurveLength(tentacle.linePts, tentacle.lineCount), 0f, out float hub01, out float edge01);
+
         if (tentacle.state == TentacleState.Growing)
         {
-            BuildGrowingGradient(tentacle, roleColor);
+            BuildGrowingGradient(tentacle, roleColor, hub01, edge01);
             tentacle.line.colorGradient = tentacle.gradient;
         }
         else
@@ -177,7 +180,7 @@ public partial class PhaseStarDustAffect
                     dustCharge01 = dustRef.Charge01;
             }
 
-            BuildGradient(tentacle, roleColor, dustCharge01);
+            BuildGradient(tentacle, roleColor, dustCharge01, hub01, edge01);
             tentacle.line.colorGradient = tentacle.gradient;
         }
 

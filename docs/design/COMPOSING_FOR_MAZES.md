@@ -4,7 +4,8 @@
 
 - Each fact gives the effect in play first, then the knob and the file.
 - [PUZZLE_DESIGN_GUIDE.md](PUZZLE_DESIGN_GUIDE.md) is the designer's view: one motif walked layer by layer, plus solution counts. [DIFFICULTY_SCALE.md](DIFFICULTY_SCALE.md) rates every motif.
-- System detail: [mazes-territory](../systems/mazes-territory.md), [stars](../systems/stars.md), [track-nodes](../systems/track-nodes.md), [collectables](../systems/collectables.md), [instrument-tracks](../systems/instrument-tracks.md), [vehicle-energy](../systems/vehicle-energy.md).
+- System detail: [mazes-territory](../systems/mazes-territory.md), [stars](../systems/stars.md), [track-nodes](../systems/track-nodes.md), [collectables](../systems/collectables.md), [instrument-tracks](../systems/instrument-tracks.md), [vehicle-energy](../systems/vehicle-energy.md), [dust-grid](../systems/dust-grid.md). Fuel numbers per motif: [ENERGY_AUDIT](../audits/ENERGY_AUDIT.md).
+- §8–§10 cover what happens *during* play: the energy economy, bombs, and how the terrain shifts with each harvest.
 - Numbers come from the code and asset YAML on 2026-12-08. Effects marked *(reading)* are inferred from the code and have not been playtested.
 
 Paths are relative to `Assets/Scripts/` unless they start with `Resources/` (= `Assets/Resources/`).
@@ -16,8 +17,8 @@ Paths are relative to `Assets/Scripts/` unless they start with `Resources/` (= `
 | You choose | Where | What it does to the maze |
 |---|---|---|
 | **Maze pattern** | `MotifProfile.mazePattern` | The wall layout, how the Star moves, how discovery nodes run, where the record vault sits, and which territory shapes your roles get (§6). |
-| **Which roles, in what order** | `MotifProfile.roleNoteConfigs` | Each role gets one Star, one territory of hidden dust, and one ring band on the record. On Tunnels the **first-listed role** becomes a Ridge (two end caps). |
-| **Which role profile** per role | `RoleMotifNoteSetConfig.roleProfile` | Dust hardness (how slow and costly it is to carve), note speed, how notes move, fuel paid per note, discovery-node behaviour, and the pitch range that sets how fast the node flees (§5). |
+| **Which roles, in what order** | `MotifProfile.roleNoteConfigs` | Each role gets one Star, one territory of hidden dust, and one ring band on the record. On Tunnels the **first-listed role** becomes a Ridge (two end caps). After each harvest, that role's dust turns into the wall the map moves around (§10). |
+| **Which role profile** per role | `RoleMotifNoteSetConfig.roleProfile` | Dust hardness (how slow and costly it is to carve), note speed, how notes move, fuel paid per note, discovery-node behaviour, the pitch range that sets how fast the node flees (§5), and the size of a dropped note's bomb (§9). |
 | **How many notes per bin** | the riff (`RiffAsset`) | Flowers each Star needs, the notes released per harvest, territory size and shape, and how busy (dense) the maze pattern is built (§2–§3). |
 | **Tempo, harvest count and Star type** | `bpm`, `nodesPerStar`, `starBehavior` | How fast notes move, how short the node-capture window is, how many harvests the motif lasts, how thick the vault shell is, and how much the Star roams (§7). |
 
@@ -128,7 +129,7 @@ Values from `Resources/Profiles/Musical Roles/`. Carve time ∝ 1/(1 − hardnes
 - **Drum weight:** carving a Bass cell pushes the drums' intensity twice as hard as any other role (`DrumTrackConfig.bassCarveWeight`).
 - **Drain resistance** (how much the dust saps a boosting ship) runs opposite to hardness: Bass 0.25, Rhythm 0.85.
 - **Dodge radius** (`evasionCells`): Lead 6 cells (Guitar Wah 3); the others 1.5–3. Only Lead dodges.
-- **Discard bomb radius:** Bass ×3, Harmony ×2, Rhythm ×1.5, Groove ×1.4, Lead ×1.
+- **Bombs:** a dropped Bass note blasts 3× as wide as a Lead one and leaves permanent craters; Lead leaves none (§9).
 
 **Choosing a profile is choosing a terrain.** Swapping Finger Bass (0.78) for Subwoofer (0.85) makes Bass walls about 1.5× slower to cut. Picking Guitar Wah turns Lead from the easy role into a hard one, and halves its dodge radius.
 
@@ -239,7 +240,165 @@ Real layouts at the busyness each motif actually has (16:9, 40 × 18; simulated 
 
 ---
 
-## 8. Recipes for composers
+## 8. Energy: what your motif pays and what it costs
+
+Everything here comes from role energy (2026-12-04) and carve pressure (2026-12-07). Both are compiled but **not playtested** *(reading)*. Code: `Gameplay/Core/Vehicle*.cs`, `VehicleConfig` (`NoteFuel`, `FreshDustYield`, `CarvePressure01`); values in `Resources/Profiles/Vehicles/DefaultVehicleConfig.asset`. Full model: [ENERGY_AUDIT](../audits/ENERGY_AUDIT.md) §6–§8.
+
+### The ledger
+| Income | Amount |
+|---|---|
+| Note caught | lerp(5, 16, role hardness): Rhythm ≈ 6, Lead ≈ 8, Harmony ≈ 10, Bass ≈ 14 |
+| Fresh dust | lerp(0.1, 0.6, hardness), **once** per never-carved role cell. Regrown cells and filler pay nothing |
+| Failed or sacrificed release | 25% of the note's fuel |
+| Exit wisp | A full tank for every living ship |
+
+| Cost | Amount |
+|---|---|
+| Boosting | The ship's `burnRate` per second (12.5–40) |
+| Breaking a cell | `carveFuelPerCell` (1) × pressure, once per cell |
+| Hull touching dust while boosting | Per cell, ×lerp(1, 5, pressure) |
+| Bomb blast | See §9 |
+
+**Headline: a note pays about 10× what carving costs.** Boosting through open space is what empties a tank. Hard dust mostly **slows** a ship: boost speed is capped at max × (1 − 0.6 × pressure), and entering harder dust takes a one-time bite out of velocity.
+
+**Pressure depends on the ship.** pressure = hardness × (1 − ship bypass) / plowChip^0.75. The same Bass wall is mud to a Tumble (0.78) and nearly a corridor to a Chonky (0.09). Ship × role table: [PUZZLE_DESIGN_GUIDE §4](PUZZLE_DESIGN_GUIDE.md).
+
+### What you control
+- **Notes per bin = fuel per harvest.** A dense bin costs more to feed (more flowers to carve) and pays more back (more notes to catch).
+- **Hardness pays twice.** A hard role is slow to cut, but its notes and its fresh dust are richer. A Bass-dense motif is a rich motif; a Rhythm-heavy one is lean.
+- **Tempo** speeds up notes, so more boost seconds go into chasing them.
+- **`nodesPerStar`** is the number of paydays.
+- **ByBin toll/bargain** (§4) is also an energy curve: an expensive harvest followed by a cheap one.
+
+### Payback: boost seconds one harvest buys
+Fuel from the average harvest ÷ the ship's burn (from ENERGY_AUDIT §7). Under about 1 s means a single harvest barely covers the boost it took to reach it.
+
+| Motif | Fuel per harvest | Howler | Zip | Chonky | Squiggle |
+|---|---|---|---|---|---|
+| Tutorial (Lead only) | 16 | 0.4 | 0.7 | 1.1 | 1.8 |
+| Phase One Platform Zero | 24 | 0.6 | 1.0 | 1.6 | 2.6 |
+| Switchyard (Rhythm-heavy) | 33 | 0.8 | 1.3 | 2.2 | 3.6 |
+| Ascending (Bass 7) | 64 | 1.6 | 2.6 | 4.3 | 6.8 |
+| Picking Up (Bass 14) | 113 | 2.8 | 4.5 | 7.5 | 12.0 |
+
+Every motif: **Tools/Astral Planes/Report Motif Energy Budget** → [ENERGY_AUDIT_TABLES](../audits/ENERGY_AUDIT_TABLES.md).
+
+### Strategies the music creates
+- **Untouched territory is a bank.** Its first break pays fresh yield; re-carving it pays nothing, so carve-and-regrow farming is impossible. A big untouched hard Continent is a reserve the player can spend when low.
+- **Catch, don't cruise.** Fuel comes from notes, so routes that pass near notes and Stars pay. Long empty boosts don't.
+- **A node in someone else's dust is a fuel decision.** Cut through Bass to reach a cheap Lead node (slow, but the fresh Bass pays a little back), or go around (fast, but burns boost).
+- **Ship choice is a terrain choice.** A high-chip or bypass ship turns hard roles into profit; a 1-chip ship bleeds in them.
+
+**Writing guidance:** avoid opening a phase with a motif that is both sparse and soft. The Tutorial and Phase One Platform Zero are already the leanest (2 notes per harvest). If you want a survival motif, make it lean on purpose (§11).
+
+---
+
+## 9. Bombs: what a dropped note does to the map
+
+Code: `Gameplay/Mining/Collectable.Bomb.cs`, `.BombTelegraph.cs`, `Gameplay/Core/Vehicle.NoteRelease.cs`, `Dust/CosmicDustGenerator.DiscardBlast.cs`. Values: `Resources/Config/CollectableTuning.asset` (bomb block) and each role profile's Collectable Bomb fields. Not playtested *(reading)*.
+
+### When a note becomes a bomb
+Bombs exist **only in Manual release mode**, where caught notes ride the ship until the player releases them on their step. A carried note becomes a bomb when:
+- its release window passes without a release,
+- the player releases outside the window (a **sacrifice**: 25% fuel back), or
+- the ship carrying it dies.
+
+In Auto mode notes deposit themselves and never become bombs.
+
+**The fuse runs to the note's own step** (`ComputeDepositDsp`), with a 2 s minimum (`minFuseSeconds`). A note dropped just after its step ticks for nearly a full loop; one dropped just before ticks for the minimum. The telegraph stays dark until the last 2.5 s (`dangerWindowSeconds`), then turns red. A ship bumping the bomb sets it off at once.
+
+**For the composer:** where a note sits in the loop and how long the loop is set how long its bomb ticks. Slow tempos and long loops make lazy bombs that can be walked into place. Fast, short loops make urgent ones.
+
+### The blast
+- **Radius** = `blastRadius` (2 world units) × the role's `bombBlastRadiusMul`:
+
+| Role | Radius | Craters (`bombPermanentClearRatio01`) | Fuel drained from a ship at the centre |
+|---|---|---|---|
+| Bass | ×3 (6 units) | **40%** | **7.8** |
+| Harmony | ×2 (4) | 33% | 3.3–6.4 |
+| Rhythm | ×1.5 (3) | 28% | 2.3 |
+| Groove | ×1.4 (2.8) | 20% | 5.5–7.8 |
+| Lead | ×1 (2) | **0%** | 3.3 (most profiles; 1–5.5) |
+
+- **Ships** in the radius lose 10 × lerp(1, 0.1, role `drainResistance01`) fuel (`Collectable.amount` × `drainMultiplier`), ×0.25 at the edge, and get knocked away. **This includes co-op partners.**
+- **Dust:** every solid cell in the radius is cleared, **filler included**. Cosmic Blocks and the vault shell are immune.
+- **Craters:** a shuffled share of the cleared cells never regrow this motif.
+- **The rest regrow after 3 s with flower buds.** A bomb blast blooms like the plow does (`CosmicDustGenerator.cs`, regrow commit); filler cells stay open for good.
+
+### Bomb strategies
+1. **A free excavation.** A dropped Bass note clears a hole three times a Lead blast's radius through any dust, at no carve cost, and 40% of it stays open. On a solid pattern this can be the cheapest way through a wall.
+2. **A mass bloom.** The cells that regrow come back budded. A bomb inside a role's territory, near that role's Star, plants a whole patch of star food at once *(reading)*.
+3. **Craters are permanent, both ways.** They make a lasting route, but they take that territory's future star food and future wall away for the rest of the motif.
+4. **Blocks shrug it off.** A bomb inside a walled role does nothing to the wall.
+5. **The price.** You lose the note (25% fuel back at most), its ring step stays unfilled so the harvest may fail (§10), and the blast drains anyone standing in it.
+
+**For the composer:** role choice sets the blast. A Bass-heavy motif turns every dropped note into a big excavator; a Lead-heavy one makes drops forgiving. Velocity and duration don't affect bombs.
+
+---
+
+## 10. Evolving terrain: how the map changes as you play
+
+The maze you build in §3–§6 is only the starting map. Every harvest rearranges it. Code: `CosmicBlockField.cs`, `Dust/CosmicDustGenerator.Blocks.cs`, `Dust/CosmicDustGenerator.RoleRegrowth.cs`, `DiscoveryTrackNodeDustInteractor.cs`. Lifecycle detail: [dust-grid](../systems/dust-grid.md). Not playtested *(reading)*.
+
+### The wall moves every ring
+When a ring lands on the record, **every solid cell of the role just harvested becomes a Cosmic Block**: indestructible, and never star food. At the same time the previous wall turns back into dust. Example with three roles:
+
+| Ring lands for | Wall | What reverts |
+|---|---|---|
+| Bass | Bass's dust | — |
+| Lead | Lead's dust | Bass: blocks become dust again, and its empty cells regrow with buds |
+| Bass | Bass's dust | Lead |
+| Harmony | Harmony's dust | Bass |
+
+- **The walled role has no Star** until its wall reverts, so you can't harvest the same role twice in a row.
+- **No deadlock.** If no other role can still make progress, no wall rises. A single-role motif never walls.
+- **No traps.** Cells that keep every ship, note and Star reachable stay as grey **passage**: carvable, never food. Cells a ship overlaps when the wall rises also become passage.
+- **ByVoice** roles re-wall on every voice's fill.
+
+**The player chooses the order; you choose the stakes.**
+- Walling the densest role (a Continent) reshapes most of the map; walling an Island is local.
+- With two roles the wall ping-pongs predictably. With four, the player has real choices about which part of the map to lock next.
+- On Tunnels, walling the Ridge closes both ends of the map.
+- Each pattern's **Wall after a harvest** bullet in §6 describes the result for that pattern.
+
+### Next-wall preview
+From the moment a burst spawns, its role's dust swells part-way toward block form. The swell grows as the notes resolve, and the current wall shimmers. **Previewed cells are still carvable**, so a player who sees the swell can cut a route through the coming wall before it lands (`CosmicBlockField`: `preBlockEnabled`, `preBlockMaxShare01`).
+
+### What each state does to the ground
+| Role state | Cut a hole and… |
+|---|---|
+| **Normal** | It regrows in 3 s, budded if a ship or bomb cut it |
+| **Suspended**: its Star is charged, through capture and burst | It **stays open** until the ring lands |
+| **Failed attempt**: node escaped or expired, or the burst missed the ring | Buds wilt; the whole empty territory regrows **without** buds |
+| **Blocked**: walled | It can't be cut; empty cells stay empty until the wall reverts |
+| Filler (any time) | It never regrows |
+| Bomb crater (any time) | It never regrows this motif |
+
+**The key consequence: only solid cells become blocks.** From the moment a role's Star charges, holes cut in that role's dust stop regrowing, and they're still holes when the ring lands. **A channel cut through a role during its own harvest becomes a gap in its wall.** Cells the Star drank are held the same way, so its meal leaves holes too *(reading)*. Holes cut earlier regrow in 3 s and join the wall.
+
+### Nodes move territory
+A discovery node doesn't carve, but every dust cell it pushes into takes on the node's role. A chase through another role's walls slowly shifts territory, and with it star food and the shape of the next wall.
+
+### What to remove and what to leave
+| Dust | Remove it | Leave it |
+|---|---|---|
+| **Filler** | A permanent shortcut; no food, no fuel | A wall that never moves and never locks |
+| **Fresh role dust** | Fresh-dust fuel, reveals its colour, a bud in 3 s | A fuel bank for later; mass for that role's future wall |
+| **Role dust near its Star** | Immediate food | Nothing gained |
+| **Role dust far from its Star** | A path, plus buds the Star has to travel to | It stays part of that role's future wall |
+| **A charged or swelling role** (the next wall) | The gap survives the wall | It locks when the ring lands |
+| **Another role's dust around a node** | Faster reach, slow and costly if hard | Go around and burn boost instead (§8) |
+
+### What you control
+- **Density → territory size → wall size.** Your densest role makes the biggest wall.
+- **Role count** sets how the wall cycles (two roles ping-pong, more roles give choices).
+- **Hardness** sets how costly it is to pre-cut a coming wall.
+- **Pattern** sets how much a wall matters: Boulevards walls are 1–2 cells, so a wall mostly undoes shortcuts; Gentle Chambers walls are 5–10, so a wall can close whole rooms.
+- **`nodesPerStar`** sets how many times the wall moves.
+
+---
+
+## 11. Recipes for composers
 
 | I want… | Do this in the music |
 |---|---|
@@ -253,12 +412,20 @@ Real layouts at the busyness each motif actually has (16:9, 40 × 18; simulated 
 | **Fairer captures at high tempo** | Raise `mineNodeExpireAfterLoops` to 5–6; write Lead lower in its range. |
 | **Louder drums sooner** | Give Bass territory near the start and on the obvious routes: Bass carves push intensity twice as hard. |
 | **Avoid an empty-feeling motif** | Give every role at least 2–3 notes per bin; a 1-note bin makes a tiny territory and a one-flower Star. |
+| **A lean, survival motif** | Soft roles (Rhythm, Lead), sparse bins, an open pattern and a fast tempo: little fuel per harvest and lots of boosting (§8). Don't open a phase with it. |
+| **A rich motif** | A dense Bass line and a Drifting Star: every harvest pays well, and untouched Bass is a fuel bank. |
+| **Bombs as tools** | Manual mode with dense Bass or Harmony on a solid pattern (ClearBoxes, Fat Ribbons): a dropped note digs a wide hole, and a good share of it stays open (§9). |
+| **Forgiving drops** | A Lead-heavy motif: small blasts and no craters. |
+| **A shifting maze** | 3–4 roles of similar density on Rings or Lanes: every harvest locks a different wedge or band, and the player picks which (§10). |
+| **A landmark that locks** | One Continent role (about 2× denser) across the main route: harvesting it walls the map's spine until another ring lands. |
 
 ---
 
-## 9. Notes and resolved oddities
+## 12. Notes and resolved oddities
 - **By design:** no maze sets Custom Star or discovery-node navigation. The Auto tables in §6 are the intended behaviour; add a Custom block on a maze asset only to tune one maze.
 - **Tunnels width isn't exactly neutral at busyness 0.5** (×0.95). It keeps its original curve on purpose: one cell of corridor width can change the whole room grid (see the Boulevards row above), and shipped Tunnels mazes were designed on this curve (`MazeDensityModulation.TunnelsCorridorWidth`).
+
+- **§8–§10 rest on systems that are compiled but not playtested:** role energy (12-04), carve pressure (12-07), bomb bloom and crater ratios, the next-wall preview (12-01) and role regrowth states (11-25). Treat their strategies as *(reading)* until a playtest confirms them.
 
 Resolved 2026-12-08 (compiled, not playtested):
 - Rhythm notes got their own hop (they used to fall back to a straight dart).
@@ -270,4 +437,4 @@ Resolved 2026-12-08 (compiled, not playtested):
 - Parallax Garden's asset was renamed from `Parlallax Garden.asset`.
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-08 (4c11d162). §8–§10 added 2026-12-08.

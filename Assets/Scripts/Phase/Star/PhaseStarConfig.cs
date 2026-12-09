@@ -308,6 +308,14 @@ public class PhaseStarConfig : ScriptableObject
 
     [Header("5. Tentacles — line look")]
     public float tentacleWidth = 0.15f;
+    [Tooltip("Sorting order (Default layer) of tentacles, tendrils and their shimmer. Keep above dust/flowers (0–1) and below notes (150) and ship hulls (200) so ships ride over the vines; the star body (2000) covers the roots.")]
+    public int tentacleSortingOrder = 100;
+    [Tooltip("Opacity where a tentacle leaves the body. 1 = the root is as solid as the diamonds, so vine and star read as one creature.")]
+    [Range(0f, 1f)] public float tentacleRootAlpha = 1f;
+    [Tooltip("Fraction of the tentacle (from where it leaves the body) held at the body's colour and root opacity before the gradient begins.")]
+    [Range(0f, 0.45f)] public float tentacleRootHold = 0.15f;
+    [Tooltip("The diamonds are translucent, so tentacles are invisible under the body's centre and fade up to root opacity along the points. 1 = full opacity right at the longest point's tip; lower = reaches full opacity earlier (more line shows through the points).")]
+    [Range(0.3f, 1.2f)] public float tentacleBodyFadeOuter = 0.9f;
     [Range(0f, 1f)] public float growingRootAlpha = 0.669f;
     [Range(0f, 1f)] public float growingTipAlpha = 0.554f;
     [Range(0f, 1f)] public float drainingBaseAlpha = 0.751f;
@@ -350,8 +358,8 @@ public class PhaseStarConfig : ScriptableObject
     [Min(0.05f)] public float budLengthCells = 1.2f;
     [Tooltip("Tendril opacity at the root (the tip fades to 60%).")]
     [Range(0f, 1f)] public float budAlpha = 0.85f;
-    [Tooltip("Gap between the star's centre and where the tendrils start, in cells.")]
-    [Min(0f)] public float budRootOffsetCells = 0.12f;
+    [Tooltip("Gap between the star's centre and where the tendrils start, in cells. 0 = they grow out from under the body.")]
+    [Min(0f)] public float budRootOffsetCells = 0f;
     [Tooltip("How far each tendril curls sideways toward its tip, in cells.")]
     [Min(0f)] public float budCurlAmplitude = 0.3f;
     [Tooltip("Tendril width at the root, in world units (tapers toward the tip).")]

@@ -2,40 +2,90 @@ using UnityEngine;
 
 public partial class PhaseStarDustAffect
 {
-    // Scratch key arrays: Gradient.SetKeys copies them, so they are reused across tentacles
-    // and frames (the drain pulse rebuilds its gradient every frame).
-    private static readonly GradientColorKey[] s_colorKeys3 = new GradientColorKey[3];
-    private static readonly GradientAlphaKey[] s_alphaKeys5 = new GradientAlphaKey[5];
-    private static readonly GradientColorKey[] s_colorKeys5 = new GradientColorKey[5];
-    private static readonly GradientAlphaKey[] s_alphaKeys6 = new GradientAlphaKey[6];
+    // Key builders: Gradient.SetKeys copies its arrays and needs them sized exactly, so keys are
+    // collected in these buffers and copied into a cached array of the matching length.
+    private static readonly GradientColorKey[] s_ckBuf = new GradientColorKey[8];
+    private static readonly GradientAlphaKey[] s_akBuf = new GradientAlphaKey[8];
+    private static readonly GradientColorKey[][] s_ckBySize = new GradientColorKey[9][];
+    private static readonly GradientAlphaKey[][] s_akBySize = new GradientAlphaKey[9][];
+    private int _ckN, _akN;
 
-    private void BuildGrowingGradient(Tentacle tentacle, Color roleColor)
+    private void C(Color c, float t) { if (_ckN < 8) s_ckBuf[_ckN++] = new GradientColorKey(c, Mathf.Clamp01(t)); }
+    private void A(float a, float t) { if (_akN < 8) s_akBuf[_akN++] = new GradientAlphaKey(a, Mathf.Clamp01(t)); }
+
+    private void ApplyKeys(Gradient g)
     {
-        float alpha = tentacle.alphaScale;
-
-        // Growing-state keys only depend on roleColor/alphaScale, which are stable for
-        // the whole growth animation (unlike the drain-pulse gradient, which is
-        // deliberately re-derived from Time.time every call) — skip the SetKeys
-        // allocation when nothing here has actually changed.
-        if (roleColor == tentacle.lastGrowingGradientRoleColor && alpha == tentacle.lastGrowingGradientAlphaScale)
-            return;
-        tentacle.lastGrowingGradientRoleColor = roleColor;
-        tentacle.lastGrowingGradientAlphaScale = alpha;
-
-        var ck = s_colorKeys3;
-        ck[0] = new GradientColorKey(roleColor * 0.6f, 0f);
-        ck[1] = new GradientColorKey(Color.white,      0.5f);
-        ck[2] = new GradientColorKey(roleColor,        1f);
-        var ak = s_alphaKeys5;
-        ak[0] = new GradientAlphaKey(growingRootAlpha * alpha * 0.1f, 0f);
-        ak[1] = new GradientAlphaKey(growingRootAlpha * alpha,        0.12f);
-        ak[2] = new GradientAlphaKey(drainingBaseAlpha * alpha,       0.5f);
-        ak[3] = new GradientAlphaKey(growingTipAlpha * alpha * 0.7f,  0.88f);
-        ak[4] = new GradientAlphaKey(0f,                              1f);
-        tentacle.gradient.SetKeys(ck, ak);
+        var ck = s_ckBySize[_ckN] ??= new GradientColorKey[_ckN];
+        var ak = s_akBySize[_akN] ??= new GradientAlphaKey[_akN];
+        System.Array.Copy(s_ckBuf, ck, _ckN);
+        System.Array.Copy(s_akBuf, ak, _akN);
+        g.SetKeys(ck, ak);
+        _ckN = 0; _akN = 0;
     }
 
-    private void BuildGradient(Tentacle tentacle, Color roleColor, float dustCharge01 = 1f)
+    /// <summary>
+    /// Colour and opacity where a tentacle leaves the body: the diamonds' own tint (sleep-dimmed
+    /// with them) at tentacleRootAlpha. Not scaled by alphaScale, so a fading vine stays attached.
+    /// </summary>
+    private Color RootTint(MusicalRole role, out float rootAlpha)
+    {
+        Color rc = GetRoleColor(role);
+        Color body = _star != null ? _star.BodyTint(rc) : rc.WithAlpha(1f);
+        rootAlpha = Cfg.tentacleRootAlpha * body.a;
+        return body;
+    }
+
+    /// <summary>
+    /// Where along a line of world length <paramref name="lineLen"/> (drawn from the star's centre,
+    /// or from <paramref name="startOffset"/> out) it passes under the body: invisible until
+    /// <paramref name="hub01"/> (the solid middle), full root opacity at <paramref name="edge01"/>
+    /// (out along the points). The diamonds are translucent, so this is what hides the root.
+    /// </summary>
+    private void BodyFade(float lineLen, float startOffset, out float hub01, out float edge01)
+    {
+        hub01 = 0f; edge01 = 0f;
+        if (_star == null || lineLen <= 1e-4f) return;
+        _star.GetBodyRadii(out float hub, out float outer);
+        if (outer <= 1e-4f) return;
+        outer *= Cfg.tentacleBodyFadeOuter;
+        hub = Mathf.Min(hub, outer * 0.9f);
+        // Capped so the tentacle's own gradient (flare, pulse, dust tip) keeps room past the body.
+        edge01 = Mathf.Clamp((outer - startOffset) / lineLen, 0f, 0.4f);
+        hub01  = Mathf.Clamp((hub - startOffset) / lineLen, 0f, edge01 * 0.9f);
+    }
+
+    /// <summary>Root alpha keys: hidden under the body's middle, root opacity where it emerges.</summary>
+    private void RootAlphaKeys(float rootA, float hub01, float edge01)
+    {
+        if (edge01 > 1e-4f)
+        {
+            A(0f, 0f);
+            if (hub01 > 1e-4f) A(0f, hub01);
+            A(rootA, edge01);
+        }
+        else A(rootA, 0f);
+    }
+
+    private void BuildGrowingGradient(Tentacle tentacle, Color roleColor, float hub01, float edge01)
+    {
+        float alpha = tentacle.alphaScale;
+        Color root = RootTint(tentacle.role, out float rootA);
+        float hold = Mathf.Min(edge01 + Cfg.tentacleRootHold, 0.45f);
+
+        // Body-coloured root out to `hold`, then the white flare and role-coloured tip.
+        C(root, 0f);
+        C(root, hold);
+        C(Color.white, 0.5f);
+        C(roleColor, 1f);
+        RootAlphaKeys(rootA, hub01, edge01);
+        A(Mathf.Max(rootA, growingRootAlpha * alpha), hold);
+        A(drainingBaseAlpha * alpha,      0.5f);
+        A(growingTipAlpha * alpha * 0.7f, 0.88f);
+        A(0f,                             1f);
+        ApplyKeys(tentacle.gradient);
+    }
+
+    private void BuildGradient(Tentacle tentacle, Color roleColor, float dustCharge01, float hub01, float edge01)
     {
         float alpha = tentacle.alphaScale;
 
@@ -46,44 +96,46 @@ public partial class PhaseStarDustAffect
 
             if (colorFill < 0.999f)
             {
-                float edge0 = Mathf.Max(0f, colorFront - 0.08f);
-                float edge1 = Mathf.Min(1f, colorFront + 0.08f);
+                // The colour front travels down to where the vine leaves the body, not into it.
+                float lo    = edge01 + 0.01f;
+                float edge0 = Mathf.Max(lo, colorFront - 0.08f);
+                float edge1 = Mathf.Min(1f, Mathf.Max(edge0 + 0.01f, colorFront + 0.08f));
                 Color dustTipColor = Color.Lerp(Color.gray, roleColor, dustCharge01);
+                Color root = RootTint(tentacle.role, out float rootA);
 
-                var ck = s_colorKeys5;
-                ck[0] = new GradientColorKey(roleColor * 0.6f, 0f);
-                ck[1] = new GradientColorKey(Color.white,      edge0);
-                ck[2] = new GradientColorKey(roleColor,        edge1);
-                ck[3] = new GradientColorKey(dustTipColor,     0.92f);
-                ck[4] = new GradientColorKey(dustTipColor,     1f);
-                var ak = s_alphaKeys5;
-                ak[0] = new GradientAlphaKey(0.1f * alpha,                0f);
-                ak[1] = new GradientAlphaKey(drainingBaseAlpha * alpha,   edge0);
-                ak[2] = new GradientAlphaKey(0.85f * alpha,               edge1);
-                ak[3] = new GradientAlphaKey(dustCharge01 * 0.5f * alpha, 0.92f);
-                ak[4] = new GradientAlphaKey(0f,                          1f);
-                tentacle.gradient.SetKeys(ck, ak);
+                C(root,         0f);
+                C(Color.white,  edge0);
+                C(roleColor,    edge1);
+                C(dustTipColor, 0.92f);
+                C(dustTipColor, 1f);
+                RootAlphaKeys(rootA, hub01, edge01);
+                A(drainingBaseAlpha * alpha,   edge0);
+                A(0.85f * alpha,               edge1);
+                A(dustCharge01 * 0.5f * alpha, 0.92f);
+                A(0f,                          1f);
+                ApplyKeys(tentacle.gradient);
                 return;
             }
 
-            BuildDrainPulseGradient(tentacle, roleColor, alpha, dustCharge01);
+            BuildDrainPulseGradient(tentacle, roleColor, alpha, dustCharge01, edge01, hub01);
             return;
         }
 
         if (tentacle.state == TentacleState.Dissolving)
         {
-            BuildDrainPulseGradient(tentacle, roleColor, alpha, dustCharge01);
+            BuildDrainPulseGradient(tentacle, roleColor, alpha, dustCharge01, edge01, hub01);
             return;
         }
 
-        BuildGrowingGradient(tentacle, roleColor);
+        BuildGrowingGradient(tentacle, roleColor, hub01, edge01);
     }
 
-    private void BuildDrainPulseGradient(Tentacle tentacle, Color roleColor, float alpha, float dustCharge01 = 1f)
+    private void BuildDrainPulseGradient(Tentacle tentacle, Color roleColor, float alpha, float dustCharge01,
+                                         float edge01, float hub01)
     {
         // While a siphon packet is in flight, it replaces the ambient flow pulse:
         // a brighter, wider packet whose position is driven by siphonT (tip -> root)
-        // instead of the looping flow phase. Same key structure, no extra keys.
+        // instead of the looping flow phase.
         bool siphon = tentacle.siphonActive;
 
         float pulse;
@@ -104,29 +156,30 @@ public partial class PhaseStarDustAffect
             bright     = Color.Lerp(roleColor, Color.white, flashBoost);
         }
 
-        float p0 = Mathf.Clamp01(pulse - halfWidth);
-        float p1 = pulse;
-        float p2 = Mathf.Clamp01(pulse + halfWidth);
+        // The pulse runs from the tip down to where the vine leaves the body, then sinks in.
+        float lo = edge01 + 0.01f;
+        float p1 = Mathf.Lerp(lo, 0.92f, pulse);
+        float p0 = Mathf.Max(lo, p1 - halfWidth);
+        float p2 = Mathf.Min(0.91f, p1 + halfWidth);
 
         float pulsePeakAlpha = siphon ? 1.0f : 1.0f * alpha;
 
         Color dustTipColor = Color.Lerp(Color.gray, roleColor, dustCharge01);
         float tipAlpha     = dustCharge01 * 0.6f * alpha;
+        Color root         = RootTint(tentacle.role, out float rootA);
 
-        var ck = s_colorKeys5;
-        ck[0] = new GradientColorKey(roleColor,    0f);
-        ck[1] = new GradientColorKey(bright,       p1);
-        ck[2] = new GradientColorKey(roleColor,    p2);
-        ck[3] = new GradientColorKey(dustTipColor, 0.92f);
-        ck[4] = new GradientColorKey(dustTipColor, 1f);
-        var ak = s_alphaKeys6;
-        ak[0] = new GradientAlphaKey(drainingBaseAlpha * alpha,        0f);
-        ak[1] = new GradientAlphaKey(drainingBaseAlpha * 0.5f * alpha, p0);
-        ak[2] = new GradientAlphaKey(pulsePeakAlpha,                   p1);
-        ak[3] = new GradientAlphaKey(drainingBaseAlpha * 0.5f * alpha, p2);
-        ak[4] = new GradientAlphaKey(tipAlpha,                         0.92f);
-        ak[5] = new GradientAlphaKey(0f,                               1f);
-        tentacle.gradient.SetKeys(ck, ak);
+        C(root,         0f);
+        C(bright,       p1);
+        C(roleColor,    p2);
+        C(dustTipColor, 0.92f);
+        C(dustTipColor, 1f);
+        RootAlphaKeys(rootA, hub01, edge01);
+        A(drainingBaseAlpha * 0.5f * alpha, p0);
+        A(pulsePeakAlpha,                   p1);
+        A(drainingBaseAlpha * 0.5f * alpha, p2);
+        A(tipAlpha,                         0.92f);
+        A(0f,                               1f);
+        ApplyKeys(tentacle.gradient);
     }
 
     private Color GetRoleColor(MusicalRole role)

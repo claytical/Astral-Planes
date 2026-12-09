@@ -79,11 +79,6 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         public Vector3[] linePts;
         public Gradient gradient;
 
-        // Last inputs BuildGrowingGradient rebuilt its keys from — lets it skip the
-        // SetKeys allocation on frames where nothing that gradient depends on changed.
-        public Color lastGrowingGradientRoleColor = new Color(-1f, -1f, -1f, -1f);
-        public float lastGrowingGradientAlphaScale = float.NaN;
-
         public float growProgress;
         public float contactTimer;
         public float dissolveTimer;
@@ -117,8 +112,6 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         public bool budVisible;
         public float budAngle;
         public float budGrow01;
-        public Color lastBudColor = new Color(-1f, -1f, -1f, -1f);
-        public float lastBudAlpha = -1f;
         public bool budCurveApplied;
     }
 
@@ -503,8 +496,9 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         lr.numCornerVertices = 5;
         lr.numCapVertices    = 5;
         lr.widthCurve = VineWidthCurve;
-        // Above the star's diamonds and the dust, so idle tendrils and vines both read.
-        lr.sortingOrder = (_star != null ? _star.BaseSortingOrder : PhaseStar.DefaultBaseSortingOrder) + 10;
+        // Ground layer of the star: above dust, below ships (they ride over the vines) and below
+        // the star's diamonds (which cover the roots so vine and body read as one creature).
+        lr.sortingOrder = Cfg.tentacleSortingOrder;
 
         lr.SetPosition(0, transform.position);
         lr.SetPosition(1, transform.position);
@@ -538,8 +532,9 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
 
             var rend = ps.GetComponent<ParticleSystemRenderer>();
             rend.sharedMaterial   = SharedMaterials.SpriteDefault;
-            rend.sortingLayerName = "Foreground";
-            rend.sortingOrder     = 40;
+            // Same layer as the vine, just above it, so the sparkle stays under ships too.
+            rend.sortingLayerID   = lr.sortingLayerID;
+            rend.sortingOrder     = Cfg.tentacleSortingOrder + 1;
 
             tentacle.shimmerPS = ps;
         }

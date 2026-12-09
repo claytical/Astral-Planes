@@ -81,6 +81,39 @@ public partial class PhaseStar
         visuals?.InvalidateShardCache();
     }
 
+    /// <summary>
+    /// The colour the body's diamonds draw in for a given role colour (opaque, sleep-tinted).
+    /// Tentacle roots use it too so vines read as limbs of the body, not separate lines.
+    /// </summary>
+    public Color BodyTint(Color roleColor)
+    {
+        roleColor.a = 1f;
+        return visuals != null ? visuals.ApplySleepTint(roleColor) : roleColor;
+    }
+
+    /// <summary>
+    /// World radii of the formed body, for tentacles fading out from under it (the diamonds are
+    /// translucent, so a line under them shows through). hub = the circle every point covers
+    /// (largest inscribed circle of a diamond); outer = how far the longest point reaches.
+    /// Both 0 while no diamond is formed.
+    /// </summary>
+    public void GetBodyRadii(out float hub, out float outer)
+    {
+        hub = 0f; outer = 0f;
+        for (int i = 0; i < _diamonds.Count; i++)
+        {
+            var sr = _diamonds[i].sr;
+            if (sr == null || !sr.enabled || sr.sprite == null) continue;
+            Vector3 ext = sr.sprite.bounds.extents;
+            Vector3 s = sr.transform.lossyScale;
+            float a = Mathf.Max(Mathf.Abs(ext.x * s.x), Mathf.Abs(ext.y * s.y)); // long half-diagonal
+            float b = Mathf.Min(Mathf.Abs(ext.x * s.x), Mathf.Abs(ext.y * s.y)); // short half-diagonal
+            if (a <= 1e-5f) continue;
+            outer = Mathf.Max(outer, a);
+            hub = Mathf.Max(hub, a * b / Mathf.Sqrt(a * a + b * b));
+        }
+    }
+
     private void DestroyAllDiamonds()
     {
         EnsureDiamondCount(0);
@@ -99,9 +132,7 @@ public partial class PhaseStar
         float shake = visuals.CurrentShakeDeg();
         float smooth = visuals.DiamondAngleSmoothTime;
 
-        Color tint = _previewRole != MusicalRole.None ? _previewColor : Color.gray;
-        tint.a = 1f;
-        tint = visuals.ApplySleepTint(tint);
+        Color tint = BodyTint(_previewRole != MusicalRole.None ? _previewColor : Color.gray);
         Sprite sprite = visuals.FormedDiamondSprite(_previewRole);
 
         for (int i = 0; i < _diamonds.Count; i++)

@@ -60,7 +60,7 @@ MonoBehaviour:
     escapeCheckSeconds: 0.5
   bomb:
     blastRadius: 2
-    drainMultiplier: 1
+    drainMultiplier: 5
     edgeDamageFraction: 0.25
     minFuseSeconds: 2
     earlyDetonationGraceSeconds: 0.25
@@ -97,4 +97,12 @@ MonoBehaviour:
     contrastHueShiftDegrees: 0
     moteSizeMul: 0.65
     coreSizeMul: 1
+    trailAlpha: 0.4
     moteCountMul: 0.5
+    solidBody: 1
+    bodyDiameter: 1.2
+    bodyRimWidth01: 0.16
+    bodyFillAlpha: 0.5
+    bodyAlpha: 1
+    showCoreMotes: 0
+    showHaze: 0

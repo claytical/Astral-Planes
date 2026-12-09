@@ -65,7 +65,7 @@ Most discard paths refund 25% of the note's energy (`Vehicle.NoteRelease.cs`). A
 | Deposit Timing, Absorb Shield Effect, Idle Pulse, Note Play Pulse | Deposit and pulse feel |
 | Note Trail | Carried-note pulse alphas |
 | Dust Collision | `escapeCheckSeconds` 0.5 |
-| Discard → Time Bomb | `blastRadius` 5, `minFuseSeconds` 0.75, `knockbackImpulse` 6, telegraph pulse, warning/calm colours |
+| Discard → Time Bomb | `blastRadius` 2 (world units), `minFuseSeconds` 2, `dangerWindowSeconds` 2.5, `knockbackImpulse` 6, telegraph pulse, warning/calm colours |
 | Spawn Arrival Flight | Arrival feel |
 | Trap Shell | Crust and bubble |
 | Note Contrast | Ink rims and two-tone motes; uncatchable flight is desaturated |

@@ -13,9 +13,10 @@ public partial class PhaseStarDustAffect
     private const int kBudPoints = 10;
     private float _budSpin;
 
-    // Vine taper (thin root, full body, pointed tip) and the idle tendril's (full root, tapering).
+    // Vine taper (full root leaving the body like a limb, pointed tip) and the idle tendril's
+    // (full root, tapering).
     private static readonly AnimationCurve VineWidthCurve = new AnimationCurve(
-        new Keyframe(0f, 0.3f), new Keyframe(0.2f, 1.0f), new Keyframe(0.65f, 0.9f), new Keyframe(1f, 0.0f));
+        new Keyframe(0f, 1.0f), new Keyframe(0.2f, 0.9f), new Keyframe(0.65f, 0.75f), new Keyframe(1f, 0.0f));
     private static readonly AnimationCurve BudWidthCurve = new AnimationCurve(
         new Keyframe(0f, 1.0f), new Keyframe(0.6f, 0.7f), new Keyframe(1f, 0.25f));
 
@@ -69,8 +70,6 @@ public partial class PhaseStarDustAffect
                 t.budAngle = targetAngle;
                 t.budVisible = true;
                 t.budGrow01 = 0f;
-                t.lastBudColor = new Color(-1f, -1f, -1f, -1f);
-                t.lastBudAlpha = -1f;
             }
             else
             {
@@ -151,24 +150,24 @@ public partial class PhaseStarDustAffect
             h = _budHighlight01 * Mathf.Lerp(0.55f, 1f, pulse);
         }
         float a = Mathf.Lerp(Cfg.budAlpha, Cfg.budHighlightAlpha, h);
-        if (_star != null && _star.IsDimmedVisual) a *= Cfg.budDimmedAlphaMul;
+        float dimMul = _star != null && _star.IsDimmedVisual ? Cfg.budDimmedAlphaMul : 1f;
+        a *= dimMul;
 
         // The callout also lifts the colour toward white at its peak, so it reads at a glance.
+        // The root takes the body's colour and fades out under the (translucent) body, so the
+        // tendril grows out of the star instead of showing through it.
         Color rc = Color.Lerp(GetRoleColor(t.role), Color.white, 0.45f * h);
-        if (rc != t.lastBudColor || !Mathf.Approximately(a, t.lastBudAlpha))
-        {
-            t.lastBudColor = rc;
-            t.lastBudAlpha = a;
-            // Scratch key arrays: SetKeys copies them, and the highlight pulse changes rc/a every frame.
-            s_budColorKeys[0] = new GradientColorKey(rc, 0f);
-            s_budColorKeys[1] = new GradientColorKey(rc, 1f);
-            s_budAlphaKeys[0] = new GradientAlphaKey(a, 0f);
-            s_budAlphaKeys[1] = new GradientAlphaKey(a * 0.6f, 1f);
-            t.gradient.SetKeys(s_budColorKeys, s_budAlphaKeys);
-            line.colorGradient = t.gradient;
-            // Bud gradient overwrote the shared gradient; force the growing gradient to rebuild.
-            t.lastGrowingGradientAlphaScale = float.NaN;
-        }
+        Color rootTint = RootTint(t.role, out float rootA);
+        float a0 = Mathf.Max(a, rootA * dimMul);
+        BodyFade(root + len, root, out float hub01, out float edge01);
+        // Rebuilt every frame: the highlight pulse, growth and body size all move these keys.
+        C(Color.Lerp(rootTint, rc, h), 0f);
+        C(Color.Lerp(rootTint, rc, h), edge01);
+        C(rc, 1f);
+        RootAlphaKeys(a0, hub01, edge01);
+        A(a * 0.6f, 1f);
+        ApplyKeys(t.gradient);
+        line.colorGradient = t.gradient;
 
         if (!t.budCurveApplied) { line.widthCurve = BudWidthCurve; t.budCurveApplied = true; }
         line.widthMultiplier = Cfg.budWidthWorld * Mathf.Lerp(1f, Cfg.budHighlightWidthMul, h);

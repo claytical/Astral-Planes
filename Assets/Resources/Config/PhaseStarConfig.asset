@@ -123,6 +123,10 @@ MonoBehaviour:
   tentacleFlowSpeed: 0.5
   dissolveDuration: 1
   tentacleWidth: 0.1
+  tentacleSortingOrder: 100
+  tentacleRootAlpha: 1
+  tentacleRootHold: 0.15
+  tentacleBodyFadeOuter: 0.9
   growingRootAlpha: 0.669
   growingTipAlpha: 0.554
   drainingBaseAlpha: 0.751
@@ -147,7 +151,7 @@ MonoBehaviour:
   blockedTargetCooldownSeconds: 3
   budLengthCells: 1.2
   budAlpha: 0.85
-  budRootOffsetCells: 0.12
+  budRootOffsetCells: 0
   budCurlAmplitude: 0.3
   budWidthWorld: 0.07
   budMaxShown: 16
