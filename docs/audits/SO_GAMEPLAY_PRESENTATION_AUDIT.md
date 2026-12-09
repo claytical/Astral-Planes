@@ -30,7 +30,7 @@ Conventions: paths are relative to `Assets/`. Each new asset lives in `Resources
 |---|---|---|---|---|
 | VehicleConfig | 1 | `Vehicle.vehicleConfig` (8 fleet prefabs) | was mixed (45 G / 30 L / 19 V / 2 A) | **split** → VehicleLookConfig |
 | **VehicleLookConfig** *(new)* | 1 | `Vehicle.Look`, VehicleReleaseCue, UI/Fuel | L/V/A | new |
-| ShipMusicalProfile | 8 | `Vehicle.profile` | G (+5 L soul fields) | deferred (§4) |
+| ShipMusicalProfile | 8 | `Vehicle.profile` | G (5 L soul fields moved out) | **soul fields** → VehicleLookConfig (§4) |
 | CollectableTuning | 1 | `Collectable.tuning` (Note.prefab) | was mixed (22 G / 20 L / 33 V) | **split** → CollectableLookConfig |
 | **CollectableLookConfig** *(new)* | 1 | `Collectable.Look`, CollectableParticles | L/V | new |
 | PhaseStarConfig | 1 | 5 star components | was mixed (59 G / 15 L / 42 V) | **split** → PhaseStarLookConfig |
@@ -113,7 +113,7 @@ Readers were confirmed by grep, not guessed from names. The fields that moved ar
 **ShipMusicalProfile (8).**
 - G: movement, impact damage, fuel, plow and instability fields.
 - A: `hitVelocityMultiplier` (pickup MIDI velocity, not damage).
-- L: `soulMinScale`, `soulMaxScale`, `soulScaleLerpSpeed`, `soulAlphaMin`, `soulAlphaMax`.
+- L (moved to VehicleLookConfig, §4): `soulMinScale`, `soulMaxScale`, `soulScaleLerpSpeed`, `soulAlphaMin`, `soulAlphaMax`.
 - M: `shipName`, `description` (no reader; designer note).
 
 **PhaseStarBehaviorProfile (3).** All G except `ejectionPrefab` (V) and `readyRotSpeedMul` (L, ready tell).
@@ -172,8 +172,9 @@ These are per-content assets (one per motif or instrument), so each split adds a
   - **Correction to the earlier design:** option (b), per-role gameplay assets, assumed gameplay values were identical within a role. They aren't. Carve resistance varies by instrument in every role (Groove: 0.55–0.85), and one Bass, one Lead and one Harmony instrument have their own collectable home radius/pull. Flattening them would change play, so the split is per instrument (option a).
 - **New tools:** Tools/Astral Planes/**Validate Content Siblings** (missing links + clip/phrase check) and **Create Missing Content Siblings** (makes an empty sibling next to each unlinked motif/instrument). A new motif or instrument made from the Create menu needs its sibling: make it with the second tool, then fill it in.
 
+- **ShipMusicalProfile soul fields → VehicleLookConfig** (`Legibility: soul sprite` header). All 8 ships had identical values, so they moved into the one shared look config instead of 8 per-ship siblings. Readers: `Vehicle.NoteTrailVisuals` and `Vehicle` (initial scale) now read `Look.soul*`. If a ship ever needs its own soul look, add a per-ship override then.
+
 **Still deferred:**
-- **ShipMusicalProfile.** The 5 soul fields (L) could become a per-ship look block. They are read only by `Vehicle.NoteTrailVisuals`.
 - **PhaseStarBehaviorProfile.** `ejectionPrefab` and `readyRotSpeedMul` differ per star type. Leave them unless a star-look-per-type SO is wanted.
 - **SuperNode face/wobble.** First move the rotation to a child sprite pivot (as Discovery nodes do) so the collider stops turning. Then the 3 fields can move to a look config.
 
@@ -228,6 +229,7 @@ These are per-content assets (one per motif or instrument), so each split adds a
 - [ ] Wisp bridge sample plays (and lands on the beat) going into a motif.
 - [ ] Each role's instrument sound, loudness and colour match before; ByVoice chord voices (e.g. Opalite Rhythm) keep their per-voice colours.
 - [ ] Carousel preview and the D-key audio balance panel still play and save drum level and role gain.
+- [ ] Soul sprite (FloTilla, Tumble) still grows and brightens as a note becomes placeable, then fades out.
 
 ---
 

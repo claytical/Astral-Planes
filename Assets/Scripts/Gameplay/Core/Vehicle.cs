@@ -192,7 +192,7 @@ public partial class Vehicle : MonoBehaviour
 
             if (soulSprite != null)
             {
-                soulSprite.transform.localScale = Vector3.one * profile.soulMinScale;
+                soulSprite.transform.localScale = Vector3.one * Look.soulMinScale;
 
                 var c = soulSprite.color;
                 c.a = 0f;

@@ -39,6 +39,11 @@ MonoBehaviour:
   fuelBarRefuelShimmerHz: 2
   fuelBarRefuelTintMax: 0.55
   fuelBarRefuelScalePulse: 0.04
+  soulMinScale: 0.3
+  soulMaxScale: 1
+  soulScaleLerpSpeed: 7
+  soulAlphaMin: 0
+  soulAlphaMax: 0.5
   statusGlowRadiusMul: 1.6
   statusGlowMaxAlpha: 0.45
   releaseCueSortingOffset: 1

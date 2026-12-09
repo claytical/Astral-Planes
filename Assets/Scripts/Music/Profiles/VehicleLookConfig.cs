@@ -100,6 +100,20 @@ public class VehicleLookConfig : ScriptableObject
     [Tooltip("Bar scale pulse amount while refuelling.")]
     public float fuelBarRefuelScalePulse = 0.04f;
 
+    [Header("Legibility: soul sprite (grows and brightens as a note becomes placeable)")]
+    [Tooltip("Local scale for the ship's soul sprite at the first hint of placement readiness (and when hidden). Shared by every ship.")]
+    public float soulMinScale = 0.3f;
+    [Tooltip("Local scale for the soul sprite at full placement readiness.")]
+    public float soulMaxScale = 1.0f;
+    [Tooltip("How quickly the soul sprite scale follows the pulse.")]
+    public float soulScaleLerpSpeed = 7f;
+    [Range(0f, 1f)]
+    [Tooltip("Soul alpha at the first visible hint of placement availability.")]
+    public float soulAlphaMin = 0.0f;
+    [Range(0f, 1f)]
+    [Tooltip("Soul alpha at full placement readiness.")]
+    public float soulAlphaMax = 0.5f;
+
     [Header("Visual: ship")]
     [Tooltip("Radius of the soft status glow behind the ship, as a multiple of the ship sprite's radius. Centered on the note core anchor.")]
     public float statusGlowRadiusMul = 1.6f;
