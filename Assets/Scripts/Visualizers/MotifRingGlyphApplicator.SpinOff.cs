@@ -16,7 +16,7 @@ public partial class MotifRingGlyphApplicator
         // A shoved record (Knock.cs) normally rests before the bridge starts; if not, let it land.
         if (_knockActive)
         {
-            float cap = config != null ? config.knockMaxSeconds + 0.5f : 3f;
+            float cap = config != null ? KnockCfg.knockMaxSeconds + 0.5f : 3f;
             for (float w = 0f; _knockActive && w < cap; w += Time.deltaTime)
                 yield return null;
         }

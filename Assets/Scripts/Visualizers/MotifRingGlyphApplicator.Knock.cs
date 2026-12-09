@@ -46,9 +46,9 @@ public partial class MotifRingGlyphApplicator
                 dir = Vector2.Lerp(dir, travel, 0.35f).normalized;
         }
 
-        float minSpeed = config.knockMinSpeedCells * cell;
-        float maxSpeed = config.knockMaxSpeedCells * cell;
-        float shove    = Mathf.Max(0f, impactSpeed) * config.knockSpeedFromShip;
+        float minSpeed = KnockCfg.knockMinSpeedCells * cell;
+        float maxSpeed = KnockCfg.knockMaxSpeedCells * cell;
+        float shove    = Mathf.Max(0f, impactSpeed) * KnockCfg.knockSpeedFromShip;
 
         if (!_knockActive)
         {
@@ -71,7 +71,7 @@ public partial class MotifRingGlyphApplicator
         {
             // Already sliding: bounce off the ship first, then add the new shove.
             float vn = Vector2.Dot(_knockVel, dir);
-            if (vn < 0f) _knockVel -= (1f + config.knockRestitution) * vn * dir;
+            if (vn < 0f) _knockVel -= (1f + KnockCfg.knockRestitution) * vn * dir;
             _knockVel += dir * shove;
             if (_knockVel.magnitude > maxSpeed) _knockVel = _knockVel.normalized * maxSpeed;
         }
@@ -83,11 +83,11 @@ public partial class MotifRingGlyphApplicator
         r = r.sqrMagnitude > 0.000001f ? r.normalized : -dir;
         Vector2 u = shipVelocity.sqrMagnitude > 0.01f ? shipVelocity.normalized : dir;
         float torque = r.x * u.y - r.y * u.x;
-        float baseSpin = speedCells * config.knockSpinDegPerCell;
+        float baseSpin = speedCells * KnockCfg.knockSpinDegPerCell;
         _knockSpinZ += torque * baseSpin + (Random.value < 0.5f ? -1f : 1f) * 0.25f * baseSpin;
 
         // 3D rock: tip about the axis perpendicular to the push (the leading edge dips).
-        float strength01 = speedCells / Mathf.Max(0.01f, config.knockMaxSpeedCells);
+        float strength01 = speedCells / Mathf.Max(0.01f, KnockCfg.knockMaxSpeedCells);
         KickTumble(dir, strength01);
 
         // The hit breaks the record apart: every ring flings out of the plane, tumbles, then
@@ -133,8 +133,8 @@ public partial class MotifRingGlyphApplicator
     // Peak tilt ≈ kick / ω0 for a lightly damped oscillator, so scale the kick by ω0.
     private void KickTumble(Vector2 pushDir, float strength01)
     {
-        float omega0 = 2f * Mathf.PI * Mathf.Max(0.05f, config.knockTumbleFrequency);
-        float kick   = config.knockTumbleDegrees * Mathf.Clamp01(strength01) * omega0;
+        float omega0 = 2f * Mathf.PI * Mathf.Max(0.05f, KnockCfg.knockTumbleFrequency);
+        float kick   = KnockCfg.knockTumbleDegrees * Mathf.Clamp01(strength01) * omega0;
         // Rotation about X tips the record's top/bottom, about Y its left/right: a push along +x
         // dips the right edge (rotate about +Y), a push along +y dips the top (rotate about −X).
         _knockTumbleVel += new Vector2(-pushDir.y, pushDir.x) * kick;
@@ -144,7 +144,7 @@ public partial class MotifRingGlyphApplicator
     {
         var drum   = Drum;
         float cell = KnockCellSize();
-        float maxT = Mathf.Max(0.25f, config.knockMaxSeconds);
+        float maxT = Mathf.Max(0.25f, KnockCfg.knockMaxSeconds);
         float z    = transform.position.z;
 
         // Cell rect half-extents (tiles may be non-square).
@@ -182,18 +182,18 @@ public partial class MotifRingGlyphApplicator
                     if (vn >= 0f) continue; // already separating: just depenetrate
                     ResolveKnockImpact(n, vn, radius);
                     if (isDust && -vn >= config.knockImpactFlashSpeedCells * cell)
-                        FlashKnockedDust(drum, hitCell, -vn / Mathf.Max(0.0001f, config.knockMaxSpeedCells * cell));
+                        FlashKnockedDust(drum, hitCell, -vn / Mathf.Max(0.0001f, KnockCfg.knockMaxSpeedCells * cell));
                 }
             }
 
             // Linear drag.
-            _knockVel *= Mathf.Exp(-Mathf.Max(0f, config.knockLinearDrag) * dt);
+            _knockVel *= Mathf.Exp(-Mathf.Max(0f, KnockCfg.knockLinearDrag) * dt);
 
             // ── Rotation ──
-            _knockSpinZ  *= Mathf.Exp(-Mathf.Max(0f, config.knockAngularDrag) * dt);
+            _knockSpinZ  *= Mathf.Exp(-Mathf.Max(0f, KnockCfg.knockAngularDrag) * dt);
             _knockZAngle += _knockSpinZ * dt;
-            float omega0 = 2f * Mathf.PI * Mathf.Max(0.05f, config.knockTumbleFrequency);
-            Vector2 acc  = -omega0 * omega0 * _knockTumble - Mathf.Max(0f, config.knockTumbleDamping) * _knockTumbleVel;
+            float omega0 = 2f * Mathf.PI * Mathf.Max(0.05f, KnockCfg.knockTumbleFrequency);
+            Vector2 acc  = -omega0 * omega0 * _knockTumble - Mathf.Max(0f, KnockCfg.knockTumbleDamping) * _knockTumbleVel;
             _knockTumbleVel += acc * dt;
             _knockTumble    += _knockTumbleVel * dt;
 
@@ -204,7 +204,7 @@ public partial class MotifRingGlyphApplicator
             transform.position = new Vector3(p.x, p.y, z);
             transform.rotation = Quaternion.Euler(_knockTumble.x, _knockTumble.y, _knockZAngle);
 
-            bool slow    = _knockVel.magnitude < config.knockRestSpeedCells * cell;
+            bool slow    = _knockVel.magnitude < KnockCfg.knockRestSpeedCells * cell;
             bool still   = Mathf.Abs(_knockSpinZ) < 20f;
             bool flat    = _knockTumble.magnitude < 0.75f && _knockTumbleVel.magnitude < 8f;
             if ((slow && still && flat) || elapsed >= maxT) break;
@@ -237,16 +237,16 @@ public partial class MotifRingGlyphApplicator
     private void ResolveKnockImpact(Vector2 n, float vn, float radius)
     {
         Vector2 vt = _knockVel - vn * n;
-        _knockVel = vt * (1f - Mathf.Clamp01(config.knockTangentFriction))
-                    - vn * Mathf.Clamp01(config.knockRestitution) * n;
+        _knockVel = vt * (1f - Mathf.Clamp01(KnockCfg.knockTangentFriction))
+                    - vn * Mathf.Clamp01(KnockCfg.knockRestitution) * n;
 
         // Rolling without slip along the wall: ω = s / R, with s the speed along t = (−n.y, n.x).
         Vector2 t = new Vector2(-n.y, n.x);
         float rollSpin = Vector2.Dot(vt, t) / Mathf.Max(0.01f, radius) * Mathf.Rad2Deg;
-        _knockSpinZ = Mathf.Lerp(_knockSpinZ, rollSpin, Mathf.Clamp01(config.knockRollGrip));
+        _knockSpinZ = Mathf.Lerp(_knockSpinZ, rollSpin, Mathf.Clamp01(KnockCfg.knockRollGrip));
 
         float cell = KnockCellSize();
-        float hit01 = -vn / Mathf.Max(0.0001f, config.knockMaxSpeedCells * cell);
+        float hit01 = -vn / Mathf.Max(0.0001f, KnockCfg.knockMaxSpeedCells * cell);
         KickTumble(-n, 0.6f * hit01);
         // A wall bounce rattles the loose rings (no effect once they are collecting).
         RattleRings(-n, hit01);
