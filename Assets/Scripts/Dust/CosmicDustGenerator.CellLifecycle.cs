@@ -50,7 +50,7 @@ public partial class CosmicDustGenerator
                     existing.transform.position = want;
                     var reused = _gridState.CellDust[gp.x, gp.y];
                     if (reused != null)
-                        reused.SetCellSizeDrivenScale(Mathf.Max(0.001f, drums.GetCellWorldSize()), config.dustFootprintMul, cellClearanceWorld);
+                        reused.SetCellSizeDrivenScale(Mathf.Max(0.001f, drums.GetCellWorldSize()), LookCfg.dustFootprintMul, cellClearanceWorld);
                 }
             }
             return existing;
@@ -64,7 +64,7 @@ public partial class CosmicDustGenerator
         if (dust != null)
         {
             dust.SetTrackBundle(this, drums);
-            dust.SetCellSizeDrivenScale(Mathf.Max(0.001f, drums.GetCellWorldSize()), config.dustFootprintMul, cellClearanceWorld);
+            dust.SetCellSizeDrivenScale(Mathf.Max(0.001f, drums.GetCellWorldSize()), LookCfg.dustFootprintMul, cellClearanceWorld);
             dust.HideVisualsInstant();
             SetDustCollision(dust, false);
         }

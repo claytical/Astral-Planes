@@ -148,7 +148,7 @@ public partial class CosmicDustGenerator
         if (!TryGetCellState(cell, out var st) || st != DustCellState.Solid) return;
 
         SetCellFlag(cell, CellFlags.ZapForceGray);
-        var req = new DustClearRequest(DustInteractionMode.Zap, DustClearMode.FadeAndHide, config.zapFadeSeconds, false, DustClearSource.StarDrain, -1f, true, explosionTint, burstDirection, config.zapScaleOutSeconds);
+        var req = new DustClearRequest(DustInteractionMode.Zap, DustClearMode.FadeAndHide, LookCfg.zapFadeSeconds, false, DustClearSource.StarDrain, -1f, true, explosionTint, burstDirection, LookCfg.zapScaleOutSeconds);
         ClearCellByInteraction(cell, req);
         _heldRegrowCells.Add(cell);
     }
@@ -190,7 +190,7 @@ public partial class CosmicDustGenerator
             if (IsBlockAt(cell)) continue; // Cosmic Block: not swept, not held
             if (IsSealedVaultShell(cell)) continue;
             SetCellFlag(cell, CellFlags.ZapForceGray);
-            var req = new DustClearRequest(DustInteractionMode.Zap, DustClearMode.FadeAndHide, config.zapFadeSeconds, false, DustClearSource.TrackFilled, -1f, true);
+            var req = new DustClearRequest(DustInteractionMode.Zap, DustClearMode.FadeAndHide, LookCfg.zapFadeSeconds, false, DustClearSource.TrackFilled, -1f, true);
             ClearCellByInteraction(cell, req);
             _heldRegrowCells.Add(cell);
             held.Add(cell);
@@ -226,7 +226,7 @@ public partial class CosmicDustGenerator
         }
 
         // Diffusion prep: removing dust can expose the base tint and create hard seams.
-        MarkTintDirty(grid, config.tintDirtyMarkRadius);
+        MarkTintDirty(grid, LookCfg.tintDirtyMarkRadius);
 
         // (no composite collider rebuild)
     }

@@ -78,7 +78,7 @@ public partial class InstrumentTrackController : MonoBehaviour
             getPrefab: () => gravityVoidPrefab,
             getParent: () => gravityVoidParent,
             // Gravity void tuning lives on CosmicDustGeneratorConfig → "Gravity Void".
-            getGravityVoidScale: () => VoidCfg?.gravityVoidScale ?? 1f,
+            getGravityVoidScale: () => CosmicDustLookConfig.OrDefault(null, this).gravityVoidScale,
             getVoidRingWidthCells: () => VoidCfg?.voidRingWidthCells ?? 1,
             getGravityVoidImprintTickSeconds: () => VoidCfg?.gravityVoidImprintTickSeconds ?? 0.05f,
             getPlayheadBin: () => GetTransportFrame().playheadBin,

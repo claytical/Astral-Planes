@@ -359,7 +359,7 @@ public sealed class GravityVoidController
         if (_gravityVoidParticles == null) return;
 
         // ----- OPTIONAL: scale VFX outward to match current radius -----
-        // This assumes your prefab ring looks correct at "max" scale = config.gravityVoidScale.
+        // This assumes your prefab ring looks correct at "max" scale = CosmicDustLookConfig.gravityVoidScale.
         // We scale from a small minimum up to full based on current outer radius.
         if (_gravityVoidInstance != null && _gravityVoidMaxRadiusRuntime > 0)
         {
@@ -369,7 +369,7 @@ public sealed class GravityVoidController
             const float minFrac = 0.15f;
             float s = Mathf.Lerp(minFrac, 1f, frac);
 
-            // Preserve your authored prefab scale + config.gravityVoidScale multiplier.
+            // Preserve your authored prefab scale + CosmicDustLookConfig.gravityVoidScale multiplier.
             // We apply a uniform multiplier on top.
             Vector3 baseScale = Vector3.one * _getGravityVoidScale();
             _gravityVoidInstance.transform.localScale = baseScale * s;

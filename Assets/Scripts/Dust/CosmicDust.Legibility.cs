@@ -14,7 +14,7 @@ using UnityEngine;
 // (tint diffusion, RetintOver) work in raw space instead of compounding the darkening.
 public partial class CosmicDust
 {
-    // Pushed from CosmicDustGeneratorConfig by CosmicDustGenerator.Start (hiddenRoleColorDarken01 /
+    // Pushed from CosmicDustLookConfig by CosmicDustGenerator.Start (hiddenRoleColorDarken01 /
     // hideDustColorAtSpawn) so the hidden-role preview and the unbloomed-role darkening match
     // the spawn-time ApplyHiddenColorPreview exactly.
     private static float s_latentDarken01 = 0.55f;

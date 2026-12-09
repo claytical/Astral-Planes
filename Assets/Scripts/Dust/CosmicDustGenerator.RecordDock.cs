@@ -19,7 +19,7 @@ using UnityEngine;
 //  grid boundary, so it reads as fused to the edge. There is no way in: the record is sealed until
 //  the motif completes.
 //
-//  The shell starts in the inert-block colour (CosmicDustGeneratorConfig.inertBlockTint: dust with
+//  The shell starts in the inert-block colour (CosmicDustLookConfig.inertBlockTint: dust with
 //  no musical role that won't budge); each recorded ring re-tints it toward that ring's role colour
 //  (muted by recordVaultRoleTint01, so the record's own lines stay the brightest thing in the
 //  chamber), rippling outward (RetintRecordVault). When
@@ -155,7 +155,7 @@ public partial class CosmicDustGenerator
         if (w <= 0 || h <= 0) return false;
         radiusCells = Mathf.Max(1, radiusCells);
         thickness   = Mathf.Max(0, thickness);
-        _vaultTint  = config.inertBlockTint;
+        _vaultTint  = LookCfg.inertBlockTint;
 
         var shipCells = new List<Vector2Int>();
         var vehicles = GameRefs.Vehicles;
@@ -224,7 +224,7 @@ public partial class CosmicDustGenerator
         int h = drums.GetSpawnGridHeight();
         if (w <= 0 || h <= 0) return false;
         r = Mathf.Max(1, r);
-        _vaultTint = config.inertBlockTint;
+        _vaultTint = LookCfg.inertBlockTint;
 
         // Keep off the star's and the ships' clearings (carved after the maze grows) and the
         // cells the maze has already reserved.
@@ -589,7 +589,7 @@ public partial class CosmicDustGenerator
     public float RetintRecordVault(Color roleColor)
     {
         if (!IsRecordVaultSealed) return 0f;
-        var color = Color.Lerp(config.inertBlockTint, roleColor, recordVaultRoleTint01);
+        var color = Color.Lerp(LookCfg.inertBlockTint, roleColor, recordVaultRoleTint01);
         color.a = 1f;
         _vaultTint = color;
         if (_vaultRetintRoutine != null) StopCoroutine(_vaultRetintRoutine);

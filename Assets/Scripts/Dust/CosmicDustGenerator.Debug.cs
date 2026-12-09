@@ -56,7 +56,7 @@ public partial class CosmicDustGenerator
             if (st == DustCellState.Solid && d.Role == MusicalRole.None)
             {
                 Color cur = d.CurrentTint;
-                Color gray = config.mazeTint;
+                Color gray = LookCfg.mazeTint;
                 float delta = Mathf.Max(Mathf.Abs(cur.r - gray.r), Mathf.Max(Mathf.Abs(cur.g - gray.g), Mathf.Abs(cur.b - gray.b)));
                 if (delta > 0.15f)
                 {

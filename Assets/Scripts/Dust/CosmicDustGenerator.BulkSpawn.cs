@@ -69,13 +69,13 @@ public partial class CosmicDustGenerator
                     if (hex.TryGetComponent<CosmicDust>(out var dust))
                     {
                         dust.SetTrackBundle(this, drums);
-                        dust.SetCellSizeDrivenScale(cellWorldSize, config.dustFootprintMul, cellClearanceWorld);
+                        dust.SetCellSizeDrivenScale(cellWorldSize, LookCfg.dustFootprintMul, cellClearanceWorld);
 
                         dust.PrepareForReuse();
                         dust.InitializeVisuals(DustTimings);
-                        dust.SetGrowInDuration(config.hexGrowInSeconds);
+                        dust.SetGrowInDuration(LookCfg.hexGrowInSeconds);
 
-                        // GetCellVisualColor reads from _imprints if available, otherwise config.mazeTint.
+                        // GetCellVisualColor reads from _imprints if available, otherwise LookCfg.mazeTint.
                         Color cellColor = GetCellVisualColor(grid);
                         var resistance = ResolveResistanceProfile(grid, MusicalRole.None, context: "SpawnDust");
                         dust.clearing.drainResistance01 = resistance.drainResistance01;
@@ -83,7 +83,7 @@ public partial class CosmicDustGenerator
                         // Apply role AND color together so dust.Role is set from birth.
                         // SetTint alone leaves dust.Role = None, which means RetintExisting
                         // cannot distinguish role-colored cells from plain maze cells and
-                        // would overwrite them with the flat config.mazeTint (gray).
+                        // would overwrite them with the flat LookCfg.mazeTint (gray).
                         if (_imprints != null && _imprints.TryGetValue(grid, out var spawnImprint)
                             && spawnImprint.role != MusicalRole.None)
                         {
@@ -100,8 +100,8 @@ public partial class CosmicDustGenerator
                             _imprints.ApplyHiddenHintToDust(grid, dust, _resolveRoleProfileDelegate);
 
                             // TEMP DIAGNOSTIC — see note above.
-                            if (ColorsApproxEqual(cellColor, config.genericFillTint)) diagGenericFillTintCount++;
-                            else if (ColorsApproxEqual(cellColor, config.mazeTint)) diagMazeTintCount++;
+                            if (ColorsApproxEqual(cellColor, LookCfg.genericFillTint)) diagGenericFillTintCount++;
+                            else if (ColorsApproxEqual(cellColor, LookCfg.mazeTint)) diagMazeTintCount++;
                             else diagOtherCount++;
                         }
 

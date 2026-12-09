@@ -13,28 +13,16 @@ MonoBehaviour:
   m_Name: CosmicDustGeneratorConfig
   m_EditorClassIdentifier: Assembly-CSharp::CosmicDustGeneratorConfig
   cellClearanceWorld: 0
-  dustFootprintMul: 1.25
-  dustCoreEnabled: 1
-  dustCoreFootprintMul: 1.053
-  dustCoreScatter: 0.08
-  dustCoreParticleSize: 0.885
-  dustCoreEmissionMul: 0.6
-  dustCoreAlphaMul: 1
-  dustHazeAlphaMul: 0.599
   maxSpawnMillisPerFrame: 1.2
-  hexGrowInSeconds: 0.45
   regrowCellsPerStep: 1
   regrowColliderEnableDelaySeconds: 0.2
   regrowVetoRetryDelaySeconds: 0.5
   regrowVetoBoxMul: 0.85
   regrowVetoMaxHits: 8
-  gravityVoidScale: 1
   voidRingWidthCells: 1
   gravityVoidImprintTickSeconds: 0.05
   voidDustGrowInSeconds: 0.4
   voidRingRippleFraction: 0.35
-  zapFadeSeconds: 1.5
-  zapScaleOutSeconds: 0.12
   dustTimings:
     regrowSpriteScaleInSeconds: 0.2
     clearSpriteScaleOutSeconds: 0.2
@@ -43,11 +31,6 @@ MonoBehaviour:
   noneCarveResistance01: 0
   noneDrainResistance01: 0
   noneMaxEnergyUnits: 1
-  mazeTint: {r: 0.3962264, g: 0.3962264, b: 0.3962264, a: 0.6}
-  genericFillTint: {r: 0.16037738, g: 0.16037738, b: 0.16037738, a: 0.6}
-  solidDustTint: {r: 0.2599235, g: 0.299533, b: 0.31132078, a: 1}
-  hideDustColorAtSpawn: 0
-  hiddenRoleColorDarken01: 0.55
   toroidal: 0
   minNotesPerBinPerVoice: 2
   maxNotesPerBinPerVoice: 16
@@ -55,14 +38,6 @@ MonoBehaviour:
   maxBpmForDensity: 160
   noteDensityWeight: 1
   bpmDensityWeight: 0
-  enableTintDiffusion: 1
-  tintDiffusionInterval: 0.12
-  tintDiffusionMaxCellsPerTick: 256
-  tintDiffusionRadius: 1
-  tintDiffusionStrength: 0.12
-  tintDiffusionPropagateOnChange: 1
-  tintDiffusionMinDelta: 0.0025
-  tintDirtyMarkRadius: 1
   regrowSpeedPreviewEnabled: 1
   regrowSpeedPreviewFastSeconds: 0.5
   regrowSpeedPreviewSlowSeconds: 2.5

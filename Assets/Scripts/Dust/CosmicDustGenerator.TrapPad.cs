@@ -98,13 +98,13 @@ public partial class CosmicDustGenerator
             {
                 role              = MusicalRole.None,
                 hiddenRole        = MusicalRole.None,
-                color             = config.mazeTint,
+                color             = LookCfg.mazeTint,
                 carveResistance01 = config.noneCarveResistance01,
                 drainResistance01 = config.noneDrainResistance01,
                 maxEnergyUnits    = config.noneMaxEnergyUnits,
                 healDelay         = 0f,
             };
-            _imprints.SetHiddenRoleGenericFill(gp, config.genericFillTint);
+            _imprints.SetHiddenRoleGenericFill(gp, LookCfg.genericFillTint);
 
             Color tint = GetCellVisualColor(gp);
             tint.a = 1f;
