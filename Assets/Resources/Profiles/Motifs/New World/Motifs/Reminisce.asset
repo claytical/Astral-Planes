@@ -65,7 +65,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: aa337bcbf5e3647c2ae27ed91febf1df, type: 2}
   - {fileID: 11400000, guid: de5ab67c597584b17a4cc2b066b08290, type: 2}
   - {fileID: 11400000, guid: 22097ef41a08c49cb9e54a802242ab04, type: 2}
-  beatIntroCount: 0
   driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0

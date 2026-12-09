@@ -60,7 +60,6 @@ MonoBehaviour:
   roleNoteConfigs:
   - {fileID: 11400000, guid: 40e06e2094b4547f3ac63d52e7097607, type: 2}
   - {fileID: 11400000, guid: 8db74ec696b58452b8bbe9ff995181c4, type: 2}
-  beatIntroCount: 0
   driveBeatsFromDensity: 1
   spawnVehicleTrap: 0
   trapShape: 0

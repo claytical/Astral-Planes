@@ -49,9 +49,7 @@ public class MusicalRoleProfile : ScriptableObject
     public float baseAlpha = 0.25f;
 
 
-    [Header("Dust Energy")]
-    [Tooltip("UNUSED: nothing reads this. Since 2026-11-23 every role dust cell is 1 unit (grown, regrown and exhaust-painted alike), so a colour carves the same everywhere. Hardness comes from carveResistance01.")]
-    [Min(1)] public int maxEnergyUnits = 1;
+    // maxEnergyUnits removed 2026-12-09 (never read: every role dust cell is 1 unit; hardness is carveResistance01).
 
     [Range(0f, 1f)]
     [Tooltip("How hard this cell is to carve. 0 = instant carve, 1 = fully blocked. Intermediate values slow and drain the vehicle proportionally.")]
