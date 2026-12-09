@@ -44,7 +44,7 @@ Conventions: paths are relative to `Assets/`. Each new asset lives in `Resources
 | DiscoveryTrackNodeConfig | 1 | Discovery.prefab | was 6 G / 7 V | **split** → DiscoveryNodeLookConfig |
 | **DiscoveryNodeLookConfig** *(new)* | 1 | DiscoveryTrackNodeCharacterVis, DiscoveryTrackNode (outline) | V | new |
 | DiscoveryTrackNodeLocomotionProfile | 5 | `MusicalRoleProfile.mineNodeLocomotionProfile` | pure G | keep |
-| SuperNodeTrackNodeConfig | 1 | Idea.prefab + static Default | G (+3 V face/wobble) | deferred (§4) |
+| SuperNodeTrackNodeConfig | 1 | Idea.prefab + static Default | G (3 V face/wobble moved out) | **face/wobble** → DiscoveryNodeLookConfig (§4) |
 | DrumTrackConfig | 1 | `DrumTrack.config` | was ~11 G grid/timing + 16 A + 4 L/V | **split** → PlayfieldConfig (reverse: gameplay moved out) |
 | **PlayfieldConfig** *(new)* | 1 | `DrumTrack.Playfield`, DrumTrackGridMapper, 2 editor reports | G | new |
 | RingGlyphConfig | 4 | applicator, carousel, preview, solar display | ~95 V / 17 L / 4 A / 12 G / ~9 G (pacing) | knock physics → RecordKnockConfig (reverse) |
@@ -119,7 +119,7 @@ Readers were confirmed by grep, not guessed from names. The fields that moved ar
 **PhaseStarBehaviorProfile (3).** All G except `ejectionPrefab` (V) and `readyRotSpeedMul` (L, ready tell).
 
 **SuperNodeTrackNodeConfig (1).**
-- All G except `faceTurnRate`, `wobbleDeg` and `wobbleHzRange`. Those are V, but they rotate the root transform, and Idea.prefab's PolygonCollider2D rotates with it.
+- All G. `faceTurnRate`, `wobbleDeg` and `wobbleHzRange` (V) moved to DiscoveryNodeLookConfig once the rotation moved to a child sprite pivot (§4).
 - `dustFadeSeconds` is G+V.
 
 **DrumTrackConfig (after split).**
@@ -174,9 +174,12 @@ These are per-content assets (one per motif or instrument), so each split adds a
 
 - **ShipMusicalProfile soul fields → VehicleLookConfig** (`Legibility: soul sprite` header). All 8 ships had identical values, so they moved into the one shared look config instead of 8 per-ship siblings. Readers: `Vehicle.NoteTrailVisuals` and `Vehicle` (initial scale) now read `Look.soul*`. If a ship ever needs its own soul look, add a per-ship override then.
 
+- **SuperNode face/wobble → DiscoveryNodeLookConfig** (`Visual: SuperNode`, fields `superNodeFaceTurnRate`, `superNodeWobbleDeg`, `superNodeWobbleHzRange`).
+  - `Idea.prefab`: the SpriteRenderer and the particle blast child moved onto a new `Sprite Pivot` child. `SuperNodeTrackNode.ApplyVisualRotation` turns only that child; the root (Rigidbody, colliders) never rotates.
+  - **Gameplay change (user's choice):** the solid dust collider was a 0.5 × 0.8 diamond that turned to face travel. It is now a **circle, radius 0.25**: the same 0.5 width across the path in every direction, without the 0.4 nose. The catch trigger (circle r 0.5) is unchanged.
+
 **Still deferred:**
 - **PhaseStarBehaviorProfile.** `ejectionPrefab` and `readyRotSpeedMul` differ per star type. Leave them unless a star-look-per-type SO is wanted.
-- **SuperNode face/wobble.** First move the rotation to a child sprite pivot (as Discovery nodes do) so the collider stops turning. Then the 3 fields can move to a look config.
 
 ---
 
@@ -229,7 +232,8 @@ These are per-content assets (one per motif or instrument), so each split adds a
 - [ ] Wisp bridge sample plays (and lands on the beat) going into a motif.
 - [ ] Each role's instrument sound, loudness and colour match before; ByVoice chord voices (e.g. Opalite Rhythm) keep their per-voice colours.
 - [ ] Carousel preview and the D-key audio balance panel still play and save drum level and role gain.
-- [ ] Soul sprite (FloTilla, Tumble) still grows and brightens as a note becomes placeable, then fades out.
+- [x] Soul sprite (FloTilla, Tumble) still grows and brightens as a note becomes placeable, then fades out. (Playtested 12-09.)
+- [ ] SuperNode: sprite faces its heading and wobbles as before; it slides along dust walls and fits the same gaps; catching it still works; the particle blast fires from its nose.
 
 ---
 

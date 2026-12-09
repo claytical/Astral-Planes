@@ -45,12 +45,16 @@ public class SuperNodeTrackNode : TrackNode
     private float spawnGraceSeconds => Cfg.spawnGraceSeconds;
     private int ascendLoopsOverride => Cfg.ascendLoopsOverride;
     private float dustFadeSeconds => Cfg.dustFadeSeconds;
-    private float faceTurnRate => Cfg.faceTurnRate;
-    private float wobbleDeg => Cfg.wobbleDeg;
-    private Vector2 wobbleHzRange => Cfg.wobbleHzRange;
+
+    [Tooltip("Face turn and wobble. Unassigned = Resources/Config/DiscoveryNodeLookConfig.")]
+    [SerializeField] private DiscoveryNodeLookConfig lookConfig;
+    private DiscoveryNodeLookConfig _look;
+    private DiscoveryNodeLookConfig Look => _look ??= DiscoveryNodeLookConfig.OrDefault(lookConfig, this);
 
     [Header("Visual")]
     [SerializeField] private ParticleSystem _particles;
+    [Tooltip("Child that carries the sprite. Face turn and wobble rotate only this, so the root's colliders never turn.")]
+    [SerializeField] private Transform _spritePivot;
 
     public InstrumentTrack AssignedTrack { get; private set; }
     public System.Action<bool> OnResolved;
@@ -80,9 +84,10 @@ public class SuperNodeTrackNode : TrackNode
 
     private void Reset()
     {
-        _renderer  = GetComponent<SpriteRenderer>();
+        _renderer  = GetComponentInChildren<SpriteRenderer>();
         _explode   = GetComponent<Explode>();
         _particles = GetComponentInChildren<ParticleSystem>();
+        if (_renderer != null && _renderer.transform != transform) _spritePivot = _renderer.transform;
     }
 
     private void Awake()
@@ -90,9 +95,13 @@ public class SuperNodeTrackNode : TrackNode
         _rb        = GetComponent<Rigidbody2D>();
         _spawnTime = Time.time;
 
-        if (_renderer  == null) _renderer  = GetComponent<SpriteRenderer>();
+        if (_renderer  == null) _renderer  = GetComponentInChildren<SpriteRenderer>();
         if (_explode   == null) _explode   = GetComponent<Explode>();
         if (_particles == null) _particles = GetComponentInChildren<ParticleSystem>();
+        if (_spritePivot == null && _renderer != null && _renderer.transform != transform)
+            _spritePivot = _renderer.transform;
+        if (_spritePivot == null)
+            Debug.LogWarning($"{name}: no Sprite Pivot child — the SuperNode won't face its heading or wobble (the root must not rotate, it carries the colliders).", this);
 
         if (_rb != null)
         {
@@ -297,18 +306,22 @@ public class SuperNodeTrackNode : TrackNode
         _rb.linearVelocity = Vector2.Lerp(_rb.linearVelocity, desiredVel, blend);
     }
 
+    // Rotates the Sprite Pivot child only. The root carries the Rigidbody and the diamond dust
+    // collider; turning it made the collision footprint swing with the wobble.
     private void ApplyVisualRotation()
     {
+        if (_spritePivot == null) return;
         float spd = _rb.linearVelocity.magnitude;
         if (spd < 0.05f) return;
 
         float targetAngle = Mathf.Atan2(_rb.linearVelocity.y, _rb.linearVelocity.x) * Mathf.Rad2Deg - 90f;
-        _facedAngle = Mathf.MoveTowardsAngle(_facedAngle, targetAngle, faceTurnRate * Time.fixedDeltaTime);
+        var look = Look;
+        _facedAngle = Mathf.MoveTowardsAngle(_facedAngle, targetAngle, look.superNodeFaceTurnRate * Time.fixedDeltaTime);
 
-        float wobbleHz = Mathf.Lerp(wobbleHzRange.x, wobbleHzRange.y, Mathf.Clamp01(spd / maxSpeed));
+        float wobbleHz = Mathf.Lerp(look.superNodeWobbleHzRange.x, look.superNodeWobbleHzRange.y, Mathf.Clamp01(spd / maxSpeed));
         _wobblePhase += Time.fixedDeltaTime * wobbleHz * Mathf.PI * 2f;
 
-        transform.rotation = Quaternion.Euler(0f, 0f, _facedAngle + Mathf.Sin(_wobblePhase) * wobbleDeg);
+        _spritePivot.rotation = Quaternion.Euler(0f, 0f, _facedAngle + Mathf.Sin(_wobblePhase) * look.superNodeWobbleDeg);
     }
 
     private void ClampToBounds()
