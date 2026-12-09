@@ -24,6 +24,8 @@ public class PhaseStarBehaviorProfile : ScriptableObject
     public NesterParams nester = new();
     [Header("Only for Patroller")]
     public PatrollerParams patroller = new();
+    [Header("Only for Burrower")]
+    public BurrowerParams burrower = new();
 
     // =====================================================================
     // Core star gameplay levers (PhaseStar.cs)
@@ -186,5 +188,20 @@ public class PatrollerParams
     public bool orbitRings = true;
     [Tooltip("Seconds between loop rebuilds (carving changes the open space).")]
     [Min(2f)] public float rebuildSeconds = 15f;
+}
+
+[System.Serializable]
+public class BurrowerParams
+{
+    [Tooltip("Cells carved ahead of the Star (radius). Never carves its own role's dust, the vault or Cosmic Blocks; tunnels regrow (StarBurrow).")]
+    [Range(0, 2)] public int carveRadiusCells = 1;
+    [Tooltip("Seconds between carves.")]
+    [Min(0.02f)] public float carveIntervalSeconds = 0.12f;
+    [Tooltip("Charging: stroke strength (× the role's stroke).")]
+    [Min(0f)] public float chargingStrokeMul = 1f;
+    [Tooltip("Ready: wander speed through dust (world u/s).")]
+    [Min(0f)] public float readySpeed = 1.1f;
+    [Tooltip("Seconds between heading changes (min, max).")]
+    public Vector2 headingSeconds = new Vector2(2f, 4f);
 }
 

@@ -40,6 +40,8 @@ public struct SwimIntent
     public int StepsPerStroke;
     /// <summary>No thrust this stroke: pulse in place (still contracts on the beat).</summary>
     public bool Hold;
+    /// <summary>Burrower: ignore dust when steering and gliding (the dust ahead is carved, see PhaseStarDustAffect).</summary>
+    public bool ThroughDust;
 
     public static SwimIntent Neutral => new SwimIntent
     {
@@ -94,6 +96,7 @@ public abstract class StarPersonalityBehavior
             case StarPersonality.BeatDancer: return new BeatDancerBehavior(host, profile);
             case StarPersonality.Nester:     return new NesterBehavior(host, profile);
             case StarPersonality.Patroller:  return new PatrollerBehavior(host, profile);
+            case StarPersonality.Burrower:   return new BurrowerBehavior(host, profile);
             default:
                 return new WandererBehavior(host, profile);
         }

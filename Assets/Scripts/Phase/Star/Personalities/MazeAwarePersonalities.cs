@@ -333,3 +333,51 @@ public sealed class PatrollerBehavior : StarPersonalityBehavior
         if (GameFlowManager.VerboseLogging) Debug.Log($"[STAR:PERSONA] Patroller loop: {string.Join(" → ", _corners)}");
     }
 }
+
+public sealed class BurrowerBehavior : StarPersonalityBehavior
+{
+    private BurrowerParams P => Profile != null ? Profile.burrower : s_defaults;
+    private static readonly BurrowerParams s_defaults = new();
+
+    private Vector2 _heading = Vector2.right;
+    private float _headingT;
+
+    public BurrowerBehavior(PhaseStarMotion2D host, PhaseStarBehaviorProfile profile) : base(host, profile)
+    {
+        _heading = Random.insideUnitCircle.normalized;
+        if (_heading.sqrMagnitude < 0.0001f) _heading = Vector2.right;
+    }
+    public override StarPersonality Kind => StarPersonality.Burrower;
+
+    // Straight runs through dust, turning every few seconds and away from the play-area edges.
+    private Vector2 Heading(float dt)
+    {
+        _headingT -= dt;
+        if (_headingT <= 0f)
+        {
+            _headingT = Random.Range(P.headingSeconds.x, Mathf.Max(P.headingSeconds.x, P.headingSeconds.y));
+            Vector2 rnd = Random.insideUnitCircle.normalized;
+            _heading = Vector2.Lerp(_heading, rnd, 0.7f).normalized;
+        }
+        Vector2 h = _heading + Host.PersonaEdgeRepulsion();
+        if (h.sqrMagnitude > 0.0001f) { h.Normalize(); _heading = h; }
+        return _heading;
+    }
+
+    public override SwimIntent Charging(float dt)
+    {
+        var intent = SwimIntent.Neutral;
+        intent.OverrideHeading = true;
+        intent.Heading = Heading(dt);
+        intent.ThroughDust = true;
+        intent.StrokeMul = P.chargingStrokeMul;
+        return intent;
+    }
+
+    public override bool TryReady(float dt, float wanderSpeed, out Vector2 desiredVelocity, out float accel)
+    {
+        accel = Host.PersonaMaxAccel;
+        desiredVelocity = Heading(dt) * P.readySpeed;
+        return true;
+    }
+}

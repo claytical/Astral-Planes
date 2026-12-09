@@ -295,14 +295,18 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
 
     private void Update()
     {
-        // Burrow runs whenever the star moves (drifting or hunting), not just while tentacles are out.
-        if (_navMode == PhaseStarNavMode.Burrow)
+        // Burrow runs whenever the star moves (swimming or drifting), not just while tentacles are out:
+        // in Burrow mazes (FullFill) for every Star, and anywhere for a Burrower personality.
+        bool burrowerPersona = _profile != null && _profile.personality == StarPersonality.Burrower;
+        if (_navMode == PhaseStarNavMode.Burrow || burrowerPersona)
         {
+            float interval = burrowerPersona ? _profile.burrower.carveIntervalSeconds : _nav.burrowCarveInterval;
+            int radius = burrowerPersona ? _profile.burrower.carveRadiusCells : _nav.burrowCarveRadiusCells;
             _burrowTimer += Time.deltaTime;
-            if (_burrowTimer >= _nav.burrowCarveInterval)
+            if (_burrowTimer >= interval)
             {
                 _burrowTimer = 0f;
-                TickBurrow();
+                TickBurrow(radius);
             }
         }
 
@@ -405,7 +409,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
     // through mazes with no corridors (FullFill). Regrows normally via DustClearSource.StarBurrow.
     // Leaves the attuned role's cells and any tentacle-reserved cells alone — those are the
     // star's own zap targets and carving them would throw away their energy.
-    private void TickBurrow()
+    private void TickBurrow(int radiusCells)
     {
         if (_rb == null) return;
         Vector2 vel = _rb.linearVelocity;
@@ -426,7 +430,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
             starCell.y + Mathf.RoundToInt(dir.y));
 
         _burrowCellsScratch.Clear();
-        DustGridMath.FillDisk(_burrowCellsScratch, ahead, _nav.burrowCarveRadiusCells, w, h);
+        DustGridMath.FillDisk(_burrowCellsScratch, ahead, radiusCells, w, h);
 
         foreach (var cell in _burrowCellsScratch)
         {

@@ -212,11 +212,18 @@ public sealed partial class PhaseStarMotion2D
             if (_lean01 > 0f)
                 desired = Vector2.Lerp(desired, _leanDir, swim.curiousHeadingBlend * _intent.CuriousMul * _lean01);
 
-            _reprobeTimer -= dt;
-            if (_reprobeTimer <= 0f || _pendingStroke)
+            if (_intent.ThroughDust)
             {
-                _reprobeTimer = 0.3f;
-                _desiredOpen = ChooseOpenHeading(pos, desired, cell, out _);
+                _desiredOpen = desired; // Burrower: straight through, the dust ahead is carved
+            }
+            else
+            {
+                _reprobeTimer -= dt;
+                if (_reprobeTimer <= 0f || _pendingStroke)
+                {
+                    _reprobeTimer = 0.3f;
+                    _desiredOpen = ChooseOpenHeading(pos, desired, cell, out _);
+                }
             }
             desired = _desiredOpen;
         }
@@ -284,7 +291,7 @@ public sealed partial class PhaseStarMotion2D
         vel *= Mathf.Exp(-drag * dt);
         // STAR_NODE_MOTION_AUDIT S4: assigning velocity every tick re-imposed the into-wall
         // component the solver had just removed, so a gliding star sank into dust and shuddered.
-        if (!_entering || _entranceSolid) vel = StripVelocityIntoDust(pos, vel);
+        if ((!_entering || _entranceSolid) && !_intent.ThroughDust) vel = StripVelocityIntoDust(pos, vel);
         _rb.linearVelocity = vel;
 
         // Smoothed so a bump off a wall doesn't flip the whole tendril trail in one frame.
@@ -314,9 +321,12 @@ public sealed partial class PhaseStarMotion2D
 
             // Only as hard as the room ahead allows (an exp-drag glide travels speed/drag), so the
             // star glides to a stop short of the wall. Boxed in → pulse in place.
-            float room = OpenRoomAhead(pos, _moveHeading, cell);
-            if (room < swim.minStrokeRoomCells * cell) { _thrustT = -1f; return; }
-            dv = Mathf.Min(dv, room * drag * 0.7f);
+            if (!_intent.ThroughDust)
+            {
+                float room = OpenRoomAhead(pos, _moveHeading, cell);
+                if (room < swim.minStrokeRoomCells * cell) { _thrustT = -1f; return; }
+                dv = Mathf.Min(dv, room * drag * 0.7f);
+            }
             _swimHeading = _desiredOpen; // keep following the corridor it found
         }
         _thrustDv = dv;
@@ -331,7 +341,7 @@ public sealed partial class PhaseStarMotion2D
         _thrustT += dt;
         if (_thrustT >= T) { _thrustT = -1f; return vel; }
 
-        if (!_entering && OpenRoomAhead(pos, _moveHeading, cell) < swim.minStrokeRoomCells * cell)
+        if (!_entering && !_intent.ThroughDust && OpenRoomAhead(pos, _moveHeading, cell) < swim.minStrokeRoomCells * cell)
         {
             _thrustT = -1f; // turning into a wall: stop pushing, just glide
             return vel;

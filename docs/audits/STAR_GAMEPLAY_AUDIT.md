@@ -149,6 +149,6 @@ Readers were found by grep. "Unreachable" means the code that reads the knob can
 | 2 | Personality framework (Wanderer only, no play change), weighted per-motif draw, dev override menu, `[STAR:PERSONA]` log | done: `Phase/Star/Personalities/` (`StarPersonality`, `SwimIntent`, `StarPersonalityBehavior`, `WandererBehavior`, `StarPersonalityOverride`), `PhaseStarBehaviorProfile.personality`, `MotifProfile.starPersonalities` + `DrawStarBehavior`, `StarPool.DrawStarBehavior`, Tools/Astral Planes/Star Personality menu |
 | 3 | Curious, Teaser, Skittish | done: `Personalities/ShipAwarePersonalities.cs`, params on the behaviour profile, host helpers in `PhaseStarMotion2D.Persona.cs`, `PhaseStarGridPathfinder.TryPickFarthestFrom`. Ready behaviours act only while `PhaseStar.IsCatchableNow` (armed, not sleeping) |
 | 4 | Beat Dancer, Nester, Patroller | done: `Personalities/MazeAwarePersonalities.cs`; `PhaseStarGridPathfinder.CollectReachable` / `TryPathTo`; drum-step counter on the motion host |
-| 5 | Burrower | — |
+| 5 | Burrower | done: `BurrowerBehavior`; `SwimIntent.ThroughDust` skips the swim's wall probes and strip-into-dust; `PhaseStarDustAffect` carves ahead for a Burrower in any maze (own radius/interval; same protections as Burrow mode) |
 | 6 | Personality assets (motif assignments unchanged until playtest) | — |
 | 7 | Docs: stars.md, DIFFICULTY_SCALE, CONFIG_AUDIT | — |
