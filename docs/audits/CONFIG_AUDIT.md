@@ -19,7 +19,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Impact damage curve | same | Impact |
 | Fuel tank, burn rate, boost spool-up | same | Fuel Tradeoffs |
 | Plow footprint & carving feel | same | Plow — Footprint / Carving Feel |
-| Soul sprite fade (timing pulse copy of the ship art) | same | Soul Sprite (`soulAlphaMin/Max`) |
+| Soul sprite fade (timing pulse copy of the ship art) | `Resources/Config/VehicleLookConfig.asset` (**all ships**) | Legibility: soul sprite (`soulAlphaMin/Max`) |
 | Angular-velocity safety cap, input timeout | `Resources/Profiles/Vehicles/DefaultVehicleConfig.asset` (VehicleConfig, **all ships**) | Physics Safety / Input |
 | Low-fuel & void-refuel colors, Hz, threshold (ship glow **and** fuel bar) | `Resources/Config/VehicleLookConfig.asset` | Legibility: fuel status tells |
 | Fuel **bar UI** (swell, squeeze, shake, tints, status pulses) | VehicleLookConfig | Visual: fuel bar ×2, Legibility: fuel bar status pulses |
@@ -107,7 +107,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | Status glow (low fuel / void refuel) | VehicleLookConfig → Legibility: fuel status tells | ✅ config |
 | Placement resonance tint on hull | VehicleLookConfig → Legibility: placement resonance | ✅ config |
 | Ring phase-through ghost | VehicleLookConfig (`ringPhaseGhostAlpha`) | ✅ config |
-| Soul sprite pulse | ShipMusicalProfile (per ship); only FloTilla and Tumble assign a soul sprite | ✅ config |
+| Soul sprite pulse | VehicleLookConfig → Legibility: soul sprite (all ships; was per ship, identical on all 8); only FloTilla and Tumble assign a soul sprite | ✅ config |
 | Bass-drop shockwave | DrumTrackConfig → Legibility: bass-drop shockwave | ✅ config |
 | Energy Cue (circle riding the tether) | VehicleLookConfig → Legibility: release cue (`energyCueAlpha`); color/sprite still on `Prefabs/Effects/Energy Cue.prefab` | ✅ config |
 | Carried-note pulse on tether | CollectableLookConfig → Legibility: carried-note trail (`trailIdleAlpha`, `trailReadyAlpha`, `trailAlphaLerp`) | ✅ config |
@@ -119,9 +119,9 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 
 | Type | Assets | Menu (Astral Planes/…) | Purpose |
 |---|---|---|---|
-| ShipMusicalProfile | 8 | Ship/Ship Musical Profile (per ship) | Per-ship movement, impact, fuel, plow, soul |
+| ShipMusicalProfile | 8 | Ship/Ship Musical Profile (per ship) | Per-ship movement, impact, fuel, plow |
 | VehicleConfig | 1 | Ship/Vehicle Config (all ships) | Shared ship rules: release windows, recovery, void, energy, carve pressure |
-| VehicleLookConfig | 1 | Ship/Vehicle Look Config (all ships) | Release cue, fuel tells, fuel bar FX, resonance (2026-12-09) |
+| VehicleLookConfig | 1 | Ship/Vehicle Look Config (all ships) | Release cue, fuel tells, fuel bar FX, resonance, soul sprite (2026-12-09) |
 | MotifProfile | 24 | Music/Motif/Motif Profile | One level: tempo, maze, chords, riffs, stars, traps |
 | MotifAudioProfile | 24 (`<Motif> Audio`, linked from MotifProfile.audio) | Music/Motif/Motif Audio Profile | One level's drum loops, intensity tags, drum level, bridge sample (2026-12-09) |
 | RiffAsset | 123 | Music/Motif/Riff Asset | One authored riff |

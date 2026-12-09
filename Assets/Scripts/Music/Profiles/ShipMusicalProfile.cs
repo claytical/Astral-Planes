@@ -118,17 +118,6 @@ public class ShipMusicalProfile : ScriptableObject
              "0 = disabled (default). 0.5 = up to 50% authority loss right at top speed.")]
     [Range(0f, 1f)] public float speedInstabilityStrength01 = 0f;
 
-    [Header("Soul Sprite")]
-    [Tooltip("Local scale for the hidden soul sprite when inactive.")]
-    public float soulMinScale = 0.3f;
-    [Tooltip("Local scale for the soul sprite at full placement readiness.")]
-    public float soulMaxScale = 1.0f;
-    [Tooltip("How quickly the soul sprite scale follows the pulse.")]
-    public float soulScaleLerpSpeed = 7f;
-    [Range(0f, 1f)]
-    [Tooltip("Soul alpha at the first visible hint of placement availability.")]
-    public float soulAlphaMin = 0.0f;
-    [Range(0f, 1f)]
-    [Tooltip("Soul alpha at full placement readiness.")]
-    public float soulAlphaMax = 0.5f;
+    // Soul sprite look (soulMin/MaxScale, soulScaleLerpSpeed, soulAlphaMin/Max) moved to
+    // VehicleLookConfig 2026-12-09: identical on all 8 ships (SO_GAMEPLAY_PRESENTATION_AUDIT §4).
 }

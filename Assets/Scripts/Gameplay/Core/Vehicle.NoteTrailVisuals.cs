@@ -345,15 +345,15 @@ public partial class Vehicle
             {
                 soulSprite.transform.localScale = Vector3.Lerp(
                     soulSprite.transform.localScale,
-                    Vector3.one * profile.soulMaxScale,
-                    profile.soulScaleLerpSpeed * Time.deltaTime
+                    Vector3.one * Look.soulMaxScale,
+                    Look.soulScaleLerpSpeed * Time.deltaTime
                 );
 
                 Color soulFade = soulSprite.color;
                 soulFade.r = roleColor.r;
                 soulFade.g = roleColor.g;
                 soulFade.b = roleColor.b;
-                soulFade.a = Mathf.Lerp(soulFade.a, 0f, profile.soulScaleLerpSpeed * Time.deltaTime);
+                soulFade.a = Mathf.Lerp(soulFade.a, 0f, Look.soulScaleLerpSpeed * Time.deltaTime);
                 soulSprite.color = soulFade;
 
                 if (soulFade.a <= 0.01f)
@@ -364,14 +364,14 @@ public partial class Vehicle
 
             soulSprite.enabled = true;
 
-            float soulScale = Mathf.Lerp(profile.soulMinScale, profile.soulMaxScale, pulse01);
+            float soulScale = Mathf.Lerp(Look.soulMinScale, Look.soulMaxScale, pulse01);
             soulSprite.transform.localScale = Vector3.Lerp(
                 soulSprite.transform.localScale,
                 Vector3.one * soulScale,
-                profile.soulScaleLerpSpeed * Time.deltaTime
+                Look.soulScaleLerpSpeed * Time.deltaTime
             );
 
-            float soulAlpha = Mathf.Lerp(profile.soulAlphaMin, profile.soulAlphaMax, pulse01);
+            float soulAlpha = Mathf.Lerp(Look.soulAlphaMin, Look.soulAlphaMax, pulse01);
 
             Color targetSoulColor = isAuthoritative ? Color.white : roleColor;
             targetSoulColor.a = soulAlpha;
@@ -379,7 +379,7 @@ public partial class Vehicle
             soulSprite.color = Color.Lerp(
                 soulSprite.color,
                 targetSoulColor,
-                profile.soulScaleLerpSpeed * Time.deltaTime
+                Look.soulScaleLerpSpeed * Time.deltaTime
             );
         }
     }
