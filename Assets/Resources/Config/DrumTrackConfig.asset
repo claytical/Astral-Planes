@@ -12,14 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 54f921a8293fc4b2f8f45f592f020f24, type: 3}
   m_Name: DrumTrackConfig
   m_EditorClassIdentifier: Assembly-CSharp::DrumTrackConfig
-  referenceWidthPx: 1920
-  referenceColumns: 40
-  uiBottomPaddingPx: 160
-  uiTopPaddingPx: 52
-  gridPadding: 0.1
-  autoSizeSpawnGridToScreen: 1
-  lockPlayAreaAfterInit: 1
-  timingWindowSteps: 4
   axisSmoothFactor: 0.35
   axisHysteresis: 0.08
   minClipDwellSeconds: 4

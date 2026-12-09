@@ -10,7 +10,7 @@ using UnityEngine;
 /// </summary>
 public sealed class DrumTrackGridMapper
 {
-    private readonly Func<DrumTrackConfig> _config;
+    private readonly Func<PlayfieldConfig> _config;
     private readonly Func<SpawnGrid> _spawnGrid;
     private readonly Func<CosmicDustGenerator> _dust;
     private readonly Func<GameFlowManager> _gfm;
@@ -24,7 +24,7 @@ public sealed class DrumTrackGridMapper
     private bool _hasLastPlayAreaForTileCache;
 
     public DrumTrackGridMapper(
-        Func<DrumTrackConfig> config,
+        Func<PlayfieldConfig> config,
         Func<SpawnGrid> spawnGrid,
         Func<CosmicDustGenerator> dust,
         Func<GameFlowManager> gfm,

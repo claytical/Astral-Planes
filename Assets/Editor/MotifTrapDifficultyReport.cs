@@ -165,7 +165,7 @@ public static class MotifTrapDifficultyReport
     private sealed class Ctx
     {
         public CosmicDustGeneratorConfig dust;
-        public DrumTrackConfig drum;
+        public PlayfieldConfig drum;
         public int maxBins;
         public bool avoidBorder;
     }
@@ -178,7 +178,7 @@ public static class MotifTrapDifficultyReport
         var ctx = new Ctx
         {
             dust = LoadFirst<CosmicDustGeneratorConfig>("CosmicDustGeneratorConfig"),
-            drum = LoadFirst<DrumTrackConfig>("DrumTrackConfig"),
+            drum = LoadFirst<PlayfieldConfig>("PlayfieldConfig"),
         };
         var itCfg = LoadFirst<InstrumentTrackConfig>("InstrumentTrackConfig");
         ctx.maxBins = itCfg != null ? Mathf.Max(1, itCfg.maxLoopMultiplier) : 4;
@@ -1013,7 +1013,7 @@ public static class MotifTrapDifficultyReport
     }
 
     // DrumTrackGridMapper.AutoSizeSpawnGridIfEnabled for a given screen aspect.
-    private static Vector2Int GridSize(DrumTrackConfig cfg, float aspect)
+    private static Vector2Int GridSize(PlayfieldConfig cfg, float aspect)
     {
         int refCols = cfg != null && cfg.referenceColumns > 0 ? cfg.referenceColumns : 36;
         int refWidth = cfg != null && cfg.referenceWidthPx > 0 ? cfg.referenceWidthPx : 1920;

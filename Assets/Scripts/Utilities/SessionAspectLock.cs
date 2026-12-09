@@ -11,7 +11,7 @@ using UnityEngine;
 /// locked aspect. Unity's Camera.aspect follows the rect, so GameplayFrame and Boundaries
 /// keep reading the session's shape. The next session re-locks to the new screen.
 ///
-/// The lock is also clamped to a [min, max] aspect (from DrumTrackConfig min/maxColumns):
+/// The lock is also clamped to a [min, max] aspect (from PlayfieldConfig min/maxColumns):
 /// a window narrower than the minimum grid width is letterboxed so the whole game view
 /// (dust, vehicles, UI on the camera canvas) scales down together instead of losing columns;
 /// one wider than the maximum is pillarboxed.

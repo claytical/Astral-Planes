@@ -27,7 +27,10 @@ public partial class DrumTrack : MonoBehaviour
     public AudioSource drumAudioSource;
     [Header("Config")]
     [SerializeField] public DrumTrackConfig config;
-    public float timingWindowSteps => config != null ? config.timingWindowSteps : 0.25f;
+    [Tooltip("Grid sizing + pickup timing window. Optional; empty = Resources/Config/PlayfieldConfig.")]
+    [SerializeField] private PlayfieldConfig playfieldConfig;
+    public PlayfieldConfig Playfield => PlayfieldConfig.OrDefault(playfieldConfig, this);
+    public float timingWindowSteps => Playfield.timingWindowSteps;
     [HideInInspector]
     public double startDspTime;
     private AudioSource _drumA; // primary deck
@@ -40,7 +43,7 @@ public partial class DrumTrack : MonoBehaviour
     [HideInInspector]
     public int currentStep;
 
-    [Tooltip("Optional RectTransform whose top world-Y overrides DrumTrackConfig.uiBottomPaddingPx for grid bottom — set to NoteVisualizer RT for pixel-perfect alignment with the physical boundary.")]
+    [Tooltip("Optional RectTransform whose top world-Y overrides PlayfieldConfig.uiBottomPaddingPx for grid bottom — set to NoteVisualizer RT for pixel-perfect alignment with the physical boundary.")]
     [SerializeField] private RectTransform _playAreaBottomAnchor;
 
     [Tooltip("Optional RectTransform whose bottom world-Y overrides the maze's top boundary — set to GameStats RT for pixel-perfect alignment so the maze never overlaps the player-stats grid.")]
@@ -162,7 +165,7 @@ public partial class DrumTrack : MonoBehaviour
     // DSP/motif state, mirroring how CosmicDustGenerator owns CosmicDustCellRegistry.
     private DrumTrackGridMapper _gridMapperBacking;
     private DrumTrackGridMapper _gridMapper => _gridMapperBacking ??= new DrumTrackGridMapper(
-        () => config,
+        () => Playfield,
         () => _spawnGrid,
         () => _dust,
         () => _gfm,
