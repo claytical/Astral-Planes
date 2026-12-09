@@ -81,7 +81,8 @@ Generic filler never regrows once cleared. Notes no longer clear dust on commit 
 | Motif begins | All roles Normal |
 | Star reaches its zap quota | Role **Suspended**; the star hands its hold to the node it ejects |
 | Node captured | Stays suspended |
-| Node escapes / expires, SuperNode, star destroyed, or a captured burst ends without filling its ring | Once no hold is live, resume **budless**: empty territory regrows role-tinted with no flower; standing flowers wilt |
+| Node escapes / expires, SuperNode, star destroyed, or a captured burst ends without filling its ring | Once no hold is live, resume **budless**: empty territory regrows role-tinted with no flower; standing flowers wilt. A stale harvested flag (earlier capture whose burst already ended) no longer blocks this |
+| **Starvation guard** (~1 s, `TickRoleStarvationGuard`) | For each role with a hungry Star (`ShowsHungerTendrils`), no live hold and no live harvest: Suspended → budless resume (`reason=orphan-suspend`); Normal with nothing carvable (`GetRoleSupply`: no bloomed/revealed/unrevealed/held) → empty territory regrows budless (`reason=no-carvable`). Cells already counting down are left alone. Logs a `[DUST:ROLE] starvation guard` warning |
 | Ring completes | Role **Blocked**: its dust becomes Cosmic Blocks |
 | Role released (next ring) | Blocks revert; empty cells resume (with buds) |
 

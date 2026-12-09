@@ -67,7 +67,14 @@ public partial class CosmicDustGenerator
         }
         // Failed attempt: the role's standing flowers wilt back to uncarved (not star food), and
         // the empty territory regrows role-tinted but budless — fresh dust to carve
-        // (ResumeRoleRegrowthBudless).
+        // (ResumeRoleRegrowthBudless). A harvested flag left over from an earlier capture whose
+        // burst already ended (NotifyRoleBurstCleared is one-shot and can miss) must not block this.
+        if (n == 0 && _harvestedRoles.Contains(role) && !IsHarvestStillLive(role))
+        {
+            if (GameFlowManager.VerboseLogging)
+                Debug.Log($"[DUST:ROLE] role={role} stale harvest flag cleared on failed attempt", this);
+            _harvestedRoles.Remove(role);
+        }
         if (n == 0 && !_harvestedRoles.Contains(role))
         {
             WiltRoleFlowers(role);
@@ -131,10 +138,7 @@ public partial class CosmicDustGenerator
         if (!_harvestedRoles.Contains(role)) yield break;
         if (GetRoleRegrowState(role) != RoleRegrowState.Suspended) yield break;
         if (_liveDiscoveries.ContainsKey(role)) yield break;
-        if (track.HasLiveBursts) yield break;
-        if (track.spawnedCollectables != null)
-            foreach (var go in track.spawnedCollectables)
-                if (go != null) yield break;
+        if (IsTrackHarvestLive(track)) yield break;
 
         if (GameFlowManager.VerboseLogging)
             Debug.Log($"[DUST:ROLE] role={role} harvest ended without a ring → treated as a failed attempt", this);
@@ -154,18 +158,95 @@ public partial class CosmicDustGenerator
         _roleRegrowState.Remove(role);
         _harvestedRoles.Remove(role);
 
+        int n = RegrowTerritoryBudless(role);
+        if (GameFlowManager.VerboseLogging)
+            Debug.Log($"[DUST:ROLE] role={role} failed attempt → budless regrow n={n}", this);
+    }
+
+    // Every Empty cell of the role's territory schedules a role-tinted, budless regrow.
+    // Returns the number of cells requested. Caller owns the role state. skipCountingDown leaves
+    // cells already in their regrow delay alone (keeps their timer and their source, e.g. a bud).
+    private int RegrowTerritoryBudless(MusicalRole role, bool skipCountingDown = false)
+    {
         CollectTerritoryCells(role, includePendingAndClearing: false);
+        int n = 0;
         foreach (var cell in _roleRegrowScratch)
         {
+            if (skipCountingDown && _regrow.IsRegrowDelayPending(cell)) continue;
             _pendingRegrowSource[cell] = DustClearSource.DiscoveryFailed; // not a blooming source
             ClearCellFlag(cell, CellFlags.ForceGrayRegrow);               // regrow role-tinted
             ClearCellFlag(cell, CellFlags.ZapForceGray);
             RequestRegrowCellAt(cell, -1f, refreshIfPending: true);
+            if (_regrow.IsRegrowDelayPending(cell)) n++; // permanent/held cells don't count
         }
-
-        if (GameFlowManager.VerboseLogging)
-            Debug.Log($"[DUST:ROLE] role={role} failed attempt → budless regrow n={_roleRegrowScratch.Count}", this);
         _roleRegrowScratch.Clear();
+        return n;
+    }
+
+    // ---- Harvest liveness -------------------------------------------------------------------
+
+    /// <summary>True while a captured burst of this role still has notes in flight / on the grid.</summary>
+    private bool IsHarvestStillLive(MusicalRole role)
+    {
+        var tracks = GameRefs.Tracks?.tracks;
+        if (tracks == null) return false;
+        foreach (var t in tracks)
+            if (t != null && t.assignedRole == role && IsTrackHarvestLive(t)) return true;
+        return false;
+    }
+
+    private static bool IsTrackHarvestLive(InstrumentTrack track)
+    {
+        if (track.HasLiveBursts) return true;
+        if (track.spawnedCollectables != null)
+            foreach (var go in track.spawnedCollectables)
+                if (go != null) return true;
+        return false;
+    }
+
+    // ---- Starvation guard -------------------------------------------------------------------
+    //  Backstop for the one-shot failed-attempt resume: a Star that still needs food must never
+    //  be left with a role that has nothing to carve. Checked ~1 s (Update, not while suppressed).
+
+    private const float RoleStarvationCheckSeconds = 1f;
+    private float _nextRoleStarvationCheckAt;
+    private static readonly HashSet<MusicalRole> _hungryRoleScratch = new();
+
+    private void TickRoleStarvationGuard()
+    {
+        if (Time.time < _nextRoleStarvationCheckAt) return;
+        _nextRoleStarvationCheckAt = Time.time + RoleStarvationCheckSeconds;
+        if (_imprints == null) return;
+
+        _hungryRoleScratch.Clear();
+        foreach (var star in PhaseStar.Live)
+            if (star != null && star.ShowsHungerTendrils && star.AttunedRole != MusicalRole.None)
+                _hungryRoleScratch.Add(star.AttunedRole);
+
+        foreach (var role in _hungryRoleScratch)
+        {
+            var state = GetRoleRegrowState(role);
+            if (state == RoleRegrowState.Blocked) continue; // walled by design
+            if (_liveDiscoveries.ContainsKey(role)) continue; // a live hold resolves it
+            if (IsHarvestStillLive(role)) continue;
+
+            if (state == RoleRegrowState.Suspended)
+            {
+                Debug.LogWarning($"[DUST:ROLE] starvation guard role={role} reason=orphan-suspend " +
+                                 $"harvested={_harvestedRoles.Contains(role)}", this);
+                WiltRoleFlowers(role);
+                ResumeRoleRegrowthBudless(role);
+                continue;
+            }
+
+            var supply = ScanRoleSupply(role);
+            if (supply.bloomed + supply.revealed + supply.unrevealed > 0 || supply.held > 0) continue;
+            int n = RegrowTerritoryBudless(role, skipCountingDown: true);
+            if (n > 0)
+                Debug.LogWarning($"[DUST:ROLE] starvation guard role={role} reason=no-carvable n={n} " +
+                                 $"({supply.Describe(role)})", this);
+        }
+        _hungryRoleScratch.Clear();
     }
 
     // Motif begins (ClearMaze): every role regrows normally.

@@ -410,6 +410,7 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
             return;
         // Tint diffusion: keep visual seams soft around recent changes.
         ProcessTintDiffusion(Time.deltaTime);
+        TickRoleStarvationGuard(); // failed-discovery backstop (RoleRegrowth.cs)
 
         if (drums == null) return;
 

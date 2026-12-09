@@ -130,6 +130,7 @@ public sealed class CosmicDustRegrowthController
     public void CommitFinished(Vector2Int cell) => _commitCoroutines.Remove(cell);
 
     public bool IsVoidGrowing(Vector2Int cell) => _voidGrowCoroutines.ContainsKey(cell);
+    public bool IsRegrowDelayPending(Vector2Int cell) => _delayCoroutines.ContainsKey(cell);
 
     public void StartVoidGrow(Vector2Int cell, IEnumerator routine) => StartTracked(_voidGrowCoroutines, cell, routine);
 
