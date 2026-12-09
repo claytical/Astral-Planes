@@ -188,7 +188,7 @@ public partial class Vehicle
     /// DiscoveryTrackNode bump reaction above uses with a >1 (grow) value.
     /// </summary>
     public void TriggerDrainFeedback(Color hitColor) =>
-        TriggerFlickerAndPulse(vehicleConfig.drainFeedbackShrinkScale, hitColor, false, vehicleConfig.drainFeedbackDuration);
+        TriggerFlickerAndPulse(Look.drainFeedbackShrinkScale, hitColor, false, Look.drainFeedbackDuration);
 
     /// <summary>
     /// Instantaneous knockback impulse (e.g. a discarded-note bomb). ForceMode2D.Impulse (not a

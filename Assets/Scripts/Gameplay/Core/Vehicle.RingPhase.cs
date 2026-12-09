@@ -42,7 +42,7 @@ public partial class Vehicle
 
     private IEnumerator RingPhaseRoutine(Collider2D myCollider, CircleCollider2D ring)
     {
-        float ghostAlpha = vehicleConfig != null ? vehicleConfig.ringPhaseGhostAlpha : 0.45f;
+        float ghostAlpha = Look.ringPhaseGhostAlpha;
         const float exitMargin = 0.05f;
 
         // yield null runs after every Update, so re-applying alpha each frame wins over other

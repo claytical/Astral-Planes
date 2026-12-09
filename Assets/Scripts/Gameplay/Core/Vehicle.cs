@@ -35,6 +35,10 @@ public partial class Vehicle : MonoBehaviour
     public ShipMusicalProfile profile;
     [SerializeField] private VehicleConfig vehicleConfig;
     public VehicleConfig Config => vehicleConfig;
+    [Tooltip("Release cue, fuel tells, resonance, occupied-step accent. Optional; empty = Resources/Config/VehicleLookConfig.")]
+    [SerializeField] private VehicleLookConfig lookConfig;
+    /// <summary>Shared look/sound tuning for ships. Never null.</summary>
+    public VehicleLookConfig Look => VehicleLookConfig.OrDefault(lookConfig, this);
     [HideInInspector] public float capacity = 10f;
     private float _burnRateMultiplier = 1f; // Multiplier for the burn rate based on trigger pressure
     [HideInInspector] public float arcadeMaxSpeed = 14f;
@@ -125,8 +129,8 @@ public partial class Vehicle : MonoBehaviour
     /// <summary>Per-player placement method; set by LocalPlayer at spawn from the ship-select choice.</summary>
     public NotePlacementMethod PlacementMethod { get; set; } = NotePlacementDefaults.Default;
     public bool ManualNoteReleaseEnabled => PlacementMethod == NotePlacementMethod.Manual;
-    public float OccupiedStepVelocityMultiplier => vehicleConfig != null ? vehicleConfig.occupiedStepVelocityMultiplier : 1f;
-    public bool OccupiedStepOctaveAccent => vehicleConfig != null && vehicleConfig.occupiedStepOctaveAccent;
+    public float OccupiedStepVelocityMultiplier => Look.occupiedStepVelocityMultiplier;
+    public bool OccupiedStepOctaveAccent => Look.occupiedStepOctaveAccent;
     /// <summary>Called by InstrumentTrack when an auto-deposited note lands (mirrors the manual-commit side effect).</summary>
     public void NotifyAutoNoteCommitted() => GrantPostCommitRingCollisionImmunity();
 
@@ -666,7 +670,7 @@ public partial class Vehicle : MonoBehaviour
     /// </summary>
     public float GetHullRadiusWorld()
     {
-        float scale = vehicleConfig != null ? vehicleConfig.tetherHullRadiusScale : 1f;
+        float scale = Look.tetherHullRadiusScale;
         if (baseSprite != null && baseSprite.sprite != null)
         {
             Vector3 ext = baseSprite.sprite.bounds.extents;

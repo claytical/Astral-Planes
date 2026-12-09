@@ -33,24 +33,24 @@ public partial class Vehicle
 
         bool visible = !_isDead && baseSprite != null && baseSprite.enabled;
         float ratio = capacity > 0f ? energyLevel / capacity : 1f;
-        bool low = visible && ratio > 0f && ratio < vehicleConfig.lowFuelThreshold01;
+        bool low = visible && ratio > 0f && ratio < Look.lowFuelThreshold01;
 
         Color color = Color.white;
         float targetAlpha = 0f;
-        float maxA = vehicleConfig.statusGlowMaxAlpha;
+        float maxA = Look.statusGlowMaxAlpha;
 
         if (visible && _voidRefueling)
         {
             float p = 0.5f + 0.5f * Mathf.Sin(Time.time * kRefuelShimmerHz * Mathf.PI * 2f);
-            color = vehicleConfig.voidRefuelGlowColor;
+            color = Look.voidRefuelGlowColor;
             targetAlpha = maxA * (0.6f + 0.4f * p);
         }
         else if (low)
         {
-            float urgency = 1f - ratio / Mathf.Max(0.0001f, vehicleConfig.lowFuelThreshold01);
-            float hz = Mathf.Lerp(vehicleConfig.lowFuelPulseHz, vehicleConfig.lowFuelPulseHzEmpty, urgency);
+            float urgency = 1f - ratio / Mathf.Max(0.0001f, Look.lowFuelThreshold01);
+            float hz = Mathf.Lerp(Look.lowFuelPulseHz, Look.lowFuelPulseHzEmpty, urgency);
             float p = 0.5f + 0.5f * Mathf.Sin(Time.time * hz * Mathf.PI * 2f);
-            color = vehicleConfig.lowFuelGlowColor;
+            color = Look.lowFuelGlowColor;
             targetAlpha = maxA * p;
         }
 
@@ -79,7 +79,7 @@ public partial class Vehicle
         _statusGlow.transform.position = NoteCoreAnchor.position;
         _statusGlow.transform.rotation = Quaternion.identity;
         Vector3 ls = transform.lossyScale;
-        float d = GetShipSpriteRadiusWorld() * vehicleConfig.statusGlowRadiusMul * 2f;
+        float d = GetShipSpriteRadiusWorld() * Look.statusGlowRadiusMul * 2f;
         _statusGlow.transform.localScale = new Vector3(
             Mathf.Abs(ls.x) > 0.0001f ? d / ls.x : d,
             Mathf.Abs(ls.y) > 0.0001f ? d / ls.y : d, 1f);

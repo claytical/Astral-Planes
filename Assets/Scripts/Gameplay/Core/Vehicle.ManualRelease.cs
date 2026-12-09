@@ -125,7 +125,7 @@ public partial class Vehicle
         // Pitch/duration resolution, commit, audio and marker pulses are shared with the
         // auto-deposit path (InstrumentTrack.CommitPendingNoteAtStep).
         p.track.CommitPendingNoteAtStep(p, targetAbsStep, commitVel,
-            vehicleConfig.occupiedStepVelocityMultiplier, vehicleConfig.occupiedStepOctaveAccent, this);
+            Look.occupiedStepVelocityMultiplier, Look.occupiedStepOctaveAccent, this);
 
         GrantPostCommitRingCollisionImmunity();
     }
@@ -164,7 +164,7 @@ public partial class Vehicle
             if (releaseCue == null) releaseCue = gameObject.AddComponent<VehicleReleaseCue>();
         }
         releaseCue.centerAnchor = NoteCoreAnchor;
-        releaseCue.config = vehicleConfig;
+        releaseCue.config = Look;
 
         // Armed releases don't block the cue: the window state skips armed steps, so it reports the
         // NEXT queued note — keeping the open fill up through a quick run of notes while held.
@@ -195,7 +195,7 @@ public partial class Vehicle
         }
 
         // Approach outline only when nothing is armed, so it doesn't fight the armed note's tether.
-        float lookahead = Mathf.Max(0.05f, vehicleConfig.releaseApproachLookaheadSeconds);
+        float lookahead = Mathf.Max(0.05f, Look.releaseApproachLookaheadSeconds);
         if (_armedReleases.Count > 0 || secs > lookahead) { releaseCue.Hide(); return; }
         releaseCue.SetApproach(_approachColor, 1f - secs / lookahead, GetShipSpriteRadiusWorld());
     }
