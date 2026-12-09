@@ -12,6 +12,13 @@ public class PhaseStarBehaviorProfile : ScriptableObject
              "Wanderer = the original swim and drift. See docs/audits/STAR_GAMEPLAY_AUDIT.md §4.")]
     public StarPersonality personality = StarPersonality.Wanderer;
 
+    [Header("Only for Curious")]
+    public CuriousParams curious = new();
+    [Header("Only for Teaser")]
+    public TeaserParams teaser = new();
+    [Header("Only for Skittish")]
+    public SkittishParams skittish = new();
+
     // =====================================================================
     // Core star gameplay levers (PhaseStar.cs)
     // =====================================================================
@@ -67,3 +74,60 @@ public class PhaseStarBehaviorProfile : ScriptableObject
     [Min(0.1f)]
     public float mazeNavReplanInterval = 0.5f;
 }
+
+// ── Personality parameters (STAR_GAMEPLAY_AUDIT §4). Only the block matching the profile's
+// personality is read. Distances are in grid cells, speeds in world units/s. ──
+
+[System.Serializable]
+public class CuriousParams
+{
+    [Tooltip("A ship within this many cells draws the Star toward it (both phases).")]
+    [Min(1f)] public float noticeRadiusCells = 9f;
+    [Tooltip("Ready: the Star hovers this far from the ship it follows.")]
+    [Min(0f)] public float standoffCells = 1.25f;
+    [Tooltip("Ready: approach speed (world u/s).")]
+    [Min(0f)] public float approachSpeed = 1.6f;
+    [Tooltip("Charging: stroke strength while swimming toward a ship (× the role's stroke).")]
+    [Min(0f)] public float strokeMul = 1.2f;
+}
+
+[System.Serializable]
+public class TeaserParams
+{
+    [Tooltip("Keeps the nearest ship between these distances (cells): closes in when farther, backs off when nearer.")]
+    public Vector2 bandCells = new Vector2(3f, 6f);
+    [Tooltip("Ready: each retreat shrinks the band by this many cells, so the Star lets a persistent ship get closer.")]
+    [Min(0f)] public float shrinkPerRetreatCells = 0.75f;
+    [Tooltip("Ready: once the band's near edge drops below this, the Star stops retreating and can be caught.")]
+    [Min(0f)] public float giveUpBelowCells = 1f;
+    [Tooltip("Ready: retreat speed along the corridor (world u/s).")]
+    [Min(0f)] public float retreatSpeed = 2.4f;
+    [Tooltip("Ready: approach speed when the ship is beyond the band (world u/s).")]
+    [Min(0f)] public float approachSpeed = 1.4f;
+    [Tooltip("Ready: how far (path cells) one retreat may run.")]
+    [Min(2)] public int retreatHops = 6;
+}
+
+[System.Serializable]
+public class SkittishParams
+{
+    [Tooltip("A ship within this many cells startles the Star (both phases).")]
+    [Min(1f)] public float alertRadiusCells = 4.5f;
+    [Tooltip("Charging: shyness strength (× the swim's repel).")]
+    [Min(0f)] public float repelMul = 2.5f;
+    [Tooltip("Charging: stroke strength while a ship is within the alert radius.")]
+    [Min(0f)] public float alertStrokeMul = 1.6f;
+    [Tooltip("Ready: dash speed (world u/s). Keep well under ship cruise speed (8–20).")]
+    [Min(0f)] public float dashSpeed = 4f;
+    [Tooltip("Ready: how far (path cells) one dash may run, to the reachable cell farthest from the ship.")]
+    [Min(2)] public int dashHops = 8;
+    [Tooltip("Ready: seconds one dash may last.")]
+    [Min(0.2f)] public float dashMaxSeconds = 2f;
+    [Tooltip("Ready: dashes before the Star is tired.")]
+    [Min(1)] public int stamina = 3;
+    [Tooltip("Ready: seconds a tired Star rests in place before it can dash again.")]
+    [Min(0f)] public float restSeconds = 3.5f;
+    [Tooltip("Ready: seconds without being startled to regain one dash.")]
+    [Min(0.1f)] public float staminaRegenSeconds = 5f;
+}
+

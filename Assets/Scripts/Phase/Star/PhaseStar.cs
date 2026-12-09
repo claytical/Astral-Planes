@@ -111,6 +111,9 @@ public partial class PhaseStar : MonoBehaviour
     // SetUnarmed / ClearDisarmReason.
     private PhaseStarArm _arm { get => _interactionState.Interaction.Arm; set => _interactionState.Interaction.Arm = value; }
     private bool _isArmed => _arm == PhaseStarArm.Armed;
+    /// <summary>Armed and not sleeping: a poke would eject now. Star personalities only act on their
+    /// ready behaviour while this holds; a blocked Star falls back to the plain wander.</summary>
+    public bool IsCatchableNow => _isArmed && !IsDimmedVisual;
     private PhaseStarDisarmReason _disarmReason => _arm switch
     {
         PhaseStarArm.NodeResolving        => PhaseStarDisarmReason.NodeResolving,

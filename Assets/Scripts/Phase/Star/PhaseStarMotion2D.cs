@@ -284,9 +284,10 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         float jitter = EffJitter * _speedMul;
 
         SetPersonaPhase(true);
-        if (_persona != null && _persona.TryReady(dt, speed, out Vector2 personaVel, out float personaAccel))
+        if (_persona != null && (_star == null || _star.IsCatchableNow)
+            && _persona.TryReady(dt, speed, out Vector2 personaVel, out float personaAccel))
         {
-            Vector2 v = Vector2.MoveTowards(_rb.linearVelocity, personaVel, personaAccel * dt);
+            Vector2 v = Vector2.MoveTowards(_rb.linearVelocity, personaVel * _speedMul, personaAccel * dt);
             v = ApplyPushVelocity(v, dt);
             ApplyVelocity(v, dt);
             return;

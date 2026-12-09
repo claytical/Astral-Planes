@@ -88,6 +88,9 @@ public abstract class StarPersonalityBehavior
         var kind = profile != null ? profile.personality : StarPersonality.Wanderer;
         switch (kind)
         {
+            case StarPersonality.Curious:  return new CuriousBehavior(host, profile);
+            case StarPersonality.Teaser:   return new TeaserBehavior(host, profile);
+            case StarPersonality.Skittish: return new SkittishBehavior(host, profile);
             default:
                 return new WandererBehavior(host, profile);
         }
