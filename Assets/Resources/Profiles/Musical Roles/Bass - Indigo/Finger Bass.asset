@@ -28,7 +28,7 @@ MonoBehaviour:
   collectableFleeRadiusCells: 2
   collectableFleeSpeedMul: 1.3
   collectableCatchRadiusMul: 1
-  lowestNote: 35
+  lowestNote: 27
   highestNote: 60
   bombBlastRadiusMul: 3
   bombPermanentClearRatio01: 0.399
