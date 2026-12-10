@@ -167,7 +167,8 @@ public partial class Vehicle
                 if (!gen.CanVehicleChip(cell)) continue; // uncarveable: stays a real wall
 
                 gen.SuppressCellColliderForPlow(cell);
-                _tickCarveFuel += gen.ChipDustByVehicle(cell, chipAmount, fade, profile.carveResistanceBypass01, profile, vehicleConfig);
+                _tickCarveFuel += gen.ChipDustByVehicle(cell, chipAmount, fade, profile.carveResistanceBypass01, profile, vehicleConfig, out var chip);
+                ReportCarve(chip);
                 _isActivePlow = true;
                 _dustResistance01 = Mathf.Max(_dustResistance01, effectiveRes);
             }

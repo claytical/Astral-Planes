@@ -2,6 +2,14 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>What one vehicle chip did, for presentation (see CosmicDustGenerator.ChipDustByVehicle).</summary>
+public struct VehicleChipResult
+{
+    public int   unitsRemoved; // dust energy units chipped this call (0 = nothing carved)
+    public bool  broke;        // the cell hit zero and was carved out
+    public Color color;        // dust colour as the player sees it (role base colour, undrained)
+}
+
 public partial class CosmicDustGenerator
 {
     public void OnDustVisualFadedOut(CosmicDust dust)
@@ -104,7 +112,16 @@ public partial class CosmicDustGenerator
     /// </summary>
     public float ChipDustByVehicle(Vector2Int cell, int energyAmount, float fadeSeconds, float resistanceBypass01 = 0f,
         ShipMusicalProfile shipProfile = null, VehicleConfig energyCfg = null)
+        => ChipDustByVehicle(cell, energyAmount, fadeSeconds, resistanceBypass01, shipProfile, energyCfg, out _);
+
+    /// <summary>
+    /// Same as the overload above, also reporting what the chip did for presentation (the ship's
+    /// carve-tinted trail + carve spray, Vehicle.CarveTrail.cs). result.unitsRemoved == 0 = nothing carved.
+    /// </summary>
+    public float ChipDustByVehicle(Vector2Int cell, int energyAmount, float fadeSeconds, float resistanceBypass01,
+        ShipMusicalProfile shipProfile, VehicleConfig energyCfg, out VehicleChipResult result)
     {
+        result = default;
         if (!IsInBounds(cell)) return 0f;
         if (IsUnbreakable(cell)) return 0f; // bypass-proof (interstitial wall / Cosmic Block): no ship carveResistanceBypass01 can defeat this
         if (!TryGetCellState(cell, out var st) || st != DustCellState.Solid) return 0f;
@@ -123,8 +140,13 @@ public partial class CosmicDustGenerator
         _carveAccumulator[cell] = acc - effectiveChip;
         if (effectiveChip <= 0) return 0f;
 
+        // Colour before chipping: ChipEnergy lerps the tint toward gray.
+        Color carveColor = ResolveCarveColor(cell, dust);
         int removed = dust.ChipEnergy(effectiveChip);
         if (removed <= 0) return 0f;
+        result.unitsRemoved = removed;
+        result.color        = carveColor;
+        result.broke        = dust.currentEnergyUnits <= 0;
 
         float fuelDelta = 0f;
 
@@ -139,6 +161,23 @@ public partial class CosmicDustGenerator
             FinalizeVehicleCarve(cell, fadeSeconds, shipProfile);
         }
         return fuelDelta;
+    }
+
+    /// <summary>
+    /// The colour a player sees for this dust while carving it: the role's true (undrained) base
+    /// colour when the cell has or will reveal a role, else the dust's own rest tint (filler/maze).
+    /// Shared by the carve explosion (FinalizeVehicleCarve) and the ship's carve trail.
+    /// </summary>
+    private Color ResolveCarveColor(Vector2Int cell, CosmicDust dust)
+    {
+        MusicalRole role = GetProspectiveRegrowRole(cell);
+        if (role != MusicalRole.None)
+        {
+            var rp = _roleDensity.GetResolvedRoleProfile(role);
+            if (rp != null) { var c = rp.GetBaseColor(); c.a = 1f; return c; }
+        }
+        if (dust != null) { var c = dust.RestTintRaw; c.a = 1f; return c; }
+        return Color.white;
     }
 
     private void FinalizeVehicleCarve(Vector2Int cell, float fadeSeconds, ShipMusicalProfile shipProfile = null)

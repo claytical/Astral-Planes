@@ -475,6 +475,7 @@ public partial class Vehicle : MonoBehaviour
     {
         TickManualReleaseCue();
         TickNoteTrail();
+        TickCarveTrail(Time.deltaTime);
         TickStatusGlow(Time.deltaTime);
         TickReleaseApproachCue();
     }
@@ -586,6 +587,7 @@ public partial class Vehicle : MonoBehaviour
             {
                 activeTrail = Instantiate(trail, transform);
                 _activeTrailRenderer = activeTrail.GetComponent<TrailRenderer>();
+                InitCarveTrail();
             }
 
             if (_activeTrailRenderer != null)
