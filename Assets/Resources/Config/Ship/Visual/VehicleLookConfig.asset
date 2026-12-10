@@ -48,6 +48,18 @@ MonoBehaviour:
   statusGlowMaxAlpha: 0.45
   releaseCueSortingOffset: 1
   tetherHullRadiusScale: 0.9
+  carveSprayPrefab: {fileID: 6039924051699833749, guid: 30bf5229a488d4e8e83c3679b37a5fb9,
+    type: 3}
+  carveTrailTintStrength: 0.85
+  carveTrailTintInSpeed: 12
+  carveTrailTintReleaseSeconds: 0.5
+  carveTrailFullIntensityUnitsPerSec: 40
+  carveSprayParticlesPerUnit: 1.5
+  carveSprayParticlesPerBreak: 6
+  carveSprayMaxPerFrame: 24
+  carveSpraySpeedRange: {x: 1.5, y: 4}
+  carveSprayConeDegrees: 70
+  carveSpraySizeRange: {x: 0.7, y: 1.4}
   fuelBarChangeEpsilon: 0.0005
   fuelBarIntensityPerFullDelta: 0.05
   fuelBarIntensityDecayPerSecond: 3.5

@@ -16,6 +16,7 @@ The `Vehicle` is the player's ship: arcade physics, a boost that burns fuel, a p
 | `Vehicle.Recovery.cs` | Out-of-bounds / stuck recovery, gravity-void refuel |
 | `Vehicle.StatusGlow.cs` | Low-fuel warm pulse, void-refuel cool shimmer |
 | `Vehicle.NoteTrailVisuals.cs` | Carried-note trail |
+| `Vehicle.CarveTrail.cs` | Carve trail: the boost ribbon (each ship's `trail` prefab, a TrailRenderer) tints toward the colour of the dust being carved and eases back after; a carve spray ParticleSystem on the trail bursts in that colour, scaled by dust units chipped (+ a pop per broken cell). Fed by `ReportCarve(VehicleChipResult)` from both the plow and hull-contact chips |
 | `Gameplay/Core/VehicleReleaseCue.cs` | Approach ring → open-window disc |
 | `Gameplay/Core/VehicleSwallowScale.cs` | Swallow scale effect |
 | `Gameplay/Core/NotePlacementMethod.cs` | `Auto` (default) / `Manual` per player |
@@ -85,6 +86,7 @@ Result: carving costs well under one fuel per cell while a note pays 5–16, so 
 | Legibility: release cue | `releaseApproachLookaheadSeconds`, ring and disc size/opacity/pulse/thickness (disc alpha 0.05–0.15), `energyCueAlpha` |
 | Legibility: ring phase-through, placement resonance, drain feedback | `ringPhaseGhostAlpha`, hull tint toward the carried note, drain shrink/flicker |
 | Legibility: fuel status tells, fuel bar status pulses | `lowFuelThreshold01`, colours, Hz (ship glow and HUD bar) |
+| Visual: carve trail | `carveSprayPrefab` (`Prefabs/Fleet/CarveSpray.prefab`), ribbon tint strength/in-speed/release seconds, full-intensity units/s, particles per unit/per break/per-frame cap, spray speed/size ranges, cone |
 | Visual: ship, fuel bar change FX, drain heaviness | Status glow size, cue draw order, tether start; bar swell/squeeze/shake/tints |
 | Audio: occupied-step release | Velocity multiplier, octave accent |
 
@@ -93,6 +95,7 @@ Result: carving costs well under one fuel per cell while a note pays 5–16, so 
 - **Tools/Astral Planes/Report Motif Energy Budget** writes [ENERGY_AUDIT_TABLES.md](../audits/ENERGY_AUDIT_TABLES.md) (per-ship, per-role fuel; payback seconds per harvest).
 
 ## Open items
+- Carve trail (2026-12-10): compiled, not playtested.
 - Role energy and carve pressure: compiled, not playtested. Tutorial and Platform Zero are the tightest motifs.
 - Hull drain stacks per touching cell (F5); `carveResistanceBypass01` doesn't reduce hull drain (F4); in multiplayer the exit wisp refills only one ship (F6).
 - `Vehicle` was not split (T3-9): movement, fuel, carve bite and heading share core state.

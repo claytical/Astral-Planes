@@ -123,6 +123,30 @@ public class VehicleLookConfig : ScriptableObject
     [Tooltip("Multiplier on the ship sprite's half-size where the note tether leaves the hull. <1 pulls the start inward, >1 pushes it outward.")]
     public float tetherHullRadiusScale = 0.9f;
 
+    [Header("Visual: carve trail (ribbon takes the carved dust's colour; spray scales with carve amount)")]
+    [Tooltip("Particle burst emitted from the trail while carving, tinted with the dust colour. World-space, emission rate 0 (Vehicle.CarveTrail.cs emits by hand). Empty = ribbon tint only.")]
+    public ParticleSystem carveSprayPrefab;
+    [Range(0f, 1f), Tooltip("How far the ship's trail ribbon is tinted toward the carved dust colour (alpha shape is always kept).")]
+    public float carveTrailTintStrength = 0.85f;
+    [Min(0.1f), Tooltip("How fast the ribbon tints toward the dust colour once carving starts (per second).")]
+    public float carveTrailTintInSpeed = 12f;
+    [Min(0.01f), Tooltip("Seconds for the ribbon to fade back to the ship's own colours after carving stops.")]
+    public float carveTrailTintReleaseSeconds = 0.5f;
+    [Min(0.01f), Tooltip("Dust energy units carved per second that count as full intensity (spray size and speed max out).")]
+    public float carveTrailFullIntensityUnitsPerSec = 40f;
+    [Min(0f), Tooltip("Spray particles per dust energy unit chipped.")]
+    public float carveSprayParticlesPerUnit = 1.5f;
+    [Min(0), Tooltip("Extra spray particles each time a cell breaks.")]
+    public int carveSprayParticlesPerBreak = 6;
+    [Min(1), Tooltip("Cap on spray particles emitted in one frame.")]
+    public int carveSprayMaxPerFrame = 24;
+    [Tooltip("Spray speed (world units/s) at low → full intensity. Sprays back along the trail.")]
+    public Vector2 carveSpraySpeedRange = new Vector2(1.5f, 4f);
+    [Range(0f, 180f), Tooltip("Full spread angle of the spray cone, in degrees.")]
+    public float carveSprayConeDegrees = 70f;
+    [Tooltip("Spray particle size at low → full intensity (multiplies the prefab's start size).")]
+    public Vector2 carveSpraySizeRange = new Vector2(0.7f, 1.4f);
+
     [Header("Visual: fuel bar change FX")]
     [Tooltip("Ignore fuel-ratio changes smaller than this (float noise).")]
     public float fuelBarChangeEpsilon = 0.0005f;
