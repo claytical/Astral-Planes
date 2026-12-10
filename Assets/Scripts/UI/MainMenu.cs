@@ -28,7 +28,11 @@ public sealed class MainMenu : MonoBehaviour
     public const string SceneName = "Main";
     const string TrackSelectionScene = "TrackSelection";
     const float RowWidth = 620f;
-    const float RowHeight = 96f;
+    // Five rows (with Wishlist) must fit below the title at 16:9: 5×76 + 4×12 = 428 px of the
+    // 540 px below screen centre on the 1920×1080 reference canvas.
+    const float RowHeight = 76f;
+    const float RowSpacing = 12f;
+    const float ColumnTopY = 0f;
 
     static MainMenu _instance;
     /// <summary>The title menu is on screen (not the carousel or Options).</summary>
@@ -94,7 +98,7 @@ public sealed class MainMenu : MonoBehaviour
     void Build()
     {
         if (ModalMenu.Prefab == null) { Debug.LogWarning("[MainMenu] Resources/UI/ModalMenu prefab missing; no title menu."); return; }
-        var column = MenuKit.Column(transform, "Rows", new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), RowWidth, 20f);
+        var column = MenuKit.Column(transform, "Rows", new Vector2(0.5f, 0.5f), new Vector2(0f, ColumnTopY), RowWidth, RowSpacing);
         foreach (var item in _items)
         {
             var row = MenuKit.Row(column, item.ToString(), new Vector2(RowWidth, RowHeight), TextAlignmentOptions.Center);
@@ -211,11 +215,12 @@ public sealed class MainMenu : MonoBehaviour
         ModalMenu.Show(new ModalMenuSpec
         {
             title = "Versus",
-            description = "Survival: the last ship standing wins.\nScore: the highest score wins when the motif completes.",
             options = new List<ModalMenuOption>
             {
-                new ModalMenuOption("Survival", () => StartVersus(GameMode.CompetitiveElimination)),
-                new ModalMenuOption("Score", () => StartVersus(GameMode.CompetitiveMotif)),
+                new ModalMenuOption("Survival", () => StartVersus(GameMode.CompetitiveElimination),
+                    "Last ship standing wins"),
+                new ModalMenuOption("Score", () => StartVersus(GameMode.CompetitiveMotif),
+                    "Highest score wins when the motif is completed"),
             },
             keepOpen = () => VersusAvailable,
         });

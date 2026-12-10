@@ -22,7 +22,7 @@ MonoBehaviour:
   nodesPerStar: 3
   starBehavior: {fileID: 11400000, guid: 40e4098fb94c1460aaf328cc0cbf8f8d, type: 2}
   starPersonalities:
-  - profile: {fileID: 11400000, guid: b1468403f58f479ebd56005945ccf12c, type: 2}
+  - profile: {fileID: 11400000, guid: 3983b1fdc47d400e80769d530641d536, type: 2}
     weight: 1
   mazePattern: {fileID: 11400000, guid: d23ee3030cd43479f8a91be852bb64f4, type: 2}
   roleGeoConfigs: []

@@ -17,9 +17,8 @@ public static class SteamAppIds
     /// <summary>The full game. The demo's wishlist button opens this store page.</summary>
     public const uint FullGame = 3598920;
 
-    /// <summary>The demo app. TODO: set this to the demo's app id from the partner site before
     /// uploading. While it is 0, a direct exe launch won't relaunch through Steam.</summary>
-    public const uint Demo = 0;
+    public const uint Demo = 3668120;
 
     /// <summary>The app this build runs as, for SteamAPI.RestartAppIfNecessary. Built with the
     /// ASTRAL_DEMO scripting define, this is the demo.</summary>

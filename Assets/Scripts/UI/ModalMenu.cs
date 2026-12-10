@@ -9,10 +9,13 @@ public sealed class ModalMenuOption
 {
     public string label;
     public Action onChosen;
-    public ModalMenuOption(string label, Action onChosen = null)
+    /// <summary>Optional; while this option is highlighted it replaces the spec's description.</summary>
+    public string description;
+    public ModalMenuOption(string label, Action onChosen = null, string description = null)
     {
         this.label = label;
         this.onChosen = onChosen;
+        this.description = description;
     }
 }
 
@@ -36,7 +39,8 @@ public sealed class ModalMenuSpec
 }
 
 /// <summary>
-/// Generic overlay modal: title, optional description, vertical list of options, on its own
+/// Generic overlay modal: title, optional description (per highlighted option, or one for the
+/// whole modal), vertical list of options, on its own
 /// Screen Space Overlay canvas with a near-opaque black background. Call <see cref="Show"/> from
 /// anywhere; the prefab (Resources/UI/ModalMenu.prefab, edited by hand — its builder is gone) is
 /// loaded and kept alive across scenes on demand. MainMenu and OptionsScreen reuse its fonts and
@@ -151,12 +155,6 @@ public class ModalMenu : MonoBehaviour
         _openedFrame = Time.frameCount;
 
         if (title != null) title.text = spec.title ?? string.Empty;
-        if (description != null)
-        {
-            bool hasDesc = !string.IsNullOrEmpty(spec.description);
-            description.gameObject.SetActive(hasDesc);
-            if (hasDesc) description.text = spec.description;
-        }
         BuildRows(spec.options);
         RefreshHighlight();
 
@@ -211,6 +209,18 @@ public class ModalMenu : MonoBehaviour
         if (_spec == null) return;
         for (int i = 0; i < _spec.options.Count && i < _rows.Count; i++)
             _rows[i].SetSelected(i == _selected);
+        RefreshDescription();
+    }
+
+    /// <summary>The highlighted option's own description if it has one, else the spec's.</summary>
+    void RefreshDescription()
+    {
+        if (description == null || _spec == null) return;
+        string text = _selected >= 0 && _selected < _spec.options.Count ? _spec.options[_selected].description : null;
+        if (string.IsNullOrEmpty(text)) text = _spec.description;
+        bool hasDesc = !string.IsNullOrEmpty(text);
+        description.gameObject.SetActive(hasDesc);
+        if (hasDesc) description.text = text;
     }
 
     void OnDisable()

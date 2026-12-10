@@ -21,12 +21,14 @@ MonoBehaviour:
   phraseLengthLoopsOverride: 0
   nodesPerStar: 5
   starBehavior: {fileID: 11400000, guid: 8a258771ba6214752b716ed2a737f120, type: 2}
+  starPersonalities:
+  - profile: {fileID: 11400000, guid: a24e7f42cbe146a4b53f4d8440a933ee, type: 2}
+    weight: 1
   mazePattern: {fileID: 11400000, guid: 807fb323680746bea9c583afa5036372, type: 2}
   roleGeoConfigs:
   - role: 0
     feature: 0
     seedCount: 0
-    radiusCells: 0
     gladeRadius: 0
     gladeCount: 0
     useExactNoteCount: 1
@@ -37,7 +39,6 @@ MonoBehaviour:
   - role: 1
     feature: 0
     seedCount: 0
-    radiusCells: 0
     gladeRadius: 0
     gladeCount: 0
     useExactNoteCount: 1
@@ -48,7 +49,6 @@ MonoBehaviour:
   - role: 2
     feature: 0
     seedCount: 0
-    radiusCells: 0
     gladeRadius: 0
     gladeCount: 0
     useExactNoteCount: 1
@@ -59,7 +59,6 @@ MonoBehaviour:
   - role: 3
     feature: 0
     seedCount: 0
-    radiusCells: 0
     gladeRadius: 0
     gladeCount: 0
     useExactNoteCount: 1
@@ -70,7 +69,6 @@ MonoBehaviour:
   - role: 5
     feature: 0
     seedCount: 0
-    radiusCells: 0
     gladeRadius: 0
     gladeCount: 0
     useExactNoteCount: 1
@@ -78,7 +76,6 @@ MonoBehaviour:
     minCellCount: 25
     centerBiasFraction01: 0
     centerBiasMinDensity01: 0.35
-  territoryStrategy: 2
   fillerPlacement: 2
   genericFillRatio01: 0.33
   chordProgression: {fileID: 11400000, guid: 72948641f168645a3ab969303689bac7, type: 2}
@@ -107,3 +104,6 @@ MonoBehaviour:
   trapShape: 0
   trapRadius: 3
   trapRole: 4
+  trappedNoteShare01: -1
+  trapNudgeRadiusCells: 3
+  trapDifficultyTier: 0

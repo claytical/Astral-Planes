@@ -21,9 +21,11 @@ MonoBehaviour:
   phraseLengthLoopsOverride: 0
   nodesPerStar: 6
   starBehavior: {fileID: 11400000, guid: 40e4098fb94c1460aaf328cc0cbf8f8d, type: 2}
+  starPersonalities:
+  - profile: {fileID: 11400000, guid: c6a7ea7e724c46a28025c749c3108f7a, type: 2}
+    weight: 1
   mazePattern: {fileID: 11400000, guid: b23b5785003148639c0f2687270353ba, type: 2}
   roleGeoConfigs: []
-  territoryStrategy: 2
   fillerPlacement: 0
   genericFillRatio01: 0
   chordProgression: {fileID: 11400000, guid: b7b45c18f038e45059a5b37c3cd2d7e6, type: 2}
@@ -39,3 +41,6 @@ MonoBehaviour:
   trapShape: 0
   trapRadius: 3
   trapRole: 0
+  trappedNoteShare01: -1
+  trapNudgeRadiusCells: 3
+  trapDifficultyTier: 0
