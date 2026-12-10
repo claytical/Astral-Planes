@@ -168,6 +168,19 @@ Flags in the log line:
 - Skittish dashes and Teaser retreats target `TryPickFarthestFrom`. The farthest open cell is usually the tip of a dead-end pocket, often a trap's mouth.
 - Fix: `minOpenNeighbours: 2` prefers cells with a way on. If only dead ends are reachable, the old pick is the fallback.
 
+### Third pass (2026-12-10): Stars sealed inside dust traps
+
+**S14: Stars settled inside dust traps and could never grow.** FIXED (compiled, not playtested)
+- Symptom: a charging Star sat in a sealed pocket (usually a trap note's padded enclosure). Its tentacles kept finding energy, but it stayed ungrown. The only fix was to pause and drag it out.
+- Cause, entrance: the kinematic swim-in turned solid on the **first** open cell inside the frame (`IsOpenInsideFrame`). That could be a trap gap or a small pocket on the straight line to the spawn cell. S8 deliberately doesn't snap a Star that already went solid, so it stayed there.
+- Cause, spawn: `FilterReachableWithRoom` counted sealed pockets as reachable (carvable dust is passable) and fell back to any candidate. Trap pads were only vetoed on a solid Star's keep-clear pocket, so they could box in a Star that was still swimming in.
+- Fixes:
+  - The entrance only turns solid inside the target's open pocket (`_entrancePocket`, re-measured every 0.5 s). If it times out first, it was never solid, so the existing snap applies.
+  - The spawn filter drops trap cells (`CosmicDustGenerator.IsTrapCell`: a sealed note, its 8 neighbours, its exit) and small pockets touching one. With nothing left it retries every 0.5 s instead of taking any cell.
+  - New `PadVeto.Star`: no pad within body + 1 cell of a live Star, or within 1 cell of an entering Star's target.
+  - Safety net (`PhaseStarMotion2D.Unwedge.cs`): a charging Star whose open pocket is ≤ `swim.sealedPocketMaxCells` (5) for `swim.sealedEscapeSeconds` (3 s) swims out through the dust to the nearest roomy (≥ `minSpawnOpenCells`), trap-free open cell. It reuses the entrance, so it moves visibly and never teleports. `[STAR:SEALED]` (always on) logs the pocket, the zap progress and the target.
+- Shared helper: `Dust/DustOpenPocket.cs` (capped open-pocket flood). `StarPool` separation now reads `EntranceTarget` for entering Stars (the old `_starSpawnCells` map was removed).
+
 ---
 
 ## 5. Files touched
@@ -181,6 +194,7 @@ Flags in the log line:
 - `Phase/Star/PhaseStarMotion2D.Swim.cs`: S2, S4.
 - `Phase/Star/PhaseStar.EjectionLogic.cs`: S1 (collider toggles park and unpark).
 - `Phase/Star/PhaseStar.cs`: `CurrentStateForDiagnostics`.
+- 2026-12-10 (S14): `PhaseStarMotion2D.Swim.cs`, new `PhaseStarMotion2D.Unwedge.cs`, `PhaseStarMotion2D.cs` (hook), `PhaseStarConfig.cs` (`sealedPocketMaxCells`, `sealedEscapeSeconds`), `StarPool.Spawning.cs` / `StarPool.cs`, `Dust/CosmicDustGenerator.TrapPad.cs`, new `Dust/DustOpenPocket.cs`.
 - 2026-12-09: `PhaseStarMotion2D.cs` (S9), `.Swim.cs` (S8, `BodyRadius`), `PhaseStarDustAffect.cs` (S12), `PhaseStarGridPathfinder.cs` + `Personalities/ShipAwarePersonalities.cs` (S13), `Dust/CosmicDustVehicleReservationController.cs` + `CosmicDustGenerator.CellLifecycle.cs` / `.MazeGeneration.cs` (S11), `CosmicDustGenerator.cs` (S10).
 
 ## 6. Playtest checklist
@@ -191,3 +205,4 @@ Flags in the log line:
 5. Look for snagging on corners (N3), and check whether burrowing feels slower (S7).
 6. Then tune feel using §3.
 7. (S8–S13) With 2+ Stars on the board, chase a ready Star (Skittish via the override menu) down tunnels. The area around it should stay open and it should never get sealed in. A slow entrance through a dense maze should end where the Star is, with no `[MOTION:HOP] Star jump` lines.
+8. (S14) On a trap motif (Adventure Awaits or A New Discovery), Stars should only settle in roomy open areas, never inside a padded trap box. Normal play should produce no `[STAR:SEALED]` lines. To force a test, pause, drag a charging Star into a 1–2 cell pocket and unpause. Within about 3 s it should swim out through the dust, then grow normally.

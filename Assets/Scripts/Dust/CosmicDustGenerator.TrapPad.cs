@@ -19,7 +19,7 @@ public partial class CosmicDustGenerator
     /// </summary>
     public bool CanPadCell(Vector2Int gp) => PadVetoAt(gp) == PadVeto.None;
 
-    private enum PadVeto { None, Oob, Border, Dust, Block, Vault, Regrowing, PermClear, MazeCell, Claim, Growing, TrapExit, KeepClear, Note, SpawnGrid, Ship }
+    private enum PadVeto { None, Oob, Border, Dust, Block, Vault, Regrowing, PermClear, MazeCell, Claim, Growing, TrapExit, KeepClear, Note, SpawnGrid, Ship, Star }
 
     // The one list of pad vetoes; CanPadCell and PadBlockReason both read it.
     private PadVeto PadVetoAt(Vector2Int gp)
@@ -42,7 +42,51 @@ public partial class CosmicDustGenerator
         if (!Collectable.IsCellFreeStatic(gp)) return PadVeto.Note;
         if (drums == null || !drums.IsSpawnCellAvailable(gp.x, gp.y)) return PadVeto.SpawnGrid;
         if (IsVehicleOverlappingCell(gp)) return PadVeto.Ship;
+        if (IsNearStarForPadding(gp)) return PadVeto.Star;
         return PadVeto.None;
+    }
+
+    // Pads must never box a Star in (STAR_NODE_MOTION_AUDIT S14). The keep-clear pocket only
+    // exists once a Star is solid, so this also covers one still swimming in: its body plus one
+    // cell, and its entrance target plus one cell.
+    private bool IsNearStarForPadding(Vector2Int gp)
+    {
+        var stars = PhaseStar.Live;
+        if (stars.Count == 0 || drums == null) return false;
+        float cellWorld = Mathf.Max(0.01f, drums.GetCellWorldSize());
+        float half = cellWorld * 0.5f;
+        Vector2 c = drums.GridToWorldPosition(gp);
+        foreach (var star in stars)
+        {
+            if (star == null) continue;
+            var motion = star.Motion;
+            if (motion == null || motion.IsParked) continue;
+            if (motion.IsEntering)
+            {
+                var t = drums.WorldToGridPosition(motion.EntranceTarget);
+                if (Mathf.Abs(t.x - gp.x) <= 1 && Mathf.Abs(t.y - gp.y) <= 1) return true;
+            }
+            float r = motion.BodyRadius + cellWorld; // body + one cell
+            Vector2 p = motion.transform.position;
+            float dx = Mathf.Max(Mathf.Abs(p.x - c.x) - half, 0f);
+            float dy = Mathf.Max(Mathf.Abs(p.y - c.y) - half, 0f);
+            if (dx * dx + dy * dy < r * r) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// True on and around a sealed trap note: the sealed cell, its 8 neighbours (the bubble ring,
+    /// where pads grow) and its exit cell. Stars never spawn or settle there (S14).
+    /// </summary>
+    public bool IsTrapCell(Vector2Int gp)
+    {
+        if (Collectable.IsSealedExitCell(gp)) return true;
+        if (_trapBubbles.Count == 0) return false;
+        for (int dx = -1; dx <= 1; dx++)
+        for (int dy = -1; dy <= 1; dy++)
+            if (_trapBubbles.ContainsKey(new Vector2Int(gp.x + dx, gp.y + dy))) return true;
+        return false;
     }
 
     /// <summary>

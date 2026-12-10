@@ -41,6 +41,13 @@ public sealed partial class PhaseStarMotion2D
     private bool _entranceSolid; // inside the frame on an open cell: dynamic body, wall-aware heading
     private Vector2 _entranceTarget;
     private float _entranceTimer;
+    // S14: the open pocket around the entrance target. The swim-in only turns solid once it is
+    // inside this pocket; turning solid in the first open cell on the way (a trap gap, a tiny
+    // pocket) sealed Stars in for good, since S8 no longer snaps a solid Star to its target.
+    private readonly HashSet<Vector2Int> _entrancePocket = new();
+    private float _entrancePocketRefresh;
+    private const int kEntrancePocketCap = 256;
+    private const float kEntrancePocketRefreshSeconds = 0.5f;
 
     /// <summary>0..1: fraction of tendril length pulled in right now (stroke wind-up × the role's
     /// contractAmount on PhaseStarLookConfig, or curling up as a ship comes close).</summary>
@@ -64,6 +71,8 @@ public sealed partial class PhaseStarMotion2D
     public float Trail01 { get; private set; }
     /// <summary>Swimming in from off-screen to the spawn point.</summary>
     public bool IsEntering => _entering;
+    /// <summary>Where the entrance (or a sealed-in escape) is swimming to; valid while <see cref="IsEntering"/>.</summary>
+    public Vector2 EntranceTarget => _entranceTarget;
 
     /// <summary>
     /// Begin an entrance: the star (already placed off-screen) swims to <paramref name="target"/>
@@ -78,6 +87,7 @@ public sealed partial class PhaseStarMotion2D
         _ghostRequested = true;
         _entranceTarget = target;
         _entranceTimer = 0f;
+        RefreshEntrancePocket();
         // The swim-in crosses the play-area boundary and maze walls: a kinematic body glides
         // through them instead of wedging against the first collider it meets.
         if (_rb) _rb.bodyType = RigidbodyType2D.Kinematic;
@@ -176,7 +186,12 @@ public sealed partial class PhaseStarMotion2D
             // STAR_NODE_MOTION_AUDIT S2: the kinematic swim-in used to cross every maze wall on a
             // straight line to the spawn cell. It now only ghosts over the border: once inside
             // the frame on an open cell the body goes solid and steers around walls.
-            if (!_entranceSolid && IsOpenInsideFrame(pos))
+            if (!_entranceSolid)
+            {
+                _entrancePocketRefresh -= dt;
+                if (_entrancePocketRefresh <= 0f) RefreshEntrancePocket();
+            }
+            if (!_entranceSolid && IsOpenInsideFrame(pos) && InEntrancePocket(pos))
             {
                 _entranceSolid = true;
                 Vector2 keep = _rb.linearVelocity;
@@ -385,6 +400,23 @@ public sealed partial class PhaseStarMotion2D
         if (pos.x < min.x || pos.y < min.y || pos.x > max.x || pos.y > max.y) return false;
         var drum = GameRefs.Drums;
         return drum == null || !drum.HasDustAt(drum.WorldToGridPosition(pos));
+    }
+
+    // Carving and regrow change the pocket while the Star swims in, so it is re-measured.
+    private void RefreshEntrancePocket()
+    {
+        _entrancePocketRefresh = kEntrancePocketRefreshSeconds;
+        var drum = GameRefs.Drums;
+        if (drum == null) { _entrancePocket.Clear(); return; }
+        DustOpenPocket.Measure(drum, drum.WorldToGridPosition(_entranceTarget), kEntrancePocketCap, _entrancePocket);
+    }
+
+    // Empty pocket (target has dust right now, or no grid): no gate, the old behaviour.
+    private bool InEntrancePocket(Vector2 pos)
+    {
+        if (_entrancePocket.Count == 0) return true;
+        var drum = GameRefs.Drums;
+        return drum == null || _entrancePocket.Contains(drum.WorldToGridPosition(pos));
     }
 
     private float OpenRoomAhead(Vector2 pos, Vector2 dir, float cell)

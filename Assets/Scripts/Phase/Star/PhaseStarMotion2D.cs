@@ -620,6 +620,9 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         // (a hard collider can pin a ship) or a pass-through (PhaseStarMotion2D.Swim.cs).
         TickSoftBump(dt);
 
+        // Boxed into a tiny pocket (a dust trap): swim out through the dust (Unwedge.cs, S14).
+        TickSealedEscape(dt);
+
         // Jellyfish swim in time with the music (PhaseStarMotion2D.Swim.cs); a scatter glides off
         // under the same drag.
         TickSwim(dt);

@@ -20,8 +20,6 @@ public sealed partial class StarPool
     // Roles that already got their motif-start star this motif (cleared in Initialize). The first
     // wave spawns spread across the whole maze instead of near the ship.
     private readonly HashSet<MusicalRole> _motifStartSpawned = new();
-    // Each live star's spawn cell — an entering star is still off-screen, so separation uses this.
-    private readonly Dictionary<MusicalRole, Vector2Int> _starSpawnCells = new();
 
     private PhaseStarConfig.SwimTuning SwimCfg => PhaseStarConfig.OrDefault(null, this).swim;
 
@@ -106,6 +104,7 @@ public sealed partial class StarPool
         if (candidates.Count == 0) return new Vector2Int(-1, -1);
 
         candidates = FilterReachableWithRoom(candidates, w, h);
+        if (candidates.Count == 0) return new Vector2Int(-1, -1); // only traps / sealed pockets: retry
         candidates = FilterBySeparation(candidates, role);
 
         // Motif start: nothing is carved yet, so the near-ship bias would line every star up
@@ -136,14 +135,15 @@ public sealed partial class StarPool
 
     // Keeps candidates a ship can eventually reach (carving dust is fine; Cosmic Blocks and the
     // sealed vault shell are not) that also sit in an open pocket big enough to swim in.
-    // Falls back to reachable-only, then to everything, so a spawn is never refused here.
+    // Never a dust trap (STAR_NODE_MOTION_AUDIT S14): a candidate on/around a sealed trap note, or
+    // in a small pocket touching one, is dropped. Falls back to reachable-only; with nothing
+    // left the spawn waits and retries (empty list) instead of taking any cell at all.
     private readonly DustReachability _spawnReach = new DustReachability();
     private readonly List<Vector2Int> _spawnReachSeeds = new List<Vector2Int>(4);
 
     private List<Vector2Int> FilterReachableWithRoom(List<Vector2Int> candidates, int w, int h)
     {
-        if (w <= 0 || h <= 0 || candidates.Count <= 1) return candidates;
-        int n = w * h;
+        if (w <= 0 || h <= 0 || candidates.Count == 0) return candidates;
 
         // 1) Ship reachability through anything but impassable walls (no clearance: a cell counts
         //    if any route of single cells reaches it; seeds count even if wedged).
@@ -162,36 +162,21 @@ public sealed partial class StarPool
             haveReach = true;
         }
 
-        // 2) Open-pocket size: connected dust-free cells (DrumTrack.HasDustAt counts blocks).
+        // 2) Open-pocket size (capped at minRoom; DrumTrack.HasDustAt counts blocks) and whether
+        //    a small pocket touches a trap. Cells of one pocket share the answer.
         int minRoom = Mathf.Max(1, SwimCfg.minSpawnOpenCells);
-        var compId = new int[n];
-        var compSize = new List<int> { 0 }; // id 0 = unlabelled
-        var cq = new Queue<Vector2Int>();
-        int RoomOf(Vector2Int start)
+        var gen = _dustGen;
+        System.Func<Vector2Int, bool> isTrap = gen != null ? gen.IsTrapCell : null;
+        var pocketOf = new Dictionary<Vector2Int, (bool roomy, bool trap)>();
+        var pocketCells = new HashSet<Vector2Int>();
+        (bool roomy, bool trap) PocketOf(Vector2Int start)
         {
-            int si = start.y * w + start.x;
-            if (compId[si] != 0) return compSize[compId[si]];
-            int id = compSize.Count;
-            compSize.Add(0);
-            compId[si] = id;
-            cq.Enqueue(start);
-            int size = 0;
-            while (cq.Count > 0)
-            {
-                var c = cq.Dequeue();
-                size++;
-                foreach (var d in DustGridMath.Dirs4)
-                {
-                    var nb = c + d;
-                    if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
-                    int i = nb.y * w + nb.x;
-                    if (compId[i] != 0 || _drum.HasDustAt(nb)) continue;
-                    compId[i] = id;
-                    cq.Enqueue(nb);
-                }
-            }
-            compSize[id] = size;
-            return size;
+            if (pocketOf.TryGetValue(start, out var known)) return known;
+            int size = DustOpenPocket.Measure(_drum, start, minRoom, pocketCells, isTrap, out bool touched);
+            var r = (size >= minRoom, size < minRoom && touched); // a roomy pocket isn't a trap
+            foreach (var p in pocketCells) pocketOf[p] = r;
+            pocketOf[start] = r;
+            return r;
         }
 
         var reachable = new List<Vector2Int>(candidates.Count);
@@ -199,13 +184,15 @@ public sealed partial class StarPool
         foreach (var c in candidates)
         {
             if (haveReach && !_spawnReach.IsReached(c)) continue;
+            if (gen != null && gen.IsTrapCell(c)) continue;
+            var pk = PocketOf(c);
+            if (pk.trap) continue;
             reachable.Add(c);
-            if (RoomOf(c) >= minRoom) roomy.Add(c);
+            if (pk.roomy) roomy.Add(c);
         }
 
         if (roomy.Count > 0) return roomy;
-        if (reachable.Count > 0) return reachable;
-        return candidates;
+        return reachable; // may be empty: the caller retries later
     }
 
     // Drops candidates within minStarSeparationCells of another live star. If that leaves none,
@@ -220,8 +207,9 @@ public sealed partial class StarPool
         {
             if (kv.Key == role || kv.Value == null) continue;
             var m = kv.Value.Motion;
-            if (m != null && m.IsEntering && _starSpawnCells.TryGetValue(kv.Key, out var spawnCell))
-                others.Add(spawnCell);
+            // An entering Star (fresh spawn or sealed-in escape) counts at where it's swimming to.
+            if (m != null && m.IsEntering)
+                others.Add(_drum.WorldToGridPosition(m.EntranceTarget));
             else
                 others.Add(_drum.WorldToGridPosition(kv.Value.transform.position));
         }
@@ -291,7 +279,7 @@ public sealed partial class StarPool
         if (cell.x < 0)
         {
             if (!_spawnRetryAt.ContainsKey(role))
-                Debug.LogWarning($"[StarPool] No available dust-free grid cell for {role} Star; retrying every {kSpawnRetrySeconds}s.");
+                Debug.LogWarning($"[StarPool] No available dust-free, trap-free grid cell for {role} Star; retrying every {kSpawnRetrySeconds}s.");
             _spawnRetryAt[role] = Time.time + kSpawnRetrySeconds;
             return;
         }
@@ -325,7 +313,6 @@ public sealed partial class StarPool
         star.EnterInMaze(targetWorldPos, EntranceStartFor(targetWorldPos));
 
         _activeStars[role] = star;
-        _starSpawnCells[role] = cell;
         _motifStartSpawned.Add(role);
         if (GameFlowManager.VerboseLogging) Debug.Log($"[StarPool] _activeStars[{role}] = {star.name} (set in SpawnStarForRole, remainingTotal={_remainingEjectionsTotal})");
 

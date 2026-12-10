@@ -187,6 +187,12 @@ public class PhaseStarConfig : ScriptableObject
         [Tooltip("Stars spawn in an open (dust-free) pocket of at least this many connected cells when one exists, so they have room to swim. Pockets sealed off from the ship by Cosmic Blocks or the vault are always avoided.")]
         [Min(1)] public int minSpawnOpenCells = 8;
 
+        [Header("Sealed-in escape")]
+        [Tooltip("A charging Star whose open pocket is this many cells or fewer counts as sealed in (e.g. boxed by a dust trap).")]
+        [Min(0)] public int sealedPocketMaxCells = 5;
+        [Tooltip("Seconds a Star must stay sealed in before it swims out through the dust to the nearest roomy open pocket. 0 = never.")]
+        [Min(0f)] public float sealedEscapeSeconds = 3f;
+
         public RoleSwimStyle For(MusicalRole role)
         {
             if (roles == null || roles.Length == 0) return null;

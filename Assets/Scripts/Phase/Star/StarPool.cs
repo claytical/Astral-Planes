@@ -97,7 +97,6 @@ public sealed partial class StarPool : MonoBehaviour
         BuildPhasePlan();
         SubscribeToTracks();
         _motifStartSpawned.Clear();
-        _starSpawnCells.Clear();
 
         if (GameFlowManager.VerboseLogging) Debug.Log($"[StarPool] Initialized — total ejections={_remainingEjectionsTotal}");
     }

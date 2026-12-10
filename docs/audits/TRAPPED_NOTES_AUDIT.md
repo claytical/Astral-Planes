@@ -494,6 +494,7 @@ The designer's report was that the logs overstated it:
 
 **Change 6: box sealed traps in on all four sides.** Playtest 12-07, Adventure Awaits. Of 6 resting notes, only 1 read as trapped and 1 as correctly bubbled. The other 5 each showed an open side (top, left, right or below). Change 4 deliberately kept the cheapest side open as the way in, and the bubble made that gap look wider.
 - **Padding.** Pads now go up to `TrapDifficultyTable.targetEnclosedSides` (4), costliest side first, so the cheapest side is padded last. `minEnclosedSides` (3) remains the floor for sealing at all. A side stays open only when it can't be padded.
+- **Stars (2026-12-10, STAR_NODE_MOTION_AUDIT S14).** Pads are also vetoed within body + 1 cell of any live Star and within 1 cell of an entering Star's target (`PadVeto.Star`). Stars never spawn on or beside a sealed trap (`CosmicDustGenerator.IsTrapCell`).
 - **Cost.** Padding the cheapest side shut is booked as one extra filler carve (`padCostBump`, decided cost and `[TRAP]` prediction; the report does the same).
 - **Diagnostics.** `[TRAP:SEAL] padded … refused=[cell:reason]` and `[TRAP:SEAL] open sides=k cell=… (cell:reason)` name why a side stayed open. The reasons are mazeCell, claim, keepClear, note, ship, spawnGrid, border, trapExit and growing.
 
