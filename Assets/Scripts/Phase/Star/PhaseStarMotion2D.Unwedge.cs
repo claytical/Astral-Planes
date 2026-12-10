@@ -49,7 +49,7 @@ public sealed partial class PhaseStarMotion2D
         _sealedFor = 0f;
 
         bool found = TryFindEscapeCell(drum, cell, out Vector2Int target);
-        Debug.Log($"[STAR:SEALED] role={_star.AttunedRole} cell={cell} pocket={pocket} " +
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[STAR:SEALED] role={_star.AttunedRole} cell={cell} pocket={pocket} " +
                   $"zap={_star.RequiredZapCount - _star.RemainingZapCount}/{_star.RequiredZapCount} " +
                   $"state={_star.CurrentStateForDiagnostics} → " +
                   (found ? $"escape to {target}" : "no roomy open cell; staying"), this);

@@ -364,7 +364,7 @@ public sealed class PathChoiceCoordinator
         }
 
         _wisp = wisp;
-        Debug.Log($"[Wisp] assigned to {targetExit.Side} exit -> phase {targetExit.TargetPhaseIndex} motif {targetExit.TargetMotifIndex} kind={targetExit.Kind}");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[Wisp] assigned to {targetExit.Side} exit -> phase {targetExit.TargetPhaseIndex} motif {targetExit.TargetMotifIndex} kind={targetExit.Kind}");
     }
 
     // The wisp leads toward the path that hasn't been explored in this phase (Right = next motif

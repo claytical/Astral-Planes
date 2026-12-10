@@ -40,7 +40,11 @@ public static class FlightPlanPayloadBuilder
         // RunId is reused verbatim as flight_id — never mint a new one here — so retrying the
         // same local run after a failed upload is idempotent server-side.
         AppendField(sb, "flight_id", record.RunId, first: true);
+#if ASTRAL_DEMO
+        AppendField(sb, "build", Application.version + "-demo"); // keep demo runs separable server-side
+#else
         AppendField(sb, "build", Application.version);
+#endif
         sb.Append(",\"steps\":[");
 
         for (int i = 0; i < orderedPath.Count; i++)

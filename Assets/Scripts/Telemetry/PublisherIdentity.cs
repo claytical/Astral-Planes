@@ -60,7 +60,7 @@ public static class PublisherIdentity
         {
             string dir = Path.GetDirectoryName(FilePath);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
-            File.WriteAllText(FilePath, JsonUtility.ToJson(created));
+            SaveIO.WriteAtomic(FilePath, JsonUtility.ToJson(created));
         }
         catch (Exception e)
         {

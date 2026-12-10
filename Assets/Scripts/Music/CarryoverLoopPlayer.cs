@@ -108,7 +108,7 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
 
         _drums.OnStepChanged += HandleStep;
         _active = this;
-        Debug.Log($"[CARRY] capture tracks={_voices.Count} leaderBins={_leaderBins} stepsPerBin={_stepsPerBin} anchorDsp={_anchorDsp:F3}");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[CARRY] capture tracks={_voices.Count} leaderBins={_leaderBins} stepsPerBin={_stepsPerBin} anchorDsp={_anchorDsp:F3}");
     }
 
     private void HandleStep(int _, int __)
@@ -145,7 +145,7 @@ public sealed class CarryoverLoopPlayer : MonoBehaviour
         if (_active == this) _active = null;
         if (_voices.Count == 0) return;
 
-        Debug.Log($"[CARRY] end reason={reason} tracks={_voices.Count}");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[CARRY] end reason={reason} tracks={_voices.Count}");
         var holders = new List<GameObject>(_voices.Count);
         foreach (var cv in _voices)
             if (cv.holder != null) holders.Add(cv.holder);

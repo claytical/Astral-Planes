@@ -215,7 +215,7 @@ public static class TrapTelemetry
         }
         if (done < b.notes.Count) return;
         b.logged = true;
-        Debug.Log($"[TRAP:SETTLE] motif={b.motif} track={b.track} burstId={b.burstId} notes={b.notes.Count} " +
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[TRAP:SETTLE] motif={b.motif} track={b.track} burstId={b.burstId} notes={b.notes.Count} " +
                   $"settled={settled} caughtBeforeSettle={caughtFirst} gone={gone} " +
                   $"predTrapped={predTrapped} trapped={trapped} sealed={sealedN} " +
                   $"becameFree={becameFree} becameTrapped={becameTrapped} " +
@@ -229,7 +229,7 @@ public static class TrapTelemetry
     public static void FlushRun(string reason)
     {
         var r = s_run;
-        if (r.launched > 0)
+        if (r.launched > 0 && GameFlowManager.VerboseLogging)
         {
             var sb = new StringBuilder(200);
             sb.Append($"[TRAP:RUN] motif={r.motif ?? "?"} reason={reason} launched={r.launched} ");

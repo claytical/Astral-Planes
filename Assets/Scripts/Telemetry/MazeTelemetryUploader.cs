@@ -69,6 +69,7 @@ public class MazeTelemetryUploader : MonoBehaviour
         {
             var record = LoadRunFromFile(path);
             if (record != null) yield return SendOne(record, path);
+            else TelemetryUploadQueue.MarkRejected(path); // unreadable: would block a retry slot forever
         }
     }
 
@@ -86,6 +87,7 @@ public class MazeTelemetryUploader : MonoBehaviour
             {
                 if (GameFlowManager.VerboseLogging)
                     Debug.LogWarning($"[MazeTelemetryUploader] Refusing to publish run {record.RunId}: {failureReason}");
+                TelemetryUploadQueue.MarkRejected(sourceFilePath);
                 yield break;
             }
         }
@@ -143,6 +145,11 @@ public class MazeTelemetryUploader : MonoBehaviour
             else
             {
                 LogPublishFailure(req.responseCode, req.downloadHandler?.text);
+                // A 4xx other than timeout/rate-limit won't succeed on retry (bad token, duplicate
+                // run, schema refusal). Network errors (code 0) and 5xx stay pending.
+                long code = req.responseCode;
+                if (code >= 400 && code < 500 && code != 408 && code != 429)
+                    TelemetryUploadQueue.MarkRejected(sourceFilePath);
             }
         }
     }

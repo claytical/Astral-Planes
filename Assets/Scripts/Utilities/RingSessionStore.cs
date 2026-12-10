@@ -13,10 +13,14 @@ public static class RingSessionStore
     // Bump to wipe every ring saved by an older build (each ring carries its own stamp, so this
     // survives Steam Cloud syncing individual files). 0 = rings saved before versioning existed.
     //
-    // Steam Auto-Cloud (partner site, app 3598920) syncs RingSessions/ring_*.json from the
-    // WinAppDataLocalLow root, with Mac/Linux root overrides. Keep the folder name, file pattern
-    // and company/product names stable, or cloud saves stop matching. Writes go through a .tmp
-    // file (not matched by the pattern) so a crash mid-write never uploads a truncated ring.
+    // Steam Auto-Cloud (partner site, app 3598920, and the same setup on the demo app; see
+    // SteamAppIds) syncs RingSessions/ring_*.json from the WinAppDataLocalLow root, with Mac/Linux
+    // root overrides. Keep the folder name, file pattern and company/product names stable, or cloud
+    // saves stop matching. Writes go through a .tmp file (not matched by the pattern) so a crash
+    // mid-write never uploads a truncated ring.
+    //
+    // The demo and the full game share this folder, so demo rings carry over. Bumping
+    // CurrentSaveVersion wipes them: migrate older rings instead of bumping once the demo has shipped.
     public const int CurrentSaveVersion = 1;
 
     private static string SaveDirectory =>

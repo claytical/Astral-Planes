@@ -189,7 +189,7 @@ public partial class CosmicDustGenerator
         HasRecordVault    = true;
         RecordVaultCenter = layout.Center;
 
-        Debug.Log($"[VAULT] Built (post-maze) {template.Shape} at {layout.Center} r={radiusCells} thickness={thickness} " +
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[VAULT] Built (post-maze) {template.Shape} at {layout.Center} r={radiusCells} thickness={thickness} " +
                   $"walls={_vaultWalls.Count}", this);
         return true;
     }
@@ -254,7 +254,7 @@ public partial class CosmicDustGenerator
 
         _plannedVault = layout;
         reserved.UnionWith(layout.All);
-        Debug.Log($"[VAULT] Planned {template.Shape} vault ({mode}{(req.UsedFallback ? ", fallback" : "")}) at {layout.Center} " +
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[VAULT] Planned {template.Shape} vault ({mode}{(req.UsedFallback ? ", fallback" : "")}) at {layout.Center} " +
                   $"thickness={thickness}{(req.Mode == VaultPlacement.PatternAnchor ? $" score={req.BestScore:F2}" : "")}", this);
         return true;
     }
@@ -271,7 +271,7 @@ public partial class CosmicDustGenerator
         HasRecordVault    = true;
         RecordVaultCenter = layout.Center;
 
-        Debug.Log($"[VAULT] Built with the maze at {layout.Center} thickness={layout.Thickness} " +
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[VAULT] Built with the maze at {layout.Center} thickness={layout.Thickness} " +
                   $"walls={_vaultWalls.Count}", this);
         GameFlowManager.Instance?.Records.OnRecordVaultBuilt(layout.Center);
     }
@@ -468,7 +468,7 @@ public partial class CosmicDustGenerator
         // Everyone is out: the hatch reseals (RepairVaultCells regrows the cells next tick).
         foreach (var c in _vaultHatch)
             if (_vaultWalls.Contains(c)) _vaultGuarded.Add(c);
-        Debug.Log($"[VAULT] Hatch resealed ({_vaultHatch.Count} cells)", this);
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[VAULT] Hatch resealed ({_vaultHatch.Count} cells)", this);
         _vaultHatch.Clear();
     }
 
@@ -595,7 +595,7 @@ public partial class CosmicDustGenerator
         if (_vaultRetintRoutine != null) StopCoroutine(_vaultRetintRoutine);
         var layers = VaultLayersOutward(new List<Vector2Int>(_vaultGuarded));
         _vaultRetintRoutine = StartCoroutine(RetintRoutine(color, layers));
-        Debug.Log($"[VAULT] Retint → {color}", this);
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[VAULT] Retint → {color}", this);
         return layers.Count * kVaultLayerStagger;
     }
 
@@ -634,7 +634,7 @@ public partial class CosmicDustGenerator
         float last = schedule[schedule.Count - 1].time;
         _vaultExplodeRoutine = StartCoroutine(ExplodeChainRoutine(schedule, tint));
         float seconds = last + kVaultExplodeSeconds;
-        Debug.Log($"[VAULT] Explode chain ({cells.Count} cells, seed {seed} " +
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[VAULT] Explode chain ({cells.Count} cells, seed {seed} " +
                   $"{(igniteDir.sqrMagnitude > 0.0001f ? $"at bump {igniteDir}" : "random")}, chain {last:F2}s, total {seconds:F2}s)", this);
         return seconds;
     }
@@ -782,7 +782,7 @@ public partial class CosmicDustGenerator
             ClearCellFlag(c, CellFlags.Solid);
             DespawnDustAtAndMarkPermanent(c);
         }
-        if (cells.Count > 0) Debug.Log($"[VAULT] Opened instantly ({cells.Count} cells)", this);
+        if (cells.Count > 0 && GameFlowManager.VerboseLogging) Debug.Log($"[VAULT] Opened instantly ({cells.Count} cells)", this);
         return cells.Count;
     }
 }

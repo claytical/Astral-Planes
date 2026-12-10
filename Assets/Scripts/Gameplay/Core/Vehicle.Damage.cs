@@ -92,6 +92,7 @@ public partial class Vehicle
             // Record recovery: the finished record is waiting to be collected. Any touch collects it
             // (once it's collectable); no tether breaks or denial shake on a finished record.
             // TEMP probe (record collected from far away, 2026-11-24): remove once explained.
+            if (GameFlowManager.VerboseLogging)
             {
                 var rc = ringApplicator.RingCollider;
                 var cam = Camera.main;

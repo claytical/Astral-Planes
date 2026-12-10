@@ -16,6 +16,8 @@ using UnityEngine.SceneManagement;
 ///    the first motif after the tutorial if it isn't done), join screen (2+ players), sandbox,
 ///    then the motif.
 ///  • OPTIONS: the two-pane OptionsScreen, with DATA.
+///  • WISHLIST (ASTRAL_DEMO builds only): the full game's store page (SteamStore).
+///  • QUIT: the Quit? prompt, so controller and Steam Deck players can exit without a keyboard.
 ///
 /// Created automatically whenever Main loads, so the scene needs no new wiring. Rows reuse
 /// ModalMenu's row template and fonts (MenuKit). Input is raw-polled from any pad and the keyboard
@@ -32,10 +34,17 @@ public sealed class MainMenu : MonoBehaviour
     /// <summary>The title menu is on screen (not the carousel or Options).</summary>
     public static bool IsShowing => _instance != null && _instance._showing;
 
-    enum Item { StartOrContinue, Versus, Options }
+    enum Item { StartOrContinue, Versus, Options, Wishlist, Quit }
 
     readonly MenuNav _nav = new MenuNav { spaceConfirms = true };
-    readonly List<Item> _items = new List<Item> { Item.StartOrContinue, Item.Versus, Item.Options };
+    readonly List<Item> _items = new List<Item>
+    {
+        Item.StartOrContinue, Item.Versus, Item.Options,
+#if ASTRAL_DEMO
+        Item.Wishlist,
+#endif
+        Item.Quit,
+    };
     readonly List<ModalMenuButton> _rows = new List<ModalMenuButton>();
     readonly List<CanvasGroup> _rowGroups = new List<CanvasGroup>();
     CanvasGroup _group;
@@ -100,6 +109,8 @@ public sealed class MainMenu : MonoBehaviour
     {
         Item.StartOrContinue => _tutorialComplete ? "Continue" : "Start",
         Item.Versus => "Versus",
+        Item.Wishlist => "Wishlist",
+        Item.Quit => "Quit",
         _ => "Options",
     };
 
@@ -185,6 +196,12 @@ public sealed class MainMenu : MonoBehaviour
                 Show(false);
                 OptionsMenu.OpenFromMainMenu(() => Show(true));
                 if (!OptionsScreen.IsOpen) Show(true); // couldn't open (prefab missing)
+                break;
+            case Item.Wishlist:
+                SteamStore.OpenFullGameStorePage();
+                break;
+            case Item.Quit:
+                QuitPrompt.Show();
                 break;
         }
     }
