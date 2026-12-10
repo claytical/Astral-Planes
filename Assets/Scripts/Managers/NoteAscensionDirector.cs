@@ -156,9 +156,29 @@ public sealed partial class NoteAscensionDirector : MonoBehaviour
     /// </summary>
     public void SetAscentLineVisible(bool visible)
     {
+        _ascentLineVisible = visible;
+        ApplyAscentLineRenderers();
+    }
+
+    /// <summary>
+    /// Keeps the Line of Ascent's particle renderers off regardless of SetAscentLineVisible
+    /// (the note wave display has no use for them). Other renderers follow visibility as usual.
+    /// </summary>
+    public void SetAscentParticlesSuppressed(bool suppressed)
+    {
+        if (_ascentParticlesSuppressed == suppressed) return;
+        _ascentParticlesSuppressed = suppressed;
+        ApplyAscentLineRenderers();
+    }
+
+    private bool _ascentLineVisible = true;
+    private bool _ascentParticlesSuppressed;
+
+    private void ApplyAscentLineRenderers()
+    {
         if (lineOfAscent == null) return;
         foreach (var r in lineOfAscent.GetComponentsInChildren<Renderer>(true))
-            r.enabled = visible;
+            r.enabled = _ascentLineVisible && !(_ascentParticlesSuppressed && r is ParticleSystemRenderer);
     }
 
     // -------------------------------------------------------------------------

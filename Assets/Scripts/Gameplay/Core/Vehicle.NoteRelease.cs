@@ -197,6 +197,29 @@ public partial class Vehicle
         return true;
     }
 
+    public const float ReleaseVelocityMin = 40f;
+    public const float ReleaseVelocityMax = 127f;
+
+    /// <summary>
+    /// Commit velocity for a release made now, given the playhead's distance to the target step:
+    /// <paramref name="fwdSteps"/> ahead of it (arm window) or <paramref name="backSteps"/> past it
+    /// (grace). Rises from ReleaseVelocityMin as the window opens to ReleaseVelocityMax on the step.
+    /// Returns false (velocity = min) outside both windows. Shared with the note wave's open-slot
+    /// preview (NoteVisualizer.Wave) so the slot height always matches what a release commits.
+    /// </summary>
+    public static bool TryGetReleaseWindowVelocity(double fwdSteps, double backSteps, float armSteps, float graceSteps, out float velocity127)
+    {
+        bool inAhead = fwdSteps <= armSteps;
+        bool inGrace = graceSteps > 0f && backSteps <= graceSteps;
+        float t = inAhead
+            ? 1f - Mathf.Clamp01((float)(fwdSteps / Mathf.Max(0.001f, armSteps)))
+            : inGrace
+                ? 1f - Mathf.Clamp01((float)(backSteps / Mathf.Max(0.001f, graceSteps)))
+                : 0f;
+        velocity127 = Mathf.Lerp(ReleaseVelocityMin, ReleaseVelocityMax, t);
+        return inAhead || inGrace;
+    }
+
     public bool TryReleaseQueuedNote(bool allowSacrifice = true)
 {
     if (!ManualNoteReleaseEnabled) return false;
@@ -305,13 +328,9 @@ public partial class Vehicle
 
     bool lateGracePass = inGraceWindow && !inAheadWindow;
 
-    // Timing-based velocity: 0 = earliest window open (~vel 40), 1 = exact step (vel 127).
-    float releaseWindowLerp = inAheadWindow
-        ? 1f - Mathf.Clamp01((float)(fwdToTarget / Mathf.Max(0.001f, effectiveArmSteps)))
-        : inGraceWindow
-            ? 1f - Mathf.Clamp01((float)(backFromTarget / Mathf.Max(0.001f, vehicleConfig.manualReleaseGracePeriodSteps)))
-            : 0f;
-    float releaseVelocity = Mathf.Lerp(40f, 127f, releaseWindowLerp);
+    // Timing-based velocity: earliest window open = ReleaseVelocityMin, exact step = ReleaseVelocityMax.
+    TryGetReleaseWindowVelocity(fwdToTarget, backFromTarget, effectiveArmSteps,
+        vehicleConfig.manualReleaseGracePeriodSteps, out float releaseVelocity);
 
     if (pass && vehicleConfig.manualReleaseUseArmLock && !lateGracePass)
     {

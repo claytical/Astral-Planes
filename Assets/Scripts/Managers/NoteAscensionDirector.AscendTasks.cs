@@ -236,6 +236,26 @@ public sealed partial class NoteAscensionDirector
         }
     }
 
+    /// <summary>
+    /// How far a committed note's ascent has faded: 1 = not ascending (or not started),
+    /// falling toward 0 as loops count down. Same ratio FadeMarkerParticles applies, so the
+    /// note wave (NoteWaveRenderer) fades in lockstep with the rising marker.
+    /// </summary>
+    public float GetAscendFade01(InstrumentTrack track, int committedStep)
+    {
+        if (track == null || !_ascendTasks.TryGetValue(track, out var task) || task.markers == null) return 1f;
+        for (int i = 0; i < task.markers.Count; i++)
+        {
+            var ms = task.markers[i];
+            if (ms.go == null) continue;
+            int step = ms.committedStep >= 0 ? ms.committedStep : (ms.tag != null ? ms.tag.step : -1);
+            if (step != committedStep) continue;
+            int total = Mathf.Max(1, ms.totalLoops > 0 ? ms.totalLoops : ascendLoops);
+            return Mathf.Clamp01((float)ms.loopsRemaining / total);
+        }
+        return 1f;
+    }
+
     // -------------------------------------------------------------------------
     // Public API — called by NoteVisualizer / InstrumentTrack
     // -------------------------------------------------------------------------

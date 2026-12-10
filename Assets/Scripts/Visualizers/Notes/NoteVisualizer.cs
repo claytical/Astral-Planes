@@ -172,6 +172,7 @@ public partial class NoteVisualizer : MonoBehaviour
             }
         }
         noteMarkers?.Clear();
+        ClearNoteWaves();
 
         // The previous record's markers left with it; the new motif draws markers again.
         _loopMarkersDetached = false;
@@ -262,6 +263,7 @@ public partial class NoteVisualizer : MonoBehaviour
         stepColor = ComputeStepColor(currentStep);
         UpdateParticleEmission(shimmer, maxVelocity);
         UpdateNoteMarkerPositions();
+        TickNoteWave(leaderStartDsp);
     }
 
     private float GetAscendTargetWorldY()

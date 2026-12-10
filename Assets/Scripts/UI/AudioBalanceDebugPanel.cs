@@ -21,9 +21,11 @@ using UnityEngine.InputSystem;
 public class AudioBalanceDebugPanel : MonoBehaviour
 {
     [SerializeField] private RingPreviewPlayer previewPlayer;
+#pragma warning disable CS0414 // used only in editor/dev builds; kept serialized in all builds
     [SerializeField] private Key toggleKey = Key.D;
     [Tooltip("Panel width in reference pixels (scaled to a 1080p-tall screen).")]
     [SerializeField] private float panelWidth = 420f;
+#pragma warning restore CS0414
 
     /// <summary>Upper bound of the role volumeMultiplier slider (4× ≈ +12 dB).</summary>
     private const float RoleGainMax = 4f;
@@ -311,5 +313,8 @@ public class AudioBalanceDebugPanel : MonoBehaviour
         if (_rich == null) _rich = new GUIStyle(GUI.skin.label) { richText = true };
         return _rich;
     }
+#else
+    /// <summary>Release builds: the debug panel is compiled out, so it is never open.</summary>
+    public static bool IsOpen => false;
 #endif
 }

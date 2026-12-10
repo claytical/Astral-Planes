@@ -175,8 +175,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 63d0b38c6683745cb832e4f566b663d1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  displayMode: 1
+  waveLayering: 0
+  waveFillAlpha: 0.3
+  waveOutlineAlpha: 1
+  waveOutlineWidth: 4
+  waveTileShortLoops: 0
+  waveDotScale: 0.4
+  waveSortingLayer: Default
+  waveBaseSortingOrder: -20
+  waveMaterial: {fileID: 0}
   ascensionDirector: {fileID: 45202787}
   playheadLine: {fileID: 657963291}
+  timelineSidePadding: 60
   playheadParticles: {fileID: 264452581}
   _playheadEnergyLerpSpeed: 4
   releasePulseSeconds: 0.18
@@ -10898,9 +10909,11 @@ MonoBehaviour:
   recordVaultParticleSizeMul: 3
   recordVaultRoleTint01: 0.45
   recordVaultFlashLift01: 0.35
+  carveSeedsEnabled: 1
   dustPrefab: {fileID: 1781116594832268, guid: a986e36244edb4025b376db19f27984c, type: 3}
   activeDustRoot: {fileID: 823134540}
   config: {fileID: 11400000, guid: 587d53622e0ba4950b2686c0a418ab89, type: 2}
+  lookConfig: {fileID: 0}
   tileDiameterWorld: 0.5
   vehicleMask:
     serializedVersion: 2
@@ -11277,6 +11290,7 @@ MonoBehaviour:
   totalSteps: 32
   drumAudioSource: {fileID: 1354683685}
   config: {fileID: 11400000, guid: 77e8883fee1ac43e8bd75dfebdb12a8d, type: 2}
+  playfieldConfig: {fileID: 0}
   startDspTime: 0
   activeMineNodes: []
   currentStep: 0
@@ -11310,7 +11324,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9d477bd438cd9324ca89a2934c7d01ff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  config: {fileID: 11400000, guid: 9191c4153e8434f44aea21205472c0f8, type: 2}
   tracks: []
   noteVisualizer: {fileID: 45202786}
   trackPrefab: {fileID: 114000, guid: c3ba438c9f75435d9db2dd3bc604a68f, type: 3}
@@ -11524,6 +11537,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MotifRingGlyphApplicator
   config: {fileID: 11400000, guid: 4341091ede319449faea4a5d91ac9786, type: 2}
+  knockConfig: {fileID: 0}
   lineMaterial: {fileID: 2100000, guid: dd1569b72d06452c9c649f7d0bc0247a, type: 2}
   noteVisualizer: {fileID: 45202786}
   noteTravelDotPrefab: {fileID: 8455937364993888704, guid: 89c7f4bb7ac2442f4985c3faadfde648,
@@ -11691,6 +11705,10 @@ MonoBehaviour:
   shimmerFlashSeconds: 0.7
   shimmerMaxConcurrent: 24
   shimmerFloor01: 0.15
+  preBlockEnabled: 1
+  preBlockMaxShare01: 0.35
+  preBlockFloor01: 0.25
+  preBlockTickSeconds: 0.25
 --- !u!1 &1373048477
 GameObject:
   m_ObjectHideFlags: 0

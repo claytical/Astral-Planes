@@ -174,6 +174,16 @@ public partial class NoteVisualizer
     {
         if (noteMarkers == null) return;
 
+        // Wave mode owns placeholder looks (white open-slot dots, NoteVisualizer.Wave); this
+        // per-frame re-tint would paint them role-coloured. Just note which tracks are carried.
+        if (displayMode == NoteDisplayMode.Wave)
+        {
+            if (carried != null)
+                foreach (var t in carried)
+                    if (t != null) _waveCarriedTracks[t] = Time.frameCount;
+            return;
+        }
+
         _carryHighlightScanScratch.Clear();
         if (carried != null)
         {

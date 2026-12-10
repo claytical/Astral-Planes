@@ -21,6 +21,89 @@ public class VisualNoteMarker : MonoBehaviour
             if (_capturedRenderer != null) _baseParticleSortOrder = _capturedRenderer.sortingOrder;
         }
     }
+    // ── Wave display mode (NoteVisualizer.Wave) ──────────────────────────
+    // The note wave carries the visual weight, so the marker becomes a small dot: both particle
+    // renderers are disabled (not the systems — every LightUp/Initialize path calls Play(), and
+    // disabling the renderer survives that) and the sprite child is scaled down.
+    private bool _waveMode;
+    private float _waveDotScale = 1f;
+    private Transform _spriteTf;
+    private Vector3 _spriteBaseScale;
+    private Sprite _originalSprite;   // restored when wave mode turns off
+    private Sprite _inkDotSprite;     // Note-style solid circle with ink rim (wave placeholders)
+
+    public void SetWaveMode(bool on, float dotScale)
+    {
+        if (_waveMode == on && (!on || Mathf.Approximately(_waveDotScale, dotScale))) return;
+        _waveMode = on;
+        _waveDotScale = dotScale;
+
+        SetParticleRendererEnabled(capturedParticles, !on);
+        SetParticleRendererEnabled(preCaptureParticles, !on);
+
+        if (_spriteRenderer == null) _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        if (_spriteRenderer != null && _spriteRenderer.transform != transform)
+        {
+            if (_spriteTf == null)
+            {
+                _spriteTf = _spriteRenderer.transform;
+                _spriteBaseScale = _spriteTf.localScale;
+            }
+            _spriteTf.localScale = on ? _spriteBaseScale * dotScale : _spriteBaseScale;
+        }
+        if (!on && _spriteRenderer != null && _originalSprite != null)
+            _spriteRenderer.sprite = _originalSprite;
+    }
+
+    /// <summary>
+    /// Wave mode, every frame: an open slot drawn like the Note collectable's body — a solid
+    /// circle with a dark ink rim (InkDot + CollectableLookConfig.noteContrast, as
+    /// Collectable.ApplyBodySprite), no particles. Re-applied per frame because
+    /// MarkerLight.SetGrey / LightUp re-tint the sprite.
+    /// </summary>
+    public void SetWaveDot(Color color, float dotScale)
+    {
+        SetWaveMode(true, dotScale);
+        SetParticleRendererEnabled(capturedParticles, false);
+        SetParticleRendererEnabled(preCaptureParticles, false);
+        if (_spriteRenderer == null) _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        if (_spriteRenderer == null) return;
+        if (!_spriteRenderer.enabled) _spriteRenderer.enabled = true;
+
+        if (_inkDotSprite == null)
+        {
+            if (_originalSprite == null) _originalSprite = _spriteRenderer.sprite;
+            // Same footprint as the marker's own sprite.
+            float diameter = _originalSprite != null ? Mathf.Max(_originalSprite.bounds.size.x, 0.01f) : 1f;
+            var nc = CollectableLookConfig.OrDefault(null, this).noteContrast ?? new NoteContrastParams();
+            _inkDotSprite = InkDot.Sprite(128, nc.bodyRimWidth01, nc.inkValue, diameter, nc.bodyFillAlpha);
+        }
+        if (_spriteRenderer.sprite != _inkDotSprite) _spriteRenderer.sprite = _inkDotSprite;
+        _spriteRenderer.color = color;
+    }
+
+    /// <summary>
+    /// Wave mode: placed notes (the wave shows them) and slots of tracks nobody is carrying
+    /// show nothing. False re-enables the sprite (particles follow SetWaveMode / SetWaveDot).
+    /// </summary>
+    public void SetWaveHidden(bool hidden)
+    {
+        if (hidden)
+        {
+            SetParticleRendererEnabled(capturedParticles, false);
+            SetParticleRendererEnabled(preCaptureParticles, false);
+        }
+        if (_spriteRenderer == null) _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        if (_spriteRenderer != null && _spriteRenderer.enabled == hidden) _spriteRenderer.enabled = !hidden;
+    }
+
+    private static void SetParticleRendererEnabled(ParticleSystem ps, bool enabled)
+    {
+        if (ps == null) return;
+        var r = ps.GetComponent<ParticleSystemRenderer>();
+        if (r != null) r.enabled = enabled;
+    }
+
     public void ApplyLitColor(Color color)
     {
         IsLit = true;
