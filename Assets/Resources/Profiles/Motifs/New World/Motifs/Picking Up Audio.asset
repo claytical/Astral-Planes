@@ -28,10 +28,16 @@ MonoBehaviour:
     maxConsecutiveLoopSeconds: 2
     requiresFullCoverage: 0
   - clip: {fileID: 8300000, guid: 5a4cbbb647e9641bb8755d40eb97058a, type: 3}
+    depth01: 0.078
+    breadth01: 0.126
+    pressure01: 0.079
+    maxConsecutiveLoopSeconds: 8
+    requiresFullCoverage: 0
+  - clip: {fileID: 8300000, guid: c8463e0747d9b43d4bcd4df9366d74ea, type: 3}
     depth01: 0.123
     breadth01: 0.133
     pressure01: 0.079
-    maxConsecutiveLoopSeconds: 4
+    maxConsecutiveLoopSeconds: 2
     requiresFullCoverage: 0
   drumVolumeMultiplier: 0.51
   entryLoopCount: 2
