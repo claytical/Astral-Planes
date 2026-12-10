@@ -110,7 +110,7 @@ public class Wisp : MonoBehaviour
             }
 
             PlaceAt(drum, cell);
-            Debug.Log($"[Wisp] spawned at record vanish cell {cell} (record cell {preferredSpawnCell.Value})");
+            if (GameFlowManager.VerboseLogging) Debug.Log($"[Wisp] spawned at record vanish cell {cell} (record cell {preferredSpawnCell.Value})");
             return true;
         }
 
@@ -158,7 +158,7 @@ public class Wisp : MonoBehaviour
         int spawnIndex = Random.Range(minIndex, maxIndex + 1);
         PlaceAt(drum, waypoints[spawnIndex]);
         if (preferredSpawnCell.HasValue)
-            Debug.Log($"[Wisp] record vanish cell {preferredSpawnCell.Value} unusable — fell back to route band");
+            if (GameFlowManager.VerboseLogging) Debug.Log($"[Wisp] record vanish cell {preferredSpawnCell.Value} unusable — fell back to route band");
         return true;
     }
 
@@ -517,7 +517,7 @@ public class Wisp : MonoBehaviour
         }
         if (!scheduled) source.Play();
 
-        Debug.Log($"[Wisp] bridge sample '{clip.name}' from motif '{_targetMotif.motifId}' vol={source.volume:F3} " +
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[Wisp] bridge sample '{clip.name}' from motif '{_targetMotif.motifId}' vol={source.volume:F3} " +
                   $"loadState={loadState}->{clip.loadState} {(scheduled ? $"scheduled +{delay:F3}s" : "immediate")}");
 
         Destroy(go, (float)delay + clip.length + 0.25f);

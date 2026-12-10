@@ -88,7 +88,10 @@ public sealed class BridgeCoordinator
             _gameFlow.dustGenerator.BeginSlowFadeAllDust(remainingInLoop);
 
         _motifSnapshots.Add(motifSnap);
-        RingSessionStore.SaveRingToDisk(motifSnap);
+        // A save error (file locked by cloud sync or antivirus, disk full) must not abort this
+        // coroutine mid-bridge: the ring still plays this session, it just isn't kept.
+        try { RingSessionStore.SaveRingToDisk(motifSnap); }
+        catch (System.Exception e) { Debug.LogWarning($"[BridgeCoordinator] Ring save failed; continuing. {e.Message}"); }
 
         // SpinAndRollOffActiveRings waits out the rest of the current loop pass itself
         // (guarded by _spinOffPending, which also suppresses the ordinary per-bin auto-hide

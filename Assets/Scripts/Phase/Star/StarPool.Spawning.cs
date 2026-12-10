@@ -256,7 +256,7 @@ public sealed partial class StarPool
             : _behaviorProfile;
         if (drawn == null) drawn = _behaviorProfile;
         var used = StarPersonalityOverride.Apply(drawn);
-        Debug.Log($"[STAR:PERSONA] {role} Star #{_starSpawnSerial} → {(used ? used.personality.ToString() : "none")} " +
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[STAR:PERSONA] {role} Star #{_starSpawnSerial} → {(used ? used.personality.ToString() : "none")} " +
                   $"({(used ? used.name : "no profile")}{(used != drawn ? ", override" : "")})");
         return used;
     }

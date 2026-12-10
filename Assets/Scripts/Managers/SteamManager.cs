@@ -94,7 +94,10 @@ public class SteamManager : MonoBehaviour {
 			// Once you get a Steam AppID assigned by Valve, you need to replace AppId_t.Invalid with it and
 			// remove steam_appid.txt from the game depot. eg: "(AppId_t)480" or "new AppId_t(480)".
 			// See the Valve documentation for more information: https://partner.steamgames.com/doc/sdk/api#initialization_and_shutdown
-			if (SteamAPI.RestartAppIfNecessary(AppId_t.Invalid)) {
+			// Astral Planes: SteamAppIds.Current is the demo app in ASTRAL_DEMO builds, the full game otherwise.
+			// 0 (demo id not filled in yet) falls back to Invalid, which never relaunches.
+			var restartAppId = SteamAppIds.Current != 0 ? new AppId_t(SteamAppIds.Current) : AppId_t.Invalid;
+			if (SteamAPI.RestartAppIfNecessary(restartAppId)) {
 				Application.Quit();
 				return;
 			}

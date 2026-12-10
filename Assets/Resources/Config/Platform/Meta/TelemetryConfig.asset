@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TelemetryConfig
   baseUrl: https://astralplanes.claytical.com
   enabled: 1
-  sendInEditor: 1
+  sendInEditor: 0
   requestTimeoutSeconds: 10
   maxRetryAttemptsPerLaunch: 3
   bypassConsentForTesting: 0

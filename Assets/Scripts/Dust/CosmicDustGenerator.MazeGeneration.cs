@@ -290,13 +290,15 @@ public partial class CosmicDustGenerator
     }
 
 
-    // DIAGNOSTIC: one line per maze build (motif and interstitial), always on, tallying why cells
+    // DIAGNOSTIC: one line per maze build (motif and interstitial), verbose logging only, tallying why cells
     // were vetoed (spawn-grid occupancy, permanent clear, claims by owner) and how many ended up
     // Solid. Originally for the control-sandbox "only the border grew" report; kept for the
     // 2026-11-25 "interstitial corner empty" report (docs/audits/MAZE_VAULT_AUDIT.md A1).
     private void LogMazeDiag(string phase, Vector2Int starCell, int w, int h, int mazeCount, int preinject,
                              MazePatternConfig patternOverride = null)
     {
+        // The tally scans the whole grid: skip it entirely unless verbose logging is on.
+        if (!GameFlowManager.VerboseLogging) return;
         var pattern = patternOverride != null ? patternOverride : _activeMazePattern;
         int solid = 0, spawnOccupied = 0, permClear = 0, keepClear = 0, dustThere = 0, voidGrow = 0;
         var grid = GameRefs.SpawnGrid;

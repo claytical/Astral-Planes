@@ -80,7 +80,7 @@ public class CosmicDustGeneratorConfig : ScriptableObject
     [Min(0.25f), Tooltip("OutsideCores filler: weight = exp(-depth / this). Smaller = filler hugs seams more tightly.")]
     public float fillerCoreDepthCells = 2f;
     [Tooltip("Log [MAZE:TERRITORY] shape metrics and harvest supply for every motif maze build. Independent of VerboseLogging.")]
-    public bool logTerritoryComparison = true;
+    public bool logTerritoryComparison = false;
 
     [Header("Topology")]
     [Tooltip("When enabled, the dust grid wraps toroidally — cells at one edge connect to the opposite edge.")]

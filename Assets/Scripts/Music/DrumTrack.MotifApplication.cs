@@ -61,7 +61,7 @@ public partial class DrumTrack
             }
         }
 
-        Debug.Log($"[DRUM] continuous handoff armed by {who}: {(_motif ? _motif.motifId : "null")} → {next.motifId} " +
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[DRUM] continuous handoff armed by {who}: {(_motif ? _motif.motifId : "null")} → {next.motifId} " +
                   $"clip={(_currentDrumClip ? _currentDrumClip.name : "null")} axes=({_handoffDepth01:F2},{_handoffBreadth01:F2},{_handoffPressure01:F2})");
         return true;
     }

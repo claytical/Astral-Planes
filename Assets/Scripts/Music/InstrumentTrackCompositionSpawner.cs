@@ -711,7 +711,7 @@ public sealed class InstrumentTrackCompositionSpawner
 
         _trapStatsByBurst.Remove(launch.burstId);
         var motif = GameRefs.Phases != null ? GameRefs.Phases.currentMotif : null;
-        Debug.Log(
+        if (GameFlowManager.VerboseLogging) Debug.Log(
             $"[TRAP] burst motif={(motif != null ? motif.motifId : "?")} track={_host.GetName()} burstId={launch.burstId} " +
             $"notes={stats.notes} trapped={stats.trapped} border={stats.border} " +
             $"avgDepth={(stats.trapped > 0 ? (float)stats.depthSum / stats.trapped : 0f):0.0} " +

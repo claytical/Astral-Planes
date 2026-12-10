@@ -11,6 +11,7 @@ public static class TelemetryUploadQueue
 {
     private static string RootDirectory => SaveIO.TelemetryDir;
     private static string SentDirectory => RootDirectory + "Sent/";
+    private static string RejectedDirectory => RootDirectory + "Rejected/";
 
     public static IEnumerable<string> PendingFiles()
     {
@@ -22,20 +23,27 @@ public static class TelemetryUploadQueue
             yield return path;
     }
 
-    public static void MarkSent(string sourceFilePath)
+    public static void MarkSent(string sourceFilePath) => MoveTo(sourceFilePath, SentDirectory, "sent");
+
+    /// <summary>The run can never be published (unreadable, refused by the payload builder, or a
+    /// permanent 4xx from the server). Moved aside so it stops using up the per-launch retry slots
+    /// ahead of runs that could still go through.</summary>
+    public static void MarkRejected(string sourceFilePath) => MoveTo(sourceFilePath, RejectedDirectory, "rejected");
+
+    private static void MoveTo(string sourceFilePath, string directory, string what)
     {
-        if (string.IsNullOrEmpty(sourceFilePath)) return;
+        if (string.IsNullOrEmpty(sourceFilePath) || !File.Exists(sourceFilePath)) return;
 
         try
         {
-            if (!Directory.Exists(SentDirectory)) Directory.CreateDirectory(SentDirectory);
-            string dest = Path.Combine(SentDirectory, Path.GetFileName(sourceFilePath));
+            if (!Directory.Exists(directory)) Directory.CreateDirectory(directory);
+            string dest = Path.Combine(directory, Path.GetFileName(sourceFilePath));
             if (File.Exists(dest)) File.Delete(dest);
             File.Move(sourceFilePath, dest);
         }
         catch (Exception e)
         {
-            Debug.LogWarning($"[TelemetryUploadQueue] Failed to mark {sourceFilePath} sent: {e.Message}");
+            Debug.LogWarning($"[TelemetryUploadQueue] Failed to mark {sourceFilePath} {what}: {e.Message}");
         }
     }
 }

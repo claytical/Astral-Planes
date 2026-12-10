@@ -260,9 +260,9 @@ public partial class Collectable
             TrapTelemetry.OnPadded(this, padPlanned, s_padResult.Count);
             SetShell(arrivalDustGen, track, true);
         }
-        if (SealInDustOnLanding)
+        if (SealInDustOnLanding && GameFlowManager.VerboseLogging)
         {
-            // [TRAP:SEAL] diagnostics (always on): did an intended trap actually seal?
+            // [TRAP:SEAL] diagnostics (verbose logging only): did an intended trap actually seal?
             string trk = track != null ? track.name : "?";
             if (_sealedInDust)
             {
@@ -347,7 +347,7 @@ public partial class Collectable
         _sealedInDust = false;
         ClearSealVisuals();
         if (!_handled) SetPickupEnabled(true);
-        Debug.Log($"[TRAP:SEAL] released cell={_sealedCell} after={Time.time - _sealedSince:0.0}s reason={reason}");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[TRAP:SEAL] released cell={_sealedCell} after={Time.time - _sealedSince:0.0}s reason={reason}");
         if (_rb != null && _rb.bodyType == RigidbodyType2D.Kinematic && !_isBomb)
             _rb.bodyType = RigidbodyType2D.Dynamic;
     }

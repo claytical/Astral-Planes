@@ -199,7 +199,7 @@ public sealed class RecordRecoveryCoordinator
         dockRadiusWorld  = DockRadiusWorld();
         _dockRadiusWorld = dockRadiusWorld;
         _dockWorldPos    = dockPos;
-        Debug.Log($"[RECORD] Dock at cell {dockCell} (radius {dockRadiusWorld:F2}, thickness={thickness}).");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[RECORD] Dock at cell {dockCell} (radius {dockRadiusWorld:F2}, thickness={thickness}).");
         return true;
     }
 
@@ -234,7 +234,7 @@ public sealed class RecordRecoveryCoordinator
         rings.PlaceDocked(_dockWorldPos, _dockRadiusWorld * _t.recordSizeInChamber, _dockRadiusWorld);
         binRings.ShowInitialRecord();
         BeginTrappedRecord(rings);
-        Debug.Log($"[RECORD] Record docked in its vault at cell {centerCell} as the maze grows.");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[RECORD] Record docked in its vault at cell {centerCell} as the maze grows.");
     }
 
     // The record is sealed in: it drifts and lunges at its shell, and its next-up ring cycles the
@@ -472,7 +472,7 @@ public sealed class RecordRecoveryCoordinator
     {
         if (rings.IsDocked)
         {
-            Debug.Log("[RECORD] Motif complete — readying the record in its vault.");
+            if (GameFlowManager.VerboseLogging) Debug.Log("[RECORD] Motif complete — readying the record in its vault.");
 
             // All in the normal view (no zoom): the final ring's notes land…
             yield return rings.DockForCollection(default, 0f);
@@ -491,7 +491,7 @@ public sealed class RecordRecoveryCoordinator
 
             if (!RecordReady) { _recordReadyRoutine = null; yield break; }
             RecordCollectable = true;
-            Debug.Log("[RECORD] Record ready to collect.");
+            if (GameFlowManager.VerboseLogging) Debug.Log("[RECORD] Record ready to collect.");
             TutorialEvents.RaiseRecordAccessible();
 
             // Reaching the record collects it, even if the ship stops just short of the ring itself.
@@ -516,7 +516,7 @@ public sealed class RecordRecoveryCoordinator
         _recordReadyRoutine = null;
         if (!RecordReady) yield break; // reset while docking
         RecordCollectable = true;
-        Debug.Log("[RECORD] Record ready to collect.");
+        if (GameFlowManager.VerboseLogging) Debug.Log("[RECORD] Record ready to collect.");
         TutorialEvents.RaiseRecordAccessible();
     }
 
@@ -551,7 +551,7 @@ public sealed class RecordRecoveryCoordinator
                     {
                         // TEMP probe (record collected from far away, 2026-11-24; pairs with [RECORD:HIT]
                         // in Vehicle.Damage.cs, which only covers the collision path): remove once explained.
-                        Debug.Log($"[RECORD:NEAR] ship={v.name}@{(Vector2)v.transform.position} record={c} " +
+                        if (GameFlowManager.VerboseLogging) Debug.Log($"[RECORD:NEAR] ship={v.name}@{(Vector2)v.transform.position} record={c} " +
                                   $"shapeGap={gap:F3} grace={grace:F3} method={(exact ? "dist" : "fallback")} " +
                                   $"colCenter={(ringCol != null ? (Vector2)ringCol.bounds.center : Vector2.zero)} " +
                                   $"dockR={rings.DockWorldRadius:F3} dockPos={(Vector2)rings.DockWorldPosition} cell={cell:F3}");
@@ -574,7 +574,7 @@ public sealed class RecordRecoveryCoordinator
     {
         if (!RecordReady || !RecordCollectable || RecordExitZoomActive) return false;
         RecordCollectable = false; // RecordReady stays up (no walls, no regrowth) until the bridge starts
-        Debug.Log($"[RECORD] Record collected by {(vehicle != null ? vehicle.name : "?")} — shoved; bridging once it rests.");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[RECORD] Record collected by {(vehicle != null ? vehicle.name : "?")} — shoved; bridging once it rests.");
         TutorialEvents.RaiseRecordCollected();
 
         var rings = _gfm.GetMotifRingGlyphApplicator();
@@ -708,7 +708,7 @@ public sealed class RecordRecoveryCoordinator
         if (zoom != null && _recordExitZoomId != 0) zoom.Release(_recordExitZoomId, cut: true);
         _recordExitZoomId = 0;
         FreezePlayersForCloseUp(false);
-        Debug.Log($"[VAULT] Record exit zoom released ({reason}).");
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[VAULT] Record exit zoom released ({reason}).");
     }
 
     private bool _closeUpLockedInput;

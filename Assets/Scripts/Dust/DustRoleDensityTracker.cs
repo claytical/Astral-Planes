@@ -92,7 +92,7 @@ public sealed class DustRoleDensityTracker
         // None is excluded: generic-fill/force-gray cells legitimately resolve here on every
         // regrow (None is never in the active-voice cache by construction), so warning here
         // would just be permanent, expected log noise rather than a diagnostic signal.
-        if (key.role != MusicalRole.None)
+        if (key.role != MusicalRole.None && GameFlowManager.VerboseLogging)
             Debug.LogWarning($"[DustRoleDensityTracker] GetResolvedRoleProfile cache MISS for {key} " +
                 $"(cachedVoices=[{string.Join(",", _roleProfileByVoice.Keys)}]) — falling back to MusicalRoleProfileLibrary.");
         return MusicalRoleProfileLibrary.GetProfile(key.role);
