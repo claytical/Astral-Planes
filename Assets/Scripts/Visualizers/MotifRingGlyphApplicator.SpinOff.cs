@@ -87,12 +87,12 @@ public partial class MotifRingGlyphApplicator
         if (viz != null && !_markersSentEarly) // the collect close-up already sent them in
             viz.SendLoopMarkersWithRecord(
                 transform, spinDuration,
-                spinDuration + rollDuration + (config != null ? config.scaleDownDuration : 0.5f));
+                spinDuration + rollDuration + (config != null ? GameCfg.scaleDownDuration : 0.5f));
 
         // Restore to full scale — handles both "hidden after deformation" and "mid-fade interrupted".
         transform.localScale = _fitScale.sqrMagnitude > 0.0001f ? _fitScale : Vector3.one;
 
-        DetachPendingRingTethers(config != null ? config.noteTetherTransitionDuration : 0.25f);
+        DetachPendingRingTethers(config != null ? GameCfg.noteTetherTransitionDuration : 0.25f);
 
         yield return RunSpinRollScale(
             _gameplayRings.Concat(_remainingRings).ToArray(), spinDuration, rollDuration);
@@ -114,15 +114,15 @@ public partial class MotifRingGlyphApplicator
     }
 
     // Shared 3-phase exit animation: spin the parent 360° clockwise over spinDuration
-    // (rings spin independently), tilt the X axis to config.tiltXDegrees over rollDuration,
-    // then scale the parent to zero over config.scaleDownDuration. Through the tilt and shrink the
-    // record also rises toward a vanishing point (config.horizonRiseCells, eased by horizonEase),
+    // (rings spin independently), tilt the X axis to GameCfg.tiltXDegrees over rollDuration,
+    // then scale the parent to zero over GameCfg.scaleDownDuration. Through the tilt and shrink the
+    // record also rises toward a vanishing point (GameCfg.horizonRiseCells, eased by horizonEase),
     // so it reads as flying off into the distance. Callers own pre-wait,
     // flag setup, ring-list selection, and post-call teardown/scale-reset.
     private IEnumerator RunSpinRollScale(RingEntry[] rings, float spinDuration, float rollDuration)
     {
-        float   tiltDeg       = config != null ? config.tiltXDegrees     : 75f;
-        float   scaleDur      = config != null ? config.scaleDownDuration : 0.5f;
+        float   tiltDeg       = config != null ? GameCfg.tiltXDegrees     : 75f;
+        float   scaleDur      = config != null ? GameCfg.scaleDownDuration : 0.5f;
         float   speedBase     = config != null ? config.rotSpeedMax       : 300f;
         Vector3 originalScale = transform.localScale;
         // The hit's ring scatter (Scatter.cs) has landed before the escape; if something cut it
@@ -206,7 +206,7 @@ public partial class MotifRingGlyphApplicator
         }
         else
         {
-            float rise = config != null ? Mathf.Max(0f, config.horizonRiseCells) : 6f;
+            float rise = config != null ? Mathf.Max(0f, GameCfg.horizonRiseCells) : 6f;
             if (rise <= 0f) return from;
             to = from + Vector3.up * rise * cell;
         }
@@ -223,8 +223,8 @@ public partial class MotifRingGlyphApplicator
     private void StepHorizonRise(Vector3 from, Vector3 to, float u01)
     {
         u01 = Mathf.Clamp01(u01);
-        float k = config != null && config.horizonEase != null && config.horizonEase.length > 0
-            ? config.horizonEase.Evaluate(u01) : u01 * u01;
+        float k = config != null && GameCfg.horizonEase != null && GameCfg.horizonEase.length > 0
+            ? GameCfg.horizonEase.Evaluate(u01) : u01 * u01;
         Vector3 p = Vector3.LerpUnclamped(from, to, k);
         transform.position = new Vector3(p.x, p.y, from.z);
         // Keep the dock state on the record so a refit or the tutorial zoom follows it up.

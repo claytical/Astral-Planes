@@ -559,6 +559,20 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
         int dur = (durationTicks > 0) ? durationTicks : 120;
         PlayNote127(midiNote, dur, velocity127);
     }
+
+    /// <summary>
+    /// A floating (uncollected) note sounding as the playhead crosses its step. Default: half the
+    /// note's velocity. A presentation with overrideUncollectedPulse keeps the velocity in its
+    /// Min/Max range (same timbre as the placed note) and drops channel gain instead.
+    /// </summary>
+    public void PlayUncollectedPulse(int midiNote, float spawnVel127, int durationTicks = -1)
+    {
+        if (midiNote < lowestAllowedNote || midiNote > highestAllowedNote) return;
+        var pres = _activeProfile?.Presentation;
+        float vel  = pres != null ? pres.UncollectedPulseVelocity(spawnVel127) : spawnVel127 * 0.5f;
+        float gain = pres != null ? pres.UncollectedPulseGain : 1f;
+        PlayNote127(midiNote, durationTicks > 0 ? durationTicks : 120, vel, gain);
+    }
     public void SetNoteSet(NoteSet noteSet)
     {
         _currentNoteSet = noteSet;
@@ -573,7 +587,7 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
 
         return Mathf.Max(1, _totalSteps);
     }
-    public void PlayNote127(int note, int durationTicks, float velocity)
+    public void PlayNote127(int note, int durationTicks, float velocity, float gainMul = 1f)
     {
         if (midiVoice == null)
         {
@@ -587,8 +601,12 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
         // Read volumeMultiplier live off the active role profile each note (so tuning takes effect
         // immediately) and apply it as channel gain, not velocity — velocity scaling clamps at 127
         // and its loudness effect depends on each SoundFont preset's modulators/velocity layers.
-        midiVoice.SetGainTrim(_activeProfile?.Presentation.volumeMultiplier ?? 1f);
+        // gainMul (e.g. the uncollected pulse) scales this note only: channel volume is read when
+        // the voice starts, and the trim is put back so other one-shots don't inherit it.
+        float trim = _activeProfile?.Presentation.volumeMultiplier ?? 1f;
+        midiVoice.SetGainTrim(trim * gainMul);
         midiVoice.PlayNoteTicks(note, durationTicks, velocity);
+        if (!Mathf.Approximately(gainMul, 1f)) midiVoice.SetGainTrim(trim);
     }
 
     private float TicksToSeconds(int durationTicks)

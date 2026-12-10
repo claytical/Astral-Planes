@@ -71,13 +71,13 @@ public partial class MotifRingGlyphApplicator
                 isLastRing ? new List<MotifSnapshot.NoteEntry>() : ringNotes,
                 snapshot.TotalSteps,
                 fillSortingOrderOverride: fillOrder, contourSortingOrderOverride: contourOrder,
-                contourWidthOverride: config.recordLineWidth, ringOrdinal: i);
+                contourWidthOverride: PlayCfg.recordLineWidth, ringOrdinal: i);
             _recordRings.Add(entry);
             ApplyInitialNonHighlightedLook(entry);
 
             float densityNorm = maxNoteCount > 0 ? (float)noteCount / maxNoteCount : 0f;
             float rotDeg = RecordRingRotationSpeed(matchRatio, densityNorm);
-            if (matchRatio < config.directionMatchRatioThreshold) rotDeg = -rotDeg;
+            if (matchRatio < PlayCfg.directionMatchRatioThreshold) rotDeg = -rotDeg;
 
             float delay = i * config.ringStaggerDelay;
             StartCoroutine(AnimateMeshFill(entry.FillMesh, entry.FullTris, segs, delay, config.ringDrawInDuration));
@@ -178,7 +178,7 @@ public partial class MotifRingGlyphApplicator
             var entry = BuildRingEntry($"VinylRing_Bin{binIndex}_{role}",
                 innerR, outerR, segs, color, role, binIndex, ringNotes, snapshot.TotalSteps,
                 fillSortingOrderOverride: fillOrder, contourSortingOrderOverride: contourOrder,
-                contourWidthOverride: config.recordLineWidth, ringOrdinal: i);
+                contourWidthOverride: PlayCfg.recordLineWidth, ringOrdinal: i);
             _recordRings.Add(entry);
 
             entry.FillMesh.SetTriangles(entry.FullTris, 0);
@@ -188,7 +188,7 @@ public partial class MotifRingGlyphApplicator
 
             float densityNorm = maxNoteCount > 0 ? (float)noteCount / maxNoteCount : 0f;
             float rotDeg = RecordRingRotationSpeed(matchRatio, densityNorm);
-            if (matchRatio < config.directionMatchRatioThreshold) rotDeg = -rotDeg;
+            if (matchRatio < PlayCfg.directionMatchRatioThreshold) rotDeg = -rotDeg;
             _idleCoroutines.Add(StartCoroutine(SpinRingContinuous(i, entry.Root.transform, rotDeg)));
             _idleRotDeg.Add(rotDeg);
             _idleBinSteps = Mathf.Max(1, snapshot.TotalSteps);
@@ -220,7 +220,7 @@ public partial class MotifRingGlyphApplicator
         ringCount = Mathf.Max(0, ringCount);
         float ringThick = config.ringThickness;
         float[] fixedRadii = null;
-        if (_fixedFit > 0f) fixedRadii = ComputeFixedRadii(ringCount, null, config, out ringThick);
+        if (_fixedFit > 0f) fixedRadii = ComputeFixedRadii(ringCount, null, PlayCfg, out ringThick);
         int segs  = Mathf.Max(16, config.segments);
         alphaScale = Mathf.Clamp01(alphaScale);
 
@@ -253,7 +253,7 @@ public partial class MotifRingGlyphApplicator
 
     /// <summary>
     /// Pulses the ring(s) whose BinIndex matches <paramref name="binIndex"/> (any role) up to
-    /// config.highlightScaleMultiplier, and shrinks back to normal any previously-highlighted
+    /// PlayCfg.highlightScaleMultiplier, and shrinks back to normal any previously-highlighted
     /// ring that no longer matches. Driven by RingPreviewPlayer.OnBinIndexChanged for the
     /// centered PhaseLibraryCarousel slot only.
     /// </summary>
@@ -282,7 +282,7 @@ public partial class MotifRingGlyphApplicator
         }
 
         // The playing bin's band slides to the outermost slots (and back to canonical when none plays).
-        if (config.playingBinToOuter && _recordKeys != null && _recordKeys.Count == _recordRings.Count)
+        if (PlayCfg.playingBinToOuter && _recordKeys != null && _recordKeys.Count == _recordRings.Count)
         {
             if (_slotCoroutine != null) StopCoroutine(_slotCoroutine);
             _slotCoroutine = StartCoroutine(AnimateRingSlots(ComputeSlotOuterRadii(binIndex)));
@@ -318,7 +318,7 @@ public partial class MotifRingGlyphApplicator
         for (int i = 0; i < from.Length; i++)
             from[i] = _recordRings[i].CurOuter > 0f ? _recordRings[i].CurOuter : _recordRings[i].OuterRadius;
 
-        float dur = Mathf.Max(0f, config.binSwapDuration);
+        float dur = Mathf.Max(0f, PlayCfg.binSwapDuration);
         for (float elapsed = 0f; ; elapsed += Time.deltaTime)
         {
             float u = dur > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / dur)) : 1f;
@@ -438,8 +438,8 @@ public partial class MotifRingGlyphApplicator
         float outer = 0f;
         foreach (var e in _recordRings) outer = Mathf.Max(outer, e.OuterRadius);
         if (outer <= 0f) return 1f;
-        return outer * Mathf.Max(1f, config != null ? config.highlightScaleMultiplier : 1f)
-             + (config != null ? config.recordLineWidth * 0.5f : 0f);
+        return outer * Mathf.Max(1f, config != null ? PlayCfg.highlightScaleMultiplier : 1f)
+             + (config != null ? PlayCfg.recordLineWidth * 0.5f : 0f);
     }
 
     private static Sprite CircleSprite()
@@ -536,14 +536,14 @@ public partial class MotifRingGlyphApplicator
     }
 
     // Scale-pulses ring.Root and, in step, lerps Fill/Contour color toward white (brightness
-    // boost) and back — same on/off transition, driven by config.highlightPulseDuration.
+    // boost) and back — same on/off transition, driven by PlayCfg.highlightPulseDuration.
     private IEnumerator AnimateRingHighlight(RingEntry ring, bool highlightOn)
     {
         if (ring.Root == null) yield break;
         Transform t = ring.Root.transform;
 
         Vector3 startScale = t.localScale;
-        Vector3 endScale   = highlightOn ? Vector3.one * config.highlightScaleMultiplier : Vector3.one;
+        Vector3 endScale   = highlightOn ? Vector3.one * PlayCfg.highlightScaleMultiplier : Vector3.one;
 
         // The shared scratch block is safe across yields here: every use below is a Set-then-apply
         // (or a read right after GetPropertyBlock) with no state carried between frames.
@@ -555,7 +555,7 @@ public partial class MotifRingGlyphApplicator
             fillStart = scratchMpb.GetColor(BasePropId);
             fillEnd   = highlightOn
                 ? BrightenColor(ring.BaseColor, config.ringAlpha)
-                : DimColor(ring.BaseColor, config.ringAlpha * config.nonHighlightedAlphaMultiplier);
+                : DimColor(ring.BaseColor, config.ringAlpha * PlayCfg.nonHighlightedAlphaMultiplier);
         }
 
         Color contourStart = Color.clear, contourEnd = Color.clear;
@@ -564,13 +564,13 @@ public partial class MotifRingGlyphApplicator
             contourStart = ring.Contour.startColor;
             contourEnd   = highlightOn
                 ? BrightenColor(ring.BaseColor, config.contourAlpha)
-                : DimColor(ring.BaseColor, config.contourAlpha * config.nonHighlightedAlphaMultiplier);
+                : DimColor(ring.BaseColor, config.contourAlpha * PlayCfg.nonHighlightedAlphaMultiplier);
         }
 
         // Fading out shares the pulse-in's smooth feel but runs on its own (usually shorter)
         // duration, so an outgoing ring can clear away before the next one finishes brightening
         // instead of the two overlapping into a lingering half-dark, half-transparent smear.
-        float duration = highlightOn ? config.highlightPulseDuration : config.nonHighlightedTransitionDuration;
+        float duration = highlightOn ? PlayCfg.highlightPulseDuration : PlayCfg.nonHighlightedTransitionDuration;
 
         float elapsed = 0f;
         while (elapsed < duration)
@@ -595,18 +595,18 @@ public partial class MotifRingGlyphApplicator
         if (ring.Contour != null) { ring.Contour.startColor = contourEnd; ring.Contour.endColor = contourEnd; }
     }
 
-    // Lerps toward white by config.highlightBrightness, preserving the requested alpha.
+    // Lerps toward white by PlayCfg.highlightBrightness, preserving the requested alpha.
     private Color BrightenColor(Color baseColor, float alpha)
     {
-        Color bright = Color.Lerp(baseColor, Color.white, config.highlightBrightness);
+        Color bright = Color.Lerp(baseColor, Color.white, PlayCfg.highlightBrightness);
         bright.a = alpha;
         return bright;
     }
 
-    // Lerps toward black by config.nonHighlightedDarkenAmount, preserving the requested alpha.
+    // Lerps toward black by PlayCfg.nonHighlightedDarkenAmount, preserving the requested alpha.
     private Color DimColor(Color baseColor, float alpha)
     {
-        Color dim = Color.Lerp(baseColor, Color.black, config.nonHighlightedDarkenAmount);
+        Color dim = Color.Lerp(baseColor, Color.black, PlayCfg.nonHighlightedDarkenAmount);
         dim.a = alpha;
         return dim;
     }
@@ -621,11 +621,11 @@ public partial class MotifRingGlyphApplicator
         if (entry.Fill != null)
         {
             SetFillColor(entry.Fill,
-                DimColor(entry.BaseColor, config.ringAlpha * config.nonHighlightedAlphaMultiplier), ScratchMpb);
+                DimColor(entry.BaseColor, config.ringAlpha * PlayCfg.nonHighlightedAlphaMultiplier), ScratchMpb);
         }
         if (entry.Contour != null)
         {
-            var lc = DimColor(entry.BaseColor, config.contourAlpha * config.nonHighlightedAlphaMultiplier);
+            var lc = DimColor(entry.BaseColor, config.contourAlpha * PlayCfg.nonHighlightedAlphaMultiplier);
             entry.Contour.startColor = lc;
             entry.Contour.endColor   = lc;
         }
@@ -650,16 +650,16 @@ public partial class MotifRingGlyphApplicator
     // should band.
     private static float[] ComputeBandedInnerRadii(
         List<(int binIndex, MusicalRole role, Color color, float matchRatio, int noteCount)> ringKeys,
-        RingGlyphConfig config)
+        PlaybackRingGlyphConfig cfg)
     {
         var radii = new float[ringKeys.Count];
-        float r = config.innerRadius;
+        float r = cfg.innerRadius;
         for (int i = 0; i < ringKeys.Count; i++)
         {
             if (i > 0)
             {
                 bool sameBin = ringKeys[i].binIndex == ringKeys[i - 1].binIndex;
-                r += config.ringThickness + (sameBin ? config.ringSpacing : config.interBinSpacing);
+                r += cfg.ringThickness + (sameBin ? cfg.ringSpacing : cfg.interBinSpacing);
             }
             radii[i] = r;
         }
@@ -690,7 +690,7 @@ public partial class MotifRingGlyphApplicator
     // Recorded-session-driven rotation speed: a ring's density (relative to the busiest bin in
     // this recording) and match ratio both push speed up toward rotSpeedMax.
     private float RecordRingRotationSpeed(float matchRatio, float densityNorm) =>
-        Mathf.Lerp(config.rotSpeedBase, config.rotSpeedMax,
+        Mathf.Lerp(PlayCfg.rotSpeedBase, config.rotSpeedMax,
             Mathf.Clamp01(0.5f * densityNorm + 0.5f * matchRatio));
 
     // Builds ordered ring keys (ascending BinIndex, then MusicalRole) from a motif snapshot's

@@ -22,3 +22,5 @@ MonoBehaviour:
   volumeMultiplier: 0.211
   minVelocity: 80
   maxVelocity: 127
+  overrideUncollectedPulse: 1
+  uncollectedPulseGain: 0.5

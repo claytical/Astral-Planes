@@ -10,7 +10,7 @@
       "spotlightLine": 1,
       "spotlightBeatSeconds": 2.5,
       "lines": [
-        "A piece of music is trapped here.",
+        "A piece of music is trapped.",
         "Charge through the dust to stir up some inspiration.",
         "Keep an eye on your burn rate.",
         "Sometimes you only need a little bit to spark something."
@@ -37,7 +37,7 @@
       "gateName": "StarPoked",
       "cueLineIndex": -1,
       "lines": [
-        "There's an idea! Catch it!"
+        "An idea formed! Get it!"
       ]
     },
     {
@@ -45,7 +45,7 @@
       "gateName": "DiscoveryBurst",
       "cueLineIndex": -1,
       "lines": [
-        "Break it open and let the notes out!"
+        "Break it and let the notes out!"
       ]
     },
     {
@@ -90,8 +90,6 @@
       "id": "09_record",
       "gateName": "RecordFilled",
       "cueLineIndex": -1,
-      "spotlightLine": 0,
-      "spotlightEndLine": 1,
       "lines": [
         "Look! The first ring has been recorded.",
         "Each ring changes the field.",

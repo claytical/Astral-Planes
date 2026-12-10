@@ -348,11 +348,19 @@ public partial class CosmicDustGenerator
         TryShowCarveSeed(gridPos, delay);
     }
 
-    public void SetStarKeepClear(Vector2Int centerCell, int radiusCells, bool forceRemoveExisting) =>
-        _vehicleReservation.SetStarKeepClear(centerCell, radiusCells, forceRemoveExisting);
+    /// <summary>Claims / moves this Star's own keep-clear pocket (one per Star, keyed by <paramref name="owner"/>).</summary>
+    public void SetStarKeepClear(Object owner, Vector2Int centerCell, int radiusCells, bool forceRemoveExisting)
+    {
+        if (owner == null) return;
+        _vehicleReservation.SetStarKeepClear(owner, centerCell, radiusCells, forceRemoveExisting);
+    }
 
     /// <summary>The Star is gone: drop its keep-clear pocket (its cells may regrow).</summary>
-    public void ReleaseStarKeepClear() => _vehicleReservation.ReleaseStarKeepClear(requestRegrow: true);
+    public void ReleaseStarKeepClear(Object owner)
+    {
+        if (owner is null) return; // a destroyed owner still releases its pocket
+        _vehicleReservation.ReleaseStarKeepClear(owner, requestRegrow: true);
+    }
 
     private void CarvePermanentDisk(Vector2Int center, int radiusCells)
     {

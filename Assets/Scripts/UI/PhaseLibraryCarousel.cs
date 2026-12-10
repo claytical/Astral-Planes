@@ -117,10 +117,10 @@ public class PhaseLibraryCarousel : MonoBehaviour
     [SerializeField] private RingPreviewPlayer previewPlayer;
 
     [Tooltip("Glyph config for the selected (centre) motif. Applied to whichever pooled glyph is showing it.")]
-    [SerializeField] private RingGlyphConfig selectedGlyphConfig;
+    [SerializeField] private PlaybackRingGlyphConfig selectedGlyphConfig;
 
     [Tooltip("Glyph config for every unselected motif.")]
-    [SerializeField] private RingGlyphConfig unselectedGlyphConfig;
+    [SerializeField] private PlaybackRingGlyphConfig unselectedGlyphConfig;
 
     [Tooltip("World scale of the selected (centre) glyph. Its rings use the selected config's innerRadius, " +
              "ringThickness, ringSpacing and interBinSpacing as literal units (no fixed fit), so it can be " +

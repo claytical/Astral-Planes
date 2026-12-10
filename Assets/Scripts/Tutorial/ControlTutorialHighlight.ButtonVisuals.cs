@@ -80,8 +80,9 @@ public partial class ControlTutorialHighlight
         _arrowsW = Mathf.Lerp(_arrowsW, _arrowsTarget, lerp);
         _startW  = Mathf.Lerp(_startW,  _startTarget,  lerp);
 
-        ApplyVisuals(stickImage,  _stickBaseScale,  _stickW);
-        ApplyVisuals(boostImage,  _boostBaseScale,  _boostW);
+        // While the player pushes, the stick / trigger move with the input instead of throbbing.
+        ApplyVisuals(stickImage,  _stickBaseScale,  _stickW, 1f - Mathf.Clamp01(_followStick.magnitude));
+        ApplyVisuals(boostImage,  _boostBaseScale,  _boostW, 1f - Mathf.Clamp01(_followThrust));
 
         // ButtonId.South / East are semantic (confirm / back). On a Nintendo controller confirm
         // is A, the east (right) face button, so the two weights trade images.
@@ -126,8 +127,7 @@ public partial class ControlTutorialHighlight
             ResetVisual(arrowsImage, _arrowsBaseScale);
             ResetVisual(startImage,  _startBaseScale);
 
-            _smoothRotZ = _smoothRotX = 0f;
-            _smoothScale = 1f;
+            ResetFollow();
             var pivot = controlSchemePivot ? controlSchemePivot : transform;
             pivot.localRotation = Quaternion.identity;
             pivot.localScale    = _pivotBaseScale;
@@ -167,7 +167,7 @@ public partial class ControlTutorialHighlight
         SetBindingTarget(button, immediate); // generic bindings (KBM diagram, Select)
     }
 
-    private void ApplyVisuals(Image img, Vector3 baseScale, float w)
+    private void ApplyVisuals(Image img, Vector3 baseScale, float w, float pulseMul = 1f)
     {
         if (!img) return;
 
@@ -183,7 +183,7 @@ public partial class ControlTutorialHighlight
             return;
         }
 
-        float p = Mathf.Sin(_t * pulseSpeed) * pulseAmount * w;
+        float p = Mathf.Sin(_t * pulseSpeed) * pulseAmount * w * pulseMul;
         Vector3 target = baseScale * (1f + p);
 
         img.rectTransform.localScale = Vector3.Lerp(

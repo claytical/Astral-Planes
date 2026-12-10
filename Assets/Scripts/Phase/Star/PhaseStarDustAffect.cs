@@ -312,6 +312,16 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
 
         float dt = Time.deltaTime;
 
+        // Keep-clear pocket follows the Star whenever it is solid on screen — charging AND ready.
+        // It used to tick only while tentacles were out, so a ready Star being chased left its
+        // pocket behind and the tunnels around it regrew shut (STAR_NODE_MOTION_AUDIT S12).
+        _keepClearTimer += dt;
+        if (_keepClearTimer >= KeepClearTick)
+        {
+            _keepClearTimer = 0f;
+            TickKeepClear();
+        }
+
         // Idle tendrils (one per note still needed) show for the star's whole hungry life, not
         // only while it is acquiring: the pool and buds tick before the acquisition gate.
         EnsureTentaclePoolForRole();
@@ -322,13 +332,6 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         }
 
         _zappedThisCycle.Clear();
-
-        _keepClearTimer += dt;
-        if (_keepClearTimer >= KeepClearTick)
-        {
-            _keepClearTimer = 0f;
-            TickKeepClear();
-        }
 
         AssignIdleTentacleTargets();
 
@@ -387,23 +390,34 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         var drum = GameRefs.Drums;
         if (gen == null || drum == null) return;
 
+        // Hidden/parked (node or burst in flight, colliders off): no pocket. It is reclaimed
+        // where the Star stands when it comes back.
+        var motion = _star != null ? _star.Motion : null;
+        if (motion != null && motion.IsParked)
+        {
+            ReleaseKeepClearPocket();
+            return;
+        }
+
         Vector2Int center = drum.WorldToGridPosition(transform.position);
         int radius = Mathf.Max(0, _profile.starKeepClearRadiusCells + _nav.keepClearRadiusOffset);
-        gen.SetStarKeepClear(center, radius, forceRemoveExisting: false);
+        gen.SetStarKeepClear(this, center, radius, forceRemoveExisting: false);
         _ownsKeepClearPocket = true;
+    }
+
+    private void ReleaseKeepClearPocket()
+    {
+        if (!_ownsKeepClearPocket) return;
+        _ownsKeepClearPocket = false;
+        var gen = GameRefs.Dust;
+        if (gen != null) gen.ReleaseStarKeepClear(this);
     }
 
     // True once this Star has claimed a keep-clear pocket; released when it goes away so the
     // pocket can't outlive it (it used to survive into the interstitial and the next maze).
     private bool _ownsKeepClearPocket;
 
-    private void OnDisable()
-    {
-        if (!_ownsKeepClearPocket) return;
-        _ownsKeepClearPocket = false;
-        var gen = GameRefs.Dust;
-        if (gen != null) gen.ReleaseStarKeepClear();
-    }
+    private void OnDisable() => ReleaseKeepClearPocket();
 
     // Burrow nav mode: carve a small disk one cell ahead of the star's heading so it can tunnel
     // through mazes with no corridors (FullFill). Regrows normally via DustClearSource.StarBurrow.

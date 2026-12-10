@@ -142,6 +142,10 @@ public partial class ControlTutorialHighlight
             }
             ApplyTargetTint(t, active ? w : 0f, active ? 1f : inactiveSchemeAlpha);
 
+            // Keys inside the nudged keyboard group stop throbbing while WASD moves the group.
+            if (keyboardMotionTarget && t.rt.IsChildOf(keyboardMotionTarget) && CurrentKbmScheme == KbmScheme.Keyboard)
+                pulseW *= 1f - Mathf.Clamp01(_followStick.magnitude);
+
             float p = pulseW > 0.001f ? Mathf.Sin(_t * pulseSpeed) * pulseAmount * pulseW : 0f;
             t.rt.localScale = Vector3.Lerp(t.rt.localScale, t.baseScale * (1f + p), k);
         }
@@ -149,15 +153,24 @@ public partial class ControlTutorialHighlight
     }
 
     // Figure 8 (x = sin φ, y = ½ sin 2φ), starting from rest at the centre and easing in/out with Drift's weight.
+    // While the player steers, the mouse follows the live direction instead; idle → back to the demo.
     private void TickDriftMotion()
     {
         if (!driftMotionTarget) return;
-        float w = CurrentKbmScheme == KbmScheme.Mouse ? _bindW[(int)ButtonId.Stick] : 0f;
-        if (w <= 0.001f) { _driftPhase = 0f; driftMotionTarget.anchoredPosition = _driftBasePos; return; }
-        _driftPhase += Time.unscaledDeltaTime * (Mathf.PI * 2f / driftMotionPeriod);
-        float a = driftMotionAmplitude * w;
-        driftMotionTarget.anchoredPosition = _driftBasePos +
-            new Vector2(Mathf.Sin(_driftPhase) * a, Mathf.Sin(2f * _driftPhase) * a * 0.5f);
+        bool mouse = CurrentKbmScheme == KbmScheme.Mouse;
+        float w = mouse ? _bindW[(int)ButtonId.Stick] : 0f;
+        Vector2 demo = Vector2.zero;
+        if (w <= 0.001f) _driftPhase = 0f;
+        else
+        {
+            _driftPhase += Time.unscaledDeltaTime * (Mathf.PI * 2f / driftMotionPeriod);
+            float a = driftMotionAmplitude * w;
+            demo = new Vector2(Mathf.Sin(_driftPhase) * a, Mathf.Sin(2f * _driftPhase) * a * 0.5f);
+        }
+        // Live follow (Drift and Charge): _followStick is already zero outside those steps.
+        Vector2 live = mouse ? _followStick : Vector2.zero;
+        float follow = Mathf.Clamp01(live.magnitude);
+        driftMotionTarget.anchoredPosition = _driftBasePos + Vector2.Lerp(demo, live * driftMotionAmplitude, follow);
     }
 
     // Multiplies each graphic's authored colour, so dark key labels stay readable on a lit keycap.

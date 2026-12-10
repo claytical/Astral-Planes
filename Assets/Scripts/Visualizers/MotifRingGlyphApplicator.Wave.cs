@@ -120,7 +120,7 @@ public partial class MotifRingGlyphApplicator
             var t = _recordRings[ringIdx].Root != null ? _recordRings[ringIdx].Root.transform : null;
             if (t == null) break;
 
-            while (AudioSettings.dspTime - config.notePulseLatencySec < cmd.BeginDsp)
+            while (AudioSettings.dspTime - PlayCfg.notePulseLatencySec < cmd.BeginDsp)
             {
                 yield return null;
                 if (t == null) yield break;
@@ -134,7 +134,7 @@ public partial class MotifRingGlyphApplicator
             while (true)
             {
                 if (t == null) yield break;
-                float u = Mathf.Clamp01((float)((AudioSettings.dspTime - config.notePulseLatencySec - cmd.BeginDsp) / span));
+                float u = Mathf.Clamp01((float)((AudioSettings.dspTime - PlayCfg.notePulseLatencySec - cmd.BeginDsp) / span));
                 t.localRotation = Quaternion.Euler(0f, 0f, from + delta * u);
                 if (u >= 1f) break;
                 yield return null;
@@ -164,7 +164,7 @@ public partial class MotifRingGlyphApplicator
         {
             float dip = i < s.Dip.Length ? s.Dip[i] : 0f;
             float baseR = outerR - dip;
-            rest.Add(dip > 0f && baseR > 0.0001f ? pts[i] * ((outerR - dip * config.waveRestDepth) / baseR) : pts[i]);
+            rest.Add(dip > 0f && baseR > 0.0001f ? pts[i] * ((outerR - dip * PlayCfg.waveRestDepth) / baseR) : pts[i]);
         }
         return rest;
     }
@@ -194,14 +194,14 @@ public partial class MotifRingGlyphApplicator
         return false;
     }
 
-    // Root Z (degrees) that puts this dip at the cue point (config.notePulseCueDeg); the dip's local angle is built the same
+    // Root Z (degrees) that puts this dip at the cue point (PlayCfg.notePulseCueDeg); the dip's local angle is built the same
     // way as MotifRingGlyphGenerator.BuildRingPoints.
     private float TopRotationDeg(RingEntry ring, RingPulseState s, int dip)
     {
         float noteAngle = s.Centers[dip] / (float)s.PointCount * Mathf.PI * 2f
             + config.ringStartAngleOffset
             + MotifRingGlyphGenerator.RingOrdinalAngleJitter(ring.RingOrdinal);
-        return config.notePulseCueDeg - noteAngle * Mathf.Rad2Deg;
+        return PlayCfg.notePulseCueDeg - noteAngle * Mathf.Rad2Deg;
     }
 
     /// <summary>
@@ -211,7 +211,7 @@ public partial class MotifRingGlyphApplicator
     /// </summary>
     public void ApproachNote(MusicalRole role, int binIndex, int localStep, double startDsp, double prevStartDsp)
     {
-        if (config == null || !config.notePulseRotateToTop) return;
+        if (config == null || !PlayCfg.notePulseRotateToTop) return;
         if (!TryResolveDip(role, binIndex, localStep, out int i, out var s, out int dip)) return;
         var ring = _recordRings[i];
         if (ring.Root == null) return;
@@ -234,7 +234,7 @@ public partial class MotifRingGlyphApplicator
         // Normally ApproachNote already turned this ring. If it didn't (e.g. the first notes after
         // playback starts), turn now so the dip still ends up at the top, just without the lead.
         var ring = _recordRings[i];
-        if (config.notePulseRotateToTop && ring.Root != null && !_approached.Remove((i, dip)))
+        if (PlayCfg.notePulseRotateToTop && ring.Root != null && !_approached.Remove((i, dip)))
             EnqueueRotation(i, new RotateCmd
             {
                 BeginDsp  = startDsp,
@@ -323,8 +323,8 @@ public partial class MotifRingGlyphApplicator
         {
             if (lr == null) yield break;
 
-            double now  = AudioSettings.dspTime - config.notePulseLatencySec;
-            float  rest = config.waveRestDepth;
+            double now  = AudioSettings.dspTime - PlayCfg.notePulseLatencySec;
+            float  rest = PlayCfg.waveRestDepth;
             bool   active = false;
             for (int k = 0; k < amps.Length; k++)
             {
@@ -358,16 +358,16 @@ public partial class MotifRingGlyphApplicator
     // to rest across the note's duration (floored so very short notes still read).
     private float PulseAmplitude(NotePulse? pulse, double now)
     {
-        float rest = config.waveRestDepth;
+        float rest = PlayCfg.waveRestDepth;
         if (pulse == null) return rest;
 
         float t = (float)(now - pulse.Value.StartDsp);
         if (t < 0f) return rest;
 
-        float attack = config.notePulseAttackSec;
+        float attack = PlayCfg.notePulseAttackSec;
         if (t < attack) return Mathf.Lerp(rest, 1f, t / attack);
 
-        float length = Mathf.Max(pulse.Value.DurationSec, config.notePulseMinSec);
+        float length = Mathf.Max(pulse.Value.DurationSec, PlayCfg.notePulseMinSec);
         float u = Mathf.Clamp01((t - attack) / Mathf.Max(0.0001f, length - attack));
         return Mathf.Lerp(1f, rest, Mathf.SmoothStep(0f, 1f, u));
     }

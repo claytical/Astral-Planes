@@ -69,7 +69,7 @@ public partial class CosmicDustGenerator
         // old travel lanes used to survive into the next maze's build, where BuildMazeGrowthFromConfig
         // skips claimed cells: an empty disk / stripe in the new maze. No regrow requests here.
         // (Ship keep-clear pockets and trails are live and stay.)
-        _vehicleReservation.ReleaseStarKeepClear(requestRegrow: false);
+        _vehicleReservation.ReleaseAllStarKeepClear(requestRegrow: false);
         _corridorReservation.ReleaseCorridors(requestRegrow: false);
 
         try

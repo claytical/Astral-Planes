@@ -85,17 +85,22 @@ public sealed partial class PhaseStarMotion2D
         _moveHeading = (target - (_rb ? _rb.position : (Vector2)transform.position)).normalized;
     }
 
-    // Entrance over (arrived, timed out or cancelled): back to a normal body. A star that never
-    // reached its cell is placed on it so it can't end up inside a wall or the UI band.
+    // Entrance over (arrived, timed out or cancelled): back to a normal body. A star still
+    // outside the frame / on the border (never went solid) is placed on its cell so it can't end
+    // up inside a wall or the UI band. One already solid inside the maze stays where it is: a
+    // snap there jumped it across walls to its spawn cell (STAR_NODE_MOTION_AUDIT S8).
     private void EndEntrance(bool snapToTarget)
     {
         if (!_entering) return;
+        bool wasSolid = _entranceSolid;
         _entering = false;
         _entranceSolid = false;
         _swimHeadingTimer = 0f;
         if (!_rb) return;
-        if (snapToTarget) _rb.position = _entranceTarget;
+        if (snapToTarget && !wasSolid) _rb.position = _entranceTarget;
+        Vector2 keep = _rb.linearVelocity;
         ApplyBodyType();
+        if (wasSolid && !bounds.kinematicMode) _rb.linearVelocity = keep; // glide on, no dead stop
     }
 
     private float SwimCellWorld()
@@ -165,7 +170,7 @@ public sealed partial class PhaseStarMotion2D
             if (arrived || _entranceTimer >= swim.entranceMaxSeconds)
             {
                 EndEntrance(snapToTarget: !arrived);
-                return; // ApplyBodyType zeroed the velocity; resume swimming next tick
+                return; // resume swimming next tick
             }
 
             // STAR_NODE_MOTION_AUDIT S2: the kinematic swim-in used to cross every maze wall on a
@@ -392,6 +397,9 @@ public sealed partial class PhaseStarMotion2D
     // ── Body width (STAR_NODE_MOTION_AUDIT S4) ────────────────────────────────
 
     private float _bodyRadius = -1f;
+
+    /// <summary>World radius of the star's solid collider (regrow veto: CosmicDustGenerator.IsRegrowBlocked).</summary>
+    public float BodyRadius => BodyRadiusWorld();
 
     /// <summary>World radius of the star's solid collider (cached; falls back to ~0.4 cell).</summary>
     private float BodyRadiusWorld()

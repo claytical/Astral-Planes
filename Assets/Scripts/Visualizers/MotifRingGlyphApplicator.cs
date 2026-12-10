@@ -34,6 +34,38 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
 {
     [Header("Config")]
     public RingGlyphConfig config;
+
+    // Mode views of `config`. Gameplay partials read InGame fields through GameCfg; the playback
+    // partials (RecordRings / Wave / Still / fixed-fit) read Playback fields through PlayCfg. A null
+    // or wrong-typed config falls back to that mode's defaults (warned once when wrong-typed).
+    public InGameRingGlyphConfig GameCfg
+    {
+        get
+        {
+            if (config is InGameRingGlyphConfig g) return g;
+            WarnWrongConfigType(nameof(InGameRingGlyphConfig));
+            return InGameRingGlyphConfig.Defaults;
+        }
+    }
+
+    public PlaybackRingGlyphConfig PlayCfg
+    {
+        get
+        {
+            if (config is PlaybackRingGlyphConfig p) return p;
+            WarnWrongConfigType(nameof(PlaybackRingGlyphConfig));
+            return PlaybackRingGlyphConfig.Defaults;
+        }
+    }
+
+    private RingGlyphConfig _warnedWrongConfig;
+    private void WarnWrongConfigType(string wanted)
+    {
+        if (config == null || ReferenceEquals(config, _warnedWrongConfig)) return;
+        _warnedWrongConfig = config;
+        Debug.LogWarning($"[RINGGLYPH] {name}: config '{config.name}' is a {config.GetType().Name} but this path reads " +
+                         $"{wanted} fields — using {wanted} defaults.", this);
+    }
     [Tooltip("Record knock physics. Optional; empty = Resources/Config/Rings & Records/Gameplay/RecordKnockConfig.")]
     [SerializeField] private RecordKnockConfig knockConfig;
     private RecordKnockConfig KnockCfg => RecordKnockConfig.OrDefault(knockConfig, this);
@@ -53,7 +85,7 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
     [Tooltip("One-shot particle prefab spawned at a note's position on its ring while RingPreviewPlayer plays it back (PhaseLibrary carousel preview only). Must self-destroy (e.g. via Explosion.cs) and expose a ParticleSystem to receive the ring's role color.")]
     [SerializeField] private GameObject notePlaybackFireworkPrefab;
 
-    [Tooltip("One-shot particle prefab spawned around a gameplay ring when its last note lands (RingCompleteFlare.cs; count = RingGlyphConfig.ringCompleteBurstPoints). Must self-destroy and expose a ParticleSystem to receive the ring's colour. Falls back to notePlaybackFireworkPrefab when unset.")]
+    [Tooltip("One-shot particle prefab spawned around a gameplay ring when its last note lands (RingCompleteFlare.cs; count = InGameRingGlyphConfig.ringCompleteBurstPoints). Must self-destroy and expose a ParticleSystem to receive the ring's colour. Falls back to notePlaybackFireworkPrefab when unset.")]
     [SerializeField] private GameObject ringCompleteBurstPrefab;
 
     [Tooltip("Mixer group for launch/impact one-shot SFX (see PlayOneShotRouted in Animation.cs).")]
@@ -243,9 +275,9 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
     private float GameplayLineWidth()
     {
         float w = config.lineWidth;
-        if (config.maxLineWidthToRadius <= 0f) return w;
+        if (GameCfg.maxLineWidthToRadius <= 0f) return w;
         float innermostOuter = RingInnerRadius(0) + config.ringThickness;
-        return Mathf.Min(w, innermostOuter * config.maxLineWidthToRadius);
+        return Mathf.Min(w, innermostOuter * GameCfg.maxLineWidthToRadius);
     }
 
     private float RingInnerRadius(int idx) =>
@@ -276,11 +308,11 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
     // wide as the rings themselves (filled circles). Keep each in-game contour at its local width
     // × the stack's scale, so it scales with the record (including the spin-off's scale-out).
     // Zoomed in, the lines would thicken with the record on screen (and glow over far more of it);
-    // config.closeUpLineWidthCompensation takes back part of that.
+    // GameCfg.closeUpLineWidthCompensation takes back part of that.
     private void SyncGameplayLineWidths()
     {
         float s = Mathf.Abs(transform.lossyScale.x);
-        float comp = config != null ? Mathf.Clamp01(config.closeUpLineWidthCompensation) : 0f;
+        float comp = config is InGameRingGlyphConfig g ? Mathf.Clamp01(g.closeUpLineWidthCompensation) : 0f;
         s *= Mathf.Lerp(1f, CameraViewFactor(), comp);
         if (Mathf.Approximately(s, _lineWidthScale) && _gameplayRings.Count == _lineWidthRingCount) return;
         _lineWidthScale     = s;
@@ -349,7 +381,7 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
     private static float[] ComputeFixedRadii(
         int ringCount,
         List<(int binIndex, MusicalRole role, Color color, float matchRatio, int noteCount)> ringKeys,
-        RingGlyphConfig config,
+        PlaybackRingGlyphConfig config,
         out float thickness)
     {
         var radii = new float[ringCount];
@@ -389,9 +421,9 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
         List<(int binIndex, MusicalRole role, Color color, float matchRatio, int noteCount)> ringKeys,
         out float thickness)
     {
-        if (_fixedFit > 0f) return ComputeFixedRadii(ringKeys.Count, ringKeys, config, out thickness);
+        if (_fixedFit > 0f) return ComputeFixedRadii(ringKeys.Count, ringKeys, PlayCfg, out thickness);
         thickness = config.ringThickness;
-        return ComputeBandedInnerRadii(ringKeys, config);
+        return ComputeBandedInnerRadii(ringKeys, PlayCfg);
     }
 
     private void RefreshPlayAreaFit(int ringCount, float? actualOuterRadiusOverride = null)
@@ -406,7 +438,7 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
             float outerRadius = actualOuterRadiusOverride ?? (RingInnerRadius(ringCount - 1) + config.ringThickness);
             if (outerRadius <= 0f) return;
 
-            float targetRadius = area.height * (0.5f - config.fitPaddingFraction);
+            float targetRadius = area.height * (0.5f - GameCfg.fitPaddingFraction);
             if (targetRadius <= 0f) return;
 
             float scale = targetRadius / outerRadius;

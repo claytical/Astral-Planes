@@ -479,33 +479,37 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         }
 
         Vector2 vel = _rb.linearVelocity;
-        bool clamped = false;
         bool outside = false;
+        float overshoot = 0f;
+        // Outside the padded frame: never keep heading out, and spring back in with a speed that
+        // grows with the overshoot. Glides, never a position write (STAR_NODE_MOTION_AUDIT S9) —
+        // the old hard clamp teleported the Star onto the edge (and then one more cell off dust).
+        float k = Mathf.Max(1f, softEdgeVelocityDamp) / Mathf.Max(0.01f, hardClampOvershootWorld);
 
         if (pos.x < min.x)
         {
             outside = true;
-            vel.x = Mathf.Max(vel.x, 0f);
-            if (min.x - pos.x > hardClampOvershootWorld) { pos.x = min.x; clamped = true; }
+            float o = min.x - pos.x; overshoot = Mathf.Max(overshoot, o);
+            vel.x = Mathf.Max(vel.x, 0f, Mathf.Min(o * k, kMaxEdgeReturnSpeed));
         }
         else if (pos.x > max.x)
         {
             outside = true;
-            vel.x = Mathf.Min(vel.x, 0f);
-            if (pos.x - max.x > hardClampOvershootWorld) { pos.x = max.x; clamped = true; }
+            float o = pos.x - max.x; overshoot = Mathf.Max(overshoot, o);
+            vel.x = Mathf.Min(vel.x, 0f, -Mathf.Min(o * k, kMaxEdgeReturnSpeed));
         }
 
         if (pos.y < min.y)
         {
             outside = true;
-            vel.y = Mathf.Max(vel.y, 0f);
-            if (min.y - pos.y > hardClampOvershootWorld) { pos.y = min.y; clamped = true; }
+            float o = min.y - pos.y; overshoot = Mathf.Max(overshoot, o);
+            vel.y = Mathf.Max(vel.y, 0f, Mathf.Min(o * k, kMaxEdgeReturnSpeed));
         }
         else if (pos.y > max.y)
         {
             outside = true;
-            vel.y = Mathf.Min(vel.y, 0f);
-            if (pos.y - max.y > hardClampOvershootWorld) { pos.y = max.y; clamped = true; }
+            float o = pos.y - max.y; overshoot = Mathf.Max(overshoot, o);
+            vel.y = Mathf.Min(vel.y, 0f, -Mathf.Min(o * k, kMaxEdgeReturnSpeed));
         }
 
         // STAR_NODE_MOTION_AUDIT S3: this used to write _rb.position (and damp velocity) every
@@ -513,9 +517,24 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
         // and contacts, so a star pressed against a wall jittered and sank into it.
         if (!outside) return;
 
-        _rb.linearVelocity = Vector2.MoveTowards(_rb.linearVelocity, vel, softEdgeVelocityDamp * Time.fixedDeltaTime);
-        if (clamped) _rb.position = NearestOpenCellIfDust(pos);
+        // Last resort: the frame itself moved far away (zoom / aspect change) — the Star is well
+        // off-screen, so placing it back in is not a visible hop.
+        float cell = SwimCellWorld();
+        if (overshoot > kEdgeSnapCells * cell)
+        {
+            Vector2 inside = new Vector2(Mathf.Clamp(pos.x, min.x, max.x), Mathf.Clamp(pos.y, min.y, max.y));
+            if (GameFlowManager.VerboseLogging)
+                Debug.Log($"[MOTION:HOP] Star edge snap overshoot={overshoot:0.00} from={pos} to={inside}", this);
+            _rb.position = NearestOpenCellIfDust(inside);
+            _rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
+        _rb.linearVelocity = vel;
     }
+
+    private const float kMaxEdgeReturnSpeed = 4f;
+    private const float kEdgeSnapCells = 4f;
 
     // A hard-clamp target on a dust cell (solid border rows/columns) moves to the nearest open
     // neighbour's centre instead of sitting inside the wall.

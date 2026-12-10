@@ -845,8 +845,6 @@ MonoBehaviour:
   pulseAmount: 0.06
   pulseSpeed: 3
   scaleReturnSpeed: 16
-  stickRotationMaxZ: 30
-  boostRotationMaxX: 50
   buttonPressScale: 0.85
   pivotLerpSpeed: 8
   rootFadeInSeconds: 0.35

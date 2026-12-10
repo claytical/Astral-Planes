@@ -13,13 +13,14 @@ MonoBehaviour:
   m_Name: Tutorial Motif Audio
   m_EditorClassIdentifier: Assembly-CSharp::MotifAudioProfile
   entryDrumLoops:
-  - {fileID: 8300000, guid: 570e2f63000214f79997e96e6f00c285, type: 3}
+  - {fileID: 8300000, guid: a548478eda7f64927966ea01a6e3ebde, type: 3}
   intensityClipTags:
-  - clip: {fileID: 8300000, guid: 78ca64325515a426298aab1d3815ef35, type: 3}
+  - clip: {fileID: 8300000, guid: 921406a0cc12b48d397b85a8a7820a64, type: 3}
     depth01: 0
     breadth01: 0
     pressure01: 0
     maxConsecutiveLoopSeconds: 0
+    requiresFullCoverage: 0
   drumVolumeMultiplier: 1
   entryLoopCount: 8
   resetFirstCarryOnStart: 0

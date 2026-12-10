@@ -148,7 +148,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6167996e666794377a6ed1f2b6c7b742, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MotifRingGlyphApplicator
-  config: {fileID: 11400000, guid: 4341091ede319449faea4a5d91ac9786, type: 2}
+  config: {fileID: 11400000, guid: 55c70b8124e5b4eca816e58b95a8f00a, type: 2}
   lineMaterial: {fileID: 10306, guid: 0000000000000000f000000000000000, type: 0}
   sphericalRotation: 1
 --- !u!4 &5953899
@@ -195,7 +195,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6167996e666794377a6ed1f2b6c7b742, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MotifRingGlyphApplicator
-  config: {fileID: 11400000, guid: 4341091ede319449faea4a5d91ac9786, type: 2}
+  config: {fileID: 11400000, guid: 4293b72a96166429997d9cefa9464185, type: 2}
   lineMaterial: {fileID: 10306, guid: 0000000000000000f000000000000000, type: 0}
   sphericalRotation: 0
 --- !u!4 &13532828
@@ -309,7 +309,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6167996e666794377a6ed1f2b6c7b742, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MotifRingGlyphApplicator
-  config: {fileID: 11400000, guid: 4341091ede319449faea4a5d91ac9786, type: 2}
+  config: {fileID: 11400000, guid: 4293b72a96166429997d9cefa9464185, type: 2}
   lineMaterial: {fileID: 10306, guid: 0000000000000000f000000000000000, type: 0}
   sphericalRotation: 0
 --- !u!1 &1287468326

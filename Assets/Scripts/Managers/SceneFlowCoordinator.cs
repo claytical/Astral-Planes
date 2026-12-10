@@ -28,8 +28,8 @@ public sealed class SceneFlowCoordinator
     // (concurrent with maze generation) can't drift out of sync with the maze itself.
     private const float MazeSpawnDuration = 1.0f;
 
-    // Fallback if the record hold duration can't be read from RingGlyphConfig (config missing) —
-    // the real tunable is RingGlyphConfig.recordHoldDuration, surfaced via BinRingController.GetRecordHoldDuration().
+    // Fallback if the record hold duration can't be read from InGameRingGlyphConfig (config missing) —
+    // the real tunable is InGameRingGlyphConfig.recordHoldDuration, surfaced via BinRingController.GetRecordHoldDuration().
     private const float RecordHoldDurationFallback = 1.5f;
 
     private CanvasGroup _screenFadeOverlay;

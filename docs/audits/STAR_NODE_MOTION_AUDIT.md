@@ -56,7 +56,7 @@ Fix:
 **S2: the entrance swam through every wall.** FIXED
 - `BeginEntrance` switches the body to Kinematic and steers in a straight line to the spawn cell, crossing any maze wall in the way.
 - Fix: the body stays kinematic only until it is inside the gameplay frame **on an open cell**. It then turns Dynamic and steers with `ChooseOpenHeading` toward the target.
-- The `entranceMaxSeconds` snap still exists as a fallback for an unreachable target. It shows as `[MOTION:HOP] jumpN … entering=True`.
+- The `entranceMaxSeconds` snap was a fallback for an unreachable target. Since 2026-12-09 (S8) it only fires while the Star is still outside the frame.
 
 **S3: `SoftContainInsideScreen` wrote `_rb.position` every tick.** FIXED
 - It ran on every FixedUpdate (drift, hunt and swim) and assigned position even when nothing was out of bounds.
@@ -142,6 +142,32 @@ Flags in the log line:
 - No hops, except an entrance timeout snap (`entering=True`) or `nav=Burrow`.
 - Any `parked=True` hop means something wrote the position while the star was hidden.
 
+### Second pass (2026-12-09): teleports and Stars sealed in while chased
+
+**S8: entrance timeout snapped across walls.** FIXED
+- Once the entrance goes solid inside the maze (S2), the Star has to navigate to its spawn cell. If that took longer than `entranceMaxSeconds` (8 s), or the cell was walled off, `EndEntrance(snapToTarget)` set `_rb.position` to the cell: a jump across walls. The same snap ran on any cancel (leaving ghost mode, parking).
+- Fix: `EndEntrance` snaps only if the Star never went solid, i.e. it is still off-screen or on the border. A solid Star ends the entrance where it is and keeps its glide velocity.
+
+**S9: the edge hard clamp teleported.** FIXED
+- More than `hardClampOvershootWorld` (1 unit) outside the padded frame, `SoftContainInsideScreen` wrote the edge position, and `NearestOpenCellIfDust` could move it one more cell.
+- Fix: the outward velocity is zeroed and an inward spring velocity (overshoot × `softEdgeVelocityDamp` / `hardClampOvershootWorld`, capped at 4 u/s) glides it back. A position write is kept only past 4 cells of overshoot (the frame itself moved, e.g. a zoom or aspect change). That logs `[MOTION:HOP] Star edge snap`.
+
+**S10: dust could regrow on top of a Star.** FIXED
+- `IsRegrowBlocked` vetoed ships but not Stars. A cell that committed under a Star turned its collider on 0.2 s later, and physics popped the Star out.
+- Fix: `IsStarOverlappingCell` (circle vs cell, body radius + skin) for every live, unparked Star.
+
+**S11: one keep-clear pocket shared by every Star.** FIXED (Stars sealed in)
+- `CosmicDustVehicleReservationController` kept a single `_starPocket`, and every Star's `TickKeepClear` overwrote it. With 2+ Stars the pocket jumped between them every 0.15 s, and dust regrew around whichever Star didn't own it at that instant. One Star's `OnDisable` also released another's pocket.
+- Fix: one `ClaimedFootprint` per Star (keyed by its `PhaseStarDustAffect`). `ClearMaze` releases them all.
+
+**S12: a ready Star stopped refreshing its pocket.** FIXED (Stars sealed in while chased)
+- `TickKeepClear` ran after the `_tentaclesActive` early return. Tentacles are off once the Star is ready, which is exactly when ships chase it, so the pocket stayed where it had charged and the tunnels around the fleeing Star regrew shut.
+- Fix: the pocket ticks whenever the Star is solid. It is released while parked (hidden for a node or burst) and reclaimed when the Star returns.
+
+**S13: fleeing personalities ran into dead ends.** FIXED
+- Skittish dashes and Teaser retreats target `TryPickFarthestFrom`. The farthest open cell is usually the tip of a dead-end pocket, often a trap's mouth.
+- Fix: `minOpenNeighbours: 2` prefers cells with a way on. If only dead ends are reachable, the old pick is the fallback.
+
 ---
 
 ## 5. Files touched
@@ -155,6 +181,7 @@ Flags in the log line:
 - `Phase/Star/PhaseStarMotion2D.Swim.cs`: S2, S4.
 - `Phase/Star/PhaseStar.EjectionLogic.cs`: S1 (collider toggles park and unpark).
 - `Phase/Star/PhaseStar.cs`: `CurrentStateForDiagnostics`.
+- 2026-12-09: `PhaseStarMotion2D.cs` (S9), `.Swim.cs` (S8, `BodyRadius`), `PhaseStarDustAffect.cs` (S12), `PhaseStarGridPathfinder.cs` + `Personalities/ShipAwarePersonalities.cs` (S13), `Dust/CosmicDustVehicleReservationController.cs` + `CosmicDustGenerator.CellLifecycle.cs` / `.MazeGeneration.cs` (S11), `CosmicDustGenerator.cs` (S10).
 
 ## 6. Playtest checklist
 1. Turn on VerboseLogging. Play a CorridorFollow maze and a thin-wall maze (DiagonalLanes or RingChokepoints).
@@ -163,3 +190,4 @@ Flags in the log line:
 4. Strike a node while the star is dormant. While the node is alive, the hidden star should not move. Unless star code deliberately repositions it, it should reappear where it vanished, and never on the far side of a wall.
 5. Look for snagging on corners (N3), and check whether burrowing feels slower (S7).
 6. Then tune feel using §3.
+7. (S8–S13) With 2+ Stars on the board, chase a ready Star (Skittish via the override menu) down tunnels. The area around it should stay open and it should never get sealed in. A slow entrance through a dense maze should end where the Star is, with no `[MOTION:HOP] Star jump` lines.

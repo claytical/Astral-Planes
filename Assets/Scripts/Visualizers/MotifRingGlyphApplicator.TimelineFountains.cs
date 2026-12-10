@@ -67,9 +67,9 @@ public partial class MotifRingGlyphApplicator
         }
         float H = Mathf.Max(1f, host.rect.height);
         DestroyTimelineFountains();
-        _streamPs = BuildFountainSystem(host, "TimelineFountainStreams", config.fountainGravity * H, 0f, 4f);
-        _burstPs  = BuildFountainSystem(host, "TimelineFountainBursts",  config.fountainBurstGravity * H,
-                                        config.fountainBurstDrag, 1.5f);
+        _streamPs = BuildFountainSystem(host, "TimelineFountainStreams", GameCfg.fountainGravity * H, 0f, 4f);
+        _burstPs  = BuildFountainSystem(host, "TimelineFountainBursts",  GameCfg.fountainBurstGravity * H,
+                                        GameCfg.fountainBurstDrag, 1.5f);
 
         float span      = Mathf.Max(0.1f, window);
         float loopSteps = maxStep + 1f;
@@ -87,8 +87,8 @@ public partial class MotifRingGlyphApplicator
         }
 
         // Clear: the last stream ends, its highest shell reaches the top, and its burst dies away.
-        float maxRise = Mathf.Sqrt(2f * Mathf.Max(0.2f, config.fountainReachMax) / Mathf.Max(0.05f, config.fountainGravity));
-        float clearAt = last + config.fountainStreamSeconds + maxRise + config.fountainBurstLifetime;
+        float maxRise = Mathf.Sqrt(2f * Mathf.Max(0.2f, GameCfg.fountainReachMax) / Mathf.Max(0.05f, GameCfg.fountainGravity));
+        float clearAt = last + GameCfg.fountainStreamSeconds + maxRise + GameCfg.fountainBurstLifetime;
         var streamGo = _streamPs.gameObject; var burstGo = _burstPs.gameObject;
         Destroy(streamGo, clearAt - now + 1f);
         Destroy(burstGo,  clearAt - now + 1f);
@@ -121,11 +121,11 @@ public partial class MotifRingGlyphApplicator
         Vector3 s0 = marker.localScale;
 
         float H      = Mathf.Max(1f, host.rect.height);
-        float g      = config.fountainGravity * H;
-        float stream = Mathf.Max(0.05f, config.fountainStreamSeconds);
-        float cone   = config.fountainConeDeg * Mathf.Deg2Rad;
-        float rate   = Mathf.Max(1f, config.fountainStreamRate);
-        int   shells = Mathf.Max(0, config.fountainShellsPerNote);
+        float g      = GameCfg.fountainGravity * H;
+        float stream = Mathf.Max(0.05f, GameCfg.fountainStreamSeconds);
+        float cone   = GameCfg.fountainConeDeg * Mathf.Deg2Rad;
+        float rate   = Mathf.Max(1f, GameCfg.fountainStreamRate);
+        int   shells = Mathf.Max(0, GameCfg.fountainShellsPerNote);
         var   shellAt = new float[shells];
         for (int k = 0; k < shells; k++) shellAt[k] = stream * (k + Random.Range(0.1f, 0.8f)) / shells;
         int   nextShell = 0;
@@ -137,12 +137,12 @@ public partial class MotifRingGlyphApplicator
 
             float u = Mathf.Clamp01(t / MarkerGrowSeconds);
             float e = 1f - (1f - u) * (1f - u);
-            marker.localScale = s0 * Mathf.Lerp(1f, config.fountainBaseScale, e);
+            marker.localScale = s0 * Mathf.Lerp(1f, GameCfg.fountainBaseScale, e);
             if (t >= MarkerFlashSeconds)
                 for (int i = 0; i < srs.Length; i++)
                 {
                     if (srs[i] == null) continue;
-                    var c = c0[i]; c.a *= config.fountainBaseAlpha; srs[i].color = c;
+                    var c = c0[i]; c.a *= GameCfg.fountainBaseAlpha; srs[i].color = c;
                 }
 
             Vector3 mouth = host.InverseTransformPoint(marker.position);
@@ -152,25 +152,25 @@ public partial class MotifRingGlyphApplicator
             carry += rate * Time.deltaTime;
             for (; carry >= 1f; carry -= 1f)
             {
-                float reach = Random.Range(config.fountainReachMin, Mathf.Max(config.fountainReachMin, config.fountainReachMax));
+                float reach = Random.Range(GameCfg.fountainReachMin, Mathf.Max(GameCfg.fountainReachMin, GameCfg.fountainReachMax));
                 float v     = Mathf.Sqrt(2f * g * room * reach);
                 float a     = Random.Range(-cone, cone);
                 var   vel   = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f) * v;
                 float life  = v / g * Random.Range(0.9f, 1.15f);
-                Emit(_streamPs, mouth, vel, SparkColor(color), config.fountainSparkSize * H * Random.Range(0.7f, 1.2f), life);
+                Emit(_streamPs, mouth, vel, SparkColor(color), GameCfg.fountainSparkSize * H * Random.Range(0.7f, 1.2f), life);
             }
 
             // Shells: a bright spark rides the jet to near the top and bursts there.
             while (nextShell < shells && t >= shellAt[nextShell])
             {
-                float reach = Mathf.Lerp(config.fountainReachMin, config.fountainReachMax, Random.Range(0.6f, 1f));
+                float reach = Mathf.Lerp(GameCfg.fountainReachMin, GameCfg.fountainReachMax, Random.Range(0.6f, 1f));
                 StartCoroutine(ShellRoutine(mouth, room * reach, g, H, color, cone));
                 nextShell++;
             }
             yield return null;
         }
 
-        if (marker != null) marker.localScale = s0 * config.fountainBaseScale;
+        if (marker != null) marker.localScale = s0 * GameCfg.fountainBaseScale;
         ShedMarker(marker);
     }
 
@@ -182,16 +182,16 @@ public partial class MotifRingGlyphApplicator
         var   vel = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f) * v;
         float rise = v / g;
         var   head = Color.Lerp(color, Color.white, 0.6f);
-        Emit(_streamPs, mouth, vel, head, config.fountainSparkSize * H * 1.6f, rise);
+        Emit(_streamPs, mouth, vel, head, GameCfg.fountainSparkSize * H * 1.6f, rise);
 
         yield return new WaitForSeconds(rise);
         if (_burstPs == null) yield break;
         // Where a spark launched at vel is at its peak (constant pull, no drag on the stream).
         Vector3 apex  = mouth + new Vector3(vel.x * rise, height, 0f);
-        int     n     = Mathf.Max(1, config.fountainBurstCount);
-        float   speed = config.fountainBurstSpeed * H;
-        float   size  = config.fountainBurstSparkSize * H;
-        float   life  = config.fountainBurstLifetime;
+        int     n     = Mathf.Max(1, GameCfg.fountainBurstCount);
+        float   speed = GameCfg.fountainBurstSpeed * H;
+        float   size  = GameCfg.fountainBurstSparkSize * H;
+        float   life  = GameCfg.fountainBurstLifetime;
         float   spin  = Random.value * Mathf.PI * 2f;
         for (int i = 0; i < n; i++)
         {
@@ -220,7 +220,7 @@ public partial class MotifRingGlyphApplicator
     private Color SparkColor(Color baseColor)
     {
         Color.RGBToHSV(baseColor, out float h, out float s, out float v);
-        float j = config.fountainHueJitter;
+        float j = GameCfg.fountainHueJitter;
         h = Mathf.Repeat(h + Random.Range(-j, j), 1f);
         s = Mathf.Clamp01(s * Random.Range(0.85f, 1.1f));
         v = Mathf.Clamp01(Mathf.Max(v, 0.7f) * Random.Range(0.95f, 1.15f));

@@ -19,7 +19,11 @@ public interface IVehicleReservationHost : IDustReservationHost
 public sealed class CosmicDustVehicleReservationController
 {
     private readonly Dictionary<int, ClaimedFootprint> _vehicleFootprints = new Dictionary<int, ClaimedFootprint>();
-    private readonly ClaimedFootprint _starPocket = new ClaimedFootprint("PhaseStarPocket", DustClaimType.KeepClear);
+    // One keep-clear pocket per Star (keyed by the owning component). A single shared pocket used to be
+    // overwritten by every Star's tick, so with 2+ Stars it jumped between them and dust regrew
+    // around whichever Star didn't own it at that instant (STAR_NODE_MOTION_AUDIT S11).
+    private readonly Dictionary<UnityEngine.Object, ClaimedFootprint> _starPockets = new Dictionary<UnityEngine.Object, ClaimedFootprint>();
+    private int _starPocketSerial;
     private readonly IVehicleReservationHost _host;
 
     private readonly List<Vector2Int> _tmpReleased = new List<Vector2Int>(512);
@@ -124,7 +128,14 @@ public sealed class CosmicDustVehicleReservationController
         }
     }
 
-    public void SetStarKeepClear(Vector2Int centerCell, int radiusCells, bool forceRemoveExisting)
+    private ClaimedFootprint StarPocket(UnityEngine.Object owner)
+    {
+        if (!_starPockets.TryGetValue(owner, out var fp))
+            _starPockets[owner] = fp = new ClaimedFootprint($"PhaseStarPocket#{++_starPocketSerial}", DustClaimType.KeepClear);
+        return fp;
+    }
+
+    public void SetStarKeepClear(UnityEngine.Object owner, Vector2Int centerCell, int radiusCells, bool forceRemoveExisting)
     {
         int w = _host.GridWidth;
         int h = _host.GridHeight;
@@ -136,7 +147,7 @@ public sealed class CosmicDustVehicleReservationController
         next.Clear();
         DustGridMath.FillDisk(next, centerCell, radiusCells, w, h);
 
-        _starPocket.Set(next, _host.Claims, _tmpReleased, _tmpClaimed);
+        StarPocket(owner).Set(next, _host.Claims, _tmpReleased, _tmpClaimed);
 
         for (int i = 0; i < _tmpReleased.Count; i++)
         {
@@ -157,14 +168,18 @@ public sealed class CosmicDustVehicleReservationController
     }
 
     /// <summary>
-    /// Drops the PhaseStar's keep-clear pocket (the Star died, or the maze is being torn down).
+    /// Drops one Star's keep-clear pocket (the Star died, was hidden, or the maze is being torn down).
     /// SetStarKeepClear only ever diffs the pocket against the next one, so without this the
     /// last Star's pocket (radius 3–5) outlived it: an empty disk in the interstitial and the
     /// next motif's maze. requestRegrow: false during ClearMaze (nothing may regrow into the next maze).
+    /// Cells another Star's pocket still claims wait for that release (IsRegrowBlocked).
     /// </summary>
-    public void ReleaseStarKeepClear(bool requestRegrow)
+    public void ReleaseStarKeepClear(UnityEngine.Object owner, bool requestRegrow)
     {
-        _starPocket.Release(_host.Claims, _tmpReleased);
+        // ReferenceEquals lookup: a destroyed owner still finds its pocket.
+        if (owner is null || !_starPockets.TryGetValue(owner, out var fp)) return;
+        _starPockets.Remove(owner);
+        fp.Release(_host.Claims, _tmpReleased);
         if (!requestRegrow) return;
         for (int i = 0; i < _tmpReleased.Count; i++)
         {
@@ -172,6 +187,14 @@ public sealed class CosmicDustVehicleReservationController
             if (_host.IsPermanentClearCell(cell)) continue;
             _host.RequestRegrowCellAt(cell);
         }
+    }
+
+    /// <summary>Drops every Star's pocket (maze teardown).</summary>
+    public void ReleaseAllStarKeepClear(bool requestRegrow)
+    {
+        if (_starPockets.Count == 0) return;
+        var ids = new List<UnityEngine.Object>(_starPockets.Keys);
+        foreach (var id in ids) ReleaseStarKeepClear(id, requestRegrow);
     }
 
     // Short decaying "wake" behind a moving vehicle: claims a recently-visited cell for a few

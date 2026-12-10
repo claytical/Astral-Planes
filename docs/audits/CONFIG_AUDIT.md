@@ -154,7 +154,7 @@ Conventions: asset paths are relative to `Assets/`. "Inspector header" is the bo
 | SuperNodeTrackNodeConfig | 1 | Discovery Nodes/SuperNode Config | SuperNode motion, lifetime |
 | CollectableTuning | 1 | Collectables/Collectable Tuning | Shared collectable behavior |
 | CollectableLookConfig | 1 | Collectables/Collectable Look Config | Shared note look (2026-12-09) |
-| RingGlyphConfig | 4 | Rings & Records/Ring Glyph Config | Ring glyph look per context |
+| InGameRingGlyphConfig / PlaybackRingGlyphConfig (base RingGlyphConfig) | 1 / 3 | Rings & Records/In-Game · Playback Ring Glyph Config | Ring glyph look: gameplay record vs. carousel/preview/TrackFinished (split 12-09) |
 | RecordKnockConfig | 1 | Rings & Records/Record Knock Config | Record knock physics (2026-12-09) |
 | TelemetryConfig | 1 | Platform/Telemetry Config | Telemetry endpoint |
 | SteamStatsExclusionList | 1 | Platform/Steam Stats Exclusion List | Dev accounts excluded from stats |

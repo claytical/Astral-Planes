@@ -156,7 +156,7 @@ public sealed class PhaseStarGridPathfinder
     /// <paramref name="from"/> by at least <paramref name="minGainCells"/> (cornered).
     /// </summary>
     public bool TryPickFarthestFrom(DrumTrack drum, Vector2Int from, Vector2Int threat, int maxHops,
-        float minGainCells, out Vector2Int cell)
+        float minGainCells, out Vector2Int cell, int minOpenNeighbours = 0)
     {
         cell = default;
         Clear();
@@ -176,8 +176,10 @@ public sealed class PhaseStarGridPathfinder
         _dist[from] = 0;
 
         float startD = (from - threat).magnitude;
-        float bestD = startD + Mathf.Max(0f, minGainCells);
-        bool found = false;
+        float minD = startD + Mathf.Max(0f, minGainCells);
+        float bestD = minD, bestAnyD = minD;
+        bool found = false, foundAny = false;
+        Vector2Int bestAny = default;
         int visited = 0;
         while (_queue.Count > 0 && visited < kBfsBudget)
         {
@@ -185,7 +187,11 @@ public sealed class PhaseStarGridPathfinder
             visited++;
             int d = _dist[c];
             float td = (c - threat).magnitude;
-            if (td > bestD) { bestD = td; cell = c; found = true; }
+            if (td > bestAnyD) { bestAnyD = td; bestAny = c; foundAny = true; }
+            // Prefer cells with a way on (not the tip of a dead-end pocket / trap mouth), so a
+            // fleeing Star doesn't run itself into a pocket that regrows shut behind it.
+            if (td > bestD && (minOpenNeighbours <= 0 || OpenNeighbourCount(drum, c, w, h) >= minOpenNeighbours))
+            { bestD = td; cell = c; found = true; }
             if (d >= maxHops) continue;
 
             for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
@@ -200,10 +206,26 @@ public sealed class PhaseStarGridPathfinder
             }
         }
 
-        if (!found) return false;
+        if (!found)
+        {
+            if (!foundAny) return false;
+            cell = bestAny; // only dead ends reachable: better than freezing in the open
+        }
         BuildWaypoints(from, cell);
         HasPath = true;
         return true;
+    }
+
+    private static int OpenNeighbourCount(DrumTrack drum, Vector2Int c, int w, int h)
+    {
+        int n = 0;
+        for (int i = 0; i < DustGridMath.Dirs4.Length; i++)
+        {
+            var nb = c + DustGridMath.Dirs4[i];
+            if (nb.x < 0 || nb.y < 0 || nb.x >= w || nb.y >= h) continue;
+            if (!drum.HasDustAt(nb)) n++;
+        }
+        return n;
     }
 
     /// <summary>

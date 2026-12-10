@@ -37,6 +37,20 @@ public class MusicalRolePresentation : ScriptableObject
     [Tooltip("Ceiling of the velocity clamp applied to this role's notes before playback.")]
     public int maxVelocity = 127;
 
+    [Header("Audio: uncollected note pulse")]
+    [Tooltip("Off: a floating (uncollected) note's timeline pulse plays at half its velocity. On: it keeps its velocity (clamped to Min/Max Velocity) and is quieter by gain instead — for presets whose low velocities change timbre (e.g. a guitar that palm-mutes below its floor).")]
+    public bool overrideUncollectedPulse = false;
+    [Range(0f, 1f)]
+    [Tooltip("With the override on: channel gain on the uncollected pulse, on top of Volume Multiplier. Velocity (timbre) is unchanged.")]
+    public float uncollectedPulseGain = 0.5f;
+
+    /// <summary>Velocity the uncollected-note timeline pulse plays at (see overrideUncollectedPulse).</summary>
+    public float UncollectedPulseVelocity(float spawnVel127) =>
+        overrideUncollectedPulse ? Mathf.Clamp(spawnVel127, minVelocity, maxVelocity) : spawnVel127 * 0.5f;
+
+    /// <summary>Gain multiplier on the uncollected-note timeline pulse (1 when the override is off).</summary>
+    public float UncollectedPulseGain => overrideUncollectedPulse ? Mathf.Clamp01(uncollectedPulseGain) : 1f;
+
     private static MusicalRolePresentation s_missing;
 
     /// <summary>

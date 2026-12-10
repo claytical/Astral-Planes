@@ -32,8 +32,8 @@ public class SolarSystemRecordDisplay : MonoBehaviour
     [Tooltip("Maximum outer-ring radius (world units) for any record. Smaller records scale up to recordScale; larger ones are capped here.")]
     [SerializeField] float maxRecordRadius = 0.5f;
 
-    [Tooltip("Ring glyph config — use the same ScriptableObject as the rest of the game.")]
-    [SerializeField] RingGlyphConfig ringConfig;
+    [Tooltip("Playback ring glyph config for the finished records (e.g. the carousel's RingGlyph Canvas asset).")]
+    [SerializeField] PlaybackRingGlyphConfig ringConfig;
 
     [Tooltip("Line material for ring contours — Sprites/Default or the project's standard line material.")]
     [SerializeField] Material lineMaterial;
@@ -56,7 +56,7 @@ public class SolarSystemRecordDisplay : MonoBehaviour
     [SerializeField] RingPreviewPlayer previewPlayer;
 
     [Tooltip("Glyph config for the unfinished record — use the carousel's selected-glyph config. Falls back to ringConfig.")]
-    [SerializeField] RingGlyphConfig unfinishedGlyphConfig;
+    [SerializeField] PlaybackRingGlyphConfig unfinishedGlyphConfig;
 
     [Tooltip("World scale of the unfinished record (free layout, like the carousel's selected glyph).")]
     [SerializeField, Min(0.01f)] float unfinishedGlyphScale = 1f;

@@ -4,7 +4,7 @@ using UnityEngine;
 // ── Ring-complete flare ──────────────────────────────────────────────────
 // When a gameplay ring's last note lands (end of DeformBinRingCoroutine), the ring bursts particles
 // in its colour and pulses, and a brightness wave in that colour ripples outward through the grey
-// remaining-progress placeholders, then fades back. Tuned under RingGlyphConfig "Ring Complete Flare".
+// remaining-progress placeholders, then fades back. Tuned under InGameRingGlyphConfig "Ring Complete Flare".
 public partial class MotifRingGlyphApplicator
 {
     private Coroutine _ringFlareRippleCoroutine;
@@ -15,7 +15,7 @@ public partial class MotifRingGlyphApplicator
 
     private void PlayRingCompleteFlare(RingEntry ring, float outerR)
     {
-        if (config == null || !config.enableRingCompleteFlare || ring.Root == null) return;
+        if (config == null || !GameCfg.enableRingCompleteFlare || ring.Root == null) return;
 
         SpawnRingCompleteBurst(ring, outerR);
         StartCoroutine(RingCompletePulseRoutine(ring));
@@ -29,7 +29,7 @@ public partial class MotifRingGlyphApplicator
         var prefab = ringCompleteBurstPrefab != null ? ringCompleteBurstPrefab : notePlaybackFireworkPrefab;
         if (prefab == null) return;
 
-        int points = Mathf.Max(1, config.ringCompleteBurstPoints);
+        int points = Mathf.Max(1, GameCfg.ringCompleteBurstPoints);
         float jitter = config.ringStartAngleOffset + MotifRingGlyphGenerator.RingOrdinalAngleJitter(ring.RingOrdinal);
         for (int i = 0; i < points; i++)
         {
@@ -62,9 +62,9 @@ public partial class MotifRingGlyphApplicator
         Color bright     = FullBrightness(ring.BaseColor);
         float flashScale = CloseUpGlowScale(); // a zoomed-in record flashes less
 
-        int   count = Mathf.Max(1, config.ringCompletePulseCount);
-        float dur   = Mathf.Max(0.05f, config.ringCompletePulseDuration);
-        float peak  = Mathf.Max(1f, config.ringCompletePulseScale) - 1f;
+        int   count = Mathf.Max(1, GameCfg.ringCompletePulseCount);
+        float dur   = Mathf.Max(0.05f, GameCfg.ringCompletePulseDuration);
+        float peak  = Mathf.Max(1f, GameCfg.ringCompletePulseScale) - 1f;
 
         for (float t = 0f; t < dur; t += Time.deltaTime)
         {
@@ -97,13 +97,13 @@ public partial class MotifRingGlyphApplicator
     private IEnumerator RemainingRingRippleRoutine(Color flareColor)
     {
         _nextUpFlareColor = flareColor;
-        float step = Mathf.Max(0f, config.ringCompleteRippleStepDelay);
-        float rise = Mathf.Max(0.01f, config.ringCompleteRippleRise);
-        float fall = Mathf.Max(0.01f, config.ringCompleteRippleFall);
+        float step = Mathf.Max(0f, GameCfg.ringCompleteRippleStepDelay);
+        float rise = Mathf.Max(0.01f, GameCfg.ringCompleteRippleRise);
+        float fall = Mathf.Max(0.01f, GameCfg.ringCompleteRippleFall);
 
         Color baseCol   = config.remainingRingColor;
         Color restFill  = baseCol.WithAlpha(config.remainingRingAlpha);
-        Color flareFill = flareColor.WithAlpha(config.ringCompleteFlareAlpha);
+        Color flareFill = flareColor.WithAlpha(GameCfg.ringCompleteFlareAlpha);
 
         for (float t = 0f; ; t += Time.deltaTime)
         {

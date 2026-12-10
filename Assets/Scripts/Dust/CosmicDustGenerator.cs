@@ -364,7 +364,31 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
         if (IsKeepClearCell(gp)) return true;
         if (!Collectable.IsCellFreeStatic(gp)) return true;
         if (drums == null || !drums.IsSpawnCellAvailable(gp.x, gp.y)) return true;
+        if (IsStarOverlappingCell(gp)) return true;
         return IsVehicleOverlappingCell(gp);
+    }
+
+    // A visible (solid) Star must never have dust regrow on it: the cell's collider would turn on
+    // inside the body and physics would pop the Star out (STAR_NODE_MOTION_AUDIT S10).
+    private bool IsStarOverlappingCell(Vector2Int gp)
+    {
+        var stars = PhaseStar.Live;
+        if (stars.Count == 0 || drums == null) return false;
+        float half = Mathf.Max(0.01f, drums.GetCellWorldSize()) * 0.5f;
+        Vector2 c = drums.GridToWorldPosition(gp);
+        foreach (var star in stars)
+        {
+            if (star == null) continue;
+            var motion = star.Motion;
+            if (motion == null || motion.IsParked) continue;
+            float r = motion.BodyRadius + half * 0.2f; // small skin
+            Vector2 p = motion.transform.position;
+            // Circle vs cell square.
+            float dx = Mathf.Max(Mathf.Abs(p.x - c.x) - half, 0f);
+            float dy = Mathf.Max(Mathf.Abs(p.y - c.y) - half, 0f);
+            if (dx * dx + dy * dy < r * r) return true;
+        }
+        return false;
     }
 
     private void TryEnsureRefs()

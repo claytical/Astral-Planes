@@ -97,13 +97,16 @@ public partial class Vehicle
                 var cam = Camera.main;
                 Vector2 contactPt = coll.contactCount > 0 ? coll.GetContact(0).point : Vector2.zero;
                 Debug.Log($"[RECORD:HIT] ship={(Vector2)transform.position} record={(Vector2)ringApplicator.transform.position} " +
-                          $"contact={contactPt} hitCollider={coll.collider.GetType().Name}@{coll.collider.name} " +
+                          $"contact={contactPt} colCenter={(rc != null ? (Vector2)rc.bounds.center : Vector2.zero)} " +
+                          $"inSync={ringApplicator.RingColliderInSync()} hitCollider={coll.collider.GetType().Name}@{coll.collider.name} " +
                           $"ringCol(enabled={(rc != null && rc.enabled)}, radiusLocal={(rc != null ? rc.radius : -1f):F3}, " +
                           $"worldExtents={(rc != null ? rc.bounds.extents.x : -1f):F3}) lossyScale={ringApplicator.transform.lossyScale} " +
                           $"dockR={ringApplicator.DockWorldRadius:F3} dockPos={(Vector2)ringApplicator.DockWorldPosition} " +
                           $"cam={(cam != null ? (Vector2)cam.transform.position : Vector2.zero)} camSize={(cam != null ? cam.orthographicSize : 0f):F2}", this);
             }
-            gfmForRecord.Records.TryCollectRecord(this, coll.relativeVelocity.magnitude);
+            // A hit on a stale ring-collider shape (not centred on the record) isn't a touch.
+            if (ringApplicator.RingColliderInSync())
+                gfmForRecord.Records.TryCollectRecord(this, coll.relativeVelocity.magnitude);
         }
         else if (ringApplicator != null)
         {

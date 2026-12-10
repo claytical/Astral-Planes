@@ -1,12 +1,20 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public partial class ControlTutorialHighlight
 {
-    [Header("3D Pivot Feedback")]
-    [SerializeField] private float stickRotationMaxZ = 30f;
-    [SerializeField] private float boostRotationMaxX = 50f;
-    [Tooltip("Tilt the diagram with the live stick/trigger (a gamepad held in the hands). Off for the keyboard & mouse diagram.")]
-    [SerializeField] private bool tiltWithInput = true;
+    [Header("Input Follow (Drift / Charge)")]
+    [Tooltip("During Drift and Charge the diagram's parts move with the live input; the frame itself stays put.")]
+    [FormerlySerializedAs("tiltWithInput")]
+    [SerializeField] private bool followInput = true;
+    [Tooltip("How far (canvas units) the stick image travels at full deflection.")]
+    [SerializeField, Min(0f)] private float stickTravel = 14f;
+    [Tooltip("How far (canvas units) the trigger image presses down at full squeeze.")]
+    [SerializeField, Min(0f)] private float triggerTravel = 6f;
+    [Tooltip("KBM, Keyboard scheme: the keyboard group slides this far toward the WASD direction.")]
+    [SerializeField, Min(0f)] private float keyboardNudge = 10f;
+    [Tooltip("KBM: the keyboard group (parent of W/A/S/D). Nudged with WASD during Drift / Charge.")]
+    [SerializeField] private RectTransform keyboardMotionTarget;
     [SerializeField] private float pivotLerpSpeed    = 8f;
 
     [Header("Root Fade + Alpha Pulse")]
@@ -17,31 +25,57 @@ public partial class ControlTutorialHighlight
     [Header("Return-to-origin")]
     [SerializeField] private float flyPositionSpeed = 6f;
 
+    // Smoothed live input the parts follow (zero outside Drift / Charge).
+    private Vector2 _followStick;
+    private float   _followThrust;
+    private Vector2 _stickBasePos, _boostBasePos, _keyboardBasePos;
+
+    private void CacheFollowBases()
+    {
+        if (stickImage) _stickBasePos = stickImage.rectTransform.anchoredPosition;
+        if (boostImage) _boostBasePos = boostImage.rectTransform.anchoredPosition;
+        if (keyboardMotionTarget) _keyboardBasePos = keyboardMotionTarget.anchoredPosition;
+    }
+
     private void UpdatePivotFeedback()
     {
         var instr = CurrentInstruction;
+        bool following = followInput && (instr == Instruction.Drift || instr == Instruction.Boost);
 
-        float targetRotZ  = 0f;
-        float targetRotX  = 0f;
-        const float targetScale = 1f;
-
-        if (tiltWithInput && (instr == Instruction.Drift || instr == Instruction.Boost))
-            targetRotZ = -_liveStick.x * stickRotationMaxZ;
-
-        if (tiltWithInput && instr == Instruction.Boost)
-            targetRotX = _liveThrust * boostRotationMaxX;
+        Vector2 targetStick  = following ? Vector2.ClampMagnitude(_liveStick, 1f) : Vector2.zero;
+        float   targetThrust = following && instr == Instruction.Boost ? Mathf.Clamp01(_liveThrust) : 0f;
 
         float k = 1f - Mathf.Exp(-pivotLerpSpeed * Time.unscaledDeltaTime);
-        _smoothRotZ  = Mathf.Lerp(_smoothRotZ,  targetRotZ,  k);
-        _smoothRotX  = Mathf.Lerp(_smoothRotX,  targetRotX,  k);
-        _smoothScale = Mathf.Lerp(_smoothScale, targetScale, k);
+        _followStick  = Vector2.Lerp(_followStick, targetStick, k);
+        _followThrust = Mathf.Lerp(_followThrust, targetThrust, k);
 
+        ApplyFollowOffsets();
+
+        // The frame stays put: no rotation, base scale held (as before the follow rework).
         var pivot = controlSchemePivot ? controlSchemePivot : transform;
-        pivot.localRotation = Quaternion.Euler(_smoothRotX, 0f, _smoothRotZ);
+        pivot.localRotation = Quaternion.identity;
         // With no separate pivot assigned (the Control Scheme prefab), the pivot is the panel
         // itself, and in the sandbox its scale is pinned by the sandbox pose (Dock.cs).
         if (!(_sandboxMode && pivot == transform))
-            pivot.localScale = _pivotBaseScale * _smoothScale;
+            pivot.localScale = _pivotBaseScale;
+    }
+
+    private void ApplyFollowOffsets()
+    {
+        if (stickImage) stickImage.rectTransform.anchoredPosition = _stickBasePos + _followStick * stickTravel;
+        if (boostImage) boostImage.rectTransform.anchoredPosition = _boostBasePos + new Vector2(0f, -_followThrust * triggerTravel);
+        if (keyboardMotionTarget)
+        {
+            Vector2 nudge = CurrentKbmScheme == KbmScheme.Keyboard ? _followStick * keyboardNudge : Vector2.zero;
+            keyboardMotionTarget.anchoredPosition = _keyboardBasePos + nudge;
+        }
+    }
+
+    private void ResetFollow()
+    {
+        _followStick  = Vector2.zero;
+        _followThrust = 0f;
+        ApplyFollowOffsets();
     }
 
     private void FadeRootIn()  => _rootAlphaTarget = 1f;

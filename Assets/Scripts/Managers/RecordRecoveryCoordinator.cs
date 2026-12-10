@@ -20,9 +20,9 @@ using UnityEngine;
 //  (CameraZoomDirector: anchored zoom, so the record grows in place; everything but the record and
 //  the note tethers fades out), holds while the innermost placeholder pulses, and pulls back.
 //
-//  Each recorded ring (FocusRecordForRing, from BinRingController.OnBinFilled): the camera
-//  spotlights the record while the ring's notes land on it; as it pulls back, the whole shell
-//  takes that ring's role colour, rippling outward.
+//  Each recorded ring (FocusRecordForRing, from BinRingController.OnBinFilled): the camera stays
+//  home while the ring's notes land on the record; then the whole shell takes that ring's role
+//  colour, rippling outward.
 //
 //  Motif complete (OnMotifHarvestComplete, from StarPool's bridge gate): RecordReady. Spotlight,
 //  the final ring lands, pull back, the shell explodes outward, and the record is collectable.
@@ -34,8 +34,8 @@ using UnityEngine;
 //  around the players (ReleaseRecordExitZoom).
 //
 //  The camera zoom is presentation only; gameplay reads GameplayFrame. The collect close-up plays
-//  in all co-op/solo play; the intro and ring-completion zooms (and their dim) play only during the
-//  narrated tutorial (RecordZoomsEnabled).
+//  in all co-op/solo play; the only other record zoom is the narrated tutorial's welcome spotlight
+//  (BeginNarrationSpotlight). Recorded rings never zoom.
 //
 //  Competitive modes skip all of this: the intro fades and the motif bridges immediately, as
 //  before — those players compete over notes and stars, not over reaching the next motif.
@@ -81,9 +81,9 @@ public sealed class RecordRecoveryTuning
     public float recordCollectPushSmooth = 0.7f;
     [Tooltip("Seconds the camera takes to settle on the record before the intro hold starts.")]
     public float recordZoomSettleSeconds = 0.9f;
-    [Tooltip("Seconds the camera stays on the record after a ring's notes have all landed.")]
+    [Tooltip("Seconds after a ring's notes have all landed before the vault shell re-tints.")]
     public float recordRingHoldSeconds = 0.6f;
-    [Tooltip("Longest a ring-completion zoom may last, in drum loops (notes land in time with playback).")]
+    [Tooltip("Longest the wait for a ring's notes to land may last, in drum loops (notes land in time with playback).")]
     public float recordRingMaxLoops = 1.25f;
 }
 
@@ -109,7 +109,6 @@ public sealed class RecordRecoveryCoordinator
 
     private Coroutine _recordReadyRoutine;
     private Coroutine _ringFocusRoutine;
-    private int       _ringFocusId;
     private float     _dockRadiusWorld;   // the chamber's radius (zoom framing, reaching the record)
     private Vector3   _dockWorldPos;
     private Color     _lastRingColor;       // colour of the most recently recorded ring (shell tint)
@@ -122,10 +121,6 @@ public sealed class RecordRecoveryCoordinator
     public bool RecordExitZoomActive { get; private set; }
 
     private bool CanUseRecordRecovery => _session == null || !_session.IsCompetitive;
-
-    // Intro and ring-completion zooms (and the dim that hides everything else) play only during the
-    // narrated tutorial; in normal play the camera stays home. The collect close-up is not gated.
-    private static bool RecordZoomsEnabled => NarratedTutorialController.IsRunning;
 
     // ── Motif start ──────────────────────────────────────────────────────────
 
@@ -160,7 +155,7 @@ public sealed class RecordRecoveryCoordinator
 
         if (docked)
         {
-            // No timed intro zoom: in the tutorial (RecordZoomsEnabled) the narration zooms in and
+            // No timed intro zoom: in the tutorial the narration zooms in and
             // out on its own lines (BeginNarrationSpotlight); in normal play the record just sits
             // in its vault with no zoom or dim.
             TutorialEvents.RaiseIntroRecordHidden();
@@ -367,9 +362,9 @@ public sealed class RecordRecoveryCoordinator
     // ── Each recorded ring ───────────────────────────────────────────────────
 
     /// <summary>
-    /// A ring was recorded (BinRingController.OnBinFilled): spotlight the docked record while its
-    /// notes land, then pull back and re-tint the vault's shell in the ring's colour. Rings
-    /// recorded during a spotlight extend it; the shell takes the latest colour.
+    /// A ring was recorded (BinRingController.OnBinFilled): wait for its notes to land on the
+    /// docked record (no camera zoom), then re-tint the vault's shell in the ring's colour. Rings
+    /// recorded during the wait extend it; the shell takes the latest colour.
     /// </summary>
     public void FocusRecordForRing(Color ringColor)
     {
@@ -397,9 +392,8 @@ public sealed class RecordRecoveryCoordinator
 
         if (!CanUseRecordRecovery || RecordReady || rings == null || !rings.IsDocked) return;
         if (track != null) { _lastRingColor = track.DisplayColor; _hasLastRingColor = true; }
-        // Normally the ring's spotlight (FocusRecordForRing) is already running and re-tints the
-        // shell when it pulls back; a harvest without a new ring gets its own. The final harvest
-        // gets none: the ready sequence plays in the normal view.
+        // Once the ring's notes land, the shell re-tints (no camera zoom). The final harvest gets
+        // none: the ready sequence plays in the normal view.
         if (remaining > 0 && _ringFocusRoutine == null)
             _ringFocusRoutine = _gfm.StartCoroutine(RingFocusRoutine(rings));
     }
@@ -412,12 +406,7 @@ public sealed class RecordRecoveryCoordinator
         yield return null; // (also: the ring's deformation registers this frame)
         if (RecordReady || rings == null) { _ringFocusRoutine = null; yield break; }
 
-        // The narrated tutorial zooms on this ring from its own lines; keep the camera still and
-        // just let the notes land and the shell re-tint on the usual schedule.
-        // Outside the tutorial there is no ring zoom at all.
-        bool zoomIn = RecordZoomsEnabled && !NarratedTutorialController.ClaimsRingSpotlight;
-        var zoom = zoomIn ? CameraZoomDirector.GetOrCreate() : null;
-        if (zoom != null) _ringFocusId = HoldOnRecord(zoom, rings, rings.DockWorldPosition);
+        // No camera zoom (tutorial or not): the camera stays home while the notes land.
         float loop    = _gfm.activeDrumTrack != null ? _gfm.activeDrumTrack.GetLoopLengthInSeconds() : 2f;
         float maxWait = Mathf.Max(_t.recordZoomSettleSeconds, loop * Mathf.Max(0.25f, _t.recordRingMaxLoops));
         float waited  = 0f;
@@ -430,11 +419,7 @@ public sealed class RecordRecoveryCoordinator
         }
         yield return new WaitForSeconds(_t.recordRingHoldSeconds);
 
-        if (zoom != null) zoom.Release(_ringFocusId);
-        _ringFocusId = 0;
-
-        // Back in the full view, the shell takes the ring's colour.
-        if (zoomIn) yield return new WaitForSeconds(_t.recordZoomSettleSeconds);
+        // The shell takes the ring's colour.
         if (_hasLastRingColor && _gfm.dustGenerator != null && !RecordReady)
             _gfm.dustGenerator.RetintRecordVault(_lastRingColor);
         _ringFocusRoutine = null;
@@ -476,15 +461,8 @@ public sealed class RecordRecoveryCoordinator
         // next motif's start resumes it (SceneFlowCoordinator → ResumeRegrowthAfterBridge).
         _gfm.dustGenerator.HardStopRegrowthForBridge(hideTransientDust: true);
 
-        // An earlier ring's spotlight still running: end it so the camera eases home before the
-        // vault explodes (the ready sequence plays in the normal view).
+        // An earlier ring's note-landing wait still running: drop it (the ready sequence re-tints).
         if (_ringFocusRoutine != null) { _gfm.StopCoroutine(_ringFocusRoutine); _ringFocusRoutine = null; }
-        if (_ringFocusId != 0)
-        {
-            var z = CameraZoomDirector.Current;
-            if (z != null) z.Release(_ringFocusId);
-            _ringFocusId = 0;
-        }
 
         TutorialEvents.RaiseRecordFilled();
         _recordReadyRoutine = _gfm.StartCoroutine(RecordReadyRoutine(rings, who));
@@ -556,7 +534,9 @@ public sealed class RecordRecoveryCoordinator
         {
             Vector2 c = rings.transform.position;
             var ringCol = rings.RingCollider;
-            bool ringOk = ringCol != null && ringCol.enabled && ringCol.gameObject.activeInHierarchy;
+            // A shape that isn't centred on the record (stale pose) must not be measured against.
+            bool ringOk = ringCol != null && ringCol.enabled && ringCol.gameObject.activeInHierarchy
+                          && rings.RingColliderInSync();
             var vehicles = _gfm.GetVehicles();
             if (vehicles != null)
                 foreach (var v in vehicles)
@@ -573,6 +553,7 @@ public sealed class RecordRecoveryCoordinator
                         // in Vehicle.Damage.cs, which only covers the collision path): remove once explained.
                         Debug.Log($"[RECORD:NEAR] ship={v.name}@{(Vector2)v.transform.position} record={c} " +
                                   $"shapeGap={gap:F3} grace={grace:F3} method={(exact ? "dist" : "fallback")} " +
+                                  $"colCenter={(ringCol != null ? (Vector2)ringCol.bounds.center : Vector2.zero)} " +
                                   $"dockR={rings.DockWorldRadius:F3} dockPos={(Vector2)rings.DockWorldPosition} cell={cell:F3}");
                         TryCollectRecord(v);
                         yield break;
@@ -658,7 +639,7 @@ public sealed class RecordRecoveryCoordinator
         if (rings.RingCollider != null) rings.RingCollider.enabled = false; // ships leave the scene
         {
             float beatSec = Mathf.Max(0.05f, rings.ScatterBeatSeconds);
-            float window  = Mathf.Max(1f, (rings.config != null ? rings.config.collectTumbleBeats : 4f) * beatSec);
+            float window  = Mathf.Max(1f, (rings.config != null ? rings.GameCfg.collectTumbleBeats : 4f) * beatSec);
             var   markers = _gfm.noteViz != null ? _gfm.noteViz.TakeLoopMarkersForReplay() : null;
             float clearAt = rings.CelebrateTimelineNotes(markers, pushSm * 0.8f, window);
             rings.RescheduleScatterCollectAt(Mathf.Max(pushSm * 1.5f, clearAt - Time.time));
@@ -692,13 +673,13 @@ public sealed class RecordRecoveryCoordinator
         // Part 4 — in full focus, whole: its last moment as a record.
         rings.PlayWholePulse();
         float beat = rings.ScatterBeatSeconds;
-        float hold = Mathf.Max(0f, (rings.config != null ? rings.config.wholeHoldBeats : 1f) * beat);
+        float hold = Mathf.Max(0f, (rings.config != null ? rings.GameCfg.wholeHoldBeats : 1f) * beat);
         if (hold > 0f) yield return new WaitForSeconds(hold);
 
         // Part 5 — the escape rises toward the top of the held frame and dwindles away (SpinOff.cs).
         if (zoom != null && _recordExitZoomId != 0)
         {
-            float frac = rings.config != null ? rings.config.horizonFrameFraction : 0.6f;
+            float frac = rings.config != null ? rings.GameCfg.horizonFrameFraction : 0.6f;
             rings.SetExitHorizon(new Vector3(restC.x, restC.y + closeHalf * frac, rings.transform.position.z));
         }
         _gfm.BeginMotifBridge("RecordCollected");
@@ -816,11 +797,7 @@ public sealed class RecordRecoveryCoordinator
         if (rings != null) rings.OnDockBump -= HandleRecordDockBump;
 
         var zoom = CameraZoomDirector.Current;
-        if (keepExitZoom && RecordExitZoomActive)
-        {
-            if (zoom != null && _ringFocusId != 0) zoom.Release(_ringFocusId);
-        }
-        else
+        if (!(keepExitZoom && RecordExitZoomActive))
         {
             RecordExitZoomActive = false;
             if (_recordExitRoutine != null) { _gfm.StopCoroutine(_recordExitRoutine); _recordExitRoutine = null; }
@@ -828,6 +805,5 @@ public sealed class RecordRecoveryCoordinator
             if (zoom != null) zoom.ReleaseAll();
             FreezePlayersForCloseUp(false);
         }
-        _ringFocusId = 0;
     }
 }

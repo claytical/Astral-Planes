@@ -153,7 +153,7 @@ public static class RingAlbumArtRenderer
         cmd.Release();
     }
 
-    private static bool TryLoadCarouselSettings(out RingGlyphConfig config, out Material lineMaterial)
+    private static bool TryLoadCarouselSettings(out PlaybackRingGlyphConfig config, out Material lineMaterial)
     {
         config = null; lineMaterial = null;
 
@@ -166,14 +166,14 @@ public static class RingAlbumArtRenderer
         }
 
         var so = new SerializedObject(carousel);
-        config = so.FindProperty("selectedGlyphConfig").objectReferenceValue as RingGlyphConfig;
+        config = so.FindProperty("selectedGlyphConfig").objectReferenceValue as PlaybackRingGlyphConfig;
 
         var slots = so.FindProperty("slots");
         if (slots != null && slots.arraySize > 0
             && slots.GetArrayElementAtIndex(0).objectReferenceValue is MotifRingGlyphApplicator slot)
         {
             lineMaterial = slot.lineMaterial;
-            if (config == null) config = slot.config;
+            if (config == null) config = slot.config as PlaybackRingGlyphConfig;
         }
 
         if (config == null)

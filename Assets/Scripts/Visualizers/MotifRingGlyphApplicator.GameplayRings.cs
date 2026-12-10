@@ -39,11 +39,11 @@ public partial class MotifRingGlyphApplicator
         Vector3? markerPos = entry.Tether != null && entry.Tether.start != null ? entry.Tether.start.position : (Vector3?)null;
         Vector3? anchorPos = entry.Anchor != null ? entry.Anchor.transform.position : (Vector3?)null;
 
-        if (entry.Tether != null) entry.Tether.RetractAndDestroy(config.noteTetherTransitionDuration);
+        if (entry.Tether != null) entry.Tether.RetractAndDestroy(GameCfg.noteTetherTransitionDuration);
         // Keep the anchor (the tether's 'end') alive through the retract animation — destroying
         // it now would null 'end' with no rebind info, tripping NoteTether's own "hopeless"
         // self-destruct on the next frame before the retract can play.
-        if (entry.Anchor != null) Destroy(entry.Anchor, config.noteTetherTransitionDuration);
+        if (entry.Anchor != null) Destroy(entry.Anchor, GameCfg.noteTetherTransitionDuration);
 
         entry.Track?.RemovePersistentNoteAtStep(entry.Step);
         noteVisualizer?.RemoveCommittedMarkerAtStep(entry.Track, entry.Step);
@@ -175,7 +175,7 @@ public partial class MotifRingGlyphApplicator
     private IEnumerator FlashDotRoutine(Vector3 worldPos, Transform parent, Color color)
     {
         var go = Instantiate(noteTravelDotPrefab, worldPos, Quaternion.identity, parent);
-        float baseScale = config.noteDotRadius * 2f;
+        float baseScale = GameCfg.noteDotRadius * 2f;
         var sr = go.GetComponentInChildren<SpriteRenderer>();
         var lr = go.GetComponentInChildren<LineRenderer>();
         const float dur = 0.35f;
@@ -278,7 +278,42 @@ public partial class MotifRingGlyphApplicator
         if (_gameplayRings.Count == 0) return;
         _ringCollider.enabled = true;
         UpdateRingColliderRadius(_gameplayRings.Count);
+        ResyncRingColliderPose();
         PhaseVehiclesInsideRing();
+    }
+
+    // Physics2D.autoSyncTransforms is off, and moves made while the collider was disabled (the
+    // record placed in its vault at motif start) don't reach its shape: re-enabled, it came back at
+    // its last synced pose — the play-area centre where the previous record was shown — and stayed
+    // there while the record sat still, so a ship far from the record "touched" it (collision and
+    // proximity collects both fired). Force the shape onto the record's live transform.
+    private void ResyncRingColliderPose()
+    {
+        if (_ringCollider == null || !_ringCollider.enabled) return;
+        Physics2D.SyncTransforms();
+        if (RingColliderInSync()) return;
+
+        Vector2 stale = _ringCollider.bounds.center;
+        // Mark the transform changed (a same-value write may be ignored) and rebuild the shape.
+        Vector3 p = transform.position;
+        transform.position = p + new Vector3(0.0001f, 0f, 0f);
+        transform.position = p;
+        _ringCollider.enabled = false;
+        _ringCollider.enabled = true;
+        Physics2D.SyncTransforms();
+        Debug.LogWarning($"[RECORD:DESYNC] ring collider was at {stale}, record at {(Vector2)p} — " +
+                         $"resynced to {(Vector2)_ringCollider.bounds.center} (inSync={RingColliderInSync()}).", this);
+    }
+
+    /// <summary>
+    /// True when the ring collider's physics shape is centred on the record's transform. Collect
+    /// paths check this so a stale shape can never collect a record the ship isn't touching.
+    /// </summary>
+    public bool RingColliderInSync()
+    {
+        if (_ringCollider == null) return false;
+        float tol = Mathf.Max(0.02f, _ringCollider.bounds.extents.x * 0.1f);
+        return ((Vector2)_ringCollider.bounds.center - (Vector2)transform.position).sqrMagnitude <= tol * tol;
     }
 
     // The stack snaps to near-full play-area height when a bin completes, so it routinely appears
@@ -338,7 +373,7 @@ public partial class MotifRingGlyphApplicator
         float stepDur = 0f;
         drumRef?.TryGetNextBaseStepDsp(out _, out stepDur);
         int leadSteps = stepDur > 0.001f
-            ? Mathf.Max(1, Mathf.RoundToInt(config.noteTravelDuration / stepDur))
+            ? Mathf.Max(1, Mathf.RoundToInt(GameCfg.noteTravelDuration / stepDur))
             : FallbackLeadSteps;
 
         float tugR = outerR * (1f - config.tugDepthFraction);
@@ -404,7 +439,7 @@ public partial class MotifRingGlyphApplicator
                 // it indefinitely (see NoteTether.Update()), so a lagging marker never silently
                 // drops the preview the way a fixed-timeout wait here would.
                 tether.BindStartByStep(track, note.Step, noteVisualizer);
-                tether.GrowIn(config.noteTetherTransitionDuration);
+                tether.GrowIn(GameCfg.noteTetherTransitionDuration);
             }
 
             var capturedNote = note;
@@ -431,13 +466,13 @@ public partial class MotifRingGlyphApplicator
             StartCoroutine(WaitAndLaunchDot(
                 ring.Root.transform, tugLocal, note.TrackColor,
                 markerTr, outerR, angle,
-                drumRef, note.Step, leadSteps, config.noteTravelDuration, shouldStop,
+                drumRef, note.Step, leadSteps, GameCfg.noteTravelDuration, shouldStop,
                 isCancelled: pendingEntry != null ? () => pendingEntry.CancelFlag[0] : null,
                 onDepart: () =>
                 {
                     if (pendingEntry != null) _pendingRingNotes.Remove(pendingEntry);
-                    if (capturedTether != null) capturedTether.RetractAndDestroy(config.noteTravelDuration);
-                    if (capturedAnchor != null) Destroy(capturedAnchor, config.noteTravelDuration);
+                    if (capturedTether != null) capturedTether.RetractAndDestroy(GameCfg.noteTravelDuration);
+                    if (capturedAnchor != null) Destroy(capturedAnchor, GameCfg.noteTravelDuration);
                 },
                 onLaunch: () =>
                 {
@@ -457,7 +492,7 @@ public partial class MotifRingGlyphApplicator
                         contourTweenActive = true;
                         if (contourTween != null) StopCoroutine(contourTween);
                         contourTween = StartCoroutine(
-                            TweenContour(ring.Contour, targetPts, config.noteTravelDuration,
+                            TweenContour(ring.Contour, targetPts, GameCfg.noteTravelDuration,
                                 onComplete: () => contourTweenActive = false));
                     }
                 }));
@@ -506,7 +541,7 @@ public partial class MotifRingGlyphApplicator
             yield break;
         }
 
-        float dur          = config != null ? config.scaleDownDuration : 0.5f;
+        float dur          = config != null ? GameCfg.scaleDownDuration : 0.5f;
         Vector3 startScale = transform.localScale;
         float elapsed      = 0f;
         while (elapsed < dur && !_gameplayFadingOut && !HoldVisible && _pendingDeformationCount == 0)
@@ -601,7 +636,7 @@ public partial class MotifRingGlyphApplicator
         if (_nextUpPalette.Count == 0)
         {
             into.Add(config.remainingRingColor);
-            into.Add(config.nextUpHighlightColor);
+            into.Add(GameCfg.nextUpHighlightColor);
         }
         else if (_nextUpPalette.Count == 1)
         {
@@ -611,7 +646,7 @@ public partial class MotifRingGlyphApplicator
         }
         else into.AddRange(_nextUpPalette);
 
-        if (config.nextUpMaximizeBrightness && _nextUpPalette.Count > 0)
+        if (GameCfg.nextUpMaximizeBrightness && _nextUpPalette.Count > 0)
             for (int i = 0; i < into.Count; i++)
             {
                 // Role colours only; the grey partner in a one-role pulse stays grey.
@@ -643,7 +678,7 @@ public partial class MotifRingGlyphApplicator
             BuildNextUpLegColors(colors);
             i %= colors.Count;
             Color to  = colors[i];
-            float dur = Mathf.Max(0.01f, config.nextUpColorCycleDuration);
+            float dur = Mathf.Max(0.01f, GameCfg.nextUpColorCycleDuration);
             for (float t = 0f; t < dur && ring.Root != null; )
             {
                 t += Time.deltaTime;
@@ -661,11 +696,11 @@ public partial class MotifRingGlyphApplicator
                 }
                 else
                 {
-                    strainT += Time.deltaTime / Mathf.Max(0.05f, config.nextUpStrainPeriod);
+                    strainT += Time.deltaTime / Mathf.Max(0.05f, GameCfg.nextUpStrainPeriod);
                     p = strainT - Mathf.Floor(strainT);
                 }
                 float swell = p < 0.2f ? Mathf.SmoothStep(0f, 1f, p / 0.2f) : 1f - Mathf.SmoothStep(0f, 1f, (p - 0.2f) / 0.8f);
-                float s = 1f + (Mathf.Max(1f, config.nextUpStrainScale) - 1f) * swell;
+                float s = 1f + (Mathf.Max(1f, GameCfg.nextUpStrainScale) - 1f) * swell;
                 ring.Root.transform.localScale = new Vector3(restScale.x * s, restScale.y * s, restScale.z);
                 yield return null;
             }
@@ -682,7 +717,7 @@ public partial class MotifRingGlyphApplicator
         {
             // Ring-complete ripple passing through (RingCompleteFlare.cs).
             var   rgb   = Color.Lerp(baseColor, _nextUpFlareColor, _nextUpFlareK);
-            float alpha = Mathf.Lerp(config.nextUpRingAlpha, config.ringCompleteFlareAlpha, _nextUpFlareK);
+            float alpha = Mathf.Lerp(GameCfg.nextUpRingAlpha, GameCfg.ringCompleteFlareAlpha, _nextUpFlareK);
             SetFillColor(ring.Fill, rgb.WithAlpha(alpha), ScratchMpb);
         }
     }
@@ -736,7 +771,7 @@ public partial class MotifRingGlyphApplicator
             _gameplayHideCoroutine = null;
         }
         if (_recordFadeOutCoroutine != null) StopCoroutine(_recordFadeOutCoroutine);
-        _recordFadeOutCoroutine = StartCoroutine(FadeRecordOutRoutine(duration ?? config.recordFadeOutDuration));
+        _recordFadeOutCoroutine = StartCoroutine(FadeRecordOutRoutine(duration ?? GameCfg.recordFadeOutDuration));
     }
 
     private IEnumerator FadeRecordOutRoutine(float duration)
@@ -764,7 +799,7 @@ public partial class MotifRingGlyphApplicator
             {
                 var rgb = (i == 0) ? _nextUpCurrentColor : _remainingRings[i].BaseColor;
                 FadeEntry(_remainingRings[i], rgb,
-                    (i == 0 ? config.nextUpRingAlpha : config.remainingRingAlpha) * k, 0f);
+                    (i == 0 ? GameCfg.nextUpRingAlpha : config.remainingRingAlpha) * k, 0f);
             }
             FadeBackgroundDiscs(k);
             yield return null;

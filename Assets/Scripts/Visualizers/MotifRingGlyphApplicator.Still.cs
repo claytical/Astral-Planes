@@ -8,7 +8,7 @@ public partial class MotifRingGlyphApplicator
     /// Manager's album-art export. Uses the carousel's fixed-fit layout: the outermost ring's
     /// outer edge always lands at <paramref name="outerRadius"/> whatever the ring count. Ring
     /// thickness stays constant (up to 12 rings), and the gaps between rings and between bins
-    /// stretch or shrink to fill. Lines keep config.recordLineWidth in world units, so with a
+    /// stretch or shrink to fill. Lines keep PlayCfg.recordLineWidth in world units, so with a
     /// constant radius every export has the same line weight. Every ring gets the playing-bin
     /// highlight colour (without its scale-up) and every note dip is at full baked depth. Safe in
     /// edit mode: it starts no coroutines and destroys nothing, so it must only be called on a
@@ -30,7 +30,7 @@ public partial class MotifRingGlyphApplicator
         // the transform so the contour line width stays in plain world units.
         outerRadius = Mathf.Max(0.0001f, outerRadius);
         _stillOuterRadius = outerRadius;
-        var unitRadii = ComputeFixedRadii(ringKeys.Count, ringKeys, config, out float unitThick);
+        var unitRadii = ComputeFixedRadii(ringKeys.Count, ringKeys, PlayCfg, out float unitThick);
         float ringThick = unitThick * outerRadius;
         int segs = Mathf.Max(16, config.segments);
 
@@ -45,7 +45,7 @@ public partial class MotifRingGlyphApplicator
                 innerR, outerR, segs, color, role, binIndex,
                 NotesForRing(snapshot, binIndex, color), snapshot.TotalSteps,
                 fillSortingOrderOverride: fillOrder, contourSortingOrderOverride: contourOrder,
-                contourWidthOverride: config.recordLineWidth, ringOrdinal: i);
+                contourWidthOverride: PlayCfg.recordLineWidth, ringOrdinal: i);
             _recordRings.Add(entry);
 
             entry.FillMesh.SetTriangles(entry.FullTris, 0);
@@ -70,5 +70,5 @@ public partial class MotifRingGlyphApplicator
     /// <summary>Framing radius for the still: the outermost ring's edge plus half its contour line,
     /// so the outer ring's line just touches the image edge. 0 if nothing was built.</summary>
     public float StillFrameRadius =>
-        _recordRings.Count == 0 ? 0f : _stillOuterRadius + (config != null ? config.recordLineWidth * 0.5f : 0f);
+        _recordRings.Count == 0 ? 0f : _stillOuterRadius + (config != null ? PlayCfg.recordLineWidth * 0.5f : 0f);
 }

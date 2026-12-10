@@ -112,7 +112,7 @@ public sealed class TeaserBehavior : StarPersonalityBehavior
         {
             var drum = GameRefs.Drums;
             if (drum != null && _path.TryPickFarthestFrom(drum, drum.WorldToGridPosition(Host.PersonaPos),
-                    drum.WorldToGridPosition(ship), P.retreatHops, 1f, out _))
+                    drum.WorldToGridPosition(ship), P.retreatHops, 1f, out _, minOpenNeighbours: 2))
             {
                 _retreats++;
                 _retreating = true;
@@ -208,7 +208,7 @@ public sealed class SkittishBehavior : StarPersonalityBehavior
 
         var drum = GameRefs.Drums;
         if (drum != null && _path.TryPickFarthestFrom(drum, drum.WorldToGridPosition(Host.PersonaPos),
-                drum.WorldToGridPosition(ship), P.dashHops, 1.5f, out _))
+                drum.WorldToGridPosition(ship), P.dashHops, 1.5f, out _, minOpenNeighbours: 2))
         {
             _stamina -= 1f;
             _dashing = true;

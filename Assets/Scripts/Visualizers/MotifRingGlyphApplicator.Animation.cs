@@ -29,14 +29,14 @@ public partial class MotifRingGlyphApplicator
     private void PlayBreakShake()
     {
         if (config == null) return;
-        PlayShake(config.breakShakeDuration, config.breakShakeAmplitude, config.breakShakeFrequency);
+        PlayShake(GameCfg.breakShakeDuration, GameCfg.breakShakeAmplitude, GameCfg.breakShakeFrequency);
     }
 
     /// <summary>Short, high-frequency shake for a denied collision (nothing pending to break) — reads as hitting a wall.</summary>
     public void PlayDenialShake()
     {
         if (config == null) return;
-        PlayShake(config.denialShakeDuration, config.denialShakeAmplitude, config.denialShakeFrequency);
+        PlayShake(GameCfg.denialShakeDuration, GameCfg.denialShakeAmplitude, GameCfg.denialShakeFrequency);
     }
 
     // Resting localPosition the shake offsets from. Captured when no shake is running, so a shake
@@ -163,7 +163,7 @@ public partial class MotifRingGlyphApplicator
         float stepDurRec = 0f;
         drumRef?.TryGetNextBaseStepDsp(out _, out stepDurRec);
         int leadSteps = stepDurRec > 0.001f
-            ? Mathf.Max(1, Mathf.RoundToInt(config.noteTravelDuration / stepDurRec))
+            ? Mathf.Max(1, Mathf.RoundToInt(GameCfg.noteTravelDuration / stepDurRec))
             : FallbackLeadSteps;
 
         var      revealedNotes = new List<MotifSnapshot.NoteEntry>();
@@ -181,7 +181,7 @@ public partial class MotifRingGlyphApplicator
             StartCoroutine(WaitAndLaunchDot(
                 ringTransform, info.TugLocalPos, info.DotColor,
                 markerTr, outerR, info.NoteAngle,
-                drumRef, info.AbsStep, leadSteps, config.noteTravelDuration, shouldStop,
+                drumRef, info.AbsStep, leadSteps, GameCfg.noteTravelDuration, shouldStop,
                 onLaunch: () =>
                 {
                     if (capturedInfo.SourceNote == null) return;
@@ -193,7 +193,7 @@ public partial class MotifRingGlyphApplicator
                     {
                         if (contourTween != null) StopCoroutine(contourTween);
                         contourTween = StartCoroutine(
-                            TweenContour(lr, targetPts, config.noteTravelDuration));
+                            TweenContour(lr, targetPts, GameCfg.noteTravelDuration));
                     }
                 }));
         }
@@ -249,13 +249,13 @@ public partial class MotifRingGlyphApplicator
         // any preview tether tracking this note (see DeformBinRingCoroutine).
         onDepart?.Invoke();
 
-        if (config?.launchSfx != null)
+        if (GameCfg.launchSfx != null)
         {
             var cam = Camera.main;
             PlayOneShotRouted(
-                config.launchSfx,
+                GameCfg.launchSfx,
                 cam != null ? cam.transform.position : Vector3.zero,
-                config.launchSfxVolume);
+                GameCfg.launchSfxVolume);
         }
 
         Vector3 dotWorld = markerTr != null
@@ -317,7 +317,7 @@ public partial class MotifRingGlyphApplicator
         if (noteTravelDotPrefab != null)
         {
             go = Instantiate(noteTravelDotPrefab, startWorld, Quaternion.identity, transform);
-            go.transform.localScale = Vector3.one * (config.noteDotRadius * 2f);
+            go.transform.localScale = Vector3.one * (GameCfg.noteDotRadius * 2f);
             TintTravelDot(go, color);
         }
         else
@@ -333,7 +333,7 @@ public partial class MotifRingGlyphApplicator
             lr.loop              = false;
 
             const int segs = 8;
-            float dotR = config.noteDotRadius;
+            float dotR = GameCfg.noteDotRadius;
             lr.positionCount = segs + 1;
             for (int i = 0; i <= segs; i++)
             {
@@ -358,13 +358,13 @@ public partial class MotifRingGlyphApplicator
         if (ringTransform == null) { Destroy(go); yield break; }
 
         // Impact: dot has reached the ring surface — start the note and contour deformation.
-        if (config?.impactSfx != null)
+        if (GameCfg.impactSfx != null)
         {
             var cam = Camera.main;
             PlayOneShotRouted(
-                config.impactSfx,
+                GameCfg.impactSfx,
                 cam != null ? cam.transform.position : Vector3.zero,
-                config.impactSfxVolume);
+                GameCfg.impactSfxVolume);
         }
         onImpact?.Invoke();
 

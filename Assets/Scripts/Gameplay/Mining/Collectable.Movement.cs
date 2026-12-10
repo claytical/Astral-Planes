@@ -160,7 +160,7 @@ public partial class Collectable
         {
             if (GameFlowManager.VerboseLogging) Debug.Log(
                 $"[DUST_PULSE] track={assignedInstrumentTrack.name} intendedStep={intendedStep} assignedNote={assignedNote}");
-            assignedInstrumentTrack.PlayOneShotMidi(assignedNote, spawnVelocity127 * 0.5f, noteDurationTicks);
+            assignedInstrumentTrack.PlayUncollectedPulse(assignedNote, spawnVelocity127, noteDurationTicks);
         }
 
         TutorialEvents.RaiseNoteSounded(this);

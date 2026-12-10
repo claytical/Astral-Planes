@@ -132,9 +132,9 @@ public partial class MotifRingGlyphApplicator
     {
         Vector2 wander = zoom ? Vector2.zero
             : new Vector2(Mathf.PerlinNoise(seedX, wanderT) - 0.5f,
-                          Mathf.PerlinNoise(seedY, wanderT) - 0.5f) * (2f * room * config.dockDriftWanderShare);
+                          Mathf.PerlinNoise(seedY, wanderT) - 0.5f) * (2f * room * GameCfg.dockDriftWanderShare);
         if (!near) return wander;
-        return playerDir * (room * config.dockLeanTowardPlayerShare) + wander * 0.25f;
+        return playerDir * (room * GameCfg.dockLeanTowardPlayerShare) + wander * 0.25f;
     }
 
     // Trapped and locked to the drums (see Beat.cs). Between lunges the record drifts home
@@ -154,7 +154,7 @@ public partial class MotifRingGlyphApplicator
             float   room = Mathf.Max(0f, _dockChamberRadius - _dockWorldRadius);
             bool    zoom = CameraZoomDirector.ZoomActive;
             bool    near = TryGetNearbyPlayerDir(out Vector2 playerDir);
-            wanderT += Time.deltaTime * Mathf.Max(0.01f, config.dockDriftWanderSpeed);
+            wanderT += Time.deltaTime * Mathf.Max(0.01f, GameCfg.dockDriftWanderSpeed);
             Vector2 home = DriftHome(room, zoom, near, playerDir, seedX, seedY, wanderT);
 
             if (room > 0.001f && TryGetRecordBeat(out double beatPos, out float beatSec))
@@ -163,7 +163,7 @@ public partial class MotifRingGlyphApplicator
                 double next     = System.Math.Ceiling(beatPos);
                 while (((long)next) % cadence != 0) next += 1.0; // cadence stays on the bar grid
                 float  interval = cadence * beatSec;
-                float  push     = Mathf.Min(0.3f * config.dockLungeSeconds, 0.3f * interval);
+                float  push     = Mathf.Min(0.3f * GameCfg.dockLungeSeconds, 0.3f * interval);
                 float  toBeat   = (float)((next - beatPos) * beatSec);
 
                 if (next > lastLungeBeat && toBeat <= push)
@@ -190,13 +190,13 @@ public partial class MotifRingGlyphApplicator
                         _dockDriftOffset = hit;
                         ApplyDriftPosition();
                         OnDockBump?.Invoke(dir);
-                        if (config.logRecordBeat)
+                        if (GameCfg.logRecordBeat)
                             Debug.Log($"[RECORD:BEAT] lunge beat={(long)next} cadence={cadence} intensity={_beatIntensity01:F2} " +
                                       $"towardShip={near} zoom={zoom} beatSec={beatSec:F3}");
                     }
 
                     // Spring back, done before the next lunge's push begins.
-                    float back = Mathf.Clamp(interval - 2f * push - 0.02f, 0.05f, 0.7f * config.dockLungeSeconds);
+                    float back = Mathf.Clamp(interval - 2f * push - 0.02f, 0.05f, 0.7f * GameCfg.dockLungeSeconds);
                     Vector2 from = _dockDriftOffset;
                     for (float t = 0f; t < back && _docked; t += Time.deltaTime)
                     {
@@ -252,7 +252,7 @@ public partial class MotifRingGlyphApplicator
         Vector3 startPos   = transform.position;
         Vector3 endPos     = new Vector3(worldPos.x, worldPos.y, startPos.z);
         Vector3 startScale = transform.localScale;
-        float   dur        = Mathf.Max(0.01f, config.dockMoveDuration);
+        float   dur        = Mathf.Max(0.01f, GameCfg.dockMoveDuration);
         for (float t = 0f; t < dur; t += Time.deltaTime)
         {
             float k = Mathf.SmoothStep(0f, 1f, t / dur);
@@ -301,7 +301,7 @@ public partial class MotifRingGlyphApplicator
         _spinOffPending = true; // hold visible through the reveal (cleared by DockRecord's _docked)
 
         Vector3 fullScale = _fitScale.sqrMagnitude > 0.0001f ? _fitScale : Vector3.one;
-        float showDur = Mathf.Max(0.01f, config.scaleDownDuration);
+        float showDur = Mathf.Max(0.01f, GameCfg.scaleDownDuration);
         Vector3 from = transform.localScale;
         for (float t = 0f; t < showDur; t += Time.deltaTime)
         {
@@ -311,8 +311,8 @@ public partial class MotifRingGlyphApplicator
         transform.localScale = fullScale;
 
         yield return WaitForFinalDeformation();
-        if (config.dockHoldDuration > 0f)
-            yield return new WaitForSeconds(config.dockHoldDuration);
+        if (GameCfg.dockHoldDuration > 0f)
+            yield return new WaitForSeconds(GameCfg.dockHoldDuration);
 
         _spinOffPending = false;
         yield return DockRecord(worldPos, worldRadius);

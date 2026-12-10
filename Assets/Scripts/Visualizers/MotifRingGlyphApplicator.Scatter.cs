@@ -73,17 +73,17 @@ public partial class MotifRingGlyphApplicator
         pushDir.Normalize();
 
         float now   = Time.time;
-        float burst = Mathf.Max(0.05f, config.ringScatterBurstSeconds);
+        float burst = Mathf.Max(0.05f, GameCfg.ringScatterBurstSeconds);
         _scatterStart    = now;
         _scatterBurstEnd = now + burst;
 
         // ── Per-ring script ──
         Vector2 baseAxis = new Vector2(-pushDir.y, pushDir.x); // leading edge dips (as KickTumble)
         float baseAxisDeg = Mathf.Atan2(baseAxis.y, baseAxis.x) * Mathf.Rad2Deg;
-        float spread  = Mathf.Max(0f, config.ringScatterAxisSpreadDeg);
-        float peakDeg = Mathf.Lerp(config.ringScatterMinDeg, config.ringScatterMaxDeg, strength01);
-        float pMin    = Mathf.Min(config.ringPrecessMin, config.ringPrecessMax);
-        float pMax    = Mathf.Max(config.ringPrecessMin, config.ringPrecessMax);
+        float spread  = Mathf.Max(0f, GameCfg.ringScatterAxisSpreadDeg);
+        float peakDeg = Mathf.Lerp(GameCfg.ringScatterMinDeg, GameCfg.ringScatterMaxDeg, strength01);
+        float pMin    = Mathf.Min(GameCfg.ringPrecessMin, GameCfg.ringPrecessMax);
+        float pMax    = Mathf.Max(GameCfg.ringPrecessMin, GameCfg.ringPrecessMax);
 
         for (int i = 0; i < total; i++)
         {
@@ -98,7 +98,7 @@ public partial class MotifRingGlyphApplicator
                 Entry        = e,
                 Ordinal      = i,
                 Peak         = Mathf.Min(ScatterMaxTiltDeg,
-                                   peakDeg * Mathf.Lerp(Mathf.Clamp01(config.ringScatterInnerScale), 1f, ord)),
+                                   peakDeg * Mathf.Lerp(Mathf.Clamp01(GameCfg.ringScatterInnerScale), 1f, ord)),
                 Axis         = baseAxisDeg + sign * Random.Range(0.3f, 1f) * spread,
                 Precess      = -sign * Random.Range(pMin, pMax),
                 BreathePhase = Random.value * Mathf.PI * 2f,
@@ -125,7 +125,7 @@ public partial class MotifRingGlyphApplicator
         foreach (var s in _scatter.Values)
             if (now >= s.CollectStart) return;
         float beat = Mathf.Max(0.01f, _scatterBeatSec);
-        ScheduleScatterCollect(Mathf.Max(0f, earliestFromNow - Mathf.Max(0f, config.collectTumbleBeats) * beat));
+        ScheduleScatterCollect(Mathf.Max(0f, earliestFromNow - Mathf.Max(0f, GameCfg.collectTumbleBeats) * beat));
     }
 
     /// <summary>
@@ -165,8 +165,8 @@ public partial class MotifRingGlyphApplicator
         }
 
         int   total     = Mathf.Max(1, _scatterRingCount);
-        float tumbleEnd = NextBeatAfter(tumbleFromSec + Mathf.Max(0f, config.collectTumbleBeats) * beatSec);
-        float collect   = Mathf.Max(0.1f, config.ringCollectBeats * beatSec);
+        float tumbleEnd = NextBeatAfter(tumbleFromSec + Mathf.Max(0f, GameCfg.collectTumbleBeats) * beatSec);
+        float collect   = Mathf.Max(0.1f, GameCfg.ringCollectBeats * beatSec);
         float stagger   = beatSec * 0.5f; // land on 8ths
         float lastLand  = NextBeatAfter(tumbleEnd + collect + (total - 1) * stagger);
         ScatterWholeTime        = now + lastLand;
@@ -183,7 +183,7 @@ public partial class MotifRingGlyphApplicator
     private void RattleRings(Vector2 dir, float strength01)
     {
         if (config == null || _scatter.Count == 0) return;
-        float add = Mathf.Max(0f, config.ringScatterBounceScale) * Mathf.Clamp01(strength01) * config.ringScatterMaxDeg;
+        float add = Mathf.Max(0f, GameCfg.ringScatterBounceScale) * Mathf.Clamp01(strength01) * GameCfg.ringScatterMaxDeg;
         if (add <= 0f) return;
         float now = Time.time;
         foreach (var s in _scatter.Values)
@@ -298,7 +298,7 @@ public partial class MotifRingGlyphApplicator
         if (go == null) return;
         float k = CameraViewFactor();
         if (k > 0.999f) return;
-        float alpha = config != null ? Mathf.Lerp(Mathf.Clamp01(config.closeUpParticleAlpha), 1f, k) : 1f;
+        float alpha = config != null ? Mathf.Lerp(Mathf.Clamp01(GameCfg.closeUpParticleAlpha), 1f, k) : 1f;
         foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
         {
             var m = ps.main;
@@ -341,7 +341,7 @@ public partial class MotifRingGlyphApplicator
 
     // How much brightening (beat glow, pulse flash) the record gets at the current zoom.
     private float CloseUpGlowScale()
-        => config != null ? Mathf.Lerp(Mathf.Clamp01(config.closeUpGlowScale), 1f, CameraViewFactor()) : 1f;
+        => config != null ? Mathf.Lerp(Mathf.Clamp01(GameCfg.closeUpGlowScale), 1f, CameraViewFactor()) : 1f;
 
     /// <summary>The record is whole again: every ring pulses together — its last moment as a record.</summary>
     public void PlayWholePulse()

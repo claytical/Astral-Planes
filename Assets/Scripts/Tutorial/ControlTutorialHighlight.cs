@@ -30,7 +30,8 @@ public partial class ControlTutorialHighlight : MonoBehaviour
     [Header("Behavior")]
     [SerializeField] private bool hideTextOnClear = true;
 
-    [Header("3D Pivot Feedback")]
+    [Header("Panel Pivot")]
+    [Tooltip("Optional transform holding the diagram (scale reset target). Empty = this panel.")]
     [SerializeField] private Transform controlSchemePivot;
 
     [Header("Root Fade + Alpha Pulse")]
@@ -46,10 +47,6 @@ public partial class ControlTutorialHighlight : MonoBehaviour
     private Vector2 _liveStick;
     private float   _liveThrust;
 
-    // smoothed pivot state
-    private float   _smoothRotZ;
-    private float   _smoothRotX;
-    private float   _smoothScale = 1f;
     private Vector3 _pivotBaseScale = Vector3.one;
 
     // ------------------------------------------------------------
@@ -100,6 +97,7 @@ public partial class ControlTutorialHighlight : MonoBehaviour
         CacheBaseScale(arrowsImage, ref _arrowsBaseScale);
         CacheBaseScale(startImage,  ref _startBaseScale);
         CacheBindings();
+        CacheFollowBases();
         CacheLabelBaseScale();
 
         var pivot = controlSchemePivot ? controlSchemePivot : transform;

@@ -94,8 +94,8 @@ public sealed class BridgeCoordinator
         // (guarded by _spinOffPending, which also suppresses the ordinary per-bin auto-hide
         // for the whole wait) before it starts the visual spin/roll — see that method.
         var rings = _gameFlow.GetMotifRingGlyphApplicator();
-        float spinDur = rings != null ? (rings.config?.spinOffDuration ?? 0.45f) : 0f;
-        float rollDur = rings != null ? (rings.config?.rollOffDuration ?? 1.5f) : 0f;
+        float spinDur = rings != null ? (rings.config != null ? rings.GameCfg.spinOffDuration : 0.45f) : 0f;
+        float rollDur = rings != null ? (rings.config != null ? rings.GameCfg.rollOffDuration : 1.5f) : 0f;
 
         // A wisp bridge sample still playing from this motif fades out with the record
         // animation (rest of loop + spin + roll), so the next maze starts audio-clean and its

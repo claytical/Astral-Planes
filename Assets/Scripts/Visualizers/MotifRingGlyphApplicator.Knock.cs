@@ -181,7 +181,7 @@ public partial class MotifRingGlyphApplicator
                     float vn = Vector2.Dot(_knockVel, n);
                     if (vn >= 0f) continue; // already separating: just depenetrate
                     ResolveKnockImpact(n, vn, radius);
-                    if (isDust && -vn >= config.knockImpactFlashSpeedCells * cell)
+                    if (isDust && -vn >= GameCfg.knockImpactFlashSpeedCells * cell)
                         FlashKnockedDust(drum, hitCell, -vn / Mathf.Max(0.0001f, KnockCfg.knockMaxSpeedCells * cell));
                 }
             }

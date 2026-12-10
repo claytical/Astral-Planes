@@ -2346,9 +2346,11 @@ MonoBehaviour:
   pulseAmount: 0.06
   pulseSpeed: 3
   scaleReturnSpeed: 16
-  stickRotationMaxZ: 30
-  boostRotationMaxX: 50
-  tiltWithInput: 0
+  followInput: 1
+  stickTravel: 14
+  triggerTravel: 6
+  keyboardNudge: 10
+  keyboardMotionTarget: {fileID: 3954010540289306371}
   buttonPressScale: 0.85
   pivotLerpSpeed: 8
   rootFadeInSeconds: 0.35

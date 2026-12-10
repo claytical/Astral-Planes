@@ -75,25 +75,6 @@ public class NarratedTutorialController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// A stage still ahead (or current) zooms on the record from its own lines (spotlightLine) and
-    /// hasn't yet. Until it has, GameFlowManager's per-ring
-    /// zoom stays out of the way, so the camera follows the narration rather than two competing
-    /// clocks (note landing vs. holdSeconds).
-    /// </summary>
-    public static bool ClaimsRingSpotlight
-    {
-        get
-        {
-            var t = _instance;
-            if (t == null || !t.enabled || t._script == null || t._script.stages == null) return false;
-            var stages = t._script.stages;
-            for (int i = Mathf.Max(0, t._stage); i < stages.Length; i++)
-                if (stages[i].spotlightLine >= 0 && t._spotlightStage != i) return true;
-            return false;
-        }
-    }
-
     void Awake() => _instance = this;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

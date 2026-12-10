@@ -24,7 +24,7 @@ Each active role has a **Star** (`PhaseStar`; player-facing text always says "St
 | `Phase/Star/PhaseStarCravingNavigator.cs` | Target acquisition and steering intent |
 | `Phase/Star/PhaseStarGridPathfinder.cs` | Multi-goal BFS (nearest by path), throttled, buffer reuse |
 | `Phase/Star/StarSpawnReachabilityWeighter.cs` | Spawn bias toward ship-reachable space |
-| `Phase/Star/PhaseStarDustAffect.cs` (+ `.Vine`, `.TargetAcquisition`, `.TentacleLifecycle`, `.LineRendering`, `.Gradients`, `.Buds`) | Drain tentacles, keep-clear pocket (claims cells against regrowth while tendrils are active; does not remove standing dust), buds/tendrils |
+| `Phase/Star/PhaseStarDustAffect.cs` (+ `.Vine`, `.TargetAcquisition`, `.TentacleLifecycle`, `.LineRendering`, `.Gradients`, `.Buds`) | Drain tentacles, keep-clear pocket (one per Star; claims cells against regrowth whenever the Star is solid on screen, charging or ready, and is released while parked; does not remove standing dust). Dust also never regrows under a solid Star (`IsRegrowBlocked`), buds/tendrils |
 | `Phase/Star/TentacleVineRoute.cs` | `TentacleVineRoute` + `TentacleVinePlanner` |
 | `Phase/Star/PhaseStarVisuals2D.cs` | Bright/dim/hidden/sleeping states, not-ready shake |
 | `Phase/Star/PhaseStarInteractionState.cs` | Poke interaction state |

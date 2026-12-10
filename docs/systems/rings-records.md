@@ -18,7 +18,7 @@ The motif's music is shown as a **record**: concentric rings, one band per compl
 | `MotifRingGlyphApplicator.RingCompleteFlare.cs` | Last note lands → burst + pulse + ripple through placeholders |
 | `MotifRingGlyphApplicator.Still.cs` | Still render for album art |
 | `Visualizers/MotifRingGlyphGenerator.cs`, `GlyphPolyline.cs` | Contour geometry |
-| `Visualizers/RingGlyphConfig.cs` (+ `Editor/RingGlyphConfigEditor.cs`) | Ring look per context |
+| `Visualizers/RingGlyphConfig.cs` (abstract base: layout, fill/contour, placeholders, draw-in, backdrop discs) → `InGameRingGlyphConfig.cs` (gameplay record) / `PlaybackRingGlyphConfig.cs` (carousel, preview, TrackFinished, album art); `Editor/RingGlyphConfigEditor.cs` (contour warnings) | Ring look per context. `MotifRingGlyphApplicator.config` is the base type; gameplay partials read `GameCfg`, playback partials (RecordRings/Wave/Still/fixed-fit) read `PlayCfg` — wrong type logs `[RINGGLYPH]` once and uses defaults |
 | `Visualizers/BinRingController.cs` | Drives gameplay ring spawn off `OnBinFilled` and the playhead; forwards record reveal; notifies `CosmicBlockField` |
 | `Visualizers/CameraZoomDirector.cs` | Camera zoom / dim (`HoldTracked`, `HoldCentered`, `IsSettled`) |
 | `Managers/RecordRecoveryCoordinator.cs` (`GameFlowManager.Records`) | Vault spec, intro, per-ring focus/retint, record ready, explode, collect, exit zoom, palette, reset |
@@ -59,13 +59,13 @@ The motif's music is shown as a **record**: concentric rings, one band per compl
 ## Config & tuning
 | Knob | Where |
 |---|---|
-| Ring look per context | `Resources/Config/Rings & Records/Visual/RingGlyph Canvas.asset` (carousel selected), `RingGlyph Canvas Not Selected.asset`, `In Game Ring Glyph.asset` (gameplay), `Final Rings.asset` (TrackFinished) |
+| Ring look per context | `Resources/Config/Rings & Records/Visual/` — Playback: `RingGlyph Canvas.asset` (carousel selected + RingPreviewPlayer + album art), `RingGlyph Canvas Not Selected.asset` (side slots), `Final Rings.asset` (TrackFinished); In-Game: `In Game Ring Glyph.asset` |
 | Layout | `innerRadius`, `ringThickness`, `ringSpacing`, `interBinSpacing` (literal in free layout; ratio only in fixed-fit; proportions in gameplay) |
 | Contour | `tugDepthFraction`, `tugHalfWidthRad` (0, π], `waveRestDepth`, `segments`; editor warns at depth ≥ 0.95, half-width ≥ 1.2, segments < 128 |
-| Record hold / fade, next-up cycle, strain, dock drift, beat | `RingGlyphConfig` (`recordHoldDuration`, `recordFadeOutDuration`, `nextUpColorCycleDuration`, `nextUpStrain*`, `dockDrift*`), ring collision feedback knobs |
+| Record hold / fade, next-up cycle, strain, dock drift, beat | `InGameRingGlyphConfig` (`recordHoldDuration`, `recordFadeOutDuration`, `nextUpColorCycleDuration`, `nextUpStrain*`, `dockDrift*`), ring collision feedback knobs |
 | Vault size, record size, exit hold, camera | `GameFlowManager` → `RecordRecoveryTuning` (`recordDockRadiusCells` 2, `recordDockMinShipDistanceCells` 5, `recordSizeInChamber` 0.5, `recordExitMaxHoldSeconds` 8, Record Camera framing/fill/two-shot/spiral/settle) |
 | Vault shape per maze | `MazePatternConfig.recordVault` |
-| Record knock (slide, bounce, spin, 3D rock, rest that gates the exit) | `Resources/Config/Rings & Records/Gameplay/RecordKnockConfig.asset` (gameplay); impact flash threshold stays on `RingGlyphConfig` |
+| Record knock (slide, bounce, spin, 3D rock, rest that gates the exit) | `Resources/Config/Rings & Records/Gameplay/RecordKnockConfig.asset` (gameplay); impact flash threshold stays on `InGameRingGlyphConfig` |
 | Vault look | `CosmicDustGenerator` (`recordVaultParticleSizeMul` 3, `recordVaultRoleTint01` 0.45, `recordVaultFlashLift01` 0.35); `CosmicDustLookConfig.inertBlockTint` |
 | Collect close-up fireworks | `In Game Ring Glyph.asset` → "Close-Up Timeline Fountains": `fountainBaseScale`/`BaseAlpha`, `fountainStreamSeconds`/`StreamRate`/`ConeDeg`, `fountainGravity`, `fountainReachMin/Max`, `fountainSparkSize`, `fountainShellsPerNote`, `fountainBurstCount`/`Speed`/`Lifetime`/`Gravity`/`Drag`/`SparkSize`, `fountainHueJitter`. Wave length = `collectTumbleBeats` |
 | Carousel tilt/spin/spacing | `PhaseLibraryCarousel` component (26 knobs) |
@@ -76,6 +76,7 @@ The motif's music is shown as a **record**: concentric rings, one band per compl
 
 ## Open items
 - 12-09: early collects (before the ship reached the record) traced to the proximity watcher: centre distance − ship AABB half-extent + ½-cell grace overshot, most for side-on/diagonal approaches. It now measures shape-to-shape (`Physics2D.Distance`, ship hull ↔ record circle) with a `recordCollectGraceCells` grace (0.15, GameFlowManager → Record Recovery). Compiled, not playtested; `[RECORD:NEAR]` now logs `shapeGap`/`method`.
+- 12-09 (later): it recurred — the real cause was a **stale ring-collider pose**. Physics2D `autoSyncTransforms` is off; the record is placed in its vault while its collider is disabled, and on re-enable the shape came back at its last synced pose (play-area centre, where the previous record was shown) and stayed there while the record sat still. Both the collision and proximity paths then "touched" an invisible record near the centre. `EnableRingColliderAndPhase` now resyncs (`ResyncRingColliderPose`, logs `[RECORD:DESYNC]` if a rebuild was needed), and both collect paths require `RingColliderInSync()`. `[RECORD:NEAR]`/`[RECORD:HIT]` log `colCenter`. Compiled, not playtested.
 - Playtest matrix: every maze pattern, `nodesPerStar` 2/4/8/12/16, multiplayer, SuperNode motif, zero-capture restart, game over while ready and during the exit zoom.
 - Note angle and polar math are duplicated in 6 places; track-colour matching 4 ways. `SolarSystemRecordDisplay.CountRingKeys` mirrors private applicator logic.
 - `ShakeRoutine` resets `localPosition` to zero, correct only if the applicator's parent sits at the origin.

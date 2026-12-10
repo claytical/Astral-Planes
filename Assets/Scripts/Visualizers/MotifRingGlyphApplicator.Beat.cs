@@ -38,7 +38,7 @@ public partial class MotifRingGlyphApplicator
     private int LungeCadenceBeats(bool playerNear)
     {
         if (playerNear) return 1;
-        return _beatIntensity01 >= config.dockLungeEveryBeatIntensity ? 1 : Mathf.Max(1, config.dockLungeBeatsCalm);
+        return _beatIntensity01 >= GameCfg.dockLungeEveryBeatIntensity ? 1 : Mathf.Max(1, GameCfg.dockLungeBeatsCalm);
     }
 
     /// <summary>
@@ -52,7 +52,7 @@ public partial class MotifRingGlyphApplicator
         var vehicles = gfm != null ? gfm.GetVehicles() : null;
         if (vehicles == null) return false;
 
-        float reach = Mathf.Max(_dockChamberRadius, _dockWorldRadius) * Mathf.Max(0f, config.dockLungePlayerRadius);
+        float reach = Mathf.Max(_dockChamberRadius, _dockWorldRadius) * Mathf.Max(0f, GameCfg.dockLungePlayerRadius);
         float best  = reach * reach;
         bool  found = false;
         Vector2 center = _dockWorldPos;
@@ -79,13 +79,13 @@ public partial class MotifRingGlyphApplicator
         }
 
         var drum = Drum;
-        float k = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, config.recordBeatIntensitySmoothSeconds));
+        float k = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, GameCfg.recordBeatIntensitySmoothSeconds));
         _beatIntensity01 = Mathf.Lerp(_beatIntensity01, drum.AudibleIntensity01, k);
 
         float env   = BeatEnvelope(beatPos);
-        float glow  = Mathf.Clamp01(env * Mathf.Lerp(config.recordBeatGlowCalm, config.recordBeatGlowIntense, _beatIntensity01))
+        float glow  = Mathf.Clamp01(env * Mathf.Lerp(GameCfg.recordBeatGlowCalm, GameCfg.recordBeatGlowIntense, _beatIntensity01))
                       * CloseUpGlowScale(); // zoomed in, the glowing lines fill far more of the screen
-        float peak  = Mathf.Lerp(config.recordBeatThrobCalm, config.recordBeatThrobIntense, _beatIntensity01);
+        float peak  = Mathf.Lerp(GameCfg.recordBeatThrobCalm, GameCfg.recordBeatThrobIntense, _beatIntensity01);
         float throb = 1f + (Mathf.Max(1f, peak) - 1f) * env;
 
         if (_fitScale.sqrMagnitude > 0.0001f)
@@ -103,12 +103,12 @@ public partial class MotifRingGlyphApplicator
         double beatFloor = System.Math.Floor(beatPos);
         long   beat      = (long)beatFloor;
         float  phase     = (float)(beatPos - beatFloor);
-        float  decay     = Mathf.Max(0.05f, config.recordBeatDecayShare);
-        float  strength  = (beat % 4 == 0) ? 1f : config.recordBeatOffbeatShare;
+        float  decay     = Mathf.Max(0.05f, GameCfg.recordBeatDecayShare);
+        float  strength  = (beat % 4 == 0) ? 1f : GameCfg.recordBeatOffbeatShare;
         float  env       = strength * BeatPulse(phase, decay);
 
-        if (_beatIntensity01 >= config.recordBeatEighthsThreshold && phase >= 0.5f)
-            env = Mathf.Max(env, 0.5f * config.recordBeatOffbeatShare * BeatPulse(phase - 0.5f, decay * 0.5f));
+        if (_beatIntensity01 >= GameCfg.recordBeatEighthsThreshold && phase >= 0.5f)
+            env = Mathf.Max(env, 0.5f * GameCfg.recordBeatOffbeatShare * BeatPulse(phase - 0.5f, decay * 0.5f));
         return env;
     }
 
@@ -123,7 +123,7 @@ public partial class MotifRingGlyphApplicator
     private void ApplyBeatGlow(float glow)
     {
         _beatMpb ??= new MaterialPropertyBlock();
-        float floor = config.recordBeatGlowAlphaFloor;
+        float floor = GameCfg.recordBeatGlowAlphaFloor;
         for (int i = 0; i < _gameplayRings.Count; i++)  SetBeatGlow(_gameplayRings[i], glow, floor);
         for (int i = 0; i < _remainingRings.Count; i++) SetBeatGlow(_remainingRings[i], glow, floor);
         _beatGlowApplied = glow > 0f;
