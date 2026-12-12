@@ -8,9 +8,10 @@ using UnityEngine;
 ///
 /// For the ship that discovered the burst, each note's demand is
 ///   cruise  = budgetCruiseSecondsPerNote × burnRate × spool          (open-space boosting)
-///   access  = min(cap, k × liveDust ÷ possibleNotes) × fuel/filler cell (the dust : notes ratio)
-///   trap    = the note's extraction route (depth cells at its mean hardness) × fuel/cell for
+///   access  = min(cap, k × liveDust ÷ possibleNotes) × fuel/path cell (the dust : notes ratio)
+///   trap    = the note's extraction route (depth cells at its mean hardness) × fuel/path cell for
 ///             THIS ship (bypass and chip make Chonky cheap in Bass, Tumble dear)
+/// fuel/path cell = boost time + carve fee × plow width (VehicleConfig.carveFuelBasePerCell).
 /// and each note pays  clamp(mean demand × tightness, min, max).
 /// Tightness is income ÷ demand (MotifProfile.energyTightness; 1 = break even).
 ///
@@ -70,13 +71,30 @@ public static class MotifFuelBudget
         return s.burnRate * SpoolFactor(s) + hull;
     }
 
-    /// <summary>Fuel this ship spends breaking and passing one cell of hardness h.</summary>
+    /// <summary>Fuel this ship spends breaking and passing one cell of hardness h (one cell of carve fee).</summary>
     public static float FuelPerCell(ShipMusicalProfile s, VehicleConfig cfg, float hardness01, float cellWorld)
     {
         if (s == null || cfg == null) return 0f;
         float sec = SecondsPerCell(s, cfg, hardness01, cellWorld);
         float carve = cfg.CarveCellFuelCost(cfg.CarvePressure01(hardness01, s));
         return sec * FuelPerSecond(s, hardness01, cfg.budgetHullDrainPerSecond) + carve;
+    }
+
+    /// <summary>Cells the plow breaks per cell of path: its full width (2·halfWidth + 1).</summary>
+    public static int BrokenCellsPerPathCell(ShipMusicalProfile s) =>
+        s != null ? 2 * Mathf.Max(0, s.plowHalfWidthCells) + 1 : 1;
+
+    /// <summary>
+    /// Fuel per cell of PATH through dust of hardness h: boost time for the path cell, plus the
+    /// carve fee for every cell the plow's width breaks along it (a wide plow reshapes, and pays
+    /// for, more of the maze).
+    /// </summary>
+    public static float FuelPerPathCell(ShipMusicalProfile s, VehicleConfig cfg, float hardness01, float cellWorld)
+    {
+        if (s == null || cfg == null) return 0f;
+        float sec = SecondsPerCell(s, cfg, hardness01, cellWorld);
+        float carve = cfg.CarveCellFuelCost(cfg.CarvePressure01(hardness01, s));
+        return sec * FuelPerSecond(s, hardness01, cfg.budgetHullDrainPerSecond) + carve * BrokenCellsPerPathCell(s);
     }
 
     /// <summary>Access cells per note from the dust : notes ratio.</summary>
@@ -95,13 +113,13 @@ public static class MotifFuelBudget
     {
         if (s == null || cfg == null) return 0f;
         float cruise = cfg.budgetCruiseSecondsPerNote * s.burnRate * SpoolFactor(s);
-        float access = AccessCellsPerNote(cfg, ctx) * FuelPerCell(s, cfg, 0f, ctx.cellWorld);
+        float access = AccessCellsPerNote(cfg, ctx) * FuelPerPathCell(s, cfg, 0f, ctx.cellWorld);
         float trap = 0f;
         if (trapDepthCells > 0 && trapCostFiller > 0f)
         {
             // Mean hardness along the route: cost/depth = 1/(1−h).
             float h = Mathf.Clamp01(1f - trapDepthCells / Mathf.Max(trapDepthCells, trapCostFiller));
-            trap = trapDepthCells * FuelPerCell(s, cfg, h, ctx.cellWorld);
+            trap = trapDepthCells * FuelPerPathCell(s, cfg, h, ctx.cellWorld);
         }
         return cruise + access + trap;
     }

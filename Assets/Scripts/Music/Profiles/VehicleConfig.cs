@@ -96,6 +96,9 @@ public class VehicleConfig : ScriptableObject
     [Min(0f), Tooltip("Fuel cost of breaking one cell, × carve pressure (see Carve Pressure). Charged once, when the cell breaks — " +
              "not per chip application. Tumble pays ≈0.8 per Bass cell, Zip ≈0.48, Chonky ≈0.10 with the defaults (docs/audits/ENERGY_AUDIT.md §8).")]
     public float carveFuelPerCell = 1.0f;
+    [Min(0f), Tooltip("Flat fuel fee for every cell a ship breaks, filler included, on top of the pressure cost above. Makes WHERE you carve a decision: " +
+             "a wide plow breaks more cells per path cell and pays more. 0.25 ≈ half Sandwave's tank to plow straight across the maze (playtest 12-12, ENERGY_AUDIT §9).")]
+    public float carveFuelBasePerCell = 0.25f;
     [Min(0f), Tooltip("Fuel returned the FIRST time a role cell is carved after the maze grows, at h = 0. Regrown cells and filler yield nothing.")]
     public float freshDustYieldMin = 0.1f;
     [Min(0f), Tooltip("Fresh-dust yield at h = 1.")]
@@ -108,9 +111,9 @@ public class VehicleConfig : ScriptableObject
         return Mathf.Lerp(noteFuelMin, noteFuelMax, Mathf.Clamp01(role.carveResistance01));
     }
 
-    /// <summary>Fuel cost of breaking one cell at this carve pressure (CarvePressure01).</summary>
+    /// <summary>Fuel cost of breaking one cell at this carve pressure (CarvePressure01): flat fee + pressure cost.</summary>
     public float CarveCellFuelCost(float pressure01) =>
-        roleEnergyEnabled ? carveFuelPerCell * Mathf.Clamp01(pressure01) : 0f;
+        roleEnergyEnabled ? carveFuelBasePerCell + carveFuelPerCell * Mathf.Clamp01(pressure01) : 0f;
 
     /// <summary>Fuel returned by the first carve of a role cell of hardness h.</summary>
     public float FreshDustYield(float hardness01) =>
@@ -123,7 +126,7 @@ public class VehicleConfig : ScriptableObject
     [Range(0.25f, 3f), Tooltip("Income ÷ demand for motifs whose MotifProfile.energyTightness is unset (−1). 1 = notes pay back exactly the estimated cost of collecting them; lower is tighter.")]
     public float defaultEnergyTightness = 1.0f;
     [Min(0f), Tooltip("Seconds of boosting through open space the budget allows per note (chasing, carrying). The softest assumption in the model; calibrate from [ENERGY:BURST] logs.")]
-    public float budgetCruiseSecondsPerNote = 0.4f;
+    public float budgetCruiseSecondsPerNote = 0.15f;
     [Min(0f), Tooltip("Filler cells a ship carves per note to get around, per (live dust cells ÷ motif notes). The dust : notes ratio lever: more dust per note = more access carving.")]
     public float budgetAccessCellsPerDustPerNote = 0.25f;
     [Min(0f), Tooltip("Cap on access cells per note.")]
