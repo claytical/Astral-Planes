@@ -62,6 +62,29 @@ Territory assignment moved to the pure `TerritoryPlanner` (`Dust/TerritoryPlanne
 
 ---
 
+## 0d. Regrow only what Stars need (2026-12-12; compiled, not playtested)
+
+Playtest 12-12: carving didn't feel like a decision, because every cut grew back in 3 s.
+
+Flowers (Star food) come only from carved role dust regrowing from a blooming source, `VehiclePlow` or `CollectableBombBlast`. Filler was already permanent once carved.
+
+**New gate** in `RequestRegrowCellAt` (`KeepCarveOpenAsSurplus`, `CosmicDustGenerator.RoleRegrowth.cs`):
+- **Applies to:** blooming-source role cells.
+- **Need** = Σ `RemainingZapCount` of that role's live Stars.
+- **Coming** = bloomed flowers + blooming regrows already on the way.
+- **Rule:** when coming ≥ need + `foodRegrowSurplus` (2), the cell goes into `_surplusClearCells` and stays open for the motif. It shows no carve seed.
+
+**Exceptions:**
+- No live Star for the role: regrows as before.
+- A non-blooming regrow request lifts the cell: the budless resume after a failed attempt, or the starvation guard's no-carvable path.
+- `_surplusClearCells` is not `_permanentClearCells`, so `ScanRoleSupply` still counts it as territory.
+
+**Config and logs:**
+- Kill switch: `CosmicDustGeneratorConfig.regrowOnlyWhatStarsNeed`.
+- Logs: `[DUST:PERSIST]` per kept cell (verbose), plus a motif total at `ClearMaze`.
+
+It pairs with the flat carve fee (`VehicleConfig.carveFuelBasePerCell`, ENERGY_AUDIT §9): over-carving costs fuel and also reshapes the maze for good.
+
 ## 1. State model
 
 ### `DustCellState` (`DustGridState.cs:65`)

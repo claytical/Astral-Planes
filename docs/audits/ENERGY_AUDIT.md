@@ -330,7 +330,7 @@ what everyone who catches those notes gets. Per note:
 
 | Term | Formula | Knob (VehicleConfig "Fuel Budget") |
 |---|---|---|
-| Cruise | seconds × burnRate × spool | `budgetCruiseSecondsPerNote` 0.4 |
+| Cruise | seconds × burnRate × spool | `budgetCruiseSecondsPerNote` 0.15 (was 0.4) |
 | Access | min(cap, k × live dust ÷ possible notes) × fuel per filler cell | `budgetAccessCellsPerDustPerNote` 0.25, cap 8 |
 | Trap | the note's extraction route (depth cells at mean hardness) × fuel per cell **for this ship** | measured at placement (`TryMeasureLanding`) |
 
@@ -344,4 +344,13 @@ what everyone who catches those notes gets. Per note:
 **Hand estimate at 1.0, typical maze** (35 % dust, 16 notes per round, tier 2): Chonky ≈ 7.5 fuel per note, Tumble ≈ 6, Cruz ≈ 9. The old flat rule averaged about 10. Trap-heavy bursts and weak carvers in hard dust pay more. Run the report for every motif and ship.
 
 **Calibrate:** every burst logs `[ENERGY:BURST] track by n trapped trapCost dust possibleNotes access/note demand/note tight → fuel/note` (`logFuelBudget`). Cruise seconds is the softest assumption.
+
+### 9b. Carve fee (2026-12-12, second playtest pass)
+
+With Sandwave at 1.0, boosting wasn't a challenge: filler had carve pressure 0, so a cut cost only boost time (≈0.3 fuel/cell against a 75 tank), and the budget paid mostly for cruising.
+
+- **Carve fee:** `VehicleConfig.carveFuelBasePerCell` 0.25 is charged on **every** broken cell, filler included: `CarveCellFuelCost = base + carveFuelPerCell × pressure`.
+- **Wide plows pay more:** a wide plow breaks more cells per path cell. The budget's `FuelPerPathCell` charges the fee × (2·plowHalfWidth + 1).
+- **Estimate:** Sandwave pays ≈ 1 fuel per path cell, so plowing straight across the maze costs about half a tank. At 1.0 it earns ≈ 7 per note.
+- **Persistence:** carves beyond what the role's Stars still need to eat no longer regrow (DUST_LIFECYCLE_AUDIT §0d).
 
