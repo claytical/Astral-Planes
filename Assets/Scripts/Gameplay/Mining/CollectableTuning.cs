@@ -64,6 +64,9 @@ public sealed class ArrivalFlightParams
 
     [Tooltip("Keep note landing cells off the porous border wall (left/right columns, top row). Without it, every step-0 note lands in the left wall and each riff's highest pitch in the top wall, trapping 15–50% of notes by accident (docs/audits/TRAPPED_NOTES_AUDIT.md). Trapping on purpose is MotifProfile.trappedNoteShare01.")]
     public bool landingAvoidsBorder = true;
+
+    [Tooltip("A sealed trap note opens once a boosting ship has spent this many seconds (in total) with its hull within one cell of the note's cell, even if the cell somehow never carved. Guarantees boosting in always digs a trapped note out; each forced open logs [TRAP:SEAL] forced with the cell's state so the real cause shows up. 0 = off.")]
+    [Min(0f)] public float sealForceOpenBoostSeconds = 0.75f;
 }
 
 [Serializable]

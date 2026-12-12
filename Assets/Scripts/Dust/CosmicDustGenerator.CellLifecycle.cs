@@ -127,8 +127,25 @@ public partial class CosmicDustGenerator
         if (!TryGetCellState(cell, out var st) || st != DustCellState.Solid) return 0f;
 
         var cellGo = _gridState.CellGo?[cell.x, cell.y];
-        if (cellGo == null) return 0f;
-        if (!cellGo.TryGetComponent<CosmicDust>(out var dust) || dust == null) return 0f;
+        // Orphans (playtest 12-12: a sealed note never opened however long the ship boosted in):
+        // a Solid cell with no dust behind it, or dust already at 0 units, can never be chipped
+        // and stays a wall forever. A ship carving it breaks it instead.
+        if (cellGo == null || !cellGo.TryGetComponent<CosmicDust>(out var dust) || dust == null)
+        {
+            Debug.LogWarning($"[DUST:ORPHAN] cell={cell} reason={(cellGo == null ? "noGo" : "noDust")} → cleared by vehicle carve");
+            ClearCell(cell, DustClearMode.FadeAndHide, fadeSeconds, scheduleRegrow: true, source: DustClearSource.VehiclePlow);
+            result.broke = true;
+            return 0f;
+        }
+        if (dust.currentEnergyUnits <= 0)
+        {
+            Debug.LogWarning($"[DUST:ORPHAN] cell={cell} reason=zeroUnits max={dust.maxEnergyUnits} role={dust.Role} " +
+                             $"pad={HasCellFlag(cell, CellFlags.VoidGrow)} → finalized by vehicle carve", dust);
+            _carveAccumulator.Remove(cell);
+            result.broke = true;
+            FinalizeVehicleCarve(cell, fadeSeconds, shipProfile);
+            return 0f;
+        }
 
         var resistProfile = ResolveResistanceProfile(cell, dust.Role, "ChipByVehicle");
         float effectiveResistance = resistProfile.carveResistance01 * (1f - Mathf.Clamp01(resistanceBypass01));

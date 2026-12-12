@@ -329,8 +329,47 @@ public partial class Collectable
         if (_isBomb || _handled) { _sealedInDust = false; ClearSealVisuals(); if (!_handled) SetPickupEnabled(true); return; }
         if (dustGen == null) return;
         TickEscapeCheck(dustGen, dt);
-        if (dustGen.HasDustAt(_sealedCell)) return;
-        ReleaseSeal("carved");
+        if (!dustGen.HasDustAt(_sealedCell)) { ReleaseSeal("carved"); return; }
+        TickSealForceOpen(dustGen, dt);
+    }
+
+    private float _sealBoostContact;
+
+    // Boosting in must always dig a trapped note out (playtest 12-12: a sealed note stayed shut
+    // while Chonky boosted into it). After sealForceOpenBoostSeconds of a boosting hull within
+    // one cell, carve the cell and release, logging what kept it shut.
+    private void TickSealForceOpen(CosmicDustGenerator dustGen, float dt)
+    {
+        float need = Tuning != null && Tuning.arrivalFlight != null ? Tuning.arrivalFlight.sealForceOpenBoostSeconds : 0.75f;
+        if (need <= 0f) return;
+        var drums = GameRefs.Drums;
+        var vehicles = GameRefs.Vehicles;
+        if (drums == null || vehicles == null) return;
+        float cellWorld = Mathf.Max(0.01f, drums.GetCellWorldSize());
+        Vector2 cellCenter = drums.GridToWorldPosition(_sealedCell);
+        Vehicle by = null;
+        foreach (var v in vehicles)
+        {
+            if (v == null || !v.isActiveAndEnabled || v.IsDead || !v.boosting) continue;
+            float reach = v.GetColliderBoundingRadiusWorld() + cellWorld * 1.5f; // hull + one cell beyond the cell's half
+            if (((Vector2)v.transform.position - cellCenter).sqrMagnitude > reach * reach) continue;
+            by = v;
+            break;
+        }
+        if (by == null) return;
+        _sealBoostContact += dt;
+        if (_sealBoostContact < need) return;
+        _sealBoostContact = 0f;
+
+        dustGen.TryGetCellState(_sealedCell, out var st);
+        bool hasGo = dustGen.TryGetDustAt(_sealedCell, out var dust) && dust != null;
+        var gfm = GameFlowManager.Instance;
+        Debug.LogWarning($"[TRAP:SEAL] forced cell={_sealedCell} by={by.name} after={Time.time - _sealedSince:0.0}s state={st} " +
+                         $"go={hasGo} units={(hasGo ? dust.currentEnergyUnits + "/" + dust.maxEnergyUnits : "-")} " +
+                         $"canChip={dustGen.CanVehicleChip(_sealedCell)} block={dustGen.IsBlockAt(_sealedCell)} " +
+                         $"bridge={(gfm != null && gfm.BridgePending)} ghost={(gfm != null && gfm.GhostCycleInProgress)}", this);
+        dustGen.CarveCellPreserveGray(_sealedCell, 0.2f, DustClearSource.VehiclePlow, runPreExplode: true);
+        ReleaseSeal("forced");
     }
 
     // The root pickup trigger. Re-enabling it while a ship overlaps fires OnTriggerEnter2D, so
@@ -345,6 +384,7 @@ public partial class Collectable
     {
         if (!_sealedInDust) return;
         _sealedInDust = false;
+        _sealBoostContact = 0f;
         ClearSealVisuals();
         if (!_handled) SetPickupEnabled(true);
         if (GameFlowManager.VerboseLogging) Debug.Log($"[TRAP:SEAL] released cell={_sealedCell} after={Time.time - _sealedSince:0.0}s reason={reason}");
