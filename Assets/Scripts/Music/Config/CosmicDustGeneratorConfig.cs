@@ -22,6 +22,11 @@ public class CosmicDustGeneratorConfig : ScriptableObject
     [Tooltip("Seconds a cleared cell waits before regrowing. One constant for every role, cell and clear source " +
              "(per-role / per-maze / density-eased delays removed 2026-11-25 — docs/audits/DUST_LIFECYCLE_AUDIT.md).")]
     [Min(0f)] public float regrowDelaySeconds = 3f;
+    [Tooltip("Carved role dust regrows (with a flower: Star food) only while that role's Stars still need food. Carves beyond that stay open " +
+             "for the motif, so where you carve reshapes the maze for good (playtest 12-12). Off = every carved role cell regrows. No live Star for the role = regrows.")]
+    public bool regrowOnlyWhatStarsNeed = true;
+    [Min(0), Tooltip("Flowers allowed beyond the Stars' remaining zaps (some flowers end up out of a vine's reach).")]
+    public int foodRegrowSurplus = 2;
     [Tooltip("Max cells that transition from PendingRegrow to Solid per drum step.")]
     public int regrowCellsPerStep = 1;
     [Tooltip("Seconds after a cell becomes visible before its collider re-enables.")]

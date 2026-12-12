@@ -100,6 +100,7 @@ public partial class CosmicDustGenerator
         _roleYieldSpent.Clear();
         _pendingRegrowSource.Clear();
         _pendingRegrowDelay.Clear();
+        ResetSurplusCarves();
         ResetRoleRegrowth(); // motif begins: every role regrows normally
 
         if (GameFlowManager.VerboseLogging)

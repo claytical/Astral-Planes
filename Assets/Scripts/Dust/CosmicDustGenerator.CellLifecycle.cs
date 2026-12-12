@@ -382,6 +382,14 @@ public partial class CosmicDustGenerator
         if (!shouldSchedule)
             return;
 
+        // Regrow only what Stars need (RoleRegrowth.cs): a carve beyond the food this role's
+        // Stars still need stays open for the motif.
+        if (KeepCarveOpenAsSurplus(gridPos))
+        {
+            _regrow.CancelRegrow(gridPos);
+            return;
+        }
+
         float delay;
         if (delaySeconds >= 0f)
         {

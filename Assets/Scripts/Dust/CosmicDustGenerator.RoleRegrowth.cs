@@ -249,6 +249,73 @@ public partial class CosmicDustGenerator
         _hungryRoleScratch.Clear();
     }
 
+    // ---- Regrow only what Stars need (playtest 12-12) ---------------------------------------
+    //  Flowers come only from carved role dust regrowing (CommitRegrowCell, blooming sources).
+    //  Once a role's flowers + blooming regrows cover its Stars' remaining zaps (+ surplus), a
+    //  further carve stays open for the motif: carving beyond the food reshapes the maze for good.
+    //  No carve seed shows on such a cell, so "no seed" reads as "stays open". Separate from
+    //  _permanentClearCells so ScanRoleSupply still counts it as territory, and any non-blooming
+    //  regrow request (budless resume, starvation guard) lifts it.
+    private readonly HashSet<Vector2Int> _surplusClearCells = new();
+    private int _surplusKeptThisMotif;
+
+    private bool KeepCarveOpenAsSurplus(Vector2Int cell)
+    {
+        bool blooming = _pendingRegrowSource.TryGetValue(cell, out var src) && IsBloomingSource(src);
+        if (!blooming)
+        {
+            _surplusClearCells.Remove(cell); // budless / system regrow: territory comes back
+            return false;
+        }
+        if (config == null || !config.regrowOnlyWhatStarsNeed) return false;
+        if (_surplusClearCells.Contains(cell)) return true;
+
+        var role = GetProspectiveRegrowRole(cell);
+        if (role == MusicalRole.None) return false;
+
+        int need = 0;
+        bool anyStar = false;
+        foreach (var star in PhaseStar.Live)
+        {
+            if (star == null || star.AttunedRole != role) continue;
+            anyStar = true;
+            need += star.RemainingZapCount;
+        }
+        if (!anyStar) return false; // tutorial / sandbox / between Stars: regrow as before
+
+        int coming = FlowerCount(role) + CountPendingBloomingRegrows(role, cell);
+        if (coming < need + Mathf.Max(0, config.foodRegrowSurplus)) return false;
+
+        _surplusClearCells.Add(cell);
+        _surplusKeptThisMotif++;
+        if (GameFlowManager.VerboseLogging)
+            Debug.Log($"[DUST:PERSIST] cell={cell} role={role} need={need} coming={coming} → kept open", this);
+        return true;
+    }
+
+    // Role cells on their way back with a bud (blooming source, regrow scheduled or growing).
+    private int CountPendingBloomingRegrows(MusicalRole role, Vector2Int except)
+    {
+        int n = 0;
+        foreach (var kv in _pendingRegrowSource)
+        {
+            if (kv.Key == except || !IsBloomingSource(kv.Value)) continue;
+            bool onTheWay = _regrow.IsRegrowDelayPending(kv.Key)
+                            || (TryGetCellState(kv.Key, out var st) && (st == DustCellState.PendingRegrow || st == DustCellState.Regrowing));
+            if (!onTheWay) continue;
+            if (GetProspectiveRegrowRole(kv.Key) == role) n++;
+        }
+        return n;
+    }
+
+    private void ResetSurplusCarves()
+    {
+        if (_surplusKeptThisMotif > 0)
+            Debug.Log($"[DUST:PERSIST] motif total kept open={_surplusKeptThisMotif} (carves beyond Star food)", this);
+        _surplusClearCells.Clear();
+        _surplusKeptThisMotif = 0;
+    }
+
     // Motif begins (ClearMaze): every role regrows normally.
     private void ResetRoleRegrowth()
     {
