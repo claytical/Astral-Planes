@@ -44,7 +44,7 @@ MonoBehaviour:
   drainTiltDeg: 5
   drainTiltSpeed: 1.8
   diamondAngleSmoothTime: 0.06
-  siphonTravelSeconds: 1
+  siphonTravelSeconds: 0.5
   siphonBrightness: 0.85
   tentacleFlowSpeed: 0.5
   tentacleWidth: 0.1

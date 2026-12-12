@@ -13,49 +13,24 @@ public class NoteTether : MonoBehaviour
     public InstrumentTrack boundStartTrack;
     public int boundStartStep = -1;
     public NoteVisualizer boundVisualizer;
-    // Tuning lives on the "Tether Effect" prefab (Prefabs/Effects/Collection). Code defaults
-    // below match that prefab so a fresh component looks the same.
-    [Header("Curve")]
-    [Tooltip("Points along the cable. Higher = smoother curve, more cost per tether.")]
-    [Range(8,128)] public int segments = 57;
-    [Tooltip("How far the cable droops between its ends (x120 screen px).")]
-    public float sag = 0.2f;
-    [Tooltip("Side-to-side wobble of the cable (x35 screen px). Tapers off near the marker end.")]
-    public float noiseAmp = 0.3f;
-    [Tooltip("How fast the wobble changes.")]
-    public float noiseSpeed = 2f;
-    [Header("Shimmer (Particles)")]
-    [Tooltip("Sparkle particles along the cable.")]
-    public bool shimmerEnabled = true;
-    [Tooltip("Sparkles per second per world unit of cable length.")]
-    public float shimmerRatePerUnit = 6f;
-    [Tooltip("Seconds each sparkle lives.")]
-    public float shimmerLifetime = 0.35f;
-    [Tooltip("Sparkle size in world units.")]
-    public float shimmerSize = 0.03f;
-    [Tooltip("Sparkle opacity (randomized down to 60% of this). Color comes from the role color.")]
-    public float shimmerAlpha = 0.5f;
+
+    [Header("Look")]
+    [Tooltip("Optional; empty = Resources/Config/Music/Visual/NoteVisualizerLookConfig (Tether section).")]
+    [SerializeField] private NoteVisualizerLookConfig lookConfig;
+    private NoteVisualizerLookConfig.TetherLook _look;
+    private NoteVisualizerLookConfig.TetherLook T => _look ??= NoteVisualizerLookConfig.OrDefault(lookConfig, this).tether;
+
+    // Segment count is fixed per tether at Awake (buffers are sized to it).
+    private int segments;
+    // Cable colour: the look's idle colour until SetEndpoints binds a role colour.
+    private Color baseColor;
 
     private ParticleSystem _shimmerPS;
     private float _curveLength;
 
-    [Header("Style")]
-    [Tooltip("Cable width. The release-progress widening below multiplies this.")]
-    public float baseWidth = 0.25f;
-    [Tooltip("Cable color before it is bound. Replaced by the note's role color when the tether is connected.")]
-    public Color baseColor = new Color(1f,1f,1f,0.6039216f);
-
     private LineRenderer _lr;
     private Vector3[] _points;
     private CollectableParticles _dripEmitter;
-    [Header("Drip (Particles)")]
-    [Tooltip("Starting speed of the droplets pushed along the cable from the note end; they slow to 20% over their life.")]
-    [SerializeField] private float dripBaseSpeed = 0.6f;
-    [Tooltip("Particle gravity on the droplets. 0 = no fall; they only follow the cable direction.")]
-    [SerializeField] private float dripGravity   = 0.5f;
-    [Header("Plumbing")]
-    [Tooltip("Seconds a missing end (e.g. its marker not created yet) is tolerated. After that the tether destroys itself unless the end can still be rebound.")]
-    [SerializeField] private float _endpointNullGrace = 0.6f;
     private float _endpointNullTimer = 0f;
     private float _rebindPollInterval = 0.05f;
     private float _rebindTimer = 0f;
@@ -181,7 +156,7 @@ public class NoteTether : MonoBehaviour
         }
 
         _endpointNullTimer += Time.deltaTime;
-        if (_endpointNullTimer > _endpointNullGrace)
+        if (_endpointNullTimer > T.endpointNullGrace)
         {
             // Only self-destruct if some endpoint that's still missing has no binding info
             // left to resolve it from. An endpoint that's already present (e.g. 'end' set
@@ -213,7 +188,7 @@ public class NoteTether : MonoBehaviour
         Vector3 endW     = ResolveEndWorldPosition();
         Vector3 startPos = ResolveStartWorldPosition(endW);
         Vector3 dir      = (endW - startPos).normalized;
-        _dripEmitter.SetDripDirection(dir, dripBaseSpeed, dripGravity);
+        _dripEmitter.SetDripDirection(dir, T.dripBaseSpeed, T.dripGravity);
     }
 
     EmitShimmer(Time.deltaTime);
@@ -274,10 +249,12 @@ public class NoteTether : MonoBehaviour
 }
     void Awake()
     {
+        segments  = Mathf.Clamp(T.segments, 2, 512);
+        baseColor = T.idleColor;
         _lr = gameObject.GetOrAddComponent<LineRenderer>();
         _lr.useWorldSpace = true;
         _lr.positionCount = segments;
-        _lr.widthMultiplier = baseWidth;
+        _lr.widthMultiplier = T.baseWidth;
         _lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         _lr.receiveShadows = false;
         // sharedMaterial: reading .material cloned the prefab's material per tether (never freed).
@@ -285,8 +262,8 @@ public class NoteTether : MonoBehaviour
         if (_lr.sharedMaterial == null) _lr.sharedMaterial = SharedMaterials.SpriteDefault;
         // Same layer as the shimmer particles below, so the cable always renders above
         // ring backing/Fill/Contour and dust/maze (all in "Default"), never occluded by them.
-        _lr.sortingLayerName = "Foreground";
-        _lr.sortingOrder = 10;
+        _lr.sortingLayerName = T.sortingLayer;
+        _lr.sortingOrder = T.lineSortingOrder;
 
         // neutral gradient; will be replaced in SetEndpoints
         var g = new Gradient();
@@ -365,12 +342,6 @@ public class NoteTether : MonoBehaviour
             start = null; // Update() will poll for it
         }
     }
-    [Header("Release Progress")]
-    [Tooltip("Width multiplier at t01=0 (plenty of time).")]
-    [SerializeField] private float releaseWidthMin = 1f;
-    [Tooltip("Width multiplier at t01=1 (release now).")]
-    [SerializeField] private float releaseWidthMax = 3.5f;
-
     private float _releaseProgress01 = 0f;
     private Gradient _ghostGradient;   // near-invisible version used at window open (replaces dim)
     private Gradient _windowGradient;
@@ -382,7 +353,7 @@ public class NoteTether : MonoBehaviour
     {
         _releaseProgress01 = Mathf.Clamp01(t01);
         if (_lr != null)
-            _lr.widthMultiplier = baseWidth * Mathf.Lerp(releaseWidthMin, releaseWidthMax, _releaseProgress01);
+            _lr.widthMultiplier = T.baseWidth * Mathf.Lerp(T.releaseWidthMin, T.releaseWidthMax, _releaseProgress01);
     }
 
     // Last progress value set via SetReleaseProgress — lets other systems (the manual-release
@@ -404,16 +375,17 @@ public class NoteTether : MonoBehaviour
     // *could* break twangs, so "there's a note here — hit harder" reads distinctly from
     // the ring's stiff denial shake (nothing to break at all).
     private float _pluckStart = -999f;
-    private float _pluckDuration = 0.4f;
-    private float _pluckAmpPx = 18f;
-    private float _pluckHz = 14f;
+    private float _pluckDuration;
+    private float _pluckAmpPx;
+    private float _pluckHz;
 
-    public void Pluck(float duration = 0.4f, float amplitudePx = 18f, float hz = 14f)
+    /// <summary>Twang the cable (shape and length from the look's Pluck settings).</summary>
+    public void Pluck()
     {
         _pluckStart = Time.time;
-        _pluckDuration = Mathf.Max(0.05f, duration);
-        _pluckAmpPx = amplitudePx;
-        _pluckHz = hz;
+        _pluckDuration = Mathf.Max(0.05f, T.pluckSeconds);
+        _pluckAmpPx = T.pluckAmplitudePx;
+        _pluckHz = T.pluckHz;
     }
 
     private float CurrentPluckOffsetPx()
@@ -521,7 +493,7 @@ public class NoteTether : MonoBehaviour
                 }
             );
             _lr.colorGradient = g;
-            _lr.widthMultiplier = baseWidth * widthMul;
+            _lr.widthMultiplier = T.baseWidth * widthMul;
             _ghostGradient  = null;
             _windowGradient = null;
             _exactGradient  = null;
@@ -533,7 +505,7 @@ public class NoteTether : MonoBehaviour
             var main = _shimmerPS.main;
             // colored sparks with occasional white pops
             main.startColor = new ParticleSystem.MinMaxGradient(
-                c.WithAlpha(shimmerAlpha),
+                c.WithAlpha(T.shimmerAlpha),
                 Color.white
             );
         }
@@ -618,9 +590,9 @@ public class NoteTether : MonoBehaviour
         main.loop = false;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
 
-        // 🔧 Visibility bump — tweak to taste
-        main.startLifetime = Mathf.Max(0.25f, shimmerLifetime);  // e.g., 0.35–0.6
-        main.startSize     = Mathf.Max(0.06f, shimmerSize);      // e.g., 0.06–0.12
+        // Floors keep sparkles visible even with tiny look values.
+        main.startLifetime = Mathf.Max(0.25f, T.shimmerLifetime);
+        main.startSize     = Mathf.Max(0.06f, T.shimmerSize);
 
         // gradient set later in SetEndpoints
         main.maxParticles = 2048;
@@ -633,8 +605,8 @@ public class NoteTether : MonoBehaviour
 
         var _renderer = _shimmerPS.GetComponent<ParticleSystemRenderer>();
         _renderer.sharedMaterial = SharedMaterials.SpriteDefault;
-        _renderer.sortingLayerName = "Foreground";
-        _renderer.sortingOrder = 40; // 🔧 ensure on top of dust/maze
+        _renderer.sortingLayerName = T.sortingLayer;
+        _renderer.sortingOrder = T.shimmerSortingOrder; // above the cable, dust and maze
     }
     private float ComputeCurveLength()
     {
@@ -645,8 +617,8 @@ public class NoteTether : MonoBehaviour
     }
     private void EmitShimmer(float deltaTime)
     {
-        if (!shimmerEnabled || _shimmerPS == null || (_lr != null && !_lr.enabled)) return;
-        float particlesToEmit = _curveLength * shimmerRatePerUnit * Mathf.Max(0.0001f, deltaTime);
+        if (!T.shimmerEnabled || _shimmerPS == null || (_lr != null && !_lr.enabled)) return;
+        float particlesToEmit = _curveLength * T.shimmerRatePerUnit * Mathf.Max(0.0001f, deltaTime);
 
         int emits = Mathf.FloorToInt(particlesToEmit);
         for (int i = 0; i < emits; i++)
@@ -659,9 +631,9 @@ public class NoteTether : MonoBehaviour
             var ep = new ParticleSystem.EmitParams
             {
                 position = pos + (Vector3)(Random.insideUnitCircle * 0.025f),
-                startLifetime = shimmerLifetime * Random.Range(0.8f, 1.2f),
-                startSize = shimmerSize * Random.Range(0.8f, 1.3f),
-                startColor = baseColor.WithAlpha(shimmerAlpha * Random.Range(0.6f, 1f))
+                startLifetime = T.shimmerLifetime * Random.Range(0.8f, 1.2f),
+                startSize = T.shimmerSize * Random.Range(0.8f, 1.3f),
+                startColor = baseColor.WithAlpha(T.shimmerAlpha * Random.Range(0.6f, 1f))
             };
             _shimmerPS.Emit(ep, 1);
         }
@@ -701,7 +673,7 @@ public class NoteTether : MonoBehaviour
     if (dist < 1f) dist = 1f;
 
     // Tube bend in screen pixels (clamped so it stays in frame)
-    float sagPx = sag * 120f; // sag is in "world feel"; convert to px
+    float sagPx = T.sag * 120f; // sag is in "world feel"; convert to px
     sagPx = Mathf.Clamp(sagPx, 12f, 160f);
 
     // Compute a normal direction in screen space
@@ -738,7 +710,10 @@ public class NoteTether : MonoBehaviour
     Vector2 bS = (Vector2)aS + dir * c1Dist + bend;
     Vector2 cS = (Vector2)dS - dir * c2Dist + bend * 0.35f;
 
-    float time = Time.time * noiseSpeed;
+    float time = Time.time * T.noiseSpeed;
+    float lateExp = T.lateCommitExponent;
+    float wobOffAt = T.wobbleTaperStart01;
+    float noisePx = T.noiseAmp * 35f;
     float pluckPx = CurrentPluckOffsetPx();
 
     for (int i = 0; i < segments; i++)
@@ -746,7 +721,7 @@ public class NoteTether : MonoBehaviour
         float u = (segments <= 1) ? 1f : i / (float)(segments - 1);
 
         // Late-commit feel WITHOUT going offscreen (works in screen space)
-        float t = Mathf.Pow(u, 2.2f);
+        float t = Mathf.Pow(u, lateExp);
 
         float it = 1f - t;
 
@@ -760,11 +735,10 @@ public class NoteTether : MonoBehaviour
         float wob = (Mathf.PerlinNoise(i * 0.17f, time) - 0.5f) * 2f;
         // inside your for-loop, after computing wob:
         float wobTaper = 1f;
-        const float wobOffAt = 0.80f;
-        if (u > wobOffAt)
+        if (u > wobOffAt && wobOffAt < 1f)
             wobTaper = 1f - Mathf.InverseLerp(wobOffAt, 1f, u);
 
-        pS += n * wob * (noiseAmp * 35f) * wobTaper;
+        pS += n * wob * noisePx * wobTaper;
         if (pluckPx != 0f) pS += n * (pluckPx * Mathf.Sin(Mathf.PI * u)); // string mode: 0 at both ends
         // Clamp to screen bounds so we never go offscreen
         pS.x = Mathf.Clamp(pS.x, margin, Screen.width - margin);

@@ -187,8 +187,8 @@ public sealed class BridgeCoordinator
         snapshot.Color = _gameFlow.dustGenerator != null ? _gameFlow.dustGenerator.MazeColor() : Color.white;
         snapshot.TotalSteps = (drum != null && drum.totalSteps > 0) ? drum.totalSteps : 16;
         snapshot.Bpm = (drum != null && drum.drumLoopBPM > 0f) ? drum.drumLoopBPM : 120f;
-        // Authored 16th-note step; without a drum, the same formula from the captured BPM.
-        snapshot.StepDurationSec = drum != null ? drum.GetAuthoredStepSeconds() : 60f / snapshot.Bpm / 4f;
+        // The step as the drum clip played it (DrumClock); without a drum, the authored 16th-note step.
+        snapshot.StepDurationSec = drum != null ? drum.GetStepSeconds() : 60f / snapshot.Bpm / 4f;
         snapshot.MotifKeyRootMidi = (_gameFlow.phaseTransitionManager != null && _gameFlow.phaseTransitionManager.currentMotif != null)
             ? _gameFlow.phaseTransitionManager.currentMotif.keyRootMidi
             : 60;

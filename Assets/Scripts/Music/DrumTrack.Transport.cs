@@ -190,6 +190,7 @@ public partial class DrumTrack
             : 0f;
 
         _currentDrumClip = (_activeDrum != null) ? _activeDrum.clip : null;
+        _clockClipSec = DrumClock.ClipSeconds(_currentDrumClip);
 
         if (_pendingTimingValid)
         {
@@ -275,6 +276,7 @@ public partial class DrumTrack
         startDspTime = restart;
         leaderStartDspTime = restart;
         _clipLengthSec = Mathf.Max(_activeDrum.clip.length, 0f);
+        _clockClipSec = DrumClock.ClipSeconds(_activeDrum.clip);
 
         Debug.LogWarning($"[DRUM] Watchdog restart: clip={_activeDrum.clip.name} dsp={restart:F3}");
     }

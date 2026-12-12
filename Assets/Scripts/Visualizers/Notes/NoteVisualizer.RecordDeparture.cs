@@ -21,14 +21,20 @@ public partial class NoteVisualizer
     /// </summary>
     public void SendLoopMarkersWithRecord(Transform record, float convergeSeconds, float totalSeconds)
     {
-        var markers = DetachLoopMarkers(out _);
+        var markers = DetachLoopMarkers(out var keyed);
+        var look = LookCfg.recordDeparture;
 
         if (record == null || !isActiveAndEnabled)
         {
             foreach (var m in markers)
                 if (m != null) SafeDestroy(m.gameObject);
+            FadeOutWaves(0f, look.waveFinalFadeSeconds);
             return;
         }
+
+        // Each note lifts off its wave as a dot and swirls away; the waves fade out as they go.
+        PinNoteMarkersToWave(keyed, markers);
+        FadeOutWaves(0f, Mathf.Max(look.waveFinalFadeSeconds, convergeSeconds * look.waveFadeOfConverge01));
 
         // Markers stay unparented from the record while they converge: the record spins a full
         // 360° over the same window, and inheriting that rotation made every marker sweep round
@@ -70,6 +76,11 @@ public partial class NoteVisualizer
         var kept = new HashSet<Transform>(keyed.Values);
         foreach (var m in all)
             if (m != null && !kept.Contains(m)) SafeDestroy(m.gameObject);
+        // Each note becomes a dot on its wave (the fountain's mouth). The waves stay until the
+        // fountains release their notes (ReleaseWaveNote / FadeOutWaves); this is only a safety net.
+        PinNoteMarkersToWave(keyed, kept);
+        var look = LookCfg.recordDeparture;
+        FadeOutWaves(look.waveSafetySeconds, look.waveFinalFadeSeconds);
         return keyed;
     }
 
@@ -97,8 +108,6 @@ public partial class NoteVisualizer
         }
 
         noteMarkers?.Clear();
-        _stepBurst.Clear();
-        _ghostNoteSteps.Clear();
         _loopMarkersDetached = true;
         return markers;
     }
@@ -125,6 +134,8 @@ public partial class NoteVisualizer
         // One shared swirl direction so it reads as a single vortex; a few stragglers counter-drift
         // briefly via the wobble rather than spinning the other way outright.
         float dir = Random.value < 0.5f ? 1f : -1f;
+        var look = LookCfg.recordDeparture;
+        static float Rand(Vector2 range) => Random.Range(range.x, range.y);
         Vector3 centre0 = record.position;
         for (int i = 0; i < n; i++)
         {
@@ -136,12 +147,12 @@ public partial class NoteVisualizer
             r0[i]         = new Vector2(p.x, p.y).magnitude;
             theta0[i]     = Mathf.Atan2(p.y, p.x);
             z0[i]         = p.z;
-            delay[i]      = Random.Range(0f, 0.35f) * converge;
-            dur[i]        = Mathf.Max(0.01f, (converge - delay[i]) * Random.Range(0.65f, 1f));
-            twist[i]      = dir * Random.Range(0.6f, 1.6f) * Mathf.PI * 2f;
-            pullPow[i]    = Random.Range(1.6f, 3.2f);
-            wobbleAmp[i]  = r0[i] * Random.Range(0.04f, 0.14f);
-            wobbleFreq[i] = Random.Range(2f, 5f);
+            delay[i]      = Random.Range(0f, look.maxStartDelay01) * converge;
+            dur[i]        = Mathf.Max(0.01f, (converge - delay[i]) * Rand(look.durationScale));
+            twist[i]      = dir * Rand(look.twistTurns) * Mathf.PI * 2f;
+            pullPow[i]    = Rand(look.pullExponent);
+            wobbleAmp[i]  = r0[i] * Rand(look.wobbleAmplitude01);
+            wobbleFreq[i] = Rand(look.wobbleCycles);
             wobblePh[i]   = Random.Range(0f, Mathf.PI * 2f);
         }
 
@@ -160,13 +171,13 @@ public partial class NoteVisualizer
                 float pull = Mathf.Pow(t, pullPow[i]);              // 0 → 1, back-loaded
                 float r = r0[i] * (1f - pull);
                 // Angular sweep tracks the pull, so a marker whips round fastest near the centre.
-                float theta = theta0[i] + twist[i] * Mathf.Pow(t, 1.4f);
+                float theta = theta0[i] + twist[i] * Mathf.Pow(t, look.sweepExponent);
                 // Wobble across the flow, fading out as the marker is absorbed.
                 float wobble = wobbleAmp[i] * (1f - pull) * Mathf.Sin(wobblePh[i] + t * wobbleFreq[i] * Mathf.PI * 2f);
                 r = Mathf.Max(0f, r + wobble);
 
                 m.position   = centre + new Vector3(Mathf.Cos(theta) * r, Mathf.Sin(theta) * r, z0[i] * (1f - pull));
-                m.localScale = Vector3.Lerp(startScale[i], startScale[i] * 0.35f, pull);
+                m.localScale = Vector3.Lerp(startScale[i], startScale[i] * look.endScale, pull);
             }
             yield return null;
         }

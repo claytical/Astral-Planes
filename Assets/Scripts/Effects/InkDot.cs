@@ -9,15 +9,16 @@ using UnityEngine;
 /// </summary>
 public static class InkDot
 {
-    private static readonly Dictionary<(int, float, float, float), Texture2D> s_textures = new();
-    private static readonly Dictionary<(int, float, float, float, float), Sprite> s_sprites = new();
+    private static readonly Dictionary<(int, float, float, float, bool), Texture2D> s_textures = new();
+    private static readonly Dictionary<(int, float, float, float, float, bool), Sprite> s_sprites = new();
 
     /// <param name="rimWidth01">Rim width as a fraction of the radius (0 = no rim).</param>
     /// <param name="inkValue">Rim brightness: 0 = black, 1 = same as the centre.</param>
     /// <param name="fillAlpha">Opacity of the centre; the rim stays fully opaque.</param>
-    public static Texture2D Texture(int size, float rimWidth01, float inkValue, float fillAlpha = 1f)
+    /// <param name="inverted">Swap the values: dark (inkValue) centre, white (tinted) rim.</param>
+    public static Texture2D Texture(int size, float rimWidth01, float inkValue, float fillAlpha = 1f, bool inverted = false)
     {
-        var key = (size, Quantize(rimWidth01), Quantize(inkValue), Quantize(fillAlpha));
+        var key = (size, Quantize(rimWidth01), Quantize(inkValue), Quantize(fillAlpha), inverted);
         if (s_textures.TryGetValue(key, out var cached) && cached != null) return cached;
 
         var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
@@ -37,7 +38,7 @@ public static class InkDot
             float v = (y + 0.5f) / size * 2f - 1f;
             float r = Mathf.Sqrt(u * u + v * v);
             float ink = rimWidth01 <= 0f ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(inkStart, inkStart + Mathf.Min(rimWidth01, 3f * px1), r));
-            float rgb = Mathf.Lerp(1f, inkValue, ink);
+            float rgb = inverted ? Mathf.Lerp(inkValue, 1f, ink) : Mathf.Lerp(1f, inkValue, ink);
             float a = Mathf.Lerp(fillAlpha, 1f, ink) * (1f - Mathf.Clamp01((r - outer) / (1.5f * px1)));
             byte b = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(rgb));
             pixels[y * size + x] = new Color32(b, b, b, (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(a)));
@@ -49,11 +50,12 @@ public static class InkDot
     }
 
     /// <summary>Ink-dot sprite whose full diameter is <paramref name="worldDiameter"/> units at scale 1.</summary>
-    public static Sprite Sprite(int size, float rimWidth01, float inkValue, float worldDiameter, float fillAlpha = 1f)
+    public static Sprite Sprite(int size, float rimWidth01, float inkValue, float worldDiameter, float fillAlpha = 1f,
+                                bool inverted = false)
     {
-        var key = (size, Quantize(rimWidth01), Quantize(inkValue), Quantize(worldDiameter), Quantize(fillAlpha));
+        var key = (size, Quantize(rimWidth01), Quantize(inkValue), Quantize(worldDiameter), Quantize(fillAlpha), inverted);
         if (s_sprites.TryGetValue(key, out var cached) && cached != null) return cached;
-        var tex = Texture(size, rimWidth01, inkValue, fillAlpha);
+        var tex = Texture(size, rimWidth01, inkValue, fillAlpha, inverted);
         float ppu = size / Mathf.Max(0.01f, worldDiameter);
         var sprite = UnityEngine.Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), ppu);
         sprite.name = "Ink Dot";

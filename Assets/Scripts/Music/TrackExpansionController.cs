@@ -41,7 +41,6 @@ public interface IExpansionHost : ITrackLoopHost
     void ResyncLeaderBinsNow();
     void EndGravityVoidForPendingExpand();
     void RecomputeAllTrackLayouts();
-    void MarkGhostPaddingOnVisualizer(int oldTotal, int addedSteps);
     void CanonicalizeTrackMarkersOnVisualizer(int burstId);
     void UpdateControllerVisualizer();
     int  GetControllerMaxActiveLoopMultiplier();
@@ -402,7 +401,6 @@ public class TrackExpansionController
             // visualizer when SpawnBurstNow registers the collectable's placeholder.
             _host.UpdateControllerVisualizer();
             _host.CanonicalizeTrackMarkersOnVisualizer(0 /* currentBurstId resolved by host */);
-            _host.MarkGhostPaddingOnVisualizer(OldTotalAtExpand, _host.TotalSteps - OldTotalAtExpand);
 
             // ---- H) If leader width changed, relayout all tracks ----
             int newLeaderSteps = _host.GetControllerMaxLoopMultiplier() *

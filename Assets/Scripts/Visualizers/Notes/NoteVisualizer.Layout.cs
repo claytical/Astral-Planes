@@ -5,7 +5,7 @@ using UnityEngine;
 
 public partial class NoteVisualizer
 {
-    // Grow-only scratch buffers reused by RepositionAndPruneMarkers/UpdateNoteMarkerPositions
+    // Grow-only scratch buffers reused by RepositionAndPruneMarkers/PruneDeadMarkerEntries
     // so snapshotting noteMarkers before mutating doesn't allocate a fresh array every call.
     private KeyValuePair<(InstrumentTrack, int), Transform>[] _repositionScratch =
         Array.Empty<KeyValuePair<(InstrumentTrack, int), Transform>>();
@@ -163,44 +163,24 @@ public partial class NoteVisualizer
              if (t) RecomputeTrackLayout(t);
     }
 
-    private void UpdateNoteMarkerPositions()
+    private readonly List<(InstrumentTrack, int)> _deadMarkerKeys = new();
+
+    // Per-frame registry hygiene: drop entries whose marker was destroyed or whose track is gone.
+    private void PruneDeadMarkerEntries()
     {
         // Snapshot to avoid "collection modified" issues if other code mutates noteMarkers this frame.
         var kvs = _positionUpdateScratch;
         int kvsCount = noteMarkers.CopyToScratch(ref kvs);
         _positionUpdateScratch = kvs;
 
-        deadKeys.Clear();
-
+        _deadMarkerKeys.Clear();
         for (int i = 0; i < kvsCount; i++)
         {
             var kvp = kvs[i];
-            var track  = kvp.Key.Item1;
-            var step   = kvp.Key.Item2;
-            var marker = kvp.Value;
-
-            if (marker == null) { deadKeys.Add(kvp.Key); continue; }
-
-            if (track == null) { deadKeys.Add(kvp.Key); continue; }
-
-            if (_trackStepWorldPositions == null || !_trackStepWorldPositions.TryGetValue(track, out var map) || map == null)
-                continue;
-            int trackIndex = (_ctrl != null && _ctrl.tracks != null) ? Array.IndexOf(_ctrl.tracks, track) : -1;
-            if (trackIndex < 0 || trackRows == null || trackIndex >= trackRows.Count) continue;
-
-            RectTransform row = trackRows[trackIndex];
-            if (row == null) continue;
-
-            if (map.TryGetValue(step, out var worldPos))
-            {
-                var lp = marker.localPosition;
-                float newX = row.InverseTransformPoint(worldPos).x;
-                marker.localPosition = new Vector3(newX, lp.y, lp.z);
-            }
+            if (kvp.Value == null || kvp.Key.Item1 == null) _deadMarkerKeys.Add(kvp.Key);
         }
-
-        for (int i = 0; i < deadKeys.Count; i++)
-            noteMarkers.Remove(deadKeys[i]);
+        for (int i = 0; i < _deadMarkerKeys.Count; i++)
+            noteMarkers.Remove(_deadMarkerKeys[i]);
     }
 
     private static bool IsAscending(Transform tf)

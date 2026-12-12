@@ -387,9 +387,6 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
             var (note, duration, vel127f) = _tmpStepNotes[i];
             int vel127 = Mathf.Clamp(Mathf.RoundToInt(vel127f), 1, 127);
             PlayNote127(note, duration, vel127);
-
-            if (controller != null && controller.noteVisualizer != null)
-                controller.noteVisualizer.RegisterNotePlayTint(this, DisplayColor, TicksToSeconds(duration));
         }
     }
 
@@ -611,11 +608,10 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
 
     private float TicksToSeconds(int durationTicks)
     {
-        // Same basis InstrumentTrackController.GetEffectiveLoopLengthInSeconds uses:
-        // BPM-derived step duration, not clip.length/totalSteps — a drum clip shorter than
-        // one totalSteps bar is expected to loop natively underneath it, not redefine step duration.
+        // Same basis InstrumentTrackController.GetEffectiveLoopLengthInSeconds uses: the step as
+        // the playing drum clip defines it (DrumClock), so note lengths match the audible grid.
         if (drumTrack == null) return 0f;
-        float secondsPerStep = drumTrack.GetAuthoredStepSeconds();
+        float secondsPerStep = drumTrack.GetStepSeconds();
         if (secondsPerStep <= 0f) return 0f;
 
         const int ticksPerStep = 120; // 480 ticks/quarter ÷ 4 steps/quarter (16th-note grid)
@@ -666,10 +662,6 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
                 tag.track = this;
                 tag.step = stepIndex;
                 tag.isPlaceholder = false;
-                var vnm = noteMarker.GetComponent<VisualNoteMarker>(); 
-                if (vnm != null) vnm.Initialize(DisplayColor);
-                var ml = noteMarker.GetOrAddComponent<MarkerLight>();
-                ml.LightUp(DisplayColor);
             }
         }
         else

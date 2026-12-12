@@ -6,13 +6,11 @@ using UnityEngine;
 ///
 /// Responsibilities:
 ///   - Stepping per-track ascend tasks on every drum loop boundary.
-///   - Driving "first play" catch-up particle tasks (late-spawn visual alignment).
-///   - Exposing LineCharge01 so NoteVisualizer can read the accumulated charge
-///     and drive playhead brightness without coupling back here.
+///   - GetAscendFade01: how far each ascending note has faded (the note wave reads it).
 ///
 /// Non-responsibilities:
 ///   - Marker placement, layout, or track rows (NoteVisualizer owns those).
-///   - Playhead rendering or release pulse (NoteVisualizer owns those).
+///   - Playhead rendering (NoteVisualizer owns it).
 ///   - DrumTrack subscription lifecycle beyond what Initialize/Teardown provides.
 ///
 /// Setup:
@@ -31,18 +29,10 @@ public sealed partial class NoteAscensionDirector : MonoBehaviour
     [Tooltip("World-space UI reference the notes should rise to (e.g., a RectTransform named 'Line of Ascent').")]
     public RectTransform lineOfAscent;
 
-    [Tooltip("Small world-space Y padding to keep notes from sitting exactly on the line.")]
-    public float ascendLineWorldPadding = 0f;
-
-    // -------------------------------------------------------------------------
-    // Public output — read by NoteVisualizer to drive playhead brightness
-    // -------------------------------------------------------------------------
-
-    /// <summary>
-    /// Accumulated charge [0..1] from recently ascended notes.
-    /// Decays over time; written here, read by NoteVisualizer.
-    /// </summary>
-    public float LineCharge01 { get; private set; }
+    [Tooltip("Optional; empty = Resources/Config/Music/Visual/NoteVisualizerLookConfig (Ascension section).")]
+    [SerializeField] private NoteVisualizerLookConfig lookConfig;
+    private NoteVisualizerLookConfig _lookCfg;
+    private NoteVisualizerLookConfig LookCfg => _lookCfg ??= NoteVisualizerLookConfig.OrDefault(lookConfig, this);
 
     /// <summary>
     /// Fired at the loop boundary when a marker reaches the ascent line (loopsRemaining == 0).
@@ -99,9 +89,7 @@ public sealed partial class NoteAscensionDirector : MonoBehaviour
         _subscribed = false;
 
         _ascendTasks.Clear();
-        _firstPlayTasks.Clear();
         _deferredCollapseControllers?.Clear();
-        LineCharge01 = 0f;
     }
 
     /// <summary>
@@ -111,28 +99,14 @@ public sealed partial class NoteAscensionDirector : MonoBehaviour
     public void ClearAllTasks()
     {
         _ascendTasks.Clear();
-        _firstPlayTasks.Clear();
         _deferredCollapseControllers?.Clear();
-        LineCharge01 = 0f;
     }
+
+    private void Awake() => ApplyAscentLineRenderers();
 
     private void OnDestroy()
     {
         Teardown();
-    }
-
-    // -------------------------------------------------------------------------
-    // Update — decay LineCharge01 and step FirstPlay tasks
-    // -------------------------------------------------------------------------
-
-    [SerializeField] private float lineChargeDecaySpeed = 0.5f;
-
-    private void Update()
-    {
-        // Decay line charge
-        LineCharge01 = Mathf.MoveTowards(LineCharge01, 0f, lineChargeDecaySpeed * Time.deltaTime);
-
-        TickFirstPlayTasks();
     }
 
     // -------------------------------------------------------------------------
@@ -146,11 +120,11 @@ public sealed partial class NoteAscensionDirector : MonoBehaviour
     /// </summary>
     public float GetAscendTargetWorldY()
     {
-        return GetLineWorldY() + ascendLineWorldPadding;
+        return GetLineWorldY() + LookCfg.ascension.lineWorldPadding;
     }
 
     /// <summary>
-    /// Shows/hides the Line of Ascent's particles without disturbing its RectTransform (whose
+    /// Shows/hides the Line of Ascent's renderers without disturbing its RectTransform (whose
     /// world position still drives GetAscendTargetWorldY). Hidden during the path-choice
     /// interstitial, where the bottom exit would otherwise sit on top of it.
     /// </summary>
@@ -160,38 +134,29 @@ public sealed partial class NoteAscensionDirector : MonoBehaviour
         ApplyAscentLineRenderers();
     }
 
-    /// <summary>
-    /// Keeps the Line of Ascent's particle renderers off regardless of SetAscentLineVisible
-    /// (the note wave display has no use for them). Other renderers follow visibility as usual.
-    /// </summary>
-    public void SetAscentParticlesSuppressed(bool suppressed)
-    {
-        if (_ascentParticlesSuppressed == suppressed) return;
-        _ascentParticlesSuppressed = suppressed;
-        ApplyAscentLineRenderers();
-    }
-
     private bool _ascentLineVisible = true;
-    private bool _ascentParticlesSuppressed;
 
+    // The note wave has no use for the Line of Ascent's particle systems: they stay off.
+    // Other renderers follow SetAscentLineVisible.
     private void ApplyAscentLineRenderers()
     {
         if (lineOfAscent == null) return;
         foreach (var r in lineOfAscent.GetComponentsInChildren<Renderer>(true))
-            r.enabled = _ascentLineVisible && !(_ascentParticlesSuppressed && r is ParticleSystemRenderer);
+            r.enabled = _ascentLineVisible && r is not ParticleSystemRenderer;
     }
 
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
+    private static readonly Vector3[] s_lineCorners = new Vector3[4];
+
     private float GetLineWorldY()
     {
         if (lineOfAscent == null) return 0f;
 
         // RectTransform world corners: [0]=BL [1]=TL [2]=TR [3]=BR
-        var corners = new Vector3[4];
-        lineOfAscent.GetWorldCorners(corners);
-        return (corners[0].y + corners[1].y) * 0.5f;
+        lineOfAscent.GetWorldCorners(s_lineCorners);
+        return (s_lineCorners[0].y + s_lineCorners[1].y) * 0.5f;
     }
 }

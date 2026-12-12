@@ -15,7 +15,7 @@ One file per system: how it works **now**, which code owns it, and where to tune
 | [track-nodes.md](track-nodes.md) | DiscoveryTrackNode, SuperNode |
 | [collectables.md](collectables.md) | Notes: flight, drift, pickup, time bombs |
 | [vehicle-energy.md](vehicle-energy.md) | Ships, fuel economy, carve pressure, manual release |
-| [note-visualizer.md](note-visualizer.md) | Timeline HUD, markers, ascension |
+| [note-visualizer.md](note-visualizer.md) | Timeline HUD: note waves, open-slot dots, ascension |
 | [rings-records.md](rings-records.md) | Ring glyphs, record vault, record collect, carousel rendering |
 | [path-choice.md](path-choice.md) | Interstitial maze, exit roads, wisps |
 | [input.md](input.md) | Players, devices, Steam Input, KBM, menu input |

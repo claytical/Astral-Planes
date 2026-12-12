@@ -8,6 +8,9 @@ public partial class PhaseStarDustAffect
         var drum   = GameRefs.Drums;
         Vector2 starPos = transform.position;
 
+        if (tentacle.state != TentacleState.Draining) tentacle.drainRate = 1f;
+        tentacle.flowPhase = (tentacle.flowPhase + dt * tentacleFlowSpeed * tentacle.drainRate) % 1f;
+
         switch (tentacle.state)
         {
             case TentacleState.Idle:
@@ -47,6 +50,8 @@ public partial class PhaseStarDustAffect
                     tentacle.tipPos      = tentacle.targetWorldPos;
                     TransitionTentacleState(tentacle, TentacleState.Draining, "reached target");
                     tentacle.contactTimer = 0f;
+                    tentacle.lengthAtLock = tentacle.route.TotalLength;
+                    tentacle.drainRate    = 1f;
 
                     if (!tentacle.notifiedDrainLock)
                     {
@@ -71,9 +76,13 @@ public partial class PhaseStarDustAffect
                 tentacle.drainFlashTimer = Mathf.Max(0f, tentacle.drainFlashTimer - dt);
                 TickSiphon(tentacle, dt);
 
+                // Push to drain: the shorter the vine has become since it locked on (star pushed
+                // in toward the target), the faster contact + buildup run.
+                tentacle.drainRate = ComputeDrainRate(tentacle, drum);
+
                 UpdateTentacleLine(tentacle, starPos, dt);
 
-                tentacle.contactTimer += dt;
+                tentacle.contactTimer += dt * tentacle.drainRate;
                 if (tentacle.contactTimer >= minContactTime)
                 {
                     if (!tentacle.buildupStarted)
@@ -104,6 +113,8 @@ public partial class PhaseStarDustAffect
                 // Withdraw back along the vine's own route, root still riding the star.
                 var route = tentacle.route;
                 UpdateVineRoot(tentacle, starPos, drum);
+                tentacle.drainFlashTimer = Mathf.Max(0f, tentacle.drainFlashTimer - dt);
+                TickSiphon(tentacle, dt); // packet launched by the zap still rides home
                 route.FrontDistFromTarget = Mathf.Min(route.TotalLength,
                     route.FrontDistFromTarget + tentacleRetractSpeed * dt);
                 tentacle.tipPos = route.Sample(route.GrownLength);
@@ -165,8 +176,6 @@ public partial class PhaseStarDustAffect
         tentacle.alphaScale     = 1f;
         tentacle.notifiedDrainLock = false;
         tentacle.clearStarted = false;
-        tentacle.clearTimer = 0f;
-        tentacle.clearDuration = 0f;
         tentacle.buildupStarted = false;
         tentacle.effectiveBuildupSeconds = 0f;
         tentacle.siphonActive = false;
@@ -205,8 +214,6 @@ public partial class PhaseStarDustAffect
         if (!tentacle.clearStarted)
         {
             tentacle.clearStarted = true;
-            tentacle.clearTimer = 0f;
-            tentacle.clearDuration = Mathf.Max(0.01f, dissolveDuration);
 
             if (gen != null && gen.TryGetDustAt(tentacle.targetCell, out var dust) && dust != null)
             {
@@ -230,9 +237,22 @@ public partial class PhaseStarDustAffect
             }
         }
 
-        tentacle.clearTimer += dt;
-        if (tentacle.clearTimer >= tentacle.clearDuration)
-            BeginRetractingTentacle(tentacle, starPos, "dust faded out");
+        // The zap is credited and the clear/siphon visuals run on their own: withdraw right away
+        // rather than holding the vine on the emptied cell for the clear duration.
+        BeginRetractingTentacle(tentacle, starPos, "zapped");
+    }
+
+    /// <summary>
+    /// 1 at the length the vine locked on with, rising to proximityMaxDrainSpeedup as the vine
+    /// shortens to proximityFullCells. A vine that locked on already that short gets no bonus;
+    /// a vine stretched longer than at lock never drains slower than 1×.
+    /// </summary>
+    private float ComputeDrainRate(Tentacle tentacle, DrumTrack drum)
+    {
+        float full = proximityFullCells * CellWorld(drum);
+        if (tentacle.lengthAtLock <= full + 1e-4f) return 1f;
+        float closeness01 = Mathf.InverseLerp(tentacle.lengthAtLock, full, tentacle.route.TotalLength);
+        return Mathf.Lerp(1f, Mathf.Max(1f, proximityMaxDrainSpeedup), closeness01);
     }
 
     // Credits the zap the moment the cell is consumed. The siphon/retraction that follows
@@ -301,8 +321,6 @@ public partial class PhaseStarDustAffect
         tentacle.alphaScale   = 1f;
         tentacle.drainFlashTimer = 0f;
         tentacle.clearStarted = false;
-        tentacle.clearTimer = 0f;
-        tentacle.clearDuration = 0f;
         tentacle.buildupStarted = false;
         tentacle.effectiveBuildupSeconds = 0f;
         tentacle.siphonActive = false;

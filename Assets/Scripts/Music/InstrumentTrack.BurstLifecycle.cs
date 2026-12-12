@@ -25,8 +25,6 @@ public partial class InstrumentTrack
         tag.step          = absStep;
         tag.burstId       = burstId;
         tag.isPlaceholder = true;
-        var ml = markerGO.GetOrAddComponent<MarkerLight>();
-        ml.SetGrey(new Color(1f, 1f, 1f, 0.25f));
         c.BindMarkerAtSpawn(markerGO.transform, absStep);
     }
 }

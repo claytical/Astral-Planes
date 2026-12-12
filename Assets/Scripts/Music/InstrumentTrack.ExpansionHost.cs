@@ -38,9 +38,6 @@ public partial class InstrumentTrack
             if (t != null) controller.noteVisualizer.RecomputeTrackLayout(t);
     }
 
-    void IExpansionHost.MarkGhostPaddingOnVisualizer(int oldTotal, int addedSteps) =>
-        controller?.noteVisualizer?.MarkGhostPadding(this, oldTotal, addedSteps);
-
     void IExpansionHost.CanonicalizeTrackMarkersOnVisualizer(int burstId) =>
         controller?.noteVisualizer?.CanonicalizeTrackMarkers(this, currentBurstId);
 

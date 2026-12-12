@@ -81,7 +81,7 @@ public sealed partial class NoteAscensionDirector
 
     /// <summary>
     /// Removes the given marker from ascension tracking without firing its arrival
-    /// side effects (OnNoteReachedAscent, LineCharge01) — used when a caller elsewhere
+    /// side effects (OnNoteReachedAscent) — used when a caller elsewhere
     /// has already decided the note is gone (e.g. a broken preview tether) and is about
     /// to destroy the marker itself. Prunes the owning track's task if it becomes empty.
     /// </summary>
@@ -149,8 +149,6 @@ public sealed partial class NoteAscensionDirector
 
                 ms.loopsRemaining = Mathf.Max(0, ms.loopsRemaining - 1);
 
-                FadeMarkerParticles(ms.go, (float)ms.loopsRemaining / Mathf.Max(1, ms.totalLoops > 0 ? ms.totalLoops : ascendLoops));
-
                 if (ms.loopsRemaining <= 0)
                 {
                     // Fire ring-dot event before the marker is destroyed.
@@ -159,9 +157,6 @@ public sealed partial class NoteAscensionDirector
                         int fireStep = ms.committedStep >= 0 ? ms.committedStep : ms.tag.step;
                         OnNoteReachedAscent?.Invoke(ms.tag.track, fireStep, ms.go.transform.position);
                     }
-
-                    // Arrived at ascent line — bump line charge
-                    LineCharge01 = Mathf.Min(1f, LineCharge01 + 0.25f);
 
                     // Remove the note from the persistent loop so it stops playing.
                     // Guard: if the note was re-committed after this ascension started
@@ -224,22 +219,9 @@ public sealed partial class NoteAscensionDirector
             track.RemovePersistentNoteAtStep(step);
     }
 
-    private static void FadeMarkerParticles(GameObject go, float alpha)
-    {
-        if (go == null) return;
-        foreach (var ps in go.GetComponentsInChildren<ParticleSystem>())
-        {
-            var main = ps.main;
-            var c    = main.startColor.color;
-            c.a      = alpha;
-            main.startColor = c;
-        }
-    }
-
     /// <summary>
     /// How far a committed note's ascent has faded: 1 = not ascending (or not started),
-    /// falling toward 0 as loops count down. Same ratio FadeMarkerParticles applies, so the
-    /// note wave (NoteWaveRenderer) fades in lockstep with the rising marker.
+    /// falling toward 0 as loops count down. The note wave scales its height and alpha by it.
     /// </summary>
     public float GetAscendFade01(InstrumentTrack track, int committedStep)
     {

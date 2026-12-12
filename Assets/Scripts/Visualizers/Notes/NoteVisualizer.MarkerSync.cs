@@ -163,8 +163,6 @@ public partial class NoteVisualizer
                 {
                     var key = (track, tag.step);
                     noteMarkers[key] = tag.transform;
-                    var ml = tag.gameObject.GetOrAddComponent<MarkerLight>();
-                    ml.SetGrey(track.DisplayColor);
                     continue;
                 }
 

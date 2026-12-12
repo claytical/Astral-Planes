@@ -363,6 +363,7 @@ public partial class DrumTrack
             _activeDrum.loop = true;
             _activeDrum.volume = MotifDrumVolume();
             _clipLengthSec = Mathf.Max(clip.length, 0f);
+            _clockClipSec = DrumClock.ClipSeconds(clip);
 
             double dspStart = AudioSettings.dspTime + 0.05;
             _activeDrum.PlayScheduled(dspStart);
@@ -405,12 +406,15 @@ public partial class DrumTrack
     // Runtime counterpart to MotifProfile.ValidateTimingAgainstClips — needed because
     // intensityClipTags are chosen dynamically (ResolveNearestIntensityClip) and won't
     // re-trigger OnValidate. Whole-number ratios either way are fine (MotifProfile.ClipFitsPhrase).
+    // Small mismatches inside the tolerance are harmless: the clip is the loop clock (DrumClock),
+    // so a slightly long/short clip just nudges the effective tempo. But when a motif's clips
+    // differ in length, the grid shifts at each intensity swap — keep one length per motif.
     private void WarnIfClipTimingMismatch(MotifProfile motif, AudioClip clip)
     {
         if (motif == null || clip == null || clip.length <= 0f || motif.bpm <= 0f || motif.stepsPerLoop <= 0) return;
         float impliedLoopSec = motif.stepsPerLoop * (60f / motif.bpm) / 4f;
         if (!MotifProfile.ClipFitsPhrase(clip.length, impliedLoopSec, out var expected))
-            Debug.LogWarning($"[DRUM][MOTIF][TIMING] motif={motif.motifId} bpm={motif.bpm} stepsPerLoop={motif.stepsPerLoop} implies phrase={impliedLoopSec:F3}s (nearest valid length: {expected}) but clip '{clip.name}' is {clip.length:F3}s.");
+            Debug.LogWarning($"[DRUM][MOTIF][TIMING] motif={motif.motifId} bpm={motif.bpm} stepsPerLoop={motif.stepsPerLoop} implies phrase={impliedLoopSec:F3}s (nearest valid length: {expected}) but clip '{clip.name}' is {clip.length:F3}s. The clip sets the loop clock, so this motif will play off-tempo.");
     }
 
     public void SetMotifBeatSequence(MotifProfile motif, MotifApplyMode mode, string who) =>

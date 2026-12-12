@@ -4,9 +4,11 @@ using UnityEngine;
 
 // ── Timeline fountains (collect close-up: the timeline's notes light up the screen) ─
 // During the close-up's spiral shot (RecordRecoveryCoordinator.RecordExitRoutine), while the record
-// wobbles, every committed note on the timeline turns into a fountain base: it grows and turns see-
-// through, streams sparks up the screen, and throws shells that burst near the top. The notes fire
-// in step order on the 16th grid, so the display sweeps across like the playhead. It fills the
+// wobbles, every committed note on the timeline turns into a fountain base: its dot (pinned on its
+// note wave by NoteVisualizer.TakeLoopMarkersForReplay) turns from the inverted wave dot into a solid
+// ink dot as the display starts (VisualNoteMarker.SetSolidDot); as it fires it flashes and grows, while its part
+// of the wave fades out (NoteVisualizer.ReleaseWaveNote); it streams sparks up the screen and
+// throws shells that burst near the top. The notes fire in step order on the 16th grid, so the display sweeps across like the playhead. It fills the
 // screen, then clears, and only then do the rings collect (the caller reschedules the collect to
 // the returned clear time). Nothing flies to the rings: they keep their gameplay dents.
 //
@@ -26,6 +28,7 @@ public partial class MotifRingGlyphApplicator
     private const float  MarkerFlashSeconds   = 0.1f;
     private const float  MarkerGrowSeconds    = 0.15f;
     private const float  ShedFadeSeconds      = 0.35f;
+    private const float  StreamStreak         = 4f;    // stream spark length × its size (Stretch render)
 
     private ParticleSystem _streamPs, _burstPs;
     private Material       _fountainMat;
@@ -67,7 +70,7 @@ public partial class MotifRingGlyphApplicator
         }
         float H = Mathf.Max(1f, host.rect.height);
         DestroyTimelineFountains();
-        _streamPs = BuildFountainSystem(host, "TimelineFountainStreams", GameCfg.fountainGravity * H, 0f, 4f);
+        _streamPs = BuildFountainSystem(host, "TimelineFountainStreams", GameCfg.fountainGravity * H, 0f, StreamStreak);
         _burstPs  = BuildFountainSystem(host, "TimelineFountainBursts",  GameCfg.fountainBurstGravity * H,
                                         GameCfg.fountainBurstDrag, 1.5f);
 
@@ -82,9 +85,15 @@ public partial class MotifRingGlyphApplicator
             rel  = Mathf.Max(delay, Mathf.Round(rel / sixteenth) * sixteenth);
             last = Mathf.Max(last, now + rel);
             LiftAboveDim(marker);
+            // Every dot turns solid as the display starts; the sparks pour out of solid dots.
+            if (marker.TryGetComponent<VisualNoteMarker>(out var vnm)) vnm.SetSolidDot();
             Color c = track != null ? track.DisplayColor : MarkerColor(marker);
-            StartCoroutine(FountainRoutine(marker, host, c, now + rel));
+            StartCoroutine(FountainRoutine(marker, host, c, now + rel, track, step));
         }
+
+        // Whatever is left of the waves (lane lines, notes without a marker) fades after the last fountain.
+        var viz = entries[0].track != null && entries[0].track.controller != null ? entries[0].track.controller.noteVisualizer : null;
+        if (viz != null) viz.FadeOutWaves(last - now + GameCfg.fountainStreamSeconds, ShedFadeSeconds);
 
         // Clear: the last stream ends, its highest shell reaches the top, and its burst dies away.
         float maxRise = Mathf.Sqrt(2f * Mathf.Max(0.2f, GameCfg.fountainReachMax) / Mathf.Max(0.05f, GameCfg.fountainGravity));
@@ -103,7 +112,8 @@ public partial class MotifRingGlyphApplicator
         _streamPs = null; _burstPs = null;
     }
 
-    private IEnumerator FountainRoutine(Transform marker, RectTransform host, Color color, float at)
+    private IEnumerator FountainRoutine(Transform marker, RectTransform host, Color color, float at,
+                                        InstrumentTrack track, int step)
     {
         while (Time.time < at)
         {
@@ -112,7 +122,11 @@ public partial class MotifRingGlyphApplicator
         }
         if (marker == null || host == null) yield break;
 
-        // ── Base: flash white, then grow and turn see-through — the note is the fountain's mouth ──
+        // The note leaves its wave as its fountain fires.
+        if (track != null && track.controller != null && track.controller.noteVisualizer != null)
+            track.controller.noteVisualizer.ReleaseWaveNote(track, step, Mathf.Max(0.05f, GameCfg.fountainStreamSeconds));
+
+        // ── Base: flash white, then grow back to its colour — the solid dot is the fountain's mouth ──
         var srs = marker.GetComponentsInChildren<SpriteRenderer>(true);
         var c0  = new Color[srs.Length];
         for (int i = 0; i < srs.Length; i++) if (srs[i] != null) c0[i] = srs[i].color;
@@ -142,7 +156,7 @@ public partial class MotifRingGlyphApplicator
                 for (int i = 0; i < srs.Length; i++)
                 {
                     if (srs[i] == null) continue;
-                    var c = c0[i]; c.a *= GameCfg.fountainBaseAlpha; srs[i].color = c;
+                    srs[i].color = c0[i];
                 }
 
             Vector3 mouth = host.InverseTransformPoint(marker.position);
@@ -157,7 +171,7 @@ public partial class MotifRingGlyphApplicator
                 float a     = Random.Range(-cone, cone);
                 var   vel   = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f) * v;
                 float life  = v / g * Random.Range(0.9f, 1.15f);
-                Emit(_streamPs, mouth, vel, SparkColor(color), GameCfg.fountainSparkSize * H * Random.Range(0.7f, 1.2f), life);
+                EmitFromMouth(mouth, vel, SparkColor(color), GameCfg.fountainSparkSize * H * Random.Range(0.7f, 1.2f), life);
             }
 
             // Shells: a bright spark rides the jet to near the top and bursts there.
@@ -182,7 +196,7 @@ public partial class MotifRingGlyphApplicator
         var   vel = new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0f) * v;
         float rise = v / g;
         var   head = Color.Lerp(color, Color.white, 0.6f);
-        Emit(_streamPs, mouth, vel, head, GameCfg.fountainSparkSize * H * 1.6f, rise);
+        EmitFromMouth(mouth, vel, head, GameCfg.fountainSparkSize * H * 1.6f, rise);
 
         yield return new WaitForSeconds(rise);
         if (_burstPs == null) yield break;
@@ -200,6 +214,15 @@ public partial class MotifRingGlyphApplicator
             Emit(_burstPs, apex, d * speed * Random.Range(0.75f, 1.05f), SparkColor(color),
                  size * Random.Range(0.7f, 1.2f), life * Random.Range(0.75f, 1.05f));
         }
+    }
+
+    // A stretched spark is centred on its position, so a spark emitted at the mouth would trail
+    // half its length below the dot. Start it half a length along its flight: the tail sits on the
+    // dot's centre and the jet leaves the dot itself.
+    private void EmitFromMouth(Vector3 mouth, Vector3 vel, Color c, float size, float life)
+    {
+        Vector3 dir = vel.sqrMagnitude > 1e-6f ? vel.normalized : Vector3.up;
+        Emit(_streamPs, mouth + dir * (size * StreamStreak * 0.5f), vel, c, size, life);
     }
 
     private static void Emit(ParticleSystem ps, Vector3 pos, Vector3 vel, Color c, float size, float life)

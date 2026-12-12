@@ -52,14 +52,6 @@ public partial class InstrumentTrack
             spawnedCollectables?.Remove(collectable.gameObject);
             collectable.MarkAsReportedCollected();
 
-            if (controller?.noteVisualizer != null)
-            {
-                controller.noteVisualizer.ScheduleFirstPlayConfirm(
-                    source: collectable.transform, track: this, step: finalTargetStep,
-                    dspTime: depositDsp, noteDuration: durationTicks, color: DisplayColor);
-                controller.noteVisualizer.RegisterNotePlayTint(this, DisplayColor, TicksToSeconds(durationTicks));
-            }
-
             float occMult = vehicle != null ? vehicle.OccupiedStepVelocityMultiplier : 1f;
             bool occAccent = vehicle != null && vehicle.OccupiedStepOctaveAccent;
             CommitPendingNoteAtStep(pending, finalTargetStep, pending.velocity127, occMult, occAccent, vehicle);
@@ -222,13 +214,6 @@ public partial class InstrumentTrack
 
         PlayOneShotMidi(chosenMidi, commitVel, resolvedDurationTicks);
 
-        var viz = controller != null ? controller.noteVisualizer : null;
-        if (viz != null)
-        {
-            viz.PulseMarkerSpecial(this, targetAbsStep);
-            viz.TriggerPlayheadReleasePulse(assignedRole);
-        }
-
         if (occupied && occupiedOctaveAccent)
             PlayOneShotMidi(chosenMidi + 12, commitVel, resolvedDurationTicks);
     }
@@ -382,8 +367,7 @@ public partial class InstrumentTrack
     // ascend fuse, dict cleanup, and the burst-cleared event.
     //
     // Caller responsibilities that stay outside:
-    //   OnCollectableCollected  — TriggerPlayheadReleasePulse,
-    //                             burst collected/total accounting, AdvanceBinCursor,
+    //   OnCollectableCollected  — burst collected/total accounting, AdvanceBinCursor,
     //                             AdvanceOtherTrackCursors
     //   CommitManualReleasedNote — nothing extra
     //   NotifyNoteDiscarded     — bin rollback on 0-note discard
@@ -441,18 +425,12 @@ public partial class InstrumentTrack
         state.wroteBin = BinIndexForStep(targetStep);
     }
 
-    // Increments the per-burst collection counter and pushes the playhead energy UI.
+    // Increments the per-burst collection counter.
     private void IncrementBurstCollectedMeter(int burstId)
     {
         if (burstId == 0) return;
         if (!_bursts.TryGetValue(burstId, out var state)) return;
         state.collected++;
-
-        if (controller != null && controller.noteVisualizer != null && state.totalSpawned > 0)
-        {
-            float frac = Mathf.Clamp01(state.collected / (float)state.totalSpawned);
-            controller.noteVisualizer.SetPlayheadEnergy01(frac);
-        }
     }
 
     // Computes the DSP time at which a collectable should deposit its note.

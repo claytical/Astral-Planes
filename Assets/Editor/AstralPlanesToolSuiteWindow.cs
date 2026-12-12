@@ -48,6 +48,7 @@ public partial class AstralPlanesToolSuiteWindow : EditorWindow
         { "InstrumentTrackConfig",               Cfg + "Music/Gameplay" },
         { "AudioMixConfig",                      Cfg + "Music/Audio" },
         { "DrumTrackConfig",                     Cfg + "Music/Audio" },
+        { "NoteVisualizerLookConfig",            Cfg + "Music/Visual" },
         { "ControlSandboxConfig",                Cfg + "Tutorial/Gameplay" },
         { "TelemetryConfig",                     Cfg + "Platform/Meta" },
 

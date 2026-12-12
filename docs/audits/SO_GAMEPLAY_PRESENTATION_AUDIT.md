@@ -35,6 +35,7 @@ Conventions: paths are relative to `Assets/`. Each single-asset config lives in 
 | **CollectableLookConfig** *(new)* | 1 | `Collectable.Look`, CollectableParticles | L/V | new |
 | PhaseStarConfig | 1 | 5 star components | was mixed (59 G / 15 L / 42 V) | **split** → PhaseStarLookConfig |
 | **PhaseStarLookConfig** *(new)* | 1 | PhaseStar, Visuals2D, Motion2D (swim accents), DustAffect | L/V | new |
+| **NoteVisualizerLookConfig** *(new 12-10)* | 1 | NoteVisualizer (wave, layout, record departure), VisualNoteMarker, NoteTether, NoteAscensionDirector | L/V | new ([NOTE_VISUALIZER_AUDIT.md](NOTE_VISUALIZER_AUDIT.md)) |
 | PhaseStarBehaviorProfile | 3 | `MotifProfile.starBehavior` | G (+1 V `ejectionPrefab`, +1 L `readyRotSpeedMul`) | deferred (§4) |
 | CosmicDustGeneratorConfig | 1 | `CosmicDustGenerator.config` | was mixed (~30 G / 16 L / 14 V) | **split** → CosmicDustLookConfig |
 | **CosmicDustLookConfig** *(new)* | 1 | `CosmicDustGenerator.LookCfg`, InstrumentTrackController (void scale), Wisp | L/V | new |
@@ -259,7 +260,7 @@ Single-asset configs (one asset for the whole game) sit in `Resources/Config/<Sy
 | Dust & Maze | CosmicDustGeneratorConfig, WispConfig, TrapDifficultyTable | CosmicDustLookConfig | | |
 | Path Exit | PathExitConfig | PathExitLookConfig | | |
 | Rings & Records | RecordKnockConfig | In Game Ring Glyph, Final Rings, RingGlyph Canvas, RingGlyph Canvas Not Selected | | |
-| Music | PlayfieldConfig, InstrumentTrackConfig | | AudioMixConfig, DrumTrackConfig | |
+| Music | PlayfieldConfig, InstrumentTrackConfig | NoteVisualizerLookConfig (12-10) | AudioMixConfig, DrumTrackConfig | |
 | Tutorial | ControlSandboxConfig | | | |
 | Platform | | | | TelemetryConfig |
 

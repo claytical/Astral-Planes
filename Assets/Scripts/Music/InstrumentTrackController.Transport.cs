@@ -131,11 +131,11 @@ public partial class InstrumentTrackController
         if (drum == null)
             return 0f;
 
-        // BPM-derived, not clip-length-derived: GetAuthoredStepSeconds() reads drumLoopBPM
-        // directly (not through EffectiveLoopLengthSec/GetLoopLengthInSeconds(), which would
-        // recurse back into this method). A drum clip shorter than one totalSteps bar is
-        // expected to loop natively underneath this — see DrumTrack.GetAuthoredBaseLoopSeconds().
-        float stepDuration = drum.GetAuthoredStepSeconds();
+        // IMPORTANT: the step comes from the playing drum clip (DrumClock), not from BPM alone —
+        // the decks loop natively, so a BPM-only grid drifts against any clip that isn't
+        // sample-exact. GetStepSeconds() doesn't go through EffectiveLoopLengthSec /
+        // GetLoopLengthInSeconds(), which would recurse back into this method.
+        float stepDuration = drum.GetStepSeconds();
         if (stepDuration <= 0f)
             return 0f;
 

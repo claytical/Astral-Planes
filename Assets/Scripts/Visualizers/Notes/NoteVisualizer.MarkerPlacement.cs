@@ -112,9 +112,6 @@ public partial class NoteVisualizer
             var tag = existing.gameObject.GetOrAddComponent<MarkerTag>();
             tag.isPlaceholder = true;
             if (burstId >= 0) tag.burstId = burstId;
-
-            var ml = existing.gameObject.GetOrAddComponent<MarkerLight>();
-            ml.SetGrey(track.DisplayColor);
         }
 
         result = existing.gameObject;
@@ -153,24 +150,14 @@ public partial class NoteVisualizer
 
         noteMarkers[key] = marker.transform;
 
-        ApplyMarkerVisuals(marker, track, shouldLight);
-        return marker;
-    }
-
-    private void ApplyMarkerVisuals(GameObject marker, InstrumentTrack track, bool isLit)
-    {
+        // Placed notes are drawn by the wave; a new open slot grows in (shown only while carried).
         var vnm = marker.GetComponent<VisualNoteMarker>();
-        var ml = marker.GetOrAddComponent<MarkerLight>();
-        if (isLit)
+        if (vnm != null)
         {
-            if (vnm != null) vnm.Initialize(track.DisplayColor);
-            ml.LightUp(track.DisplayColor);
+            vnm.SetWaveHidden(true);
+            if (!shouldLight) vnm.BeginScaleIn();
         }
-        else
-        {
-            if (vnm != null) vnm.SetWaitingParticles(track.DisplayColor);
-            ml.SetGrey(track.DisplayColor);
-        }
+        return marker;
     }
 
     private void UpdateMarkerXPreserveYIfAscending(Rect rowRect, RectTransform row, InstrumentTrack track, int stepIndex, Transform marker)

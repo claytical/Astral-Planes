@@ -43,6 +43,8 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
     private float vineMeanderMaxCells => Cfg.vineMeanderMaxCells;
     private float vineMeanderSpacingCells => Cfg.vineMeanderSpacingCells;
     private float vineRootSlackCells => Cfg.vineRootSlackCells;
+    private float proximityMaxDrainSpeedup => Cfg.proximityMaxDrainSpeedup;
+    private float proximityFullCells => Cfg.proximityFullCells;
     private float noiseAmp => LookCfg.noiseAmp;
     private float noiseSpeed => LookCfg.noiseSpeed;
     private float weaveAmplitude => LookCfg.weaveAmplitude;
@@ -93,12 +95,13 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         public int invalidTargetFrames;
         public float invalidTargetMs;
         public bool clearStarted;
-        public float clearTimer;
-        public float clearDuration;
         public bool buildupStarted;
         public float effectiveBuildupSeconds; // drainBuildupSeconds × cell HP, set at buildup start
         public bool siphonActive;
         public float siphonT; // 1 = at tip, 0 = arrived at star root
+        public float lengthAtLock;      // route length when the vine reached its target (push-to-drain baseline)
+        public float drainRate = 1f;    // ≥ 1: drain timers run faster as the vine is shortened (pushed in)
+        public float flowPhase;         // accumulated ambient flow-pulse phase (speeds up with drainRate)
 
         // Vine routing (PhaseStarDustAffect.Vine.cs)
         public readonly TentacleVineRoute route = new TentacleVineRoute();
@@ -529,8 +532,6 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
         tentacle.alphaScale = 1f;
         tentacle.notifiedDrainLock = false;
         tentacle.clearStarted = false;
-        tentacle.clearTimer = 0f;
-        tentacle.clearDuration = 0f;
     }
 
     private void RebuildTentaclesForRole(MusicalRole role)

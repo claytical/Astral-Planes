@@ -76,6 +76,10 @@ Each Star draws a personality when it spawns (`MotifProfile.starPersonalities`, 
 ## Vines
 Each tentacle routes with `DustReachability` at clearance 0 (open = 0, dust = 1; first pass protects the star's own role dust), string-pulled to a few corners. `nodes[0]` is re-pinned to the star each tick and the rest stays fixed in the world, so bumping the star stretches the root. A blocked vine stalls and bores one cell (`StarBurrow`), or gives up at Cosmic Blocks after a timeout. LineRenderers share `SharedMaterials.SpriteDefault` unless `tentacleMaterial` is set.
 
+**Timing (12-10).** A vine grows its whole planned route (meander and detours included) in `1/tentacleGrowSpeed` s (0.4 s); bores add on top. Then contact `minContactTime` (0.5 s) + buildup `drainBuildupSeconds` × cell HP (0.25 s) → zap, and the vine retracts **immediately** (`tentacleRetractSpeed` 8 u/s) while the siphon packet (`siphonTravelSeconds` 0.5) rides home. About 1.6 s per zap.
+
+**Push to drain.** The Star can be pushed in toward a draining target. `TryRootShortcut` collapses one grown root-end corner per tick once the Star has a dust-free line past it, so the vine really shortens (the far structure never changes). Draining runs at `drainRate` = 1 at `lengthAtLock` → `proximityMaxDrainSpeedup` (3×) at `proximityFullCells` (1.5 cells); it never drops below 1×, and vines that lock on already short get no bonus. The Star's own lock-on drift counts too. Tell: the vine's flow pulse pumps at `tentacleFlowSpeed × drainRate`.
+
 ## Data flow
 - Listens: `InstrumentTrack.OnCollectableBurstCleared` (pool + star), node `OnResolved`, `DrumTrack.OnLoopBoundary`, `DrumTrack.OnStepChanged` (swim).
 - Calls: `CosmicDustGenerator.ZapClearCellHeld` / `ReleaseHeldCells` / `SetStarKeepClear`, `GameFlowManager.AnyCollectablesInFlightGlobal`, `GameFlowManager.BeginMotifBridge` (via the gate).

@@ -84,15 +84,17 @@ MonoBehaviour:
   retargetOnTargetLost: 1
   snifferIntervalSeconds: 2
   wanderMinHops: 6
-  minContactTime: 1
+  minContactTime: 0.5
   interTentacleStartInterval: 0
   fallbackTentaclesPerRole: 8
   invalidTargetRetryFrames: 3
   invalidTargetRetryMs: 120
-  drainBuildupSeconds: 0.35
-  tentacleGrowSpeed: 1.5
-  tentacleRetractSpeed: 4
+  drainBuildupSeconds: 0.25
+  tentacleGrowSpeed: 2.5
+  tentacleRetractSpeed: 8
   dissolveDuration: 1
+  proximityMaxDrainSpeedup: 3
+  proximityFullCells: 1.5
   boreSeconds: 0.25
   boreFadeSeconds: 0.15
   boreTimeout: 1

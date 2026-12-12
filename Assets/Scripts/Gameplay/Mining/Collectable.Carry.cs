@@ -350,9 +350,6 @@ public partial class Collectable
 
         _inCarry = false;
 
-        var ml = ribbonMarker ? ribbonMarker.GetComponent<MarkerLight>() : null;
-        if (ml) ml.PulseOnly();
-
         ReportedCollected = true;
         NotifyDestroyedOnce();
         Destroy(gameObject);

@@ -213,21 +213,27 @@ public class PhaseStarConfig : ScriptableObject
 
     [Header("5. Tentacles — zap cadence")]
     [Tooltip("Hold time on target before a zap is committed.")]
-    public float minContactTime = 1f;
+    public float minContactTime = 0.5f;
     [Tooltip("Optional pacing between successive tentacle activations. 0 = every available carved cell grows a tentacle immediately, up to the node payload; > 0 = one activation per interval.")]
     [Min(0f)] public float interTentacleStartInterval = 0f;
 
     [Header("5. Tentacles — drain polish")]
     [Tooltip("Anticipation window after contact: the cell shudders/brightens before the drain fires. 0 = instant chip. (Also drives the look.)")]
-    [Min(0f)] public float drainBuildupSeconds = 0.35f;
+    [Min(0f)] public float drainBuildupSeconds = 0.25f;
 
     [Header("5. Tentacles — motion")]
-    [Tooltip("Tentacle extension speed (progress per second, 0-1 range). Sets how soon a zap can land. (Also drives the look.)")]
-    public float tentacleGrowSpeed = 1.5f;
-    [Tooltip("Retract speed after zap resolve or target loss. The star waits for all tentacles to retract. (Also drives the look.)")]
-    public float tentacleRetractSpeed = 4f;
-    [Tooltip("Seconds a tentacle takes to dissolve. Also the dust clear duration before retract. (Also drives the look.)")]
+    [Tooltip("Tentacle extension speed: a vine grows its whole planned route (bends and detours included) in 1/x seconds; bore stalls add on top. Sets how soon a zap can land. (Also drives the look.)")]
+    public float tentacleGrowSpeed = 2.5f;
+    [Tooltip("Retract speed (world units/s) after zap resolve or target loss. The vine starts withdrawing the moment the zap lands. The star waits for all tentacles to retract. (Also drives the look.)")]
+    public float tentacleRetractSpeed = 8f;
+    [Tooltip("Seconds a tentacle takes to dissolve (disarm / forced dissolve). (Also drives the look.)")]
     public float dissolveDuration = 1f;
+
+    [Header("5. Tentacles — push to drain")]
+    [Tooltip("Pushing a draining star in toward its target shortens the vine and speeds up the drain (contact + buildup). Drain rate at full closeness.")]
+    [Min(1f)] public float proximityMaxDrainSpeedup = 3f;
+    [Tooltip("Vine length (cells) that counts as fully pushed in. Vines that start shorter than this get no bonus.")]
+    [Min(0.1f)] public float proximityFullCells = 1.5f;
 
     [Header("5. Tentacles — vine routing")]
     [Tooltip("Pause at each dust cell the vine has to break through (no open route to the target).")]

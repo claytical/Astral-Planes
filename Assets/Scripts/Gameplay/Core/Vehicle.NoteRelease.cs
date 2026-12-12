@@ -240,7 +240,7 @@ public partial class Vehicle
     {
         _pendingNotes.Dequeue();
         if (p.collectable != null) p.collectable.OnManualReleaseConsumed();
-        viz?.BlastManualReleaseCue(transform);
+        viz?.ClearManualReleaseCue(transform);
         return false;
     }
 
@@ -351,7 +351,7 @@ public partial class Vehicle
     if (pass)
     {
         CommitManualReleaseAtStep(p, targetAbsStep, releaseVelocity);
-        viz?.BlastManualReleaseCue(transform);
+        viz?.ClearManualReleaseCue(transform);
         return true;
     }
 

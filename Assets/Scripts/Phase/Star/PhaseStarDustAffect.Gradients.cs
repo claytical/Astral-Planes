@@ -121,7 +121,9 @@ public partial class PhaseStarDustAffect
             return;
         }
 
-        if (tentacle.state == TentacleState.Dissolving)
+        // Dissolving, or retracting right after a zap while the siphon packet is still riding home.
+        if (tentacle.state == TentacleState.Dissolving ||
+            (tentacle.state == TentacleState.Retracting && tentacle.siphonActive))
         {
             BuildDrainPulseGradient(tentacle, roleColor, alpha, dustCharge01, edge01, hub01);
             return;
@@ -149,7 +151,8 @@ public partial class PhaseStarDustAffect
         }
         else
         {
-            float rawT = (Time.time * tentacleFlowSpeed + tentacle.flowOffset) % 1f;
+            // Phase accumulates at tentacleFlowSpeed × drainRate, so a vine pushed in pumps faster.
+            float rawT = (tentacle.flowPhase + tentacle.flowOffset) % 1f;
             pulse      = 1f - rawT;
             halfWidth  = 0.1f;
             float flashBoost = tentacle.drainFlashTimer > 0f ? 0.5f : 0.4f;

@@ -24,6 +24,8 @@ public sealed class TentacleVineRoute
 
     public float TotalLength => _cum.Count > 0 ? _cum[_cum.Count - 1] : 0f;
     public int Count => nodes.Count;
+    /// <summary>Route length from the root to node <paramref name="i"/>.</summary>
+    public float CumAt(int i) => _cum[i];
     public float GrownLength => Mathf.Max(0f, TotalLength - FrontDistFromTarget);
 
     public void Clear()

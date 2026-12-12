@@ -3,32 +3,6 @@ using UnityEngine;
 
 public partial class NoteVisualizer
 {
-    public void RegisterCollectedMarker(InstrumentTrack track, int burstId, int step, GameObject markerGo)
-    {
-        if (!track || !markerGo) return;
-        if (GameFlowManager.VerboseLogging) Debug.Log($"[RegisterCollected] {track.name} burstId={burstId} step={step}, markerGo y={markerGo.transform.position.y:F1}");
-        if (noteMarkers.TryGetValue((track, step), out var existing) && existing && existing.gameObject != markerGo)
-        {
-            if (GameFlowManager.VerboseLogging) Debug.Log($"  → DESTROYING old marker at step {step}, was at y={existing.position.y:F1}");
-            SafeDestroy(existing.gameObject);
-        }
-
-        noteMarkers[(track, step)] = markerGo.transform;
-        _stepBurst[(track, step)]  = burstId;
-
-        var tag = markerGo.GetComponent<MarkerTag>();
-        if (!tag) tag = markerGo.AddComponent<MarkerTag>();
-        tag.track = track;
-        tag.step = step;
-        tag.burstId = burstId;       // ← mark ownership by this burst
-        tag.ascendBurstId = burstId; // ← persist for ascension even if canonicalize neutralizes burstId later
-        tag.isPlaceholder = false;   // ← lit now
-        tag.isAscending = false;
-        var ml = markerGo.GetOrAddComponent<MarkerLight>();
-        ml.LightUp(track.DisplayColor);
-    }
-
-
     public void ClearManualReleaseCue(Transform vehicle)
     {
         if (vehicle == null) return;
@@ -37,20 +11,6 @@ public partial class NoteVisualizer
         if (_releaseCuesByVehicle.TryGetValue(v, out var cue) && cue != null)
             Destroy(cue);
         _releaseCuesByVehicle.Remove(v);
-    }
-
-    public void BlastManualReleaseCue(Transform vehicle)
-    {
-        ClearManualReleaseCue(vehicle);
-    }
-
-    public void PulseMarkerSpecial(InstrumentTrack track, int stepAbs)
-    {
-        if (track == null) return;
-        if (noteMarkers == null) return;
-        if (!noteMarkers.TryGetValue((track, stepAbs), out var tr) || tr == null) return;
-        var ml = tr.GetComponent<MarkerLight>();
-        if (ml != null) ml.LightUp(track.DisplayColor);
     }
 
     /// <summary>

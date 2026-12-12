@@ -65,7 +65,7 @@ public class MotifAudioProfile : ScriptableObject
             if (clip == null || clip.length <= 0f) return;
             if (MotifProfile.ClipFitsPhrase(clip.length, impliedLoopSec, out var expected)) return;
             bad++;
-            Debug.LogWarning($"[MotifAudioProfile:{name}] {context?.name}: bpm={bpm} stepsPerLoop={stepsPerLoop} implies phrase={impliedLoopSec:F3}s (nearest valid length: {expected}) but '{label}' clip '{clip.name}' is {clip.length:F3}s.", context);
+            Debug.LogWarning($"[MotifAudioProfile:{name}] {context?.name}: bpm={bpm} stepsPerLoop={stepsPerLoop} implies phrase={impliedLoopSec:F3}s (nearest valid length: {expected}) but '{label}' clip '{clip.name}' is {clip.length:F3}s. The clip sets the loop clock (DrumClock), so the motif will play off-tempo.", context);
         }
 
         if (entryDrumLoops != null) foreach (var c in entryDrumLoops) Check(c, "entryDrumLoops");

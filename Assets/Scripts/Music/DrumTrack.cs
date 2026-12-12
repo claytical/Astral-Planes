@@ -120,20 +120,23 @@ public partial class DrumTrack : MonoBehaviour
     // Min-dwell gate: last dsp time an intensity clip swap actually finalized (audible).
     private double _lastClipSwapFinalizedDsp = -1.0;
 
-    public float EffectiveLoopLengthSec => (_trackController != null) ? _trackController.GetEffectiveLoopLengthInSeconds() : GetAuthoredBaseLoopSeconds();
+    public float EffectiveLoopLengthSec => (_trackController != null) ? _trackController.GetEffectiveLoopLengthInSeconds() : GetBarSeconds();
     public float GetLoopLengthInSeconds() => EffectiveLoopLengthSec;
     public float GetClipLengthInSeconds() => _clipLengthSec; // new helper for audio-bound code
 
-    // BPM-derived seconds-per-step (16th-note grid, 4 steps/quarter) — the authored tempo,
-    // independent of whatever physical AudioClip is currently loaded. Reads drumLoopBPM (not
-    // _motif.bpm) since that field commits at the same points _clipLengthSec does today.
-    public float GetAuthoredStepSeconds() => (60f / Mathf.Max(1f, drumLoopBPM)) / 4f;
+    // Exact length (samples / frequency) of the clip the transport is cut on. Set with
+    // _clipLengthSec wherever the audible clip changes (BeginMotifTransport, deck swap, restart,
+    // watchdog), so the step grid changes exactly when the audio does.
+    private double _clockClipSec;
 
-    // BPM-derived duration of one totalSteps bar. Canonical bar unit for all step/note-timing
-    // consumers — replaces AudioClip.length, which only reflects the *physical* clip and may be
-    // a whole-number subdivision of this (a short clip is expected to loop natively multiple
-    // times underneath one bar, not redefine the bar's length).
-    public float GetAuthoredBaseLoopSeconds() => GetAuthoredStepSeconds() * Mathf.Max(1, totalSteps);
+    // Seconds per step (16th-note grid). The drum clip is the loop clock (DrumClock): the decks
+    // loop natively, so the step comes from the playing clip's real length, with drumLoopBPM /
+    // totalSteps only choosing the whole-number clip:bar ratio. Before the transport starts
+    // (no clip yet) this is the authored 60/bpm/4.
+    public float GetStepSeconds() => (float)DrumClock.StepSeconds(_clockClipSec, drumLoopBPM, totalSteps);
+
+    // One totalSteps bar as the playing clip defines it. Canonical bar unit for all step/note timing.
+    public float GetBarSeconds() => (float)DrumClock.BarSeconds(_clockClipSec, drumLoopBPM, totalSteps);
 
     public struct PlayArea
     {
@@ -347,6 +350,7 @@ public partial class DrumTrack : MonoBehaviour
         _activeDrum.playOnAwake = false;
         _activeDrum.volume = MotifDrumVolume();
         _clipLengthSec = Mathf.Max(entryClip.length, 0f);
+        _clockClipSec = DrumClock.ClipSeconds(entryClip);
 
         double dspStart = AudioSettings.dspTime + 0.05;
         _activeDrum.PlayScheduled(dspStart);
@@ -362,7 +366,8 @@ public partial class DrumTrack : MonoBehaviour
         ClearBassDropState();
 
         if (logBeatSeqGates || GameFlowManager.VerboseLogging)
-            Debug.Log($"[DRUM] BeginMotifTransport by {who}: motif={(_motif ? _motif.motifId : "null")} clip={entryClip.name} dspStart={dspStart:F3} bpm={drumLoopBPM} steps={totalSteps}");
+            Debug.Log($"[DRUM] BeginMotifTransport by {who}: motif={(_motif ? _motif.motifId : "null")} clip={entryClip.name} dspStart={dspStart:F3} bpm={drumLoopBPM} steps={totalSteps} " +
+                      $"clipSec={_clockClipSec:F4} barSec={GetBarSeconds():F4} (authored {DrumClock.AuthoredBarSeconds(drumLoopBPM, totalSteps):F4}) stepSec={GetStepSeconds():F5}");
     }
 
     public void RequestPhaseStar(Vector2Int? cellHint = null)

@@ -72,10 +72,14 @@ public class RingPlaybackPlan
             : (motif.stepsPerLoop > 0 ? motif.stepsPerLoop : 16);
         plan.Bpm = bpm;
 
-        // Timing and leader width are captured with every ring (BridgeCoordinator), and every save
-        // that loads (RingSessionStore.CurrentSaveVersion) postdates both fields. The guard only
-        // covers a v1 save captured with no drum, which recorded 0: use the authored 16th-note step.
-        plan.StepDurationSec = snap.StepDurationSec > 0f ? snap.StepDurationSec : 60f / bpm / 4f;
+        // The preview drums loop natively, so they are the clock (DrumClock), as in game: the step
+        // comes from the motif's entry drum clip — its loop clock — not the step saved with the
+        // ring (rings saved 09-09..12-11 recorded a BPM-only step that drifts against the clip).
+        // No drum clip: the saved step, else (a v1 save captured with no drum) the authored step.
+        var clockClip = FirstDrumClip(motif);
+        plan.StepDurationSec = clockClip != null
+            ? (float)DrumClock.StepSeconds(DrumClock.ClipSeconds(clockClip), bpm, stepsPerLoop)
+            : snap.StepDurationSec > 0f ? snap.StepDurationSec : 60f / bpm / 4f;
         int leaderBins = Mathf.Max(1, snap.LeaderBins);
 
         plan.StepsPerLoop  = stepsPerLoop;
@@ -258,5 +262,18 @@ public class RingPlaybackPlan
                 return Mathf.Clamp(Mathf.RoundToInt(v), 1, 127);
             }
         return Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(40f, 127f, v01)), 40, 100);
+    }
+
+    // The motif's loop-clock clip: its first entry drum loop, else its first intensity clip
+    // (PreviewDrumDeck's Loops order).
+    private static AudioClip FirstDrumClip(MotifProfile motif)
+    {
+        var audio = motif != null ? motif.Audio : null;
+        if (audio == null) return null;
+        if (audio.entryDrumLoops != null)
+            foreach (var c in audio.entryDrumLoops) if (c != null) return c;
+        if (audio.intensityClipTags != null)
+            foreach (var t in audio.intensityClipTags) if (t.clip != null) return t.clip;
+        return null;
     }
 }

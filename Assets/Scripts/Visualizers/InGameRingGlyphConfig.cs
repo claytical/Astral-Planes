@@ -224,8 +224,6 @@ public class InGameRingGlyphConfig : RingGlyphConfig
     [Header("Close-Up Timeline Fountains (collect close-up)")]
     [Tooltip("Each timeline note becomes a fountain base: its size × this while it fires.")]
     [Range(1f, 4f)] public float fountainBaseScale = 1.6f;
-    [Tooltip("The note's opacity while it is a fountain base (× its own).")]
-    [Range(0f, 1f)] public float fountainBaseAlpha = 0.45f;
     [Tooltip("Seconds each note's fountain streams sparks upward.")]
     [Range(0.1f, 3f)] public float fountainStreamSeconds = 0.7f;
     [Tooltip("Stream sparks per second per note.")]

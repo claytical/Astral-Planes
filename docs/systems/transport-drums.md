@@ -12,6 +12,7 @@
 | `Music/DrumTrack.BeatIntensity.cs` | `EvaluateAndScheduleClip`: carve energy → intensity axes → nearest tagged clip |
 | `Music/DrumTrack.BassDrop.cs` | Bass note → heaviest clip held `bassDropHoldLoops`; shockwave when audible |
 | `Music/DrumTrack.BinFillPolling.cs` | `ClipPollMode.BinFill`: re-evaluate the clip whenever a bin fills |
+| `Music/DrumClock.cs` | The drum clip is the loop clock: bar / step seconds from the playing clip's real length (whole-number ratio to the authored bar). Shared with the carousel preview (`RingPlaybackPlan`) |
 | `Music/TransportClock.cs` | Read-only struct: `AnchorDsp`, `LeaderLoopSec`, `LeaderSteps`, `StepsPerBar`, plus step/bar/position helpers |
 | `Music/DrumTrackGridMapper.cs` | World ↔ grid mapping, play-area lock, spawn-grid sizing (no timing dependency) |
 | `Dust/CarveEnergyAccumulator.cs` | Leaky, weighted pool of recent vehicle carves (decay applied lazily) |
@@ -34,6 +35,9 @@
 | `OnLoopBoundary` | `TrackNode` expiry, `PhaseStar`, `HarmonyDirector`, `SoloVoice`, `LoopCollapseController`, `TrackExpansionController`, `Wisp`, `NoteAscensionDirector`, `InstrumentTrackController.ChordProgression` |
 
 Use `WaitForNextLoopBoundary(abort)` in coroutines: it unsubscribes in a `finally`, so a stopped coroutine can't leak its handler. The vehicle and the NoteVisualizer playhead poll the clock instead of subscribing.
+
+**The clip is the clock (DrumClock)**
+The decks loop natively (`AudioSource.loop`), so the grid must come from the audio or the two drift apart every loop. `DrumTrack.GetStepSeconds()` / `GetBarSeconds()` take the playing clip's exact length (`samples / frequency`, kept in `_clockClipSec`, which is set wherever the audible clip changes: `BeginMotifTransport`, deck swap, restart, watchdog). BPM × `stepsPerLoop` only picks the whole-number ratio: a clip shorter than the bar loops N times under it, a longer one spans N bars. Before the first clip plays, the authored 60/bpm/4 is used. `EffectiveLoopLengthSec` = step × leader steps; note lengths (`InstrumentTrack.TicksToSeconds`), the ring's saved `StepDurationSec`, and the carousel preview (step from the motif's entry clip) all use the same basis.
 
 **TransportClock rules**
 - Get it from `DrumTrack.Clock`. `AnchorDsp` = start of the current leader loop (falls back to `startDspTime` before the first boundary). `LeaderLoopSec` = the loop boundaries are cut on. `LeaderSteps` = `GetLeaderSteps()`. `StepsPerBar` = the *committed* `totalSteps` (= `BinSize()`).
@@ -79,7 +83,8 @@ Per motif (`MotifProfile`): BPM, `stepsPerLoop`. Its drums (`MotifAudioProfile`,
 
 ## Open items
 - The 17 grid forwarders on `DrumTrack` could become a `DrumTrack.Grid` property (declined: ~60 call sites, no behaviour gain).
+- History: 2026-09-09 (`50e4e080`) switched the grid from `clipLen / totalSteps` to BPM-only (60/bpm/4) to allow short clips. Any clip that wasn't sample-exact then drifted against the playhead, notes and release gate (New World C78 mp3s +13 ms per loop). Restored the clip clock 2026-12-11 (`DrumClock`), keeping short/long clip ratios.
 - History: [COMPLEXITY_AUDIT.md](../audits/COMPLEXITY_AUDIT.md) T2-3 (TransportClock, playtested clean 12-07), T2-4, T3-11.
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-11 (DrumClock restore).

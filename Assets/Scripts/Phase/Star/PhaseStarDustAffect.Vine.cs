@@ -66,10 +66,10 @@ public partial class PhaseStarDustAffect
         tentacle.route.SetNodes(_vineNodesScratch);
         tentacle.route.FrontDistFromTarget = tentacle.route.TotalLength;
 
-        // Tuning-compatible speed: a straight shot takes 1/tentacleGrowSpeed seconds like before;
-        // detours around dust take proportionally longer.
-        float straight = Mathf.Max(CellWorld(drum), Vector2.Distance(starPos, tentacle.targetWorldPos));
-        tentacle.growUnitsPerSec = Mathf.Max(0.01f, tentacleGrowSpeed * straight);
+        // Every vine grows its whole planned route (meander bends and detours included) in
+        // 1/tentacleGrowSpeed seconds; only bore stalls add time on top.
+        float planned = Mathf.Max(CellWorld(drum), tentacle.route.TotalLength);
+        tentacle.growUnitsPerSec = Mathf.Max(0.01f, tentacleGrowSpeed * planned);
 
         tentacle.boring = false;
         tentacle.boreTimer = 0f;
@@ -130,7 +130,35 @@ public partial class PhaseStarDustAffect
 
         route.SetRoot(starPos);
         route.FrontDistFromTarget = Mathf.Min(route.FrontDistFromTarget, route.TotalLength);
+
+        TryRootShortcut(tentacle, starPos, drum, starCell, cell);
         tentacle.lastRootPos = starPos;
+    }
+
+    /// <summary>
+    /// Pushed in toward the target: when the star has a dust-free line past fixed corners of the
+    /// already-grown vine, those corners collapse so the vine actually gets shorter. Only the root
+    /// end changes (the far structure still holds until it zaps), never ahead of the grow front,
+    /// and one corner per tick so the sprung root segment eases over instead of snapping.
+    /// </summary>
+    private void TryRootShortcut(Tentacle tentacle, Vector2 starPos, DrumTrack drum, Vector2Int starCell, float cell)
+    {
+        var route = tentacle.route;
+        if (route.Count < 3) return;
+
+        // Skip corner nodes[1] when the star sees nodes[2] directly (nodes[2] may be the target).
+        float grown = route.GrownLength;
+        if (route.CumAt(2) > grown + 1e-4f) return;
+        Vector2 n2 = route.nodes[2];
+        if (!TentacleVinePlanner.SegmentClear(drum, starPos, n2, starCell, drum.WorldToGridPosition(n2), cell))
+            return;
+        // Only collapse when it actually shortens the vine meaningfully (avoids churn on near-straight bends).
+        float via   = Vector2.Distance(starPos, route.nodes[1]) + Vector2.Distance(route.nodes[1], n2);
+        float direct = Vector2.Distance(starPos, n2);
+        if (via - direct < cell * 0.1f) return;
+
+        route.RemoveAfterRoot(1);
+        if (tentacle.rootCrumbs > 0) tentacle.rootCrumbs--;
     }
 
     /// <summary>
