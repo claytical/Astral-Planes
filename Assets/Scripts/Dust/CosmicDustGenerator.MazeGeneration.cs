@@ -58,6 +58,7 @@ public partial class CosmicDustGenerator
         // the next motif at old coordinates. Safe to call even if HardStopRegrowthForBridge
         // already ran (idempotent: dictionaries already empty, StopCoroutine(null) no-ops).
         CancelAllInFlightDustCoroutines();
+        _padsGrowing.Clear();
         HideAllCarveSeeds();
 
         // Safety net: no Cosmic Block may survive into a new maze. Normally they already reverted

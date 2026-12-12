@@ -19,13 +19,15 @@ public partial class CosmicDustGenerator
     /// </summary>
     public bool CanPadCell(Vector2Int gp) => PadVetoAt(gp) == PadVeto.None;
 
-    private enum PadVeto { None, Oob, Border, Dust, Block, Vault, Regrowing, PermClear, MazeCell, Claim, Growing, TrapExit, KeepClear, Note, SpawnGrid, Ship, Star }
+    private enum PadVeto { None, Oob, Border, EdgeStrip, Dust, Block, Vault, Regrowing, PermClear, MazeCell, Claim, Growing, TrapExit, KeepClear, Note, SpawnGrid, Ship, Star }
 
     // The one list of pad vetoes; CanPadCell and PadBlockReason both read it.
     private PadVeto PadVetoAt(Vector2Int gp)
     {
         if (!IsInBounds(gp)) return PadVeto.Oob;
-        if (IsBorderCell(gp)) return PadVeto.Border;
+        // All four grid edges (IsBorderCell leaves out the bottom row: it is the landing inset's
+        // porous-wall rule, not a "keep pads off the edge" rule). Playtest 12-12.
+        if (IsGridEdgeCell(gp)) return PadVeto.Border;
         if (HasDustAt(gp)) return PadVeto.Dust;
         if (IsBlockAt(gp)) return PadVeto.Block;
         if (IsSealedVaultShell(gp)) return PadVeto.Vault;
@@ -43,7 +45,52 @@ public partial class CosmicDustGenerator
         if (drums == null || !drums.IsSpawnCellAvailable(gp.x, gp.y)) return PadVeto.SpawnGrid;
         if (IsVehicleOverlappingCell(gp)) return PadVeto.Ship;
         if (IsNearStarForPadding(gp)) return PadVeto.Star;
+        if (LeavesEdgeStrip(gp)) return PadVeto.EdgeStrip;
         return PadVeto.None;
+    }
+
+    private bool IsGridEdgeCell(Vector2Int gp)
+    {
+        int w = _gridState.Width, h = _gridState.Height;
+        return gp.x == 0 || gp.y == 0 || gp.x == w - 1 || gp.y == h - 1;
+    }
+
+    // A pad must not leave a run of open cells between itself and the grid edge too thin for a
+    // ship (N cells): a Star or note in that strip is unreachable (playtest 12-12: a Star was
+    // stranded between a trap and the bottom edge).
+    private bool LeavesEdgeStrip(Vector2Int gp)
+    {
+        int n = ComputeShipFootprintCells();
+        if (n <= 1) return false;
+        int w = _gridState.Width, h = _gridState.Height;
+        foreach (var d in DustGridMath.Dirs4)
+        {
+            int open = 0;
+            var c = gp + d;
+            while (c.x >= 0 && c.y >= 0 && c.x < w && c.y < h && !HasDustAt(c) && !IsBlockAt(c) && open < n)
+            {
+                open++;
+                c += d;
+            }
+            bool reachedEdge = c.x < 0 || c.y < 0 || c.x >= w || c.y >= h;
+            if (reachedEdge && open > 0 && open < n) return true;
+        }
+        return false;
+    }
+
+    // Pad still growing in (TryPadTrapCells → VoidGrowCellNow): re-checked against Stars at the
+    // moment it would go solid, since a Star can swim next to it during the grow-in.
+    private readonly HashSet<Vector2Int> _padsGrowing = new();
+
+    /// <summary>VoidGrowCellNow, at the moment a cell would go solid: true = abort (a pad a Star has since swum next to).</summary>
+    private bool ShouldAbortPadGrow(Vector2Int gp)
+    {
+        if (!_padsGrowing.Remove(gp)) return false;
+        if (!IsNearStarForPadding(gp)) return false;
+        ClearCellFlag(gp, CellFlags.VoidGrow);
+        _imprints?.Remove(gp);
+        if (GameFlowManager.VerboseLogging) Debug.Log($"[TRAP:PAD] aborted cell={gp} reason=star");
+        return true;
     }
 
     // Pads must never box a Star in (STAR_NODE_MOTION_AUDIT S14). The keep-clear pocket only
@@ -153,6 +200,7 @@ public partial class CosmicDustGenerator
             Color tint = GetCellVisualColor(gp);
             tint.a = 1f;
             SetCellFlag(gp, CellFlags.VoidGrow);
+            _padsGrowing.Add(gp);
             _regrow.StartVoidGrow(gp, VoidGrowCellNow(gp, MusicalRole.None, tint, config.voidDustGrowInSeconds));
             padded?.Add(gp);
             StartCoroutine(CheckPadVisibleAfter(gp, config.voidDustGrowInSeconds + 0.5f));

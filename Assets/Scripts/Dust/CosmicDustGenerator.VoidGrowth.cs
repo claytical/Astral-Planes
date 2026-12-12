@@ -413,6 +413,9 @@ public partial class CosmicDustGenerator
 
         bool veto1_vehicle      = IsVehicleOverlappingCell(gp);
         bool veto1_claim        = !IsSealedVaultShell(gp) && dustClaims != null && dustClaims.IsBlocked(gp);
+        // Trap pads: a Star that swam next to one during its grow-in keeps the cell open (12-12).
+        if (!veto1_vehicle && !veto1_claim && ShouldAbortPadGrow(gp)) veto1_claim = true;
+        else _padsGrowing.Remove(gp);
 
         // (There was a "keep-clear at end → visual only" branch here; it could never run, since
         // keep-clear IS a claim and the claim veto above already aborted. Removed 2026-11-25.)
