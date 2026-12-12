@@ -116,6 +116,27 @@ public class VehicleConfig : ScriptableObject
     public float FreshDustYield(float hardness01) =>
         roleEnergyEnabled ? Mathf.Lerp(freshDustYieldMin, freshDustYieldMax, Mathf.Clamp01(hardness01)) : 0f;
 
+    [Header("Fuel Budget (note fuel sized to the motif's work; docs/audits/ENERGY_AUDIT.md §9)")]
+    [Tooltip("On: each burst's notes pay what the discovering ship needs to collect them (MotifFuelBudget), × the motif's energyTightness. " +
+             "Off: the flat role-scaled NoteFuel above.")]
+    public bool fuelBudgetEnabled = true;
+    [Range(0.25f, 3f), Tooltip("Income ÷ demand for motifs whose MotifProfile.energyTightness is unset (−1). 1 = notes pay back exactly the estimated cost of collecting them; lower is tighter.")]
+    public float defaultEnergyTightness = 1.0f;
+    [Min(0f), Tooltip("Seconds of boosting through open space the budget allows per note (chasing, carrying). The softest assumption in the model; calibrate from [ENERGY:BURST] logs.")]
+    public float budgetCruiseSecondsPerNote = 0.4f;
+    [Min(0f), Tooltip("Filler cells a ship carves per note to get around, per (live dust cells ÷ motif notes). The dust : notes ratio lever: more dust per note = more access carving.")]
+    public float budgetAccessCellsPerDustPerNote = 0.25f;
+    [Min(0f), Tooltip("Cap on access cells per note.")]
+    public float budgetMaxAccessCellsPerNote = 8f;
+    [Min(0f), Tooltip("Hull-contact drain per second assumed while carving (Cosmic Potential.prefab energyDrainPerSecond).")]
+    public float budgetHullDrainPerSecond = 1f;
+    [Min(0f), Tooltip("Floor on one note's budget fuel.")]
+    public float budgetMinNoteFuel = 2f;
+    [Min(0f), Tooltip("Ceiling on one note's budget fuel.")]
+    public float budgetMaxNoteFuel = 25f;
+    [Tooltip("Log [ENERGY:BURST] for every burst (per-note budget fuel vs the old flat NoteFuel). Off = verbose logging only.")]
+    public bool logFuelBudget = true;
+
     [Header("Carve Pressure (hardness felt as pushback, then fuel)")]
     [Tooltip("pressure = h × (1 − ship bypass) / plowChipAmount^exponent. One number per (dust hardness, ship) that drives " +
              "pushback, carve fuel and hull-contact drain (docs/audits/ENERGY_AUDIT.md §8). Higher exponent = chip stat matters more.")]

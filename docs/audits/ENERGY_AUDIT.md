@@ -319,3 +319,29 @@ Pressure drives:
 - Zip feels Bass moderately. Chonky barely slows.
 - With `carvePushbackMax` = 0 and `carveBiteSpeedLoss` = 0, movement is as before (fuel change only).
 
+## 9. Fuel budget: note fuel sized to the work (2026-12-12; compiled, not playtested)
+
+Playtest 12-12 (Chonky, solo): difficulty was too easy because notes paid too much. Before this, a
+note paid `Lerp(5, 16, h)` whatever the motif asked of the ship.
+
+**Model** (`Assets/Scripts/Music/MotifFuelBudget.cs`, shared with this report's Fuel budget table):
+for each burst, the ship that hit the DiscoveryNode is the reference. In multiplayer its value is
+what everyone who catches those notes gets. Per note:
+
+| Term | Formula | Knob (VehicleConfig "Fuel Budget") |
+|---|---|---|
+| Cruise | seconds × burnRate × spool | `budgetCruiseSecondsPerNote` 0.4 |
+| Access | min(cap, k × live dust ÷ possible notes) × fuel per filler cell | `budgetAccessCellsPerDustPerNote` 0.25, cap 8 |
+| Trap | the note's extraction route (depth cells at mean hardness) × fuel per cell **for this ship** | measured at placement (`TryMeasureLanding`) |
+
+- Fuel per cell = boost seconds to break and pass it (chip, bypass, pushback, plow width) × (burn + hull drain), plus the role-energy carve cost.
+- Each note pays clamp(mean demand × tightness, 2, 25).
+- "Possible notes" = Σ over voices of their mean notes per bin (one round of discovery).
+- Live dust is counted when the burst is placed, so the ratio follows the maze as it's carved.
+
+**Lever:** `MotifProfile.energyTightness` = income ÷ demand. −1 uses `defaultEnergyTightness` (1.0, break even). 0.7 is tight: the player leans on wisps, voids and route choice. 1.5 is generous. `fuelBudgetEnabled` off restores the flat role lerp.
+
+**Hand estimate at 1.0, typical maze** (35 % dust, 16 notes per round, tier 2): Chonky ≈ 7.5 fuel per note, Tumble ≈ 6, Cruz ≈ 9. The old flat rule averaged about 10. Trap-heavy bursts and weak carvers in hard dust pay more. Run the report for every motif and ship.
+
+**Calibrate:** every burst logs `[ENERGY:BURST] track by n trapped trapCost dust possibleNotes access/note demand/note tight → fuel/note` (`logFuelBudget`). Cruise seconds is the softest assumption.
+

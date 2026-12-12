@@ -80,6 +80,7 @@ public static class MotifEnergyReport
         public float wallFraction;
         public bool wallFromSim;
         public float busyness01;
+        public float possibleNotes;   // Σ voices' mean notes per bin (CosmicDustGenerator.PossibleNotesPerRound)
         public List<List<Bin>> binsByVoice = new();
         public List<Bin> cheapest = new();
         public float meanZapsPerHarvest;
@@ -198,6 +199,7 @@ public static class MotifEnergyReport
         float minN = dustCfg != null ? dustCfg.minNotesPerBinPerVoice : 2f;
         float maxN = dustCfg != null ? dustCfg.maxNotesPerBinPerVoice : 16f;
         row.busyness01 = noteVoices > 0 ? Mathf.Clamp01(Mathf.InverseLerp(minN, maxN, noteSum / noteVoices)) : 0.5f;
+        row.possibleNotes = noteSum;
 
         row.wallFraction = WallFraction(motif.mazePattern, grid, row.busyness01, wallCache, out row.wallFromSim);
 
@@ -344,21 +346,9 @@ public static class MotifEnergyReport
     //   a cell sits under the plow for (depth+1) cells of travel   Vehicle.Plow.cs:122-124
     //   travel speed = maxSpeed × (1 − carveVelocityDrainPerCell × carve)  Vehicle.Plow.cs:152
     //   seconds per cell = max(travel per cell, ticks × dt / (depth+1)) / useful sweep width
-    private static float SecondsPerCell(ShipMusicalProfile s, float carve)
-    {
-        float eff = Mathf.Clamp01(carve * (1f - s.carveResistanceBypass01));
-        float perTick = Mathf.Max(1, s.plowChipAmount) * (1f - eff);
-        if (perTick <= 0f) return float.PositiveInfinity;
-        float ticks = Mathf.Ceil(1f / perTick - 1e-4f);
-        int depthCells = Mathf.Max(0, s.plowDepthCells) + 1;
-        // Carve pushback (docs/audits/ENERGY_AUDIT.md §8): boost target speed × (1 − carvePushbackMax × pressure).
-        float pushMul = s_cfg != null ? s_cfg.CarvePushbackSpeedMul(s_cfg.CarvePressure01(carve, s)) : 1f;
-        float speed = Mathf.Max(0.5f, s.arcadeMaxSpeed * pushMul * (1f - s.carveVelocityDrainPerCell * carve));
-        float travel = Params.CellWorldSize / speed;
-        float carveTime = ticks * FixedDt / depthCells;
-        float width = Mathf.Max(1f, (2 * Mathf.Max(0, s.plowHalfWidthCells) + 1) * Params.SweepEfficiency01);
-        return Mathf.Max(travel, carveTime) / width;
-    }
+    // Shared with the runtime fuel budget (Assets/Scripts/Music/MotifFuelBudget.cs) so the two can't drift.
+    private static float SecondsPerCell(ShipMusicalProfile s, float carve) =>
+        MotifFuelBudget.SecondsPerCell(s, s_cfg, carve, Params.CellWorldSize);
 
     // Role Energy per role cell (VehicleConfig, CosmicDustGenerator.ChipDustByVehicle):
     //   cost  = carveFuelPerCell × carve pressure, charged once when the cell breaks (§8)
@@ -372,13 +362,7 @@ public static class MotifEnergyReport
     private static float FreshYield(float carve) => s_cfg != null ? s_cfg.FreshDustYield(carve) : 0f;
 
     // Mean share of burnRate paid over one boost hold (Vehicle.cs:360-368: 25%→100% over spool-up).
-    private static float SpoolFactor(ShipMusicalProfile s)
-    {
-        float spool = s.boostSpoolUpSeconds, hold = Params.MeanBoostHoldSeconds;
-        if (spool <= 0f) return 1f;
-        if (hold <= spool) return 0.25f + 0.75f * hold / (2f * spool);
-        return (spool * 0.625f + (hold - spool)) / hold;
-    }
+    private static float SpoolFactor(ShipMusicalProfile s) => MotifFuelBudget.SpoolFactor(s);
 
     // Fuel per boost second while carving dust of (carve, drain):
     //   flat burn = burnRate × spool factor                         Vehicle.cs:360-368
@@ -591,6 +575,8 @@ public static class MotifEnergyReport
             sb.AppendLine();
         }
 
+        WriteBudgetSection(sb, rows, ships, grid, F);
+
         // CSV
         sb.AppendLine("## Full data (CSV)");
         sb.AppendLine();
@@ -610,6 +596,49 @@ public static class MotifEnergyReport
         sb.AppendLine("```");
         sb.AppendLine();
         sb.AppendLine("</details>");
+    }
+
+    // Runtime fuel budget (MotifFuelBudget, docs/audits/ENERGY_AUDIT.md §9): what one note pays per
+    // discovering ship at the motif's tightness, on a fresh maze. Trap cost = the trap tier's target
+    // cost per note (0 when untiered: natural trapping varies per burst at runtime).
+    private static void WriteBudgetSection(StringBuilder sb, List<MotifRow> rows, List<ShipMusicalProfile> ships,
+        Vector2Int grid, Func<float, string, string> F)
+    {
+        if (s_cfg == null) return;
+        var table = TrapDifficultyTable.Instance;
+        sb.AppendLine("## Fuel budget — per-note fuel by discovering ship (docs/audits/ENERGY_AUDIT.md §9)");
+        sb.AppendLine();
+        sb.AppendLine($"Budget {(s_cfg.fuelBudgetEnabled ? "ON" : "OFF")}. Default tightness {F(s_cfg.defaultEnergyTightness, "0.00")}, " +
+                      $"cruise {F(s_cfg.budgetCruiseSecondsPerNote, "0.00")} s/note, access {F(s_cfg.budgetAccessCellsPerDustPerNote, "0.00")} cells per dust/note " +
+                      $"(cap {F(s_cfg.budgetMaxAccessCellsPerNote, "0")}), clamp {F(s_cfg.budgetMinNoteFuel, "0")}–{F(s_cfg.budgetMaxNoteFuel, "0")}. " +
+                      "Flat = the old role-scaled NoteFuel (mean over bins). Dust = wall fraction × grid; trap = tier target cost/note.");
+        sb.AppendLine();
+        sb.Append("| Phase | Motif | Tight | Dust | Notes/round | Trap/note | Flat |");
+        foreach (var s in ships) sb.Append($" {s.name} |");
+        sb.AppendLine();
+        sb.Append("|---|---|---|---|---|---|---|");
+        foreach (var _ in ships) sb.Append("---|");
+        sb.AppendLine();
+        foreach (var row in rows)
+        {
+            if (row.binsByVoice.Count == 0) continue;
+            float tight = row.motif.ResolveEnergyTightness(s_cfg.defaultEnergyTightness);
+            int dust = Mathf.RoundToInt(row.wallFraction * grid.x * grid.y);
+            float trap = row.motif.trapDifficultyTier > 0 && table != null ? table.Get(row.motif.trapDifficultyTier).targetCostPerNote : 0f;
+            float flat = (float)row.binsByVoice.Average(v => v.Average(b => b.noteFuel));
+            var ctx = new MotifFuelBudget.Context
+            {
+                liveDustCells = dust, possibleNotes = Mathf.Max(1f, row.possibleNotes),
+                tightness = tight, cellWorld = Params.CellWorldSize,
+            };
+            var depths = new[] { Mathf.CeilToInt(trap) };
+            var costs = new[] { trap };
+            sb.Append($"| {row.phase} | {row.motif.name} | {F(tight, "0.00")} | {dust} | {F(row.possibleNotes, "0.#")} | {F(trap, "0.0")} | {F(flat, "0.0")} |");
+            foreach (var s in ships)
+                sb.Append($" {F(MotifFuelBudget.BurstNoteFuel(s, s_cfg, ctx, depths, costs, out _), "0.0")} |");
+            sb.AppendLine();
+        }
+        sb.AppendLine();
     }
 
     private static string BuildSummary(List<MotifRow> rows, List<ShipMusicalProfile> ships, int noteAmount, float drainPerSec)

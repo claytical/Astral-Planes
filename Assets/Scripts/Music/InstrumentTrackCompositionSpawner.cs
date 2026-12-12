@@ -277,7 +277,7 @@ public sealed class InstrumentTrackCompositionSpawner
 
         // --- Step-sequenced spawning (the only spawn path) ---
         EnqueueCompositionSpawns(noteSet, localSteps, targetBin, binSize, maxToSpawn,
-            originWorld, spawnJitterRadius, burstId, placementMode, trapSearchRadiusCells);
+            originWorld, spawnJitterRadius, burstId, placementMode, trapSearchRadiusCells, burst.discoverer);
     }
 
     // Spawns a collectable for each preceding empty bin so they don't stay silent after ascension.
@@ -323,7 +323,8 @@ public sealed class InstrumentTrackCompositionSpawner
         float spawnJitterRadius,
         int burstId,
         InstrumentTrack.BurstPlacementMode placementMode = InstrumentTrack.BurstPlacementMode.Free,
-        int trapSearchRadiusCells = 0)
+        int trapSearchRadiusCells = 0,
+        Vehicle discoverer = null)
     {
         string name = _host.GetName();
         var gfm = GameFlowManager.Instance;
@@ -349,6 +350,8 @@ public sealed class InstrumentTrackCompositionSpawner
         _cells.BeginBurst(usedCells);
         var usedAbsSteps = new HashSet<int>();
         int queued = 0;
+        _budgetDepths.Clear();
+        _budgetCosts.Clear();
 
         // Trap share (MotifProfile.trappedNoteShare01; the TrappedInDustNearOrigin placement
         // mode forces 1). Error diffusion with a random start spreads the buried notes evenly
@@ -437,6 +440,8 @@ public sealed class InstrumentTrackCompositionSpawner
                 // Book the decision-time extraction cost (the budget's error diffusion runs on it).
                 decidedCost = dustGen.TryMeasureLanding(cell, seal, out var decided) ? TrapTargetPlacer.CostOf(decided) : 0f;
                 if (seal) decidedCost += padCostBump;
+                _budgetDepths.Add(decided.IsTrapped ? decided.depthCells + (seal && padCostBump > 0f ? 1 : 0) : 0);
+                _budgetCosts.Add(decidedCost);
             }
             usedCells.Add(cell);
             bool guidedFallback = false;
@@ -492,6 +497,9 @@ public sealed class InstrumentTrackCompositionSpawner
             return;
         }
 
+        // Note fuel for this burst, sized by the ship that discovered it (docs/audits/ENERGY_AUDIT.md §9).
+        _burstNoteFuel[burstId] = ComputeBurstNoteFuel(name, burstId, discoverer, dustGen, drumTrack, motif);
+
         // Burst bookkeeping (mirrors existing SPAWN_NOW path).
         _host.RegisterBurstState(burstId, queued, targetBin);
         _host.SetCurrentBurstRemaining(queued);
@@ -515,6 +523,64 @@ public sealed class InstrumentTrackCompositionSpawner
 
 
     private readonly List<Vector2Int> _reservedScratch = new List<Vector2Int>(32);
+
+    // ── Fuel budget (MotifFuelBudget) ─────────────────────────────────────────
+    private readonly List<int> _budgetDepths = new(16);
+    private readonly List<float> _budgetCosts = new(16);
+    private readonly Dictionary<int, float> _burstNoteFuel = new();
+
+    // Per-note fuel for the burst just placed. The discoverer's ship profile sizes it; a burst no
+    // ship discovered (system / tutorial) takes the mean over living ships. 0 = budget off.
+    private float ComputeBurstNoteFuel(string trackName, int burstId, Vehicle discoverer,
+                                       CosmicDustGenerator dustGen, DrumTrack drumTrack, MotifProfile motif)
+    {
+        var vehicles = GameRefs.Vehicles;
+        VehicleConfig cfg = discoverer != null ? discoverer.Config : null;
+        if (cfg == null && vehicles != null)
+            foreach (var v in vehicles) if (v != null && v.Config != null) { cfg = v.Config; break; }
+        if (cfg == null || !cfg.fuelBudgetEnabled || dustGen == null || drumTrack == null) return 0f;
+
+        var ctx = new MotifFuelBudget.Context
+        {
+            liveDustCells = dustGen.CountSolidCells(),
+            possibleNotes = Mathf.Max(1f, dustGen.PossibleNotesPerRound()),
+            tightness = motif != null ? motif.ResolveEnergyTightness(cfg.defaultEnergyTightness) : cfg.defaultEnergyTightness,
+            cellWorld = Mathf.Max(0.01f, drumTrack.GetCellWorldSize()),
+        };
+
+        float fuel = 0f, demand = 0f;
+        string by;
+        if (discoverer != null && discoverer.profile != null)
+        {
+            fuel = MotifFuelBudget.BurstNoteFuel(discoverer.profile, cfg, ctx, _budgetDepths, _budgetCosts, out demand);
+            by = discoverer.profile.name;
+        }
+        else
+        {
+            int n = 0;
+            if (vehicles != null)
+                foreach (var v in vehicles)
+                {
+                    if (v == null || v.IsDead || v.profile == null) continue;
+                    fuel += MotifFuelBudget.BurstNoteFuel(v.profile, cfg, ctx, _budgetDepths, _budgetCosts, out float d);
+                    demand += d;
+                    n++;
+                }
+            if (n == 0) return 0f;
+            fuel /= n; demand /= n;
+            by = $"mean({n})";
+        }
+
+        if (cfg.logFuelBudget || GameFlowManager.VerboseLogging)
+        {
+            float trapSum = 0f; int trapped = 0;
+            foreach (float c in _budgetCosts) { trapSum += c; if (c > 0f) trapped++; }
+            Debug.Log($"[ENERGY:BURST] track={trackName} burst={burstId} by={by} n={_budgetCosts.Count} trapped={trapped} trapCost={trapSum:0.0} " +
+                      $"dust={ctx.liveDustCells} possibleNotes={ctx.possibleNotes:0.#} access/note={MotifFuelBudget.AccessCellsPerNote(cfg, ctx):0.0} " +
+                      $"demand/note={demand:0.0} tight={ctx.tightness:0.00} → {fuel:0.0}/note");
+        }
+        return fuel;
+    }
 
     private void CollectReservedLandingCells(HashSet<Vector2Int> into)
     {
@@ -578,6 +644,7 @@ public sealed class InstrumentTrackCompositionSpawner
             if (!go.TryGetComponent(out Collectable c)) { UnityEngine.Object.Destroy(go); continue; }
 
             c.burstId = launch.burstId;
+            c.budgetNoteFuel = _burstNoteFuel.TryGetValue(launch.burstId, out var budgetFuel) ? budgetFuel : 0f;
             c.intendedStep = launch.absStep;
             c.intendedBin = _host.GetBurstTargetBinOrZero(launch.burstId);
             _host.AssignInstrumentTrack(c);

@@ -20,6 +20,7 @@ public struct BurstRequest
     public int      trapSearchRadiusCells;
     public int      trapBufferCells;
     public int      targetBin;             // -1 = let the track choose
+    public Vehicle  discoverer;            // ship that hit the DiscoveryNode: sizes the burst's note fuel (MotifFuelBudget); null = system burst
 
     public static BurstRequest For(NoteSet noteSet) => new BurstRequest
     {

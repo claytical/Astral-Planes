@@ -16,6 +16,9 @@ public partial class Collectable : MonoBehaviour
 
     [Tooltip("Burst identifier used by spawn/accounting systems.")]
     public int burstId;
+    // Fuel this note pays when caught, sized by the ship that discovered its burst
+    // (MotifFuelBudget via InstrumentTrackCompositionSpawner). 0 = use the role-scaled NoteFuel.
+    [System.NonSerialized] public float budgetNoteFuel;
 
     [Tooltip("Authoritative burst bin assigned at spawn; used to resolve absolute sequencer step on deposit.")]
     public int intendedBin = -1;

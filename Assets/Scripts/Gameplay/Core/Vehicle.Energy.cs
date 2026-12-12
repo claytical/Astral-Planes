@@ -48,10 +48,14 @@ public partial class Vehicle
         else if (delta > 0f) { _energyRefundedByCarve += delta; RecoverEnergy(delta); }
     }
 
-    /// <summary>Fuel this collectable pays when caught: by its track's role hardness, else its flat amount.</summary>
+    /// <summary>
+    /// Fuel this collectable pays when caught: its burst's budget fuel (MotifFuelBudget, sized by
+    /// the ship that discovered it), else by its track's role hardness, else its flat amount.
+    /// </summary>
     public float NoteFuelFor(Collectable c)
     {
         if (c == null) return 0f;
+        if (c.budgetNoteFuel > 0f && vehicleConfig != null && vehicleConfig.fuelBudgetEnabled) return c.budgetNoteFuel;
         var role = c.assignedInstrumentTrack != null ? c.assignedInstrumentTrack.ActiveProfile : null;
         return vehicleConfig != null ? vehicleConfig.NoteFuel(role, c.amount) : c.amount;
     }

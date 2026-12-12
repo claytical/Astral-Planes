@@ -25,6 +25,25 @@ public partial class CosmicDustGenerator
         return cell.x == 0 || cell.x == w - 1 || cell.y == h - 1;
     }
 
+    /// <summary>Solid dust cells on the grid right now (MotifFuelBudget's dust : notes ratio).</summary>
+    public int CountSolidCells()
+    {
+        int w = _gridState.Width, h = _gridState.Height, n = 0;
+        for (int x = 0; x < w; x++)
+            for (int y = 0; y < h; y++)
+                if (HasDustAt(new Vector2Int(x, y))) n++;
+        return n;
+    }
+
+    /// <summary>Notes one round of discovery puts on the field: Σ over voices of their average notes per bin (0 before the maze).</summary>
+    public float PossibleNotesPerRound()
+    {
+        if (_densitySnapshot == null) return 0f;
+        float sum = 0f;
+        foreach (var kv in _densitySnapshot.AvgNoteCountByVoice) sum += kv.Value;
+        return sum;
+    }
+
     /// <summary>Territory role of a dust cell (None for generic filler / unpainted).</summary>
     public MusicalRole GetCellTerritoryRole(Vector2Int cell) => GetTerritoryRole(cell);
 

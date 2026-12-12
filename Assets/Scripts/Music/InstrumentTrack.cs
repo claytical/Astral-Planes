@@ -734,6 +734,9 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
     {
         // The new motif's first discovery takes over from the previous motif's carried-over loops.
         CarryoverLoopPlayer.EndActive("burst");
+        // The discovering ship sizes the burst's note fuel (MotifFuelBudget); in multiplayer it
+        // sets the value for everyone who catches these notes.
+        if (burst.discoverer == null) burst.discoverer = multiplierOwner;
         _compositionSpawner.SpawnBurst(burst);
 
         if (multiplierOwner != null)

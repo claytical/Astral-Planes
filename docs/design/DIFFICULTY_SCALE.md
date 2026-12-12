@@ -234,6 +234,7 @@ The composite hides shape, and the axes tell you *what kind* of hard a motif is:
 | Work | ↓ `nodesPerStar`, ↓ notes per bin, ↓ Groove/Bass resistance | The reverse |
 | Pressure | ↑ `mineNodeExpireAfterLoops`; Curious or Default Star Behavior; lower bpm or `tempoSpeedExponent` | Skittish, Teaser or Quick Star; higher bpm; `spawnVehicleTrap` |
 | Trapped notes | ↓ `trapDifficultyTier`, or tier 0 + `trappedNoteShare01` 0; ↑ `trapNudgeRadiusCells` | ↑ `trapDifficultyTier` (overrides the share); thicker or solid mazes ([traps.md](../systems/traps.md)) |
+| Energy | ↑ `energyTightness` (1.5 = generous) | ↓ `energyTightness` (0.7 = tight); notes pay income ÷ demand × the discovering ship's estimated cost ([ENERGY_AUDIT §9](../audits/ENERGY_AUDIT.md)) |
 
 **Filling tier 4:** Funhouse Stumble or Deja Vu Disco with `nodesPerStar` 10 would land at about 3.5–3.6. So would Silhouette Ballroom with a Fast Star and `nodesPerStar` 8.
 
