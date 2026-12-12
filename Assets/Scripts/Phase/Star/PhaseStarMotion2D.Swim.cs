@@ -78,13 +78,17 @@ public sealed partial class PhaseStarMotion2D
     /// Begin an entrance: the star (already placed off-screen) swims to <paramref name="target"/>
     /// on its stroke rhythm. Screen containment is skipped until it arrives.
     /// </summary>
-    public void BeginEntrance(Vector2 target)
+    public void BeginEntrance(Vector2 target) => BeginEntrance(target, requestGhost: true);
+
+    // requestGhost false = a sealed-in escape on an armed Star (Unwedge.cs): it stays out of
+    // ghost mode and FixedUpdate drives the swim through _escaping instead.
+    private void BeginEntrance(Vector2 target, bool requestGhost)
     {
         _entering = true;
         _entranceSolid = false;
         // PhaseStar.Update re-asserts ghost mode each frame, but FixedUpdate can run first on the
         // spawn frame — without this the entrance would be cancelled and the star clamped on-screen.
-        _ghostRequested = true;
+        if (requestGhost) _ghostRequested = true;
         _entranceTarget = target;
         _entranceTimer = 0f;
         RefreshEntrancePocket();
@@ -104,6 +108,7 @@ public sealed partial class PhaseStarMotion2D
         if (!_entering) return;
         bool wasSolid = _entranceSolid;
         _entering = false;
+        _escaping = false;
         _entranceSolid = false;
         _swimHeadingTimer = 0f;
         if (!_rb) return;

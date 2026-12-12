@@ -255,11 +255,22 @@ public sealed partial class PhaseStarMotion2D : MonoBehaviour
             return;
         }
 
-        // Swim (jellyfish stroke) only while a dormant ghost; an entrance is abandoned otherwise.
+        // Swim (jellyfish stroke) only while a dormant ghost; an entrance is abandoned otherwise —
+        // except a sealed-in escape on an armed Star, which swims out the same way (Unwedge.cs).
         if (!GhostWanted)
         {
+            if (_escaping && _entering)
+            {
+                TickSwim(Time.fixedDeltaTime);
+                OnVelocityChanged?.Invoke(_rb.linearVelocity);
+                return;
+            }
             EndEntrance(snapToTarget: true);
             RelaxSwim(Time.fixedDeltaTime);
+            // Armed / frozen-solid Stars can be boxed in too (playtest 12-12: an armed Star stuck
+            // between a trap and the bottom edge locked its role out for the motif).
+            TickSealedEscape(Time.fixedDeltaTime);
+            if (_escaping && _entering) return;
         }
 
         if (_frozen && _ghostRequested)

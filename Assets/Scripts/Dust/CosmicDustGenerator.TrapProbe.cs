@@ -123,7 +123,7 @@ public partial class CosmicDustGenerator
     }
 
     // Ship footprint side N = ceil(widest hull diameter / cell size); default hull 0.35 radius.
-    private int ComputeShipFootprintCells()
+    public int ComputeShipFootprintCells()
     {
         float cellWorld = drums != null ? Mathf.Max(0.01f, drums.GetCellWorldSize()) : 1f;
         float widest = 0f;

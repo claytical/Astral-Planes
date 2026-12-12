@@ -188,7 +188,7 @@ public class PhaseStarConfig : ScriptableObject
         [Min(1)] public int minSpawnOpenCells = 8;
 
         [Header("Sealed-in escape")]
-        [Tooltip("A charging Star whose open pocket is this many cells or fewer counts as sealed in (e.g. boxed by a dust trap).")]
+        [Tooltip("A Star (charging or armed) whose open pocket has room for this many ship positions or fewer counts as sealed in (boxed by a dust trap, or a strip against the grid edge no hull fits in). Measured in N×N ship footprints, not cells.")]
         [Min(0)] public int sealedPocketMaxCells = 5;
         [Tooltip("Seconds a Star must stay sealed in before it swims out through the dust to the nearest roomy open pocket. 0 = never.")]
         [Min(0f)] public float sealedEscapeSeconds = 3f;
