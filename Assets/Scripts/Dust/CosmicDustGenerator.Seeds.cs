@@ -18,6 +18,7 @@ public partial class CosmicDustGenerator
             _seeds = GetComponent<DustSeedField>();
             if (_seeds == null) _seeds = gameObject.AddComponent<DustSeedField>();
             _seeds.Init(IsSeedStillValid,
+                        SeedStallReason,
                         cell => drums != null ? (Vector3)drums.GridToWorldPosition(cell) : Vector3.zero,
                         () => drums != null ? drums.GetCellWorldSize() : 1f);
             return _seeds;
@@ -52,6 +53,18 @@ public partial class CosmicDustGenerator
         if (_heldRegrowCells.Contains(cell) || _permanentClearCells.Contains(cell)) return false;
         if (IsRegrowthSuspended(cell)) return false;
         return GetProspectiveRegrowRole(cell) != MusicalRole.None;
+    }
+
+    // Polled by DustSeedField once a seed's regrow delay is over: why the cell still can't regrow
+    // (the seed wilts and [DUST:SEED] logs it), or null when nothing vetoes it.
+    private string SeedStallReason(Vector2Int cell)
+    {
+        var veto = RegrowVetoAt(cell);
+        if (veto == RegrowVeto.None) return null;
+        string why = veto == RegrowVeto.KeepClear && dustClaims != null
+            ? $"keepClear({dustClaims.DescribeClaims(cell)})"
+            : veto.ToString();
+        return $"{why} role={GetProspectiveRegrowRole(cell)}";
     }
 
     private void HideAllCarveSeeds()

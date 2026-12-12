@@ -359,13 +359,19 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
     /// occupied by a collectable, unavailable on the spawn grid (nodes, notes, record vault),
     /// or under a vehicle. Permanent clears are handled separately (they end the cycle).
     /// </summary>
-    private bool IsRegrowBlocked(Vector2Int gp)
+    private bool IsRegrowBlocked(Vector2Int gp) => RegrowVetoAt(gp) != RegrowVeto.None;
+
+    private enum RegrowVeto { None, KeepClear, Note, Vault, SpawnGrid, Star, Ship }
+
+    // The one list of regrow vetoes; IsRegrowBlocked and the stuck-seed log (Seeds.cs) both read it.
+    private RegrowVeto RegrowVetoAt(Vector2Int gp)
     {
-        if (IsKeepClearCell(gp)) return true;
-        if (!Collectable.IsCellFreeStatic(gp)) return true;
-        if (drums == null || !drums.IsSpawnCellAvailable(gp.x, gp.y)) return true;
-        if (IsStarOverlappingCell(gp)) return true;
-        return IsVehicleOverlappingCell(gp);
+        if (IsKeepClearCell(gp)) return RegrowVeto.KeepClear;
+        if (!Collectable.IsCellFreeStatic(gp)) return RegrowVeto.Note;
+        if (drums == null || !drums.IsSpawnCellAvailable(gp.x, gp.y))
+            return IsRecordVaultCell(gp) ? RegrowVeto.Vault : RegrowVeto.SpawnGrid;
+        if (IsStarOverlappingCell(gp)) return RegrowVeto.Star;
+        return IsVehicleOverlappingCell(gp) ? RegrowVeto.Ship : RegrowVeto.None;
     }
 
     // A visible (solid) Star must never have dust regrow on it: the cell's collider would turn on

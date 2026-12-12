@@ -16,6 +16,12 @@ using UnityEngine;
 //  a 5 Hz validity poll (generator predicate) drops seeds whose regrow was cancelled,
 //  suspended, walled or superseded, so no cancel path needs its own hook. HideAll() on bridge
 //  hard-stop and maze clear. Pooled SpriteRenderers, one Update loop, no per-seed coroutines.
+//
+//  Stalled seeds: once the regrow delay is over, a cell can still be held empty by a regrow veto
+//  (keep-clear pocket/claim, note, spawn grid, vault, Star or ship on it). Then no flower is
+//  coming, so the seed wilts (shrinks, greys, fades, stops turning) after a short grace, and
+//  recovers if the veto lifts. A seed stalled past stuckLogSeconds logs [DUST:SEED] once with the
+//  veto reason (VerboseLogging), and again when it finally unsticks.
 // =========================================================================
 public sealed class DustSeedField : MonoBehaviour
 {
@@ -30,18 +36,40 @@ public sealed class DustSeedField : MonoBehaviour
     [SerializeField] private float breatheHz = 0.8f;
     [SerializeField] private float validateIntervalSeconds = 0.2f;
 
-    private struct Seed
+    [Header("Stalled (regrow vetoed after the delay)")]
+    [Tooltip("Seconds a seed must stay vetoed before it starts to wilt, so a ship skimming past doesn't flicker it.")]
+    [SerializeField] private float wiltGraceSeconds = 0.6f;
+    [Tooltip("Seconds to ease fully into (or out of) the wilted look.")]
+    [SerializeField] private float wiltEaseSeconds = 0.8f;
+    [Tooltip("Size multiplier when fully wilted.")]
+    [Range(0f, 1f)] [SerializeField] private float wiltedScale = 0.55f;
+    [Tooltip("Alpha multiplier when fully wilted.")]
+    [Range(0f, 1f)] [SerializeField] private float wiltedAlphaMul = 0.35f;
+    [Tooltip("How far the wilted seed drains to grey (0 = keeps its colour).")]
+    [Range(0f, 1f)] [SerializeField] private float wiltedDesaturate01 = 0.8f;
+    [Tooltip("Stalled this long → one [DUST:SEED] log with the veto reason (VerboseLogging).")]
+    [SerializeField] private float stuckLogSeconds = 3f;
+
+    // Class, not struct: Update writes wilt state back while iterating the dictionary.
+    private sealed class Seed
     {
         public SpriteRenderer sr;
+        public Color color;
         public float start;
         public float duration;
         public float phase;
+        public float spinAngle;
+        public float wilt01;
+        public float stalledSince = -1f; // -1 = not stalled
+        public string stallReason;
+        public bool stuckLogged;
     }
 
     private readonly Dictionary<Vector2Int, Seed> _live = new Dictionary<Vector2Int, Seed>();
     private readonly Stack<SpriteRenderer> _pool = new Stack<SpriteRenderer>();
     private readonly List<Vector2Int> _scratch = new List<Vector2Int>(32);
     private Func<Vector2Int, bool> _isStillValid;
+    private Func<Vector2Int, string> _stallReason;
     private Func<Vector2Int, Vector3> _cellToWorld;
     private Func<float> _cellWorldSize;
     private float _nextValidate;
@@ -50,9 +78,12 @@ public sealed class DustSeedField : MonoBehaviour
 
     public int Count => _live.Count;
 
-    public void Init(Func<Vector2Int, bool> isStillValid, Func<Vector2Int, Vector3> cellToWorld, Func<float> cellWorldSize)
+    /// <param name="stallReason">Why the cell can't regrow right now, or null if nothing vetoes it.</param>
+    public void Init(Func<Vector2Int, bool> isStillValid, Func<Vector2Int, string> stallReason,
+                     Func<Vector2Int, Vector3> cellToWorld, Func<float> cellWorldSize)
     {
         _isStillValid = isStillValid;
+        _stallReason = stallReason;
         _cellToWorld = cellToWorld;
         _cellWorldSize = cellWorldSize;
     }
@@ -64,7 +95,7 @@ public sealed class DustSeedField : MonoBehaviour
         color.a = alpha;
         if (_live.TryGetValue(cell, out var existing))
         {
-            existing.sr.color = color;
+            existing.color = color;
             return;
         }
 
@@ -83,6 +114,7 @@ public sealed class DustSeedField : MonoBehaviour
         _live[cell] = new Seed
         {
             sr = sr,
+            color = color,
             start = Time.time,
             duration = Mathf.Max(0.05f, seconds),
             phase = UnityEngine.Random.value * Mathf.PI * 2f,
@@ -93,6 +125,7 @@ public sealed class DustSeedField : MonoBehaviour
     {
         if (!_live.TryGetValue(cell, out var s)) return;
         _live.Remove(cell);
+        LogUnstuck(cell, s, "seed dropped");
         Release(s.sr);
     }
 
@@ -114,21 +147,76 @@ public sealed class DustSeedField : MonoBehaviour
                 if (!_isStillValid(kv.Key)) _scratch.Add(kv.Key);
             for (int i = 0; i < _scratch.Count; i++) Hide(_scratch[i]);
             if (_live.Count == 0) return;
+            PollStalls(Time.time);
         }
 
         float cell = _cellWorldSize != null ? Mathf.Max(0.001f, _cellWorldSize()) : 1f;
         float now = Time.time;
+        float dt = Time.deltaTime;
+        float easeRate = 1f / Mathf.Max(0.01f, wiltEaseSeconds);
         foreach (var kv in _live)
         {
             var s = kv.Value;
+
+            bool wilting = s.stalledSince >= 0f && now - s.stalledSince >= wiltGraceSeconds;
+            s.wilt01 = Mathf.MoveTowards(s.wilt01, wilting ? 1f : 0f, easeRate * dt);
+            float w01 = Mathf.SmoothStep(0f, 1f, s.wilt01);
+
             float t = Mathf.Clamp01((now - s.start) / s.duration);
             float size = Mathf.Lerp(startSizeCells, endSizeCells, Mathf.SmoothStep(0f, 1f, t));
-            size *= 1f + breatheAmount * Mathf.Sin(now * breatheHz * Mathf.PI * 2f + s.phase);
+            // A wilted seed stops breathing too: it reads as dormant, not alive-and-waiting.
+            size *= 1f + breatheAmount * (1f - w01) * Mathf.Sin(now * breatheHz * Mathf.PI * 2f + s.phase);
+            size *= Mathf.Lerp(1f, wiltedScale, w01);
             float w = size * cell;
             var tr = s.sr.transform;
             tr.localScale = new Vector3(w, w, 1f);
-            tr.localRotation = Quaternion.Euler(0f, 0f, (now - s.start) * spinDegreesPerSecond);
+            // Spin slows to a stop as it wilts (accumulated, so recovering doesn't snap the angle).
+            s.spinAngle += spinDegreesPerSecond * (1f - w01) * dt;
+            tr.localRotation = Quaternion.Euler(0f, 0f, s.spinAngle);
+
+            Color c = s.color;
+            float grey = c.r * 0.299f + c.g * 0.587f + c.b * 0.114f;
+            c = Color.Lerp(c, new Color(grey, grey, grey, c.a), wiltedDesaturate01 * w01);
+            c.a = s.color.a * Mathf.Lerp(1f, wiltedAlphaMul, w01);
+            s.sr.color = c;
         }
+    }
+
+    // Stall check runs on the validity cadence (5 Hz), and only for seeds whose regrow delay is
+    // over -- before that the regrow isn't even checking its vetoes yet.
+    private void PollStalls(float now)
+    {
+        if (_stallReason == null) return;
+        foreach (var kv in _live)
+        {
+            var s = kv.Value;
+            string reason = now - s.start >= s.duration ? _stallReason(kv.Key) : null;
+            if (reason == null)
+            {
+                if (s.stalledSince >= 0f) LogUnstuck(kv.Key, s, "regrowing");
+                s.stalledSince = -1f;
+                s.stallReason = null;
+                s.stuckLogged = false;
+                continue;
+            }
+
+            if (s.stalledSince < 0f) s.stalledSince = now;
+            bool reasonChanged = s.stuckLogged && reason != s.stallReason;
+            s.stallReason = reason;
+            if ((!s.stuckLogged && now - s.stalledSince >= stuckLogSeconds) || reasonChanged)
+            {
+                s.stuckLogged = true;
+                if (GameFlowManager.VerboseLogging)
+                    Debug.Log($"[DUST:SEED] stuck cell={kv.Key} for {now - s.stalledSince:0.0}s " +
+                              $"(delay {s.duration:0.0}s over) veto={reason}");
+            }
+        }
+    }
+
+    private static void LogUnstuck(Vector2Int cell, Seed s, string how)
+    {
+        if (!s.stuckLogged || !GameFlowManager.VerboseLogging) return;
+        Debug.Log($"[DUST:SEED] unstuck cell={cell} after {Time.time - s.stalledSince:0.0}s ({how}; was {s.stallReason})");
     }
 
     private void OnDisable() => HideAll();
