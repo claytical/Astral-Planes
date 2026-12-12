@@ -43,6 +43,7 @@ MonoBehaviour:
   entryLoopCount: 2
   resetFirstCarryOnStart: 0
   driveBeatsFromDensity: 1
-  bridgeSamples: []
-  bridgeSampleVolume: 1
+  bridgeSamples:
+  - {fileID: 8300000, guid: da95f50eba19340f0b609228e8788577, type: 3}
+  bridgeSampleVolume: 0.32
   quantizeBridgeSampleToBeat: 1

@@ -222,8 +222,17 @@ public class InGameRingGlyphConfig : RingGlyphConfig
     [Range(0f, 1f)] public float closeUpParticleAlpha = 0.5f;
 
     [Header("Close-Up Timeline Fountains (collect close-up)")]
-    [Tooltip("Each timeline note becomes a fountain base: its size × this while it fires.")]
+    [Tooltip("Each timeline note becomes a fountain base: an opaque dot that rises in at its size × this, " +
+             "then squeezes down to nothing as it fires (bigger = a more tangible squeeze).")]
     [Range(1f, 4f)] public float fountainBaseScale = 1.6f;
+    [Tooltip("Seconds each dot takes to rise from below the screen into its place on the timeline.")]
+    [Range(0.1f, 2f)] public float fountainRiseSeconds = 0.6f;
+    [Tooltip("Spread of the dots' rise starts, in step order (0 = all rise together).")]
+    [Range(0f, 2f)] public float fountainRiseStaggerSeconds = 0.4f;
+    [Tooltip("How far a rising dot overshoots its place before settling, × the rise distance.")]
+    [Range(0f, 0.3f)] public float fountainRiseOvershoot = 0.08f;
+    [Tooltip("Squeeze curve while firing: scale = 1 − t^this (>1 = gives slowly, then empties).")]
+    [Range(0.5f, 4f)] public float fountainSqueezeEase = 1.6f;
     [Tooltip("Seconds each note's fountain streams sparks upward.")]
     [Range(0.1f, 3f)] public float fountainStreamSeconds = 0.7f;
     [Tooltip("Stream sparks per second per note.")]

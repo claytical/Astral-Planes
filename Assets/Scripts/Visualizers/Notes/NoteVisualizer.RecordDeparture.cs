@@ -76,9 +76,9 @@ public partial class NoteVisualizer
         var kept = new HashSet<Transform>(keyed.Values);
         foreach (var m in all)
             if (m != null && !kept.Contains(m)) SafeDestroy(m.gameObject);
-        // Each note becomes a dot on its wave (the fountain's mouth). The waves stay until the
-        // fountains release their notes (ReleaseWaveNote / FadeOutWaves); this is only a safety net.
-        PinNoteMarkersToWave(keyed, kept);
+        // Each note's marker moves to its spot on the (already fading) wave, hidden: the fountains
+        // raise it in from below. The waves faded on the hit; this FadeOutWaves is a safety net.
+        PinNoteMarkersToWave(keyed, kept, show: false);
         var look = LookCfg.recordDeparture;
         FadeOutWaves(look.waveSafetySeconds, look.waveFinalFadeSeconds);
         return keyed;

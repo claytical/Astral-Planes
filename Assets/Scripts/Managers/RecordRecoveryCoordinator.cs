@@ -590,6 +590,10 @@ public sealed class RecordRecoveryCoordinator
             rings.Knock(vehicle.transform.position, speed, shipVel);
         }
 
+        // End of transmission: the timeline's wave lets go on the hit (its notes come back as the
+        // close-up's fountain dots, TimelineFountains.cs).
+        if (_gfm.noteViz != null) _gfm.noteViz.FadeOutWavesOnCollect();
+
         // Collect close-up (all co-op/solo play, not just the tutorial; RecordExitRoutine films it).
         // The controls go now; the ships coast on their momentum while still in frame.
         FreezePlayersForCloseUp(true);
@@ -612,9 +616,13 @@ public sealed class RecordRecoveryCoordinator
 
         // Shot 1 — the hit: ease in on the ship and the record together (nothing dimmed), the frame
         // following both, until the shove has opened a gap between them.
+        // One continuous move: as the shove opens the gap, the two-shot's centre slides from the
+        // ship/record midpoint onto where the record will stop, so Shot 2 starts where Shot 1 was
+        // already heading (no second, sideways pan).
+        float pushGap = Mathf.Max(0.01f, _t.recordCollectPushGapRadii * recR);
         if (zoom != null)
         {
-            TwoShotFraming(zoom, rings, ship, recR, closeHalf, out var c0, out float h0);
+            TwoShotFraming(zoom, rings, ship, recR, closeHalf, 0f, out var c0, out float h0);
             _recordExitZoomId = zoom.HoldTracked(c0, h0, rings.gameObject, 0f, twoSm, twoSm * 0.7f);
         }
         float minT = Mathf.Max(0f, _t.recordCollectTwoShotMinSeconds);
@@ -623,7 +631,8 @@ public sealed class RecordRecoveryCoordinator
         {
             if (zoom != null && _recordExitZoomId != 0)
             {
-                TwoShotFraming(zoom, rings, ship, recR, closeHalf, out var c, out float h);
+                float w = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(ShipGap(rings, ship, recR) / pushGap));
+                TwoShotFraming(zoom, rings, ship, recR, closeHalf, w, out var c, out float h);
                 zoom.Retarget(_recordExitZoomId, c, h, 0f, twoSm, twoSm * 0.7f);
             }
             if (t >= minT && ShipGap(rings, ship, recR) >= _t.recordCollectPushGapRadii * recR) break;
@@ -651,7 +660,7 @@ public sealed class RecordRecoveryCoordinator
              w += Time.deltaTime)
         {
             if (zoom != null && _recordExitZoomId != 0)
-                zoom.Retarget(_recordExitZoomId, rings.transform.position, spiralHalf, 1f, pushSm, 0.12f);
+                zoom.Retarget(_recordExitZoomId, rings.KnockRestEstimate, spiralHalf, 1f, pushSm, pushSm);
             // Once the dim has hidden them, stop the ships where they are.
             if (!stopped && Time.time - pushStart > pushSm * 1.5f) { StopVehicles(); stopped = true; }
             yield return null;
@@ -665,7 +674,7 @@ public sealed class RecordRecoveryCoordinator
         Vector2 restC     = rings.transform.position;
         float   settleFor = Mathf.Max(0.3f, rings.ScatterWholeTime - Time.time);
         if (zoom != null && _recordExitZoomId != 0)
-            zoom.Retarget(_recordExitZoomId, restC, closeHalf, 1f, settleFor * 0.4f, 0.35f);
+            zoom.Retarget(_recordExitZoomId, restC, closeHalf, 1f, settleFor * 0.4f, settleFor * 0.4f);
         for (float w = 0f; rings != null && rings.IsScatterActive && w < settleFor + 2f; w += Time.deltaTime)
             yield return null;
         if (rings == null) { _gfm.BeginMotifBridge("RecordCollected"); yield break; }
@@ -714,22 +723,28 @@ public sealed class RecordRecoveryCoordinator
     private bool _closeUpLockedInput;
 
     // Frame the ship and the record together: centred between them, wide enough for both (with
-    // margin) and never tighter than a bit wider than the close-up.
+    // margin) and never tighter than a bit wider than the close-up. toRecord01 slides the centre
+    // from the midpoint onto the record's rest point and lets the ship drop out of the framing.
     private static void TwoShotFraming(CameraZoomDirector zoom, MotifRingGlyphApplicator rings, Vehicle ship,
-                                       float recR, float closeHalf, out Vector2 center, out float half)
+                                       float recR, float closeHalf, float toRecord01,
+                                       out Vector2 center, out float half)
     {
-        Vector2 rp = rings.transform.position;
+        Vector2 rp   = rings.transform.position;
+        Vector2 rest = rings.KnockRestEstimate;
         if (ship == null || !ship.isActiveAndEnabled)
         {
-            center = rp;
+            center = Vector2.Lerp(rp, rest, toRecord01);
             half   = closeHalf * 1.6f;
             return;
         }
         Vector2 sp = ship.transform.position;
         float   r  = Mathf.Max(recR, ship.GetColliderBoundingRadiusWorld());
-        center = (rp + sp) * 0.5f;
-        float needY = Mathf.Abs(rp.y - sp.y) * 0.5f + r;
-        float needX = (Mathf.Abs(rp.x - sp.x) * 0.5f + r) / Mathf.Max(0.1f, zoom.Aspect);
+        float   w  = Mathf.Clamp01(toRecord01);
+        center = Vector2.Lerp((rp + sp) * 0.5f, rest, w);
+        float shipK = 1f - w;
+        float needY = Mathf.Max(Mathf.Abs(rp.y - center.y) + recR, (Mathf.Abs(sp.y - center.y) + r) * shipK);
+        float needX = Mathf.Max(Mathf.Abs(rp.x - center.x) + recR, (Mathf.Abs(sp.x - center.x) + r) * shipK)
+                      / Mathf.Max(0.1f, zoom.Aspect);
         half = Mathf.Max(closeHalf * 1.6f, Mathf.Max(needX, needY) * 1.3f);
     }
 

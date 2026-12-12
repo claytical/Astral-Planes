@@ -167,6 +167,17 @@ public partial class NoteVisualizer
             if (t != null) _waveCarriedTracks[t] = Time.frameCount;
     }
 
+    /// <summary>
+    /// Called by each vehicle every frame with its on-deck note's original (authored) step; that
+    /// open slot shows as an inverted ink dot. Once the step is filled it is no longer an open slot, so
+    /// every remaining slot stays solid.
+    /// </summary>
+    public void MarkOnDeckStep(InstrumentTrack track, int absStep, Vehicle by)
+    {
+        if (track == null || absStep < 0) return;
+        _waveOnDeckSteps[(track, absStep)] = Time.frameCount;
+    }
+
     private IEnumerable<GameObject> GetMarkersForTrackAndBurst(InstrumentTrack track, int burstId)
     {
         if (!noteMarkers.TryGetTrackMap(track, out var map) || map == null) yield break;

@@ -208,7 +208,15 @@ public partial class Vehicle
 
         foreach (var ar in _armedReleases) if (ar.note.track != null) _carriedTracksScratch.Add(ar.note.track);
         foreach (var p in _pendingNotes)   if (p.track != null)       _carriedTracksScratch.Add(p.track);
-        if (viz != null) viz.UpdateCarryHighlights(_carriedTracksScratch);
+        if (viz != null)
+        {
+            viz.UpdateCarryHighlights(_carriedTracksScratch);
+            // On-deck note (armed first, then pending — same priority as cueTrack): its original
+            // step shows as a solid dot while still open.
+            var onDeck = _armedReleases.Count > 0 ? _armedReleases.Peek().note : _pendingNotes.Peek();
+            if (onDeck.track != null && onDeck.authoredAbsStep >= 0)
+                viz.MarkOnDeckStep(onDeck.track, onDeck.authoredAbsStep, this);
+        }
     }
 
     private void UpdateVehicleTether(NoteVisualizer viz)

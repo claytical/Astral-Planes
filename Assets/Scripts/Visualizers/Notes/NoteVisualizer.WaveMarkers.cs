@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // Note wave marker pass: after everything else has moved markers this frame, placed notes hide
-// and carried tracks' open slots show as ink dots at their release-velocity preview height.
+// and carried tracks' open slots show as dots (solid; inverted at the on-deck note's original step) at their release-velocity preview height.
 // Hidden committed markers still ride their note on the wave (top of its resting envelope), so
 // everything anchored to a marker — ring preview tethers, ring travel dots, the ascent event —
 // starts on the wave rather than on the timeline's bottom edge.
@@ -20,6 +20,7 @@ public partial class NoteVisualizer
         float bottomY = GetBottomWorldY();
         float topY = GetTopWorldY();
         VehicleConfig cfg = GetWaveVehicleConfig();
+        PruneWaveOnDeckSteps();
 
         foreach (var kv in noteMarkers)
         {
@@ -43,7 +44,8 @@ public partial class NoteVisualizer
                 // Halfway (by default) toward the colour of the note being placed; alpha from the slot colour.
                 var tint = Color.Lerp(WaveCfg.placeholderColor, GetWaveColor(track), WaveCfg.placeholderTint01);
                 tint.a = WaveCfg.placeholderColor.a;
-                vnm.SetWaveDot(tint, WaveCfg.placeholderSize);
+                // The on-deck note's original step (perfect match): inverted ink dot; the rest solid.
+                vnm.SetWaveDot(tint, WaveCfg.placeholderSize, solid: !IsWaveOnDeckStep(track, kv.Key.Item2));
             }
 
             float vel = PreviewReleaseVelocity(track, kv.Key.Item2, cfg);

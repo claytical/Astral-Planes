@@ -25,6 +25,22 @@ public partial class MotifRingGlyphApplicator
     public bool IsKnockActive => _knockActive;
 
     /// <summary>
+    /// Where the sliding record will come to rest (ignoring bounces): position + v / drag under
+    /// the knock's linear drag. The record's position when it isn't sliding. The collect close-up
+    /// aims here so the camera glides to the stop instead of chasing the slide.
+    /// </summary>
+    public Vector2 KnockRestEstimate
+    {
+        get
+        {
+            Vector2 p = transform.position;
+            float drag = KnockCfg.knockLinearDrag;
+            if (!_knockActive || drag <= 0.01f) return p;
+            return p + _knockVel / drag;
+        }
+    }
+
+    /// <summary>
     /// Shoves the docked record away from <paramref name="hitFrom"/>. <paramref name="impactSpeed"/>
     /// is the hit's speed (world units/s); <paramref name="shipVelocity"/> bends the push toward the
     /// ship's travel direction and sets the spin for off-centre hits. A second knock while it's

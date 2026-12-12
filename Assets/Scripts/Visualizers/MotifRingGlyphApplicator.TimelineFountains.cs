@@ -3,14 +3,16 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // ── Timeline fountains (collect close-up: the timeline's notes light up the screen) ─
-// During the close-up's spiral shot (RecordRecoveryCoordinator.RecordExitRoutine), while the record
-// wobbles, every committed note on the timeline turns into a fountain base: its dot (pinned on its
-// note wave by NoteVisualizer.TakeLoopMarkersForReplay) turns from the inverted wave dot into a solid
-// ink dot as the display starts (VisualNoteMarker.SetSolidDot); as it fires it flashes and grows, while its part
-// of the wave fades out (NoteVisualizer.ReleaseWaveNote); it streams sparks up the screen and
-// throws shells that burst near the top. The notes fire in step order on the 16th grid, so the display sweeps across like the playhead. It fills the
-// screen, then clears, and only then do the rings collect (the caller reschedules the collect to
-// the returned clear time). Nothing flies to the rings: they keep their gameplay dents.
+// End of transmission: the timeline releases the signal it stored. The wave has already let go
+// (it fades on the hit, NoteVisualizer.FadeOutWavesOnCollect). During the close-up's spiral shot
+// (RecordRecoveryCoordinator.RecordExitRoutine), every committed note comes back as a dense, opaque
+// solid dot (VisualNoteMarker.ShowFountainDot): it rises from below the screen into its place
+// (pinned hidden by NoteVisualizer.TakeLoopMarkersForReplay), starting large, then squeezes down to
+// nothing as it fires, as if pressing out the sparks it streams up the screen and the shells that
+// burst near the top. Rises and firings both sweep in step order (firing on the 16th grid), like
+// the playhead. The display fills the screen, then clears, and only then do the rings collect (the
+// caller reschedules the collect to the returned clear time). Nothing flies to the rings: they keep
+// their gameplay dents.
 //
 // The timeline is a Screen Space - Camera canvas, so the zoom's dim (Foreground order 6) covers it.
 // The markers and the sparks are lifted to Foreground order 9 (above the dim and the spotlight, 8).
@@ -24,9 +26,8 @@ public partial class MotifRingGlyphApplicator
     private bool _markersSentEarly;
 
     private const string FountainSortingLayer = "Foreground";
-    private const int    FountainSortingOrder = 9;
-    private const float  MarkerFlashSeconds   = 0.1f;
-    private const float  MarkerGrowSeconds    = 0.15f;
+    private const int    FountainSortingOrder = 9;   // sparks
+    private const int    FountainDotOrder     = 10;  // dots over their sparks: the jets leave from under the rim
     private const float  ShedFadeSeconds      = 0.35f;
     private const float  StreamStreak         = 4f;    // stream spark length × its size (Stretch render)
 
@@ -77,23 +78,24 @@ public partial class MotifRingGlyphApplicator
         float span      = Mathf.Max(0.1f, window);
         float loopSteps = maxStep + 1f;
         float sixteenth = Mathf.Max(0.02f, ScatterBeatSeconds * 0.25f);
-        float delay     = Mathf.Max(0f, startDelay);
+        float rise      = Mathf.Max(0.05f, GameCfg.fountainRiseSeconds);
+        float stagger   = Mathf.Max(0f, GameCfg.fountainRiseStaggerSeconds);
+        float riseFrom  = Mathf.Max(0f, startDelay);
+        // Every dot has landed before the first one fires.
+        float delay     = riseFrom + stagger + rise;
         float last      = now;
+        var   viz       = entries[0].track != null && entries[0].track.controller != null ? entries[0].track.controller.noteVisualizer : null;
+        float dotScale  = viz != null ? viz.WaveDotScale : 1f;
         foreach (var (track, step, marker) in entries)
         {
             float rel = delay + step / loopSteps * span;
             rel  = Mathf.Max(delay, Mathf.Round(rel / sixteenth) * sixteenth);
             last = Mathf.Max(last, now + rel);
             LiftAboveDim(marker);
-            // Every dot turns solid as the display starts; the sparks pour out of solid dots.
-            if (marker.TryGetComponent<VisualNoteMarker>(out var vnm)) vnm.SetSolidDot();
+            float riseAt = now + riseFrom + step / loopSteps * stagger;
             Color c = track != null ? track.DisplayColor : MarkerColor(marker);
-            StartCoroutine(FountainRoutine(marker, host, c, now + rel, track, step));
+            StartCoroutine(FountainRoutine(marker, host, c, dotScale, riseAt, rise, now + rel));
         }
-
-        // Whatever is left of the waves (lane lines, notes without a marker) fades after the last fountain.
-        var viz = entries[0].track != null && entries[0].track.controller != null ? entries[0].track.controller.noteVisualizer : null;
-        if (viz != null) viz.FadeOutWaves(last - now + GameCfg.fountainStreamSeconds, ShedFadeSeconds);
 
         // Clear: the last stream ends, its highest shell reaches the top, and its burst dies away.
         float maxRise = Mathf.Sqrt(2f * Mathf.Max(0.2f, GameCfg.fountainReachMax) / Mathf.Max(0.05f, GameCfg.fountainGravity));
@@ -112,9 +114,39 @@ public partial class MotifRingGlyphApplicator
         _streamPs = null; _burstPs = null;
     }
 
-    private IEnumerator FountainRoutine(Transform marker, RectTransform host, Color color, float at,
-                                        InstrumentTrack track, int step)
+    private IEnumerator FountainRoutine(Transform marker, RectTransform host, Color color, float dotScale,
+                                        float riseAt, float riseSeconds, float at)
     {
+        while (Time.time < riseAt)
+        {
+            if (marker == null) yield break;
+            yield return null;
+        }
+        if (marker == null || host == null) yield break;
+
+        // ── Rise: an opaque dot comes up from below the screen into its place, starting large ──
+        Vector3 s0     = marker.localScale;
+        Vector3 sBig   = s0 * Mathf.Max(1f, GameCfg.fountainBaseScale);
+        Vector3 target = marker.localPosition;
+        Vector3 from   = BelowScreen(marker, host, target);
+        marker.localPosition = from;
+        marker.localScale    = sBig;
+        if (marker.TryGetComponent<VisualNoteMarker>(out var vnm)) vnm.ShowFountainDot(color, dotScale);
+
+        // easeOutBack; c1 ≈ 17 × overshoot gives about that fraction of the rise as overshoot.
+        float c1 = Mathf.Max(0f, GameCfg.fountainRiseOvershoot) * 17f;
+        float c3 = c1 + 1f;
+        for (float t = 0f; t < riseSeconds; t += Time.deltaTime)
+        {
+            if (marker == null) yield break;
+            float u = Mathf.Clamp01(t / riseSeconds) - 1f;
+            float k = 1f + c3 * u * u * u + c1 * u * u;
+            marker.localPosition = Vector3.LerpUnclamped(from, target, k);
+            yield return null;
+        }
+        if (marker == null) yield break;
+        marker.localPosition = target;
+
         while (Time.time < at)
         {
             if (marker == null) yield break;
@@ -122,23 +154,13 @@ public partial class MotifRingGlyphApplicator
         }
         if (marker == null || host == null) yield break;
 
-        // The note leaves its wave as its fountain fires.
-        if (track != null && track.controller != null && track.controller.noteVisualizer != null)
-            track.controller.noteVisualizer.ReleaseWaveNote(track, step, Mathf.Max(0.05f, GameCfg.fountainStreamSeconds));
-
-        // ── Base: flash white, then grow back to its colour — the solid dot is the fountain's mouth ──
-        var srs = marker.GetComponentsInChildren<SpriteRenderer>(true);
-        var c0  = new Color[srs.Length];
-        for (int i = 0; i < srs.Length; i++) if (srs[i] != null) c0[i] = srs[i].color;
-        for (int i = 0; i < srs.Length; i++)
-            if (srs[i] != null) { var w = Color.white; w.a = c0[i].a; srs[i].color = w; }
-        Vector3 s0 = marker.localScale;
-
+        // ── Squeeze: the dot presses its sparks out and shrinks to nothing ──
         float H      = Mathf.Max(1f, host.rect.height);
         float g      = GameCfg.fountainGravity * H;
         float stream = Mathf.Max(0.05f, GameCfg.fountainStreamSeconds);
         float cone   = GameCfg.fountainConeDeg * Mathf.Deg2Rad;
         float rate   = Mathf.Max(1f, GameCfg.fountainStreamRate);
+        float ease   = Mathf.Max(0.1f, GameCfg.fountainSqueezeEase);
         int   shells = Mathf.Max(0, GameCfg.fountainShellsPerNote);
         var   shellAt = new float[shells];
         for (int k = 0; k < shells; k++) shellAt[k] = stream * (k + Random.Range(0.1f, 0.8f)) / shells;
@@ -149,15 +171,7 @@ public partial class MotifRingGlyphApplicator
         {
             if (marker == null || host == null || _streamPs == null) break;
 
-            float u = Mathf.Clamp01(t / MarkerGrowSeconds);
-            float e = 1f - (1f - u) * (1f - u);
-            marker.localScale = s0 * Mathf.Lerp(1f, GameCfg.fountainBaseScale, e);
-            if (t >= MarkerFlashSeconds)
-                for (int i = 0; i < srs.Length; i++)
-                {
-                    if (srs[i] == null) continue;
-                    srs[i].color = c0[i];
-                }
+            marker.localScale = sBig * (1f - Mathf.Pow(Mathf.Clamp01(t / stream), ease));
 
             Vector3 mouth = host.InverseTransformPoint(marker.position);
             float   room  = Mathf.Max(H * 0.1f, host.rect.yMax - mouth.y); // distance to the screen's top
@@ -184,8 +198,18 @@ public partial class MotifRingGlyphApplicator
             yield return null;
         }
 
-        if (marker != null) marker.localScale = s0 * GameCfg.fountainBaseScale;
-        ShedMarker(marker);
+        // Emptied: gone (the sparks live on their own systems).
+        if (marker != null) Destroy(marker.gameObject);
+    }
+
+    // Same x as the marker, just below the bottom of the canvas (the screen), in the marker's parent space.
+    private static Vector3 BelowScreen(Transform marker, RectTransform host, Vector3 localTarget)
+    {
+        Vector3 hp = host.InverseTransformPoint(marker.position);
+        float   margin = Mathf.Max(1f, host.rect.height) * 0.08f;
+        hp.y = host.rect.yMin - margin;
+        Vector3 world = host.TransformPoint(hp);
+        return marker.parent != null ? marker.parent.InverseTransformPoint(world) : world;
     }
 
     private IEnumerator ShellRoutine(Vector3 mouth, float height, float g, float H, Color color, float cone)
@@ -259,14 +283,14 @@ public partial class MotifRingGlyphApplicator
         return sr != null ? sr.color : Color.white;
     }
 
-    // Draw the marker above the zoom's dim (it stays at its place on the timeline).
+    // Draw the marker above the zoom's dim and over its own sparks.
     private static void LiftAboveDim(Transform marker)
     {
         if (marker == null) return;
         foreach (var r in marker.GetComponentsInChildren<Renderer>(true))
         {
             r.sortingLayerName = FountainSortingLayer;
-            r.sortingOrder     = FountainSortingOrder;
+            r.sortingOrder     = FountainDotOrder;
         }
     }
 

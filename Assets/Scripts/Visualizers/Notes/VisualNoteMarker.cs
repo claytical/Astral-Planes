@@ -3,8 +3,9 @@ using UnityEngine;
 
 /// <summary>
 /// A timeline marker's look (NoteVisualizer.Wave). Placed notes show nothing — the note wave is
-/// the note — and an open slot of a carried track shows as an ink dot: the Note collectable's body
-/// inverted (dark ink centre, role-tinted rim; InkDot + CollectableLookConfig.noteContrast).
+/// the note — and an open slot of a carried track shows as a solid dot (the Note collectable's
+/// body: role-tinted centre, ink rim), except the carried note's original step, which is inverted
+/// (dark ink centre, role-tinted rim; InkDot + CollectableLookConfig.noteContrast).
 /// The marker GameObject itself stays: its transform is the anchor tethers, vehicle trails,
 /// ascension and record departure use.
 /// </summary>
@@ -16,6 +17,7 @@ public class VisualNoteMarker : MonoBehaviour
     private float _dotScale = -1f;
     private Sprite _inkDotSprite;
     private Sprite _solidDotSprite;
+    private Sprite _opaqueDotSprite;
     private Coroutine _scaleIn;
     private Vector3 _rootScale = Vector3.one; // authored scale; a restarted scale-in grows back to it
 
@@ -47,9 +49,10 @@ public class VisualNoteMarker : MonoBehaviour
 
     /// <summary>
     /// Every frame for an open slot: the ink dot at <paramref name="dotScale"/> of the marker
-    /// sprite's size, tinted <paramref name="color"/>.
+    /// sprite's size, tinted <paramref name="color"/>. <paramref name="solid"/> = role-tinted centre, ink rim
+    /// (the note's own body); false = inverted (open slots at the carried note's original step).
     /// </summary>
-    public void SetWaveDot(Color color, float dotScale)
+    public void SetWaveDot(Color color, float dotScale, bool solid = false)
     {
         ResolveSprite();
         if (_spriteRenderer == null) return;
@@ -61,33 +64,49 @@ public class VisualNoteMarker : MonoBehaviour
             _spriteTf.localScale = _spriteBaseScale * dotScale;
         }
 
-        if (_inkDotSprite == null) _inkDotSprite = MakeDot(inverted: true);
-        if (_spriteRenderer.sprite != _inkDotSprite) _spriteRenderer.sprite = _inkDotSprite;
+        EnsureDotSprites();
+        var want = solid ? _solidDotSprite : _inkDotSprite;
+        if (_spriteRenderer.sprite != want) _spriteRenderer.sprite = want;
         _spriteRenderer.color = color;
     }
 
     /// <summary>
-    /// The wave dot flips its inversion: role-tinted centre, dark ink rim (the Note collectable's
-    /// own body). Used when a note's firework fires so the sparks leave a solid dot. Colour, scale
-    /// and visibility stay as they are.
+    /// Collect close-up fountain base: a fully opaque solid dot (role centre at full alpha, ink rim)
+    /// at <paramref name="dotScale"/> of the marker sprite's size, so the sparks it squeezes out read
+    /// as coming out of a dense body. Shows the renderer.
     /// </summary>
-    public void SetSolidDot()
+    public void ShowFountainDot(Color color, float dotScale)
     {
         ResolveSprite();
         if (_spriteRenderer == null) return;
-        if (_inkDotSprite == null) _inkDotSprite = MakeDot(inverted: true); // fixes the footprint first
+        _spriteRenderer.enabled = true;
+        if (_spriteTf != null)
+        {
+            _dotScale = dotScale;
+            _spriteTf.localScale = _spriteBaseScale * dotScale;
+        }
+        EnsureDotSprites();
+        if (_opaqueDotSprite == null) _opaqueDotSprite = MakeDot(inverted: false, fillAlpha: 1f);
+        _spriteRenderer.sprite = _opaqueDotSprite;
+        color.a = 1f;
+        _spriteRenderer.color = color;
+    }
+
+    // Ink first: MakeDot reads the current sprite's footprint, so it must come from the prefab sprite.
+    private void EnsureDotSprites()
+    {
+        if (_inkDotSprite == null) _inkDotSprite = MakeDot(inverted: true);
         if (_solidDotSprite == null) _solidDotSprite = MakeDot(inverted: false);
-        _spriteRenderer.sprite = _solidDotSprite;
     }
 
     // Same footprint as the marker's own (prefab) sprite; ink values from the Note collectable.
-    private Sprite MakeDot(bool inverted)
+    private Sprite MakeDot(bool inverted, float fillAlpha = -1f)
     {
         var current = _spriteRenderer.sprite;
         float diameter = current != null ? Mathf.Max(current.bounds.size.x, 0.01f) : 1f;
         var nc = CollectableLookConfig.OrDefault(null, this).noteContrast ?? new NoteContrastParams();
         return InkDot.Sprite(Mathf.Max(16, Look.inkDotTextureSize), nc.bodyRimWidth01, nc.inkValue,
-            diameter, nc.bodyFillAlpha, inverted);
+            diameter, fillAlpha >= 0f ? fillAlpha : nc.bodyFillAlpha, inverted);
     }
 
     /// <summary>Placed notes and slots of tracks nobody is carrying show nothing.</summary>

@@ -239,8 +239,10 @@ public class NoteVisualizerLookConfig : ScriptableObject
         [Range(0.05f, 1f)] public float waveFadeOfConverge01 = 0.6f;
         [Tooltip("Fade for whatever is left once every note has gone (and the shortest swirl fade).")]
         [Min(0.01f)] public float waveFinalFadeSeconds = 0.5f;
-        [Tooltip("Collect close-up: if the fountains never release the waves, they fade after this long anyway.")]
+        [Tooltip("Collect close-up: if the waves were never faded (no hit), they fade after this long anyway.")]
         [Min(1f)] public float waveSafetySeconds = 30f;
+        [Tooltip("Collect close-up: seconds for the whole wave and its lane lines to fade out once a ship hits the record.")]
+        [Min(0.01f)] public float waveCollectFadeSeconds = 0.6f;
         [Tooltip("While notes leave, the waves draw on this layer/order: above the close-up's dim (Foreground 6), under the fountain markers and sparks (Foreground 9).")]
         public string waveLiftSortingLayer = "Foreground";
         public int waveLiftSortingOrder = 7;

@@ -239,7 +239,26 @@ public class NarratedTutorialController : MonoBehaviour
     void OnRecordFilled()     => _latched.Add(TutorialGate.RecordFilled);
     // The vault opening also means every note was in (covers a missed RecordFilled).
     void OnRecordAccessible() { _latched.Add(TutorialGate.RecordFilled); _latched.Add(TutorialGate.RecordAccessible); }
-    void OnRecordCollected()  => _latched.Add(TutorialGate.RecordCollected);
+    // The record is in hand: the collect close-up takes the screen, so the narration leaves now
+    // instead of holding its last line through minLineSeconds (twice) while the fireworks play.
+    bool _finishing;
+    void OnRecordCollected()
+    {
+        _latched.Add(TutorialGate.RecordCollected);
+        if (_finishing) return;
+        _finishing = true;
+        StopAllCoroutines();
+        EndSpotlight();
+        SetBudHighlight(false);
+        StartCoroutine(FinishOnRecordCollected());
+    }
+
+    IEnumerator FinishOnRecordCollected()
+    {
+        if (_view != null) yield return _view.Hide();
+        Completed?.Invoke();
+        Destroy(gameObject);
+    }
 
     void OnStarArmed(Transform star)
     {

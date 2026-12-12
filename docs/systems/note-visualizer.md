@@ -11,7 +11,7 @@ The marker GameObjects still exist under the track rows, one per step: they are 
 | `Visualizers/Notes/NoteVisualizer.cs` | Fields, init (timeline stretch, wave chrome), `BeginNewMotif_ClearAll`, `RetireFromTimeline` (the one marker-destroy path), `Update` |
 | `NoteVisualizer.Wave.cs` | Wave fields, `TickNoteWave`: lanes, carried tracks, note collection, live swell, ducking |
 | `NoteVisualizer.WaveMesh.cs` | Fill + feathered outline meshes, materials, wave layer lifetime |
-| `NoteVisualizer.WaveDeparture.cs` | Notes leaving with the record: markers pinned onto their waves as dots, per-note wave fade (`ReleaseWaveNote`, `FadeOutWaves`), lifted above the close-up dim |
+| `NoteVisualizer.WaveDeparture.cs` | Notes leaving with the record: wave fade (`FadeOutWaves`, `FadeOutWavesOnCollect` on the record hit), markers pinned onto their waves (shown for the spin-off, hidden for the collect fountains) |
 | `NoteVisualizer.WaveMarkers.cs` | `LateUpdate` marker pass: hide placed notes, open-slot dots at the release-velocity preview height |
 | `Visualizers/Notes/NoteWaveCurve.cs` | Pure envelope/carrier math |
 | `NoteVisualizer.Layout.cs` | Row layout, `RecomputeTrackLayout`, `RequestLeaderGridChange`, per-frame dead-entry prune |
@@ -34,7 +34,7 @@ The marker GameObjects still exist under the track rows, one per step: they are 
 - **Markers:** placeholders when a burst spawns (hidden unless a ship carries that track's note) → committed (`AddNoteToLoop` → `PlacePersistentNoteMarker`, hidden: the wave shows the note) → ascend when their burst completes (`TriggerBurstAscend`; loops = config `ascendLoops` + `ascensionLoopsPerExtraBin` per extra bin, rounded up to a leader-bin multiple; the wave fades with `GetAscendFade01`) → removed. A second burst on the same track resets every ascending countdown on that track.
 - **Retirement:** every marker destroy goes through `RetireFromTimeline`, which drops the registry entry and takes the marker out of its row *before* the deferred `Destroy`.
 - **Grid resize:** `RequestLeaderGridChange` at each boundary after an expand or collapse; `ForceSyncMarkersToPersistentLoop` repositions without deleting ascending markers. `InstrumentTrackController.VisualizerSync` calls it only when a track's loop hash changes.
-- **Collect close-up:** `TakeLoopMarkersForReplay` pins each committed note's marker onto its wave as a role-coloured dot and keeps the waves drawing (lifted above the zoom's dim). Each fountain fires from its dot and releases that note's part of the wave (`ReleaseWaveNote`); the lane lines fade after the last fountain (`FadeOutWaves`). The spin-off then skips its swirl.
+- **Collect close-up:** the whole wave and lane lines fade the moment a ship hits the record (`FadeOutWavesOnCollect`, `recordDeparture.waveCollectFadeSeconds`). `TakeLoopMarkersForReplay` then pins each committed note's marker at its wave height, hidden; the fountains raise them in (TimelineFountains.cs). The spin-off then skips its swirl.
 - **Record departure:** at the bridge (when no close-up took the markers), the note dots are pinned on the waves, swirl into the spinning-off record and leave with it while the waves fade over part of the converge time. Then the waves hide (departure state Gone) and layout/placement stay off until `BeginNewMotif_ClearAll`; the loop keeps playing through the interstitial.
 
 ## Data flow

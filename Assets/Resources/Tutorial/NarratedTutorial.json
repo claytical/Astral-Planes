@@ -110,13 +110,13 @@
       "gateName": "RecordCollected",
       "cueLineIndex": -1,
       "lines": [
-        "Your first record is ready. Go collect it!"
+        "You have recorded your first record, go collect it!"
       ]
     }
   ],
   "discoveryEscaped": {
     "lines": [
-      "That idea got away. There are more out there."
+      "That one got away. Don't worry, there are others out there."
     ]
   },
   "noteDiscarded": {

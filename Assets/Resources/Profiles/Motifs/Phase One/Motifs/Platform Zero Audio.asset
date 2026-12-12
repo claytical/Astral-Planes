@@ -20,25 +20,30 @@ MonoBehaviour:
     breadth01: 0
     pressure01: 0
     maxConsecutiveLoopSeconds: 8
+    requiresFullCoverage: 0
   - clip: {fileID: 8300000, guid: e4d9674fdffa349878c33490bc06c57c, type: 3}
     depth01: 0.069
     breadth01: 0.056
     pressure01: 0
     maxConsecutiveLoopSeconds: 2
+    requiresFullCoverage: 0
   - clip: {fileID: 8300000, guid: 4848d655c03a84462a96b3cff69d9a1d, type: 3}
     depth01: 0.315
     breadth01: 0.085
     pressure01: 0
     maxConsecutiveLoopSeconds: 2
+    requiresFullCoverage: 0
   - clip: {fileID: 8300000, guid: 3259573c619bf40a0b51d603ec5459d4, type: 3}
     depth01: 0.315
     breadth01: 0.085
     pressure01: 0
     maxConsecutiveLoopSeconds: 2
+    requiresFullCoverage: 0
   drumVolumeMultiplier: 0.29
   entryLoopCount: 4
   resetFirstCarryOnStart: 0
   driveBeatsFromDensity: 1
-  bridgeSamples: []
-  bridgeSampleVolume: 1
+  bridgeSamples:
+  - {fileID: 8300000, guid: a464dc3e87b114be9862a738b9719fc7, type: 3}
+  bridgeSampleVolume: 0.258
   quantizeBridgeSampleToBeat: 1

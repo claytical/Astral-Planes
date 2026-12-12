@@ -56,6 +56,10 @@ public partial class NoteVisualizer
     private float _wavePlayheadNorm01; // playhead position across the timeline this frame
     // Tracks a vehicle is carrying a note for: frame stamp from UpdateCarryHighlights.
     private readonly Dictionary<InstrumentTrack, int> _waveCarriedTracks = new();
+    // Original (authored) steps of each vehicle's on-deck note: frame stamp from MarkOnDeckStep.
+    // That open slot draws as an inverted ink dot; every other open slot is solid.
+    private readonly Dictionary<(InstrumentTrack, int), int> _waveOnDeckSteps = new();
+    private readonly List<(InstrumentTrack, int)> _waveOnDeckStale = new(4);
     // Visible open slots this frame (carried track, placeholder step).
     private readonly List<(InstrumentTrack track, int step)> _waveOpenSlots = new(16);
     // Per-note duck multiplier (1 = full height), eased toward its target.
@@ -202,6 +206,19 @@ public partial class NoteVisualizer
 
     private bool IsWaveTrackCarried(InstrumentTrack track) =>
         track != null && _waveCarriedTracks.TryGetValue(track, out int frame) && Time.frameCount - frame <= WaveCfg.carriedGraceFrames;
+
+    private bool IsWaveOnDeckStep(InstrumentTrack track, int step) =>
+        track != null && _waveOnDeckSteps.TryGetValue((track, step), out int frame) && Time.frameCount - frame <= WaveCfg.carriedGraceFrames;
+
+    // Drops on-deck stamps past the grace window so the map doesn't grow over a session.
+    private void PruneWaveOnDeckSteps()
+    {
+        if (_waveOnDeckSteps.Count == 0) return;
+        _waveOnDeckStale.Clear();
+        foreach (var kv in _waveOnDeckSteps)
+            if (kv.Key.Item1 == null || Time.frameCount - kv.Value > WaveCfg.carriedGraceFrames) _waveOnDeckStale.Add(kv.Key);
+        for (int i = 0; i < _waveOnDeckStale.Count; i++) _waveOnDeckSteps.Remove(_waveOnDeckStale[i]);
+    }
 
     private void GatherOpenSlots()
     {
