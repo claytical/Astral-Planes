@@ -42,6 +42,10 @@ public partial class CosmicDustGenerator
     private readonly List<Vector2Int> _reachPath = new List<Vector2Int>(128);
     private readonly List<Vector2Int> _pendingSpawnScratch = new List<Vector2Int>(32);
     private int _reachCacheFrame = -1;
+    // Note-landing reach (IsCellReachableForLanding): its own search so the grid edge can count as
+    // a wall without changing the shared one. Reset wherever _reachCacheFrame is.
+    private readonly DustReachability _landingReach = new DustReachability();
+    private int _landingReachFrame = -1;
 
     private CosmicBlockField _blockField;
     private bool _blockFieldLookedUp;
@@ -173,7 +177,7 @@ public partial class CosmicDustGenerator
         _roleBlockedCells.Clear();
         _rolePassageCells.Clear();
         _blockedRole = MusicalRole.None;
-        _reachCacheFrame = -1; InvalidateExtractionField();
+        _reachCacheFrame = -1; _landingReachFrame = -1; InvalidateExtractionField();
     }
 
     /// <summary>
@@ -208,7 +212,7 @@ public partial class CosmicDustGenerator
         foreach (var gp in _doorwayScratch) MakePassage(gp);
         foreach (var gp in candidates) BlockCell(gp);
 
-        _reachCacheFrame = -1; InvalidateExtractionField();
+        _reachCacheFrame = -1; _landingReachFrame = -1; InvalidateExtractionField();
         if (logRoleBlocks)
             Debug.Log($"[ROLE_BLOCK] {role}: blocked={candidates.Count} doorway cells={doorways} passages={_rolePassageCells.Count} clearance={_reach.ClearanceCells}", this);
     }
@@ -243,7 +247,7 @@ public partial class CosmicDustGenerator
         ClearCellFlag(gp, CellFlags.RoleBlocked);
         if (TryGetDustAt(gp, out var dust)) dust.SetBlockForm(false);
         MakePassage(gp);
-        _reachCacheFrame = -1; InvalidateExtractionField();
+        _reachCacheFrame = -1; _landingReachFrame = -1; InvalidateExtractionField();
     }
 
     private void MakePassage(Vector2Int gp)
@@ -277,7 +281,7 @@ public partial class CosmicDustGenerator
         if (!IsBlockCandidateRole(gp, _blockedRole)) return;
         if (!CanBlockWithoutTrapping(gp)) { MakePassage(gp); return; }
         BlockCell(gp);
-        _reachCacheFrame = -1; InvalidateExtractionField();
+        _reachCacheFrame = -1; _landingReachFrame = -1; InvalidateExtractionField();
     }
 
     // ------------------------------------------------------------------
@@ -417,6 +421,26 @@ public partial class CosmicDustGenerator
         return _reach.IsReachableNear(gp);
     }
 
+    /// <summary>
+    /// For note landing: can a ship actually touch <paramref name="gp"/>? Like
+    /// <see cref="IsCellReachableForShipsAnyWalls"/> (every hard wall, the vault shell included),
+    /// but the grid edge is a wall too. The play-area boundary is a real collider, so a strip
+    /// between a wall and the edge must hold the ship's whole clearance (playtest 12-13: a
+    /// 2-cell strip under the record vault blocked the Sandwave). Cached per frame.
+    /// </summary>
+    public bool IsCellReachableForLanding(Vector2Int gp)
+    {
+        if (IsBlockAt(gp)) return false;
+        if (_landingReachFrame != Time.frameCount)
+        {
+            if (!GatherReachSeedsAndTargets()) return true; // no ships yet — don't constrain spawns
+            _landingReachFrame = Time.frameCount;
+            _landingReach.Run(_gridState.Width, _gridState.Height, ComputeShipClearanceCells(), _reachSeeds,
+                              HardWallForShips, edgesAreWalls: true);
+        }
+        return _landingReach.IsReachableNear(gp);
+    }
+
     private readonly List<Vector2Int> _noteEscapeScratch = new List<Vector2Int>(32);
 
     /// <summary>
@@ -431,7 +455,7 @@ public partial class CosmicDustGenerator
         _reach.Run(_gridState.Width, _gridState.Height, ComputeShipClearanceCells(), _reachSeeds,
             c => IsSealedVaultShell(c) && TryGetCellState(c, out var st) && st == DustCellState.Solid,
             HardWallForShips);
-        _reachCacheFrame = -1; InvalidateExtractionField();
+        _reachCacheFrame = -1; _landingReachFrame = -1; InvalidateExtractionField();
         if (!_reach.TryGetBestNear(gp, out var node, out int cost) || cost <= 0) return false;
 
         var toOpen = _noteEscapeScratch;
@@ -482,7 +506,7 @@ public partial class CosmicDustGenerator
         int opened = 0;
         for (int i = 0; i < _watchdogScratch.Count; i++)   // OpenDoorwayTo re-gathers/reruns, hence the copy
             if (OpenDoorwayTo(_watchdogScratch[i])) opened++;
-        if (opened > 0) _reachCacheFrame = -1;
+        if (opened > 0) { _reachCacheFrame = -1; _landingReachFrame = -1; }
         return opened;
     }
 

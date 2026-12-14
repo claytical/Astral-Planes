@@ -117,10 +117,12 @@ public sealed class SpawnCellResolver
             return Physics2D.OverlapBox(wp, halfExtents * 2f, 0f, spawnBlockedMask) != null;
         }
 
-        // Also reachable: a ship as wide as the widest active one can get there without
-        // passing a Cosmic Block. Cached per frame by the generator, so a whole burst shares
-        // one search.
-        bool IsReachable(Vector2Int gp) => dustGen == null || dustGen.IsCellReachableForShips(gp);
+        // Also reachable: a ship as wide as the widest active one can get there without passing
+        // a Cosmic Block or uncarveable dust (the record vault's shell, interstitial walls), with
+        // the grid edge counted as a wall. Runs even with no Cosmic Blocks standing (playtest
+        // 12-13: notes landed in 1- and 2-cell strips between the vault and the bottom edge that
+        // the Sandwave couldn't enter). Cached per frame, so a whole burst shares one search.
+        bool IsReachable(Vector2Int gp) => dustGen == null || dustGen.IsCellReachableForLanding(gp);
 
         // With the inset on, a border dust cell is only a last resort (behind every interior cell).
         bool IsAvoidedBorder(Vector2Int gp) =>

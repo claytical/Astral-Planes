@@ -238,6 +238,10 @@ public static class RecordVaultPlanner
         public DustReachability Reach;                 // read when HaveReach
         public VaultTemplate Template;
         public int MinShipDist;
+        // Shell-to-visible-edge gaps between 1 and MinEdgeGap−1 cells are refused: a strip that thin
+        // is a dead zone no ship fits into (notes / Stars stranded there). 0 = rule off.
+        public int MinEdgeGap;
+        public bool EdgeGapRelaxed; // out: no spot met the rule, so it was dropped
         public List<Vector2Int> ShipCells;
         public bool HaveReach;
         public VaultPlacement Mode;
@@ -256,11 +260,34 @@ public static class RecordVaultPlanner
     {
         int minShip = req.MinShipDist;
         var mode = req.Mode == VaultPlacement.Auto ? VaultPlacement.Edge : req.Mode;
+        req.EdgeGapRelaxed = false;
         if (TryPickVault(req, mode, minShip, best)) return true;
         req.UsedFallback = true;
         if (TryPickVault(req, mode, 0, best)) return true;
         if (mode != VaultPlacement.Edge && TryPickVault(req, VaultPlacement.Edge, 0, best)) return true;
-        return TryPickVault(req, VaultPlacement.Interior, 0, best, anywhere: true);
+        if (TryPickVault(req, VaultPlacement.Interior, 0, best, anywhere: true)) return true;
+        // Last resort: drop the edge-gap rule rather than fail to place the vault (note landing
+        // still refuses cells no ship can reach, so a thin strip can't strand a note).
+        if (req.MinEdgeGap <= 1) return false;
+        int gap = req.MinEdgeGap;
+        req.MinEdgeGap = 0;
+        bool ok = TryPickVault(req, VaultPlacement.Interior, 0, best, anywhere: true);
+        req.MinEdgeGap = gap;
+        req.EdgeGapRelaxed = ok;
+        return ok;
+    }
+
+    // True when the shell would leave a strip between itself and a visible edge that is open but
+    // thinner than a ship (1..MinEdgeGap−1 cells). Touching the edge (gap 0) is fine.
+    private static bool LeavesThinEdgeStrip(VaultTemplate t, Vector2Int c, RectInt vis, int minGap)
+    {
+        if (minGap <= 1) return false;
+        int left   = c.x + t.MinX - vis.xMin;
+        int right  = vis.xMax - (c.x + t.MaxX);
+        int bottom = c.y + t.MinY - vis.yMin;
+        int top    = vis.yMax - (c.y + t.MaxY);
+        return Thin(left) || Thin(right) || Thin(bottom) || Thin(top);
+        bool Thin(int g) => g > 0 && g < minGap;
     }
 
     // Picks a random qualifying spot for the template.
@@ -298,6 +325,7 @@ public static class RecordVaultPlanner
                 if ((s - gp).sqrMagnitude < minShipDistSq) { nearShip = true; break; }
             if (nearShip) continue;
 
+            if (LeavesThinEdgeStrip(t, gp, vis, req.MinEdgeGap)) continue;
             if (!PlaceVaultTemplate(t, gp, vis, w, h, k)) continue;
 
             // Not on top of other walls, claims (corridors, star pocket), or a ship.

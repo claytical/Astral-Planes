@@ -190,7 +190,7 @@ public partial class CosmicDustGenerator
         RecordVaultCenter = layout.Center;
 
         if (GameFlowManager.VerboseLogging) Debug.Log($"[VAULT] Built (post-maze) {template.Shape} at {layout.Center} r={radiusCells} thickness={thickness} " +
-                  $"walls={_vaultWalls.Count}", this);
+                  $"walls={_vaultWalls.Count} edgeGapRule={(req.EdgeGapRelaxed ? "relaxed" : "on")}", this);
         return true;
     }
 
@@ -255,7 +255,8 @@ public partial class CosmicDustGenerator
         _plannedVault = layout;
         reserved.UnionWith(layout.All);
         if (GameFlowManager.VerboseLogging) Debug.Log($"[VAULT] Planned {template.Shape} vault ({mode}{(req.UsedFallback ? ", fallback" : "")}) at {layout.Center} " +
-                  $"thickness={thickness}{(req.Mode == VaultPlacement.PatternAnchor ? $" score={req.BestScore:F2}" : "")}", this);
+                  $"thickness={thickness}{(req.Mode == VaultPlacement.PatternAnchor ? $" score={req.BestScore:F2}" : "")} " +
+                  $"edgeGapRule={(req.EdgeGapRelaxed ? "relaxed" : "on")}", this);
         return true;
     }
 
@@ -303,6 +304,9 @@ public partial class CosmicDustGenerator
             Width = w, Height = h, Visible = VisibleGridBounds(w, h),
             IsOccupied = c => HasCellFlag(c, CellFlags.Solid) || IsKeepClearCell(c),
             Reach = _reach,
+            // Ship footprint + 1 cell of slack: a gap exactly the footprint (2 cells for the
+            // Sandwave) still blocked it at the mouth (playtest 12-13, Phantom Strut).
+            MinEdgeGap = ComputeShipFootprintCells() + 1,
         };
     }
 

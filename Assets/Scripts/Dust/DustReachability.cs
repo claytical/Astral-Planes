@@ -24,6 +24,7 @@ using UnityEngine;
 public sealed class DustReachability
 {
     private int _w, _h, _rc;
+    private bool _edgesAreWalls;
     private int[] _dist;
     private int[] _parent;
     // Wall predicates are sampled once per cell per run (instead of once per disk cell per
@@ -39,10 +40,14 @@ public sealed class DustReachability
 
     /// <param name="hardWall">Cells a ship can never pass (blocks, uncarveable dust).</param>
     /// <param name="softWall">Optional: cells passable at a cost (candidate blocks). Null = none.</param>
+    /// <param name="edgesAreWalls">Treat the grid edge as a wall (the play-area boundary colliders
+    /// are real walls): a ship centre needs its clearance inside the grid too. Off by default.</param>
     public void Run(int w, int h, int clearanceCells, IReadOnlyList<Vector2Int> seeds,
-                    Func<Vector2Int, bool> hardWall, Func<Vector2Int, bool> softWall = null)
+                    Func<Vector2Int, bool> hardWall, Func<Vector2Int, bool> softWall = null,
+                    bool edgesAreWalls = false)
     {
         _w = Mathf.Max(0, w); _h = Mathf.Max(0, h);
+        _edgesAreWalls = edgesAreWalls;
         _rc = Mathf.Max(0, clearanceCells);
         int n = _w * _h;
         if (_dist == null || _dist.Length != n)
@@ -153,14 +158,15 @@ public sealed class DustReachability
 
     private bool InBounds(Vector2Int p) => p.x >= 0 && p.y >= 0 && p.x < _w && p.y < _h;
 
-    // Out-of-bounds cells are ignored (the play-area edge isn't a grid wall), so ships can still
-    // hug the border.
+    // Out-of-bounds cells are ignored by default (ships can still hug the border); with
+    // edgesAreWalls they count as walls.
     private bool Clear(Vector2Int c)
     {
         for (int i = 0; i < _disk.Count; i++)
         {
             var p = c + _disk[i];
-            if (InBounds(p) && _hard[p.y * _w + p.x]) return false;
+            if (!InBounds(p)) { if (_edgesAreWalls) return false; continue; }
+            if (_hard[p.y * _w + p.x]) return false;
         }
         return true;
     }
