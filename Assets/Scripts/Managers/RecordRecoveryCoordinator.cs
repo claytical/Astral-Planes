@@ -642,8 +642,8 @@ public sealed class RecordRecoveryCoordinator
 
         // Shot 2 — the record spirals out into the third dimension: push in to a medium framing
         // (the ships already faded out on the hit, Vehicle.CloseUpFade.cs). While it wobbles, the
-        // timeline's committed notes become fountain bases and fill the screen with fireworks, a
-        // wave sweeping in step order on the 16th grid (TimelineFountains.cs). The rings only start
+        // timeline's committed notes become fountain bases and fill the screen with fireworks, each
+        // firing as the playhead passes its step on the timeline (TimelineFountains.cs). The rings only start
         // collecting once the display has cleared.
         if (rings.RingCollider != null) rings.RingCollider.enabled = false; // ships leave the scene
         {

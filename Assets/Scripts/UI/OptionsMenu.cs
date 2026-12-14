@@ -25,6 +25,7 @@ public static class OptionsMenu
     const string AudioLabel = "Audio";
     const string ControlsLabel = "Controls";
     const string DisplayLabel = "Display";
+    const string ModifiersLabel = "Modifiers";
     const string DataLabel = "Data";
     const string OptionsLabel = "Options";
     const float VolumeStep = 0.1f;
@@ -219,6 +220,7 @@ public static class OptionsMenu
             new OptionsCategory { name = AudioLabel, rows = AudioRows },
             new OptionsCategory { name = ControlsLabel, rows = ControlRows,
                 visualKey = () => _refDevice.ToString(), buildVisual = BuildReferenceDiagram },
+            new OptionsCategory { name = ModifiersLabel, rows = ModifierRows },
         };
         if (!Application.isMobilePlatform)
             categories.Add(new OptionsCategory { name = DisplayLabel, rows = DisplayRows });
@@ -300,6 +302,29 @@ public static class OptionsMenu
             Screen.SetResolution(sw, sh, FullScreenMode.FullScreenWindow);
         }
     }
+
+    // ---------------------------------------------------------------- modifiers
+
+    // Off → 1 → 2 → 3 → Infinite, wrapping both ways.
+    static readonly int[] RefillSteps = { 0, 1, 2, 3, GameSettings.InfiniteRefills };
+
+    static string RefillName(int v) =>
+        v == GameSettings.InfiniteRefills ? "Infinite" : v == 0 ? "Off" : v.ToString();
+
+    static List<OptionsRow> ModifierRows() => new List<OptionsRow>
+    {
+        OptionsRow.Value("Tank Refills", () => RefillName(GameSettings.TankRefills),
+            d =>
+            {
+                int i = System.Array.IndexOf(RefillSteps, GameSettings.TankRefills);
+                if (i < 0) i = 0;
+                GameSettings.TankRefills = RefillSteps[(i + d + RefillSteps.Length) % RefillSteps.Length];
+            },
+            repeats: false,
+            footer: "Running out of energy refills your tank instead of ending the run. " +
+                    "Each player gets their own refills; Infinite never drains. Co-op only. " +
+                    "A new count takes effect next run."),
+    };
 
     // ---------------------------------------------------------------- controls
 

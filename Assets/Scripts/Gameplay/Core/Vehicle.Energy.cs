@@ -164,6 +164,9 @@ public partial class Vehicle
 
     private const float TutorialRescueEnergyFraction = 0.5f;
 
+    // Modifiers → Tank Refills (finite): set once at spawn from GameModifiers.TankRefillsPerRun.
+    private int _tankRefillsLeft;
+
     // Phase 0 is the tutorial motif (same test NarratedTutorialController uses to auto-start),
     // plus the pre-motif control sandbox.
     private static bool IsTutorialMotif()
@@ -178,6 +181,16 @@ public partial class Vehicle
             // Competitive match over: gameplay is frozen, so survivors must not drain or die while results show.
             if (GameFlowManager.Instance != null && GameFlowManager.Instance.MatchEnded) return;
             if (amount > 0f) _energySpentBySource[(int)source] += Mathf.Min(amount, energyLevel);
+
+            // Modifiers → Tank Refills = Infinite: spend is still recorded above (telemetry), the
+            // tank just never goes down. Checked live, so toggling it mid-run applies at once.
+            if (GameModifiers.InfiniteEnergy && !_isDead)
+            {
+                energyLevel = capacity;
+                if (playerStatsUI != null) playerStatsUI.UpdateFuel(energyLevel, capacity, _dustResistance01);
+                return;
+            }
+
             energyLevel -= amount;
             energyLevel = Mathf.Max(0, energyLevel);
 
@@ -187,6 +200,15 @@ public partial class Vehicle
             {
                 energyLevel = capacity * TutorialRescueEnergyFraction;
                 TutorialEvents.RaiseOutOfEnergyRescued(this);
+            }
+
+            // Modifiers → Tank Refills: running dry spends a refill (a full tank) instead of dying.
+            if (energyLevel <= 0 && !_isDead && _tankRefillsLeft > 0)
+            {
+                _tankRefillsLeft--;
+                energyLevel = capacity;
+                TriggerRefillFlash();
+                Debug.Log($"[ENERGY] {(profile != null ? profile.name : name)} tank refill used, {_tankRefillsLeft} left");
             }
 
             // !_isDead guards against re-entering the death cascade if this vehicle is drained

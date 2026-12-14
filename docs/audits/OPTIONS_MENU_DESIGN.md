@@ -214,12 +214,13 @@ Inside the modal, Left/Right move the highlight (Yes/No prompts). Value rows liv
 
 ### Options (`UI/OptionsScreen.cs`; rows defined in `UI/OptionsMenu.cs`)
 - **Layout:**
-  - Left column: AUDIO / CONTROLS / DISPLAY / DATA. DATA appears only in Main and outside a run.
+  - Left column: AUDIO / CONTROLS / MODIFIERS / DISPLAY / DATA. DATA appears only in Main and outside a run.
   - Up/Down picks a category. Right or Confirm enters the panel.
   - In the panel, Up/Down picks a row and Left/Right adjusts it; sliders repeat when held. Left on a row with no value, or Back, returns to the categories. Back there closes the screen.
 - **Rows:**
   - AUDIO: MASTER / MUSIC / EFFECTS (sliders with a fill bar), PREVIEW BEAT (only while the carousel is engaged).
   - CONTROLS: DEFAULT GROOVE STYLE, CONTROL REFERENCE (Gamepad/Keyboard/Mouse). The reference shows that device's diagram prefab under the rows, cycling through each control with its action name. (KEYBOARD SCHEME was removed 2026-11-28.)
+  - MODIFIERS (2026-12-13): TANK REFILLS — Off (default) / 1 / 2 / 3 / Infinite, stored as `tankRefills` in settings.json (−1 = Infinite). Opt-in assists, co-op only (`Gameplay/Core/GameModifiers.cs` ignores them in any competitive session). See ENERGY_AUDIT §10.
   - DISPLAY: WINDOW MODE. Hidden on mobile platforms.
   - DATA: PUBLISH FLIGHT RECORDS, RESTORE DEFAULT SETTINGS, RESET ALL PROGRESS. The two action rows open the existing ModalMenu confirms, including Erase & Withdraw, then return to DATA.
 - **Implementation:**

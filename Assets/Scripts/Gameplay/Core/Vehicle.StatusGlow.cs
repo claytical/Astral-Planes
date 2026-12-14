@@ -6,6 +6,7 @@ using UnityEngine;
 //
 //   Refueling in a gravity void → steady cool glow with a gentle shimmer (was a silent trickle).
 //   Low fuel (< lowFuelThreshold01) → warm warning glow that pulses faster as fuel nears zero.
+//   Tank refill used (Modifiers → Tank Refills) → bright refuel-coloured bloom that fades out.
 //
 // Refueling wins while both apply — it's the "you're fixing it" answer to the warning.
 // The fuel bar mirrors both states (Fuel.cs), fed via PlayerStats.SetFuelRefueling.
@@ -19,6 +20,10 @@ public partial class Vehicle
     private SpriteRenderer _statusGlow;
     private float _statusGlowAlpha;
     private bool _voidRefueling;
+    private const float kRefillFlashSeconds = 1.2f;
+    private float _refillFlash01;
+
+    private void TriggerRefillFlash() => _refillFlash01 = 1f;
 
     private void SetVoidRefueling(bool refueling)
     {
@@ -39,7 +44,15 @@ public partial class Vehicle
         float targetAlpha = 0f;
         float maxA = Look.statusGlowMaxAlpha;
 
-        if (visible && _voidRefueling)
+        _refillFlash01 = Mathf.Max(0f, _refillFlash01 - dt / kRefillFlashSeconds);
+        bool refillFlash = visible && _refillFlash01 > 0f;
+
+        if (refillFlash)
+        {
+            color = Look.voidRefuelGlowColor;
+            targetAlpha = Mathf.Min(1f, maxA * 1.5f) * _refillFlash01;
+        }
+        else if (visible && _voidRefueling)
         {
             float p = 0.5f + 0.5f * Mathf.Sin(Time.time * kRefuelShimmerHz * Mathf.PI * 2f);
             color = Look.voidRefuelGlowColor;
@@ -59,7 +72,7 @@ public partial class Vehicle
         if (_isDead && _voidRefueling) SetVoidRefueling(false);
 
         // While a state is active, track its (already smooth) pulse closely; ease out when off.
-        bool active = visible && (low || _voidRefueling);
+        bool active = visible && (low || _voidRefueling || refillFlash);
         float speed = active ? kStatusGlowFadeSpeed * 4f : kStatusGlowFadeSpeed;
         _statusGlowAlpha = Mathf.Lerp(_statusGlowAlpha, targetAlpha, 1f - Mathf.Exp(-speed * dt));
 

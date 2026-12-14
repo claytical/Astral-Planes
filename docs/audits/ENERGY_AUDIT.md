@@ -381,3 +381,7 @@ With Sandwave at 1.0, boosting wasn't a challenge: filler had carve pressure 0, 
 - **Estimate:** Sandwave pays ≈ 1 fuel per path cell, so plowing straight across the maze costs about half a tank. At 1.0 it earns ≈ 7 per note.
 - **Persistence:** carves beyond what the role's Stars still need to eat no longer regrow (DUST_LIFECYCLE_AUDIT §0d).
 
+## 10. Tank Refills modifier (2026-12-13; compiled, not playtested)
+Options → Modifiers → **Tank Refills**: Off (default) / 1 / 2 / 3 / Infinite. Read through `GameModifiers`, which returns "off" in any competitive session, so Versus is unaffected.
+- **Finite:** each ship captures `_tankRefillsLeft` at spawn (once per run, per player). In `Vehicle.ConsumeEnergy`, hitting 0 spends one refill: full tank, refuel-coloured bloom on the status glow (`TriggerRefillFlash`), `[ENERGY] … tank refill used, N left`. The tutorial/sandbox rescue runs first, so refills aren't spent there. A new count applies from the next run.
+- **Infinite:** `ConsumeEnergy` still records spend per `EnergySource` (the `[ENERGY]`/`[TRAP]` logs stay meaningful), then keeps the tank full and returns. It is checked live, so switching it mid-run takes effect immediately. The boost gate, low-fuel glow and `GetFleetFuelRatio01` all just see a full tank.

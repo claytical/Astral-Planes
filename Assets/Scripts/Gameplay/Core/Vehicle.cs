@@ -233,6 +233,7 @@ public partial class Vehicle : MonoBehaviour
             }
 
             energyLevel = capacity; // Start at full energy
+            _tankRefillsLeft = GameModifiers.TankRefillsPerRun; // per player, per run (vehicle spawns once per run)
             lastPosition = transform.position;
             SyncEnergyUI();
 

@@ -9,9 +9,9 @@ using UnityEngine;
 // solid dot (VisualNoteMarker.ShowFountainDot): it rises from below the screen into its place
 // (pinned hidden by NoteVisualizer.TakeLoopMarkersForReplay), starting large, then squeezes down to
 // nothing as it fires, as if pressing out the sparks it streams up the screen and the shells that
-// burst near the top. Rises and firings both sweep in step order (firing on the 16th grid), like
-// the playhead. The display fills the screen, then clears, and only then do the rings collect (the
-// caller reschedules the collect to the returned clear time). Nothing flies to the rings: they keep
+// burst near the top. Rises sweep in step order; each dot fires as the transport's playhead passes
+// its step on the timeline (NoteVisualizer.TimelineFraction01, DrumTrack.Clock). The display fills
+// the screen, then clears, and only then do the rings collect (the caller reschedules the collect to the returned clear time). Nothing flies to the rings: they keep
 // their gameplay dents.
 //
 // The timeline is a Screen Space - Camera canvas, so the zoom's dim (Foreground order 6) covers it.
@@ -86,15 +86,38 @@ public partial class MotifRingGlyphApplicator
         float last      = now;
         var   viz       = entries[0].track != null && entries[0].track.controller != null ? entries[0].track.controller.noteVisualizer : null;
         float dotScale  = viz != null ? viz.WaveDotScale : 1f;
+
+        // Fire on the playhead: each note goes off on the transport's next pass over its step on the
+        // timeline (same clock and step → timeline mapping as the NoteVisualizer), once every dot has
+        // landed. No clock → the old private sweep across `window`, on the 16th grid.
+        double dspNow   = AudioSettings.dspTime;
+        var    drum     = Drum;
+        bool   onClock  = viz != null && drum != null && drum.IsTransportRunning && drum.Clock.IsValid;
+        var    clk      = onClock ? drum.Clock : default;
+        double earliestDsp = dspNow + delay;
+
         foreach (var (track, step, marker) in entries)
         {
-            float rel = delay + step / loopSteps * span;
-            rel  = Mathf.Max(delay, Mathf.Round(rel / sixteenth) * sixteenth);
-            last = Mathf.Max(last, now + rel);
+            double fireDsp;
+            if (onClock)
+            {
+                double L = clk.LeaderLoopSec;
+                double t = clk.AnchorDsp + viz.TimelineFraction01(track, step) * L;
+                double k = System.Math.Ceiling((earliestDsp - t) / L);
+                fireDsp  = t + System.Math.Max(0.0, k) * L;
+                if (fireDsp < earliestDsp) fireDsp += L; // float edge
+            }
+            else
+            {
+                float rel = delay + step / loopSteps * span;
+                rel = Mathf.Max(delay, Mathf.Round(rel / sixteenth) * sixteenth);
+                fireDsp = dspNow + rel;
+            }
+            last = Mathf.Max(last, now + (float)(fireDsp - dspNow));
             LiftAboveDim(marker);
             float riseAt = now + riseFrom + step / loopSteps * stagger;
             Color c = track != null ? track.DisplayColor : MarkerColor(marker);
-            StartCoroutine(FountainRoutine(marker, host, c, dotScale, riseAt, rise, now + rel));
+            StartCoroutine(FountainRoutine(marker, host, c, dotScale, riseAt, rise, fireDsp));
         }
 
         // Clear: the last stream ends, its highest shell reaches the top, and its burst dies away.
@@ -115,7 +138,7 @@ public partial class MotifRingGlyphApplicator
     }
 
     private IEnumerator FountainRoutine(Transform marker, RectTransform host, Color color, float dotScale,
-                                        float riseAt, float riseSeconds, float at)
+                                        float riseAt, float riseSeconds, double atDsp)
     {
         while (Time.time < riseAt)
         {
@@ -147,7 +170,8 @@ public partial class MotifRingGlyphApplicator
         if (marker == null) yield break;
         marker.localPosition = target;
 
-        while (Time.time < at)
+        // Fire on the audio clock, so frame timing can't push it off the step.
+        while (AudioSettings.dspTime < atDsp)
         {
             if (marker == null) yield break;
             yield return null;

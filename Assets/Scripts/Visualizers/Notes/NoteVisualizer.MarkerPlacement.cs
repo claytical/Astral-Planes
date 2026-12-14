@@ -191,6 +191,21 @@ public partial class NoteVisualizer
         return Mathf.Max(leaderBinsBase, trackBins);
     }
 
+    /// <summary>
+    /// Where step <paramref name="step"/> of <paramref name="track"/> starts on the leader timeline,
+    /// 0..1: the same leaderBins × binSize span the markers and the wave use, and the note's onset
+    /// (the frame LiveSwell01 swells on), so it lines up with the playhead when the note sounds.
+    /// </summary>
+    public float TimelineFraction01(InstrumentTrack track, int step)
+    {
+        if (track == null || step < 0) return 0f;
+        int totalSteps = Mathf.Max(1, track.GetTotalSteps());
+        if (_ctrl == null) return Mathf.Repeat(step / (float)totalSteps, 1f);
+        int binSize     = Mathf.Max(1, track.BinSize());
+        int leaderSteps = Mathf.Max(1, GetLeaderBinsForPlacement(track, totalSteps, binSize) * binSize);
+        return Mathf.Repeat(step / (float)leaderSteps, 1f);
+    }
+
     float ComputeXLocalForTrack(Rect rowRect, InstrumentTrack track, int stepIndex, int binSize, int leaderBinsForPlacement)
     {
         if (track == null) return rowRect.xMin;

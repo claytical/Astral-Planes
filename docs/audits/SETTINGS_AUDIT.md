@@ -26,6 +26,8 @@ There is no PlayerPrefs anywhere. All persistence is hand-written JSON under `pe
 | Publisher ID/token | `GreaterMazeTelemetry/publisher_identity.json` | `Telemetry/PublisherIdentity.cs:59` | None (not reset) | Plain write |
 | Rings (progress) | `RingSessions/ring_{phase}_{motif}.json` | `Utilities/RingSessionStore.cs:41` | Carousel; Reset | Atomic `File.Replace`; Steam Auto-Cloud |
 
+> 2026-12-13: settings now live in `settings.json` (`UI/GameSettings.cs`), which also stores the **Tank Refills** modifier (`tankRefills`, Options → Modifiers).
+
 Tutorial completion, "can skip the sandbox", and where the carousel starts are all **worked out from whether ring files exist**. None of them is stored as a flag.
 
 ## B. Session-only choices (lost when you leave the scene or quit)

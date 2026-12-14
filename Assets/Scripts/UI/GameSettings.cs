@@ -32,6 +32,7 @@ public static class GameSettings
         public float effectsVolume = 1f;
         public bool previewBeat;
         public int grooveStyle = (int)NotePlacementDefaults.Default;
+        public int tankRefills; // Modifiers: 0 = off (default), 1..3, InfiniteRefills = -1
         public bool publishEnabled;
         public bool publishDecided;
     }
@@ -93,6 +94,19 @@ public static class GameSettings
         set { if (F.grooveStyle == (int)value) return; F.grooveStyle = (int)value; _dirty = true; }
     }
 
+    // ---------------------------------------------------------------- modifiers
+
+    /// <summary>Tank Refills value meaning the tank never drains.</summary>
+    public const int InfiniteRefills = -1;
+    public const int MaxTankRefills = 3;
+
+    /// <summary>Modifiers → Tank Refills: full-tank "lives" per player per co-op run (0 = off,
+    /// 1..<see cref="MaxTankRefills"/>, or <see cref="InfiniteRefills"/>). Read via GameModifiers.</summary>
+    public static int TankRefills
+    {
+        get => F.tankRefills == InfiniteRefills ? InfiniteRefills : Mathf.Clamp(F.tankRefills, 0, MaxTankRefills);
+        set { if (F.tankRefills == value) return; F.tankRefills = value; _dirty = true; }
+    }
 
     // ---------------------------------------------------------------- publish consent
 
