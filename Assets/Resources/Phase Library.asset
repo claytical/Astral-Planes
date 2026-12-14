@@ -43,6 +43,7 @@ MonoBehaviour:
     - {fileID: 11400000, guid: c713eb220ad7e40b8a1ec429390a50ef, type: 2}
     - {fileID: 11400000, guid: 7da891f3f6cff4e32a6369ad618109a4, type: 2}
     - {fileID: 11400000, guid: 01d5a06a93dbc4649989f03be242f088, type: 2}
+    - {fileID: 11400000, guid: 9f4aad13680d0408ca11139363658d26, type: 2}
     loopMotifs: 0
   - phaseName: Tranceway
     phaseId: e80b2c210dcf4b40ba9f3f3542b20d69

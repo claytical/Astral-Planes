@@ -7,6 +7,8 @@ public class ChordProgressionProfile : ScriptableObject
     public List<Chord> chordSequence = new();
 }
 
+// Inspector: Assets/Editor/ChordPropertyDrawer.cs edits these as root letter + octave and a named quality
+// (Major, m7, maj7, …); the stored data is still rootNote + intervals.
 [System.Serializable]
 public struct Chord
 {

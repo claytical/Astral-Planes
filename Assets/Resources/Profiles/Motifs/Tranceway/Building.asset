@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 644406ac13b5548d3940aef1183c6592, type: 3}
+  m_Name: Building
+  m_EditorClassIdentifier: Assembly-CSharp::MotifProfile
+  motifId: 
+  displayName: 
+  keyRootMidi: 60
+  audio: {fileID: 11400000, guid: fe6810d64ea8c448c90e1bb49a13d0b2, type: 2}
+  bpm: 98
+  stepsPerLoop: 32
+  phraseLengthLoopsOverride: 0
+  nodesPerStar: 4
+  starBehavior: {fileID: 11400000, guid: 9dd08ed983d384107aaff4f28fa8803d, type: 2}
+  starPersonalities:
+  - profile: {fileID: 11400000, guid: b1468403f58f479ebd56005945ccf12c, type: 2}
+    weight: 1
+  mazePattern: {fileID: 11400000, guid: b4daafe9cfc8d4817a1f79c7e401f31b, type: 2}
+  roleGeoConfigs: []
+  fillerPlacement: 0
+  genericFillRatio01: 0
+  chordProgression: {fileID: 11400000, guid: 01944d6109d1d48a99791478a0e06804, type: 2}
+  alternateChordProgressionProfile: {fileID: 11400000, guid: 2f438f24aa0564daebbd3562c9c2fa0d,
+    type: 2}
+  roleNoteConfigs:
+  - {fileID: 11400000, guid: e5c8290478f0a4bf6865f8730f35e2c9, type: 2}
+  - {fileID: 11400000, guid: 86f6dc6fc72694e4b851c01acddcb604, type: 2}
+  - {fileID: 11400000, guid: 285f1c793e3ee475c8e73d268c2aedf0, type: 2}
+  - {fileID: 11400000, guid: d5eda3e0691144c72a905c772877b908, type: 2}
+  spawnVehicleTrap: 0
+  trapShape: 0
+  trapRadius: 3
+  trapRole: 4
+  trappedNoteShare01: -1
+  trapNudgeRadiusCells: 3
+  trapDifficultyTier: 0
+  captureWindow: 2
+  energyTightness: -1

@@ -6,19 +6,8 @@
   <component name="ChangeListManager">
     <list default="true" id="ee3f15e8-7ba4-4031-a8ac-f90f56eebcb0" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/.idea.Astral-Planes/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/.idea.Astral-Planes/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Assets/Scripts/Gameplay/Core/Vehicle.Energy.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Assets/Scripts/Gameplay/Core/Vehicle.Energy.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Assets/Scripts/Gameplay/Core/Vehicle.StatusGlow.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Assets/Scripts/Gameplay/Core/Vehicle.StatusGlow.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Assets/Scripts/Gameplay/Core/Vehicle.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Assets/Scripts/Gameplay/Core/Vehicle.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Assets/Scripts/Managers/RecordRecoveryCoordinator.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Assets/Scripts/Managers/RecordRecoveryCoordinator.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Assets/Scripts/UI/GameSettings.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Assets/Scripts/UI/GameSettings.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Assets/Scripts/UI/OptionsMenu.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Assets/Scripts/UI/OptionsMenu.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Assets/Scripts/Visualizers/MotifRingGlyphApplicator.TimelineFountains.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Assets/Scripts/Visualizers/MotifRingGlyphApplicator.TimelineFountains.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Assets/Scripts/Visualizers/Notes/NoteVisualizer.MarkerPlacement.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Assets/Scripts/Visualizers/Notes/NoteVisualizer.MarkerPlacement.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/audits/ENERGY_AUDIT.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/audits/ENERGY_AUDIT.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/audits/ENERGY_AUDIT_TABLES.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/audits/ENERGY_AUDIT_TABLES.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/audits/OPTIONS_MENU_DESIGN.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/audits/OPTIONS_MENU_DESIGN.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/audits/SETTINGS_AUDIT.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/audits/SETTINGS_AUDIT.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/design/PUZZLE_DESIGN_GUIDE.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/design/PUZZLE_DESIGN_GUIDE.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Assets/Scripts/Music/Profiles/ChordProgressionProfile.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Assets/Scripts/Music/Profiles/ChordProgressionProfile.cs" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/audits/TRAP_DIFFICULTY_TABLES.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/audits/TRAP_DIFFICULTY_TABLES.md" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -331,7 +320,7 @@
       <workItem from="1794154242572" duration="47007000" />
       <workItem from="1794367896347" duration="181329000" />
       <workItem from="1795472182302" duration="206571000" />
-      <workItem from="1797098046398" duration="36266000" />
+      <workItem from="1797098046398" duration="39182000" />
     </task>
     <servers />
   </component>
