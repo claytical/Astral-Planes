@@ -104,8 +104,7 @@ public class NoteSetFactory : MonoBehaviour
             assignedInstrumentTrack = track,
             rootMidi = rootMidi,
             chordRegion = chordSeq,
-            persistentTemplate = new List<LoopNote>(),
-            expireAfterLoops = cfg.mineNodeExpireAfterLoops
+            persistentTemplate = new List<LoopNote>()
         };
         silent.Initialize(track, GetAuthoritativeStepsPerLoop(track));
         return silent;
@@ -129,8 +128,7 @@ public class NoteSetFactory : MonoBehaviour
             assignedInstrumentTrack = track,
             rootMidi = rootMidi,
             chordRegion = chordSeq,
-            persistentTemplate = new List<LoopNote>(),
-            expireAfterLoops = cfg.mineNodeExpireAfterLoops
+            persistentTemplate = new List<LoopNote>()
         };
         silent.Initialize(track, totalSteps);
         return silent;
@@ -238,8 +236,7 @@ public class NoteSetFactory : MonoBehaviour
         assignedInstrumentTrack = track,
         rootMidi = rootMidi,
         chordRegion = chordSeq,
-        persistentTemplate = riffPersistent,
-        expireAfterLoops = cfg.mineNodeExpireAfterLoops
+        persistentTemplate = riffPersistent
     };
 
     riffNs.Initialize(track, totalSteps);

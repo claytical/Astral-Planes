@@ -130,6 +130,8 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
     private PhaseStar _star;
     private PhaseStarCravingNavigator _navigator;
     private MusicalRole _attunedRole = MusicalRole.None;
+    /// <summary>The role this Star feeds on (None until attuned). Read by the regrow veto's own-food exemption.</summary>
+    public MusicalRole AttunedRole => _attunedRole;
     private readonly TentacleVinePlanner _vinePlanner = new TentacleVinePlanner();
 
     private bool _tentaclesActive;
@@ -231,6 +233,7 @@ public sealed partial class PhaseStarDustAffect : MonoBehaviour
 
         _lastTentacleStartTime = 0f;
         _blockedUntil.Clear();
+        _failedTargets.Clear();
         TryNotifyAllTentaclesRetracted();
     }
 

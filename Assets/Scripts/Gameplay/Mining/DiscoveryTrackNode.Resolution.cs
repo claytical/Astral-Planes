@@ -210,6 +210,7 @@ public partial class DiscoveryTrackNode
         _carveDir = awayDir.normalized;
 
         _loopsSinceSpawn = 0;
+        StartExpiryWindow(_captureWindowSeconds); // a hit refills the window (pip ring re-emanates)
         float hitStunDuration = _activeLocomotionProfile != null ? _activeLocomotionProfile.hitStunDuration : kDefaultHitStunDuration;
         _stunTimer = hitStunDuration;
         // Lock RunCorridorLookahead's commit window so it doesn't immediately overwrite the dash heading.

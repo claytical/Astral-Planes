@@ -40,14 +40,14 @@ Every drain goes through `ConsumeEnergy`, tagged with an `EnergySource` (Boost, 
 | Source | Rate |
 |---|---|
 | Boost | `burnRate × trigger` (min 0.2) **per second** (×dt since 12-04; ship values ×50 to keep the feel). Spool-up ships start at 25%. Burns through bridges |
-| Carving | `carveFuelPerCell × pressure` once per broken cell |
+| Carving | `carveFuelBasePerCell` (the carve fee, filler included: 0.25 from 12-12, **0.75** on `DefaultVehicleConfig` since 12-13) + `carveFuelPerCell × pressure`, once per broken cell |
 | Hull contact while boosting | Per touching cell, stacking: `1/s × lerp(1, 0.1, drainRes) × lerp(1, 5, carveRes)` × `lerp(1, 5, pressure)` |
 | Bomb blast | `10 × lerp(1, 0.1, role drainRes)`, ×0.25 at the edge |
 
 **Gains** (capped at capacity)
 | Source | Amount |
 |---|---|
-| Note caught | `NoteFuel` = lerp(5, 16, role hardness) (role energy: harder dust is richer) |
+| Note caught | Per-burst **fuel budget** (2026-12-12, `MotifFuelBudget.cs`): clamp(discovering ship's estimated cost per note × `MotifProfile.energyTightness`, 2, 25); see ENERGY_AUDIT.md §9. With `fuelBudgetEnabled` off: `NoteFuel` = lerp(5, 16, role hardness) |
 | Fresh dust | `FreshDustYield` = lerp(0.1, 0.6, hardness) on the first break of a never-carved role cell |
 | Failed / sacrificed release | 25% of the note's energy |
 | Gravity void | per second while inside |

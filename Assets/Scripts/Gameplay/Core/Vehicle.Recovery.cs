@@ -192,10 +192,24 @@ public partial class Vehicle
                      && IsInsideGravityVoid(out _, out _);
     // Visible tell (ship glow + fuel bar shimmer, Vehicle.StatusGlow.cs) — LEGIBILITY_AUDIT D2.
     SetVoidRefueling(refueling);
-    if (!refueling) return;
+    if (!refueling)
+    {
+        // [ENERGY] void +N: one line per visit, when the ship leaves the void (or it closes / the tank fills).
+        if (_voidRefuelLogged > 0f && vehicleConfig.logEnergyBreakdown)
+            Debug.Log($"[ENERGY] {(profile != null ? profile.name : name)} void +{_voidRefuelLogged:F1} over {_voidRefuelSeconds:F1}s, fuel {energyLevel:F1}/{capacity:F0}");
+        _voidRefuelLogged = 0f;
+        _voidRefuelSeconds = 0f;
+        return;
+    }
 
+    float before = energyLevel;
     RecoverEnergy(vehicleConfig.voidEnergyRecoveryPerSecond * dt);
+    _voidRefuelLogged += energyLevel - before;
+    _voidRefuelSeconds += dt;
 }
+
+    private float _voidRefuelLogged;
+    private float _voidRefuelSeconds;
 
     private bool IsInsideGravityVoid(out Vector2 center, out float radius)
 {

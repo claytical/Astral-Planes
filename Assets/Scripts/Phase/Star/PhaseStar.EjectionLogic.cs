@@ -439,7 +439,21 @@ public partial class PhaseStar
             rb.linearVelocity = _lastImpactDir * _lastImpactStrength;
         }
         ResolveGameFlowManager();
-        var noteSet = _gfm != null ? _gfm.GenerateNotes(track, 0) : null;
+        // Eject the NoteSet the zaps were priced from (TryRefreshRequiredZapCountForPlannedRole),
+        // not a fresh lookup: the price freezes at the first zap, so re-reading the track's next
+        // bin here could hand over a different-sized NoteSet than the player paid for (RandomPerBin
+        // set A = 2 notes vs set B = 10). The fresh lookup is only the fallback, and a mismatch is
+        // logged so a drifting bin shows up in play.
+        var fresh = _gfm != null ? _gfm.GenerateNotes(track, 0) : null;
+        var planned = (_plannedEjectionDescriptor.IsValid
+                       && ReferenceEquals(_plannedEjectionDescriptor.track, track))
+            ? _plannedEjectionDescriptor.noteSet
+            : null;
+        var noteSet = planned ?? fresh;
+        if (planned != null && fresh != null && !ReferenceEquals(planned, fresh))
+            Debug.LogWarning($"[PhaseStar:Zap] track {track.name}'s next bin changed after pricing: " +
+                             $"ejecting the priced NoteSet ({CountDiscoveryNotes(planned, track)} notes, paid {zappedCount} zaps) " +
+                             $"instead of the current bin's ({CountDiscoveryNotes(fresh, track)} notes).", this);
         _currentBurstRequiredZaps = noteSet != null ? CountDiscoveryNotes(noteSet, track) : 0;
         if (_currentBurstRequiredZaps <= 0 &&
             !TryResolveAuthoritativeZapCount(track.assignedRole, track, out _currentBurstRequiredZaps))

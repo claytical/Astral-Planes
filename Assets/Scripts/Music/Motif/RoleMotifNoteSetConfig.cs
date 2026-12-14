@@ -13,9 +13,8 @@ public class RoleMotifNoteSetConfig : ScriptableObject
     [Header("Authored Riff")]
     public RiffAsset riff;
     
-    [Tooltip("Number of loop boundaries after spawn before the discovery node expires if not captured. This is the only per-motif source of node lifetime; 0 = DiscoveryTrackNodeConfig.defaultExpireAfterLoops (3).")]
-    [Min(0)]
-    public int mineNodeExpireAfterLoops = 3;
+    // Node lifetime moved to MotifProfile.captureWindow (seconds tiers, 2026-12-13); the old
+    // mineNodeExpireAfterLoops key left in note set assets is ignored.
 
     [Header("Note Ascension")]
     [Tooltip("How many drum loops collected notes take to rise to the ascension line (before the per-extra-bin bonus). 0 = use InstrumentTrackConfig.defaultAscendLoops.")]

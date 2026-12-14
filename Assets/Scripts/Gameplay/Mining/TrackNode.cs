@@ -27,7 +27,38 @@ public abstract class TrackNode : MonoBehaviour
 
     // Read-only view for the lifetime pip ring (TrackNodeLifetimePips). 0 = never expires.
     public int ExpireAfterLoops => _expireAfterLoops;
-    public int LoopsRemaining => _expireAfterLoops > 0 ? Mathf.Max(0, _expireAfterLoops - _loopsSinceSpawn) : 0;
+    public int LoopsRemaining => _expireWindowSeconds > 0f
+        ? BoundariesUntilExpiry()
+        : (_expireAfterLoops > 0 ? Mathf.Max(0, _expireAfterLoops - _loopsSinceSpawn) : 0);
+
+    // Seconds mode (discovery nodes; MotifProfile.captureWindow): the node lives at least
+    // _expireWindowSeconds and expires on the first loop boundary at or after that, so the window is
+    // W to W + one loop whatever the tempo, loop length or bin expansion. 0 = loop-count mode.
+    protected float _expireWindowSeconds;
+    protected double _expireAtDsp;
+    private double _windowStartDsp;
+
+    /// <summary>Start (or, on a hit, restart) the seconds-mode window and size the pip ring to it.</summary>
+    protected void StartExpiryWindow(float seconds)
+    {
+        _expireWindowSeconds = Mathf.Max(0f, seconds);
+        _windowStartDsp = AudioSettings.dspTime;
+        _expireAtDsp = _expireWindowSeconds > 0f ? _windowStartDsp + _expireWindowSeconds : 0.0;
+        if (_expireWindowSeconds > 0f) _expireAfterLoops = Mathf.Max(1, BoundariesUntilExpiry());
+    }
+
+    /// <summary>Loop boundaries still to come before (and including) the one that expires the node.</summary>
+    private int BoundariesUntilExpiry()
+    {
+        if (_expireAtDsp <= 0.0) return 0;
+        var drum = _loopBoundarySource != null ? _loopBoundarySource : GameRefs.Drums;
+        float len = drum != null ? drum.EffectiveLoopLengthSec : 0f;
+        if (drum == null || len <= 0.0001f || drum.leaderStartDspTime <= 0.0) return 1;
+        double next = drum.leaderStartDspTime + len;
+        while (next < AudioSettings.dspTime) next += len; // transport behind by a frame
+        double after = _expireAtDsp - next;
+        return after <= 0.0 ? 1 : 1 + (int)System.Math.Ceiling(after / len - 1e-6);
+    }
 
     protected void SubscribeLoopBoundary(DrumTrack drumTrack)
     {
@@ -46,6 +77,15 @@ public abstract class TrackNode : MonoBehaviour
     {
         if (IsResolvedOrHandled) return;
         _loopsSinceSpawn++;
+        if (_expireWindowSeconds > 0f)
+        {
+            double boundary = _loopBoundarySource != null ? _loopBoundarySource.leaderStartDspTime : AudioSettings.dspTime;
+            if (boundary < _expireAtDsp - 0.01) return;
+            if (GameFlowManager.VerboseLogging)
+                Debug.Log($"[NODE] expire {name} window={_expireWindowSeconds:0.0}s lived={boundary - _windowStartDsp:0.00}s boundaries={_loopsSinceSpawn}");
+            Expire();
+            return;
+        }
         if (_expireAfterLoops > 0 && _loopsSinceSpawn >= _expireAfterLoops)
             Expire();
     }

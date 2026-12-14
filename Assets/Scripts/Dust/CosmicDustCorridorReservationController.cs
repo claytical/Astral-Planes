@@ -72,6 +72,9 @@ public sealed class CosmicDustCorridorReservationController
             if (!_host.IsPermanentClearCell(cell)) _host.RequestRegrowCellAt(cell);
     }
 
+    /// <summary>True when the cell lies in a reserved lane (it can't regrow while the lane stands).</summary>
+    public bool Contains(Vector2Int cell) => _corridor.Contains(cell);
+
     // requestRegrow: false when the whole maze is being torn down (ClearMaze) — a regrow request
     // there would grow a stray cell into the next maze at the old lane's coordinates.
     public void ReleaseCorridors(bool requestRegrow = true)

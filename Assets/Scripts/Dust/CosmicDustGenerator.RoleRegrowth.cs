@@ -274,22 +274,29 @@ public partial class CosmicDustGenerator
         if (role == MusicalRole.None) return false;
 
         int need = 0;
+        int usable = 0;
         bool anyStar = false;
         foreach (var star in PhaseStar.Live)
         {
             if (star == null || star.AttunedRole != role) continue;
             anyStar = true;
             need += star.RemainingZapCount;
+            // Count only flowers this Star can feed on: walled-in flowers, or ones its vines
+            // already failed to reach, aren't food on its way (playtest 12-13: a Star with 2
+            // zaps left starved while every fresh Bass carve stayed open). Stars of one role
+            // share the same flowers, so take the best Star's view rather than summing.
+            var affect = star.DustAffect;
+            usable = Mathf.Max(usable, affect != null ? affect.CountUsableFlowers(role) : FlowerCount(role));
         }
         if (!anyStar) return false; // tutorial / sandbox / between Stars: regrow as before
 
-        int coming = FlowerCount(role) + CountPendingBloomingRegrows(role, cell);
+        int coming = usable + CountPendingBloomingRegrows(role, cell);
         if (coming < need + Mathf.Max(0, config.foodRegrowSurplus)) return false;
 
         _surplusClearCells.Add(cell);
         _surplusKeptThisMotif++;
         if (GameFlowManager.VerboseLogging)
-            Debug.Log($"[DUST:PERSIST] cell={cell} role={role} need={need} coming={coming} → kept open", this);
+            Debug.Log($"[DUST:PERSIST] cell={cell} role={role} need={need} coming={coming} (usable flowers {usable} of {FlowerCount(role)}) → kept open", this);
         return true;
     }
 
@@ -303,6 +310,10 @@ public partial class CosmicDustGenerator
             bool onTheWay = _regrow.IsRegrowDelayPending(kv.Key)
                             || (TryGetCellState(kv.Key, out var st) && (st == DustCellState.PendingRegrow || st == DustCellState.Regrowing));
             if (!onTheWay) continue;
+            // A vetoed regrow (keep-clear pocket, the Star's body, a ship or note on the cell) isn't
+            // food on its way: a Curious Star hovers ~1.25 cells from the ship, so its radius-3
+            // pocket can hold every fresh carve near the player indefinitely (playtest 12-13).
+            if (RegrowVetoAt(kv.Key) != RegrowVeto.None) continue;
             if (GetProspectiveRegrowRole(kv.Key) == role) n++;
         }
         return n;

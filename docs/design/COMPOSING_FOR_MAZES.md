@@ -231,7 +231,7 @@ These three are the **Wanderer** personality at different speeds. A motif can in
 - **Harvest budget.** `nodesPerStar` harvests are shared across all roles, not per role. It also sets the vault shell thickness: ⌈nodesPerStar / 4⌉, 1–4 cells.
 
 ### Discovery nodes
-- **Lifetime** = the note set's `mineNodeExpireAfterLoops`; 0 falls back to `DiscoveryTrackNodeConfig.defaultExpireAfterLoops` (3). It is the only per-motif source (the role profile no longer has its own value, since 2026-12-08). At 175 bpm and 16 steps, 3 loops is about 4 s; raise it for a fast motif you want to feel fair.
+- **Lifetime** = the motif's `captureWindow` tier (since 2026-12-13): a guaranteed minimum in seconds, then expiry on the next loop boundary (DIFFICULTY_SCALE §3.4a). Tempo and loop length no longer change it; note sets no longer set it.
 - **Movement:** nodes don't carve. They run open corridors, get pushed back out of dust, and escape only through gaps in the **left and right** edges.
 - **They repaint dust they push into** with their own role (`DiscoveryTrackNodeDustInteractor.cs`). A node chased through another role's walls gradually moves territory, and with it star food and the next wall.
 - **Per-maze feel** comes from the multipliers in §6.
@@ -411,7 +411,7 @@ A discovery node doesn't carve, but every dust cell it pushes into takes on the 
 | **A toll, then a bargain** | ByBin with a heavy config and a light config on the same role. |
 | **A section that takes teamwork** | ByVoice with 2–3 configs: several territories, and the ring needs every voice. |
 | **More room to breathe on a solid maze** | Thin out every riff (fewer notes per bin → more and bigger clearings, smaller hard territories). |
-| **Fairer captures at high tempo** | Raise `mineNodeExpireAfterLoops` to 5–6; write Lead lower in its range. |
+| **Fairer captures at high tempo** | Raise the motif's `captureWindow` tier; write Lead lower in its range. |
 | **Louder drums sooner** | Give Bass territory near the start and on the obvious routes: Bass carves push intensity twice as hard. |
 | **Avoid an empty-feeling motif** | Give every role at least 2–3 notes per bin; a 1-note bin makes a tiny territory and a one-flower Star. |
 | **A lean, survival motif** | Soft roles (Rhythm, Lead), sparse bins, an open pattern and a fast tempo: little fuel per harvest and lots of boosting (§8). Don't open a phase with it. |

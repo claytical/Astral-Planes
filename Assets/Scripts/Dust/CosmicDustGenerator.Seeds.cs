@@ -33,6 +33,10 @@ public partial class CosmicDustGenerator
     {
         if (!carveSeedsEnabled) return;
         if (!_pendingRegrowSource.TryGetValue(cell, out var source) || !IsBloomingSource(source)) return;
+        // A reserved lane (CosmicDustCorridorReservationController) stays open for the motif, so a
+        // carve inside it never regrows: no seed, like a carve kept open as surplus. Before this the
+        // seed showed, stalled ~40 s on keepClear(Corridor) and dropped (playtest 12-13).
+        if (_corridorReservation.Contains(cell)) return;
         var role = GetProspectiveRegrowRole(cell);
         if (role == MusicalRole.None) return;
         var profile = _roleDensity.GetResolvedRoleProfile(role);
@@ -48,6 +52,7 @@ public partial class CosmicDustGenerator
     {
         if (_regrowthSuppressed) return false;
         if (!_pendingRegrowSource.TryGetValue(cell, out var source) || !IsBloomingSource(source)) return false;
+        if (_corridorReservation.Contains(cell)) return false; // a lane was laid over it: never regrows
         if (!TryGetCellState(cell, out var st)) return false;
         if (st == DustCellState.Solid) return false;
         if (_heldRegrowCells.Contains(cell) || _permanentClearCells.Contains(cell)) return false;

@@ -135,6 +135,25 @@ public sealed class CosmicDustVehicleReservationController
         return fp;
     }
 
+    /// <summary>
+    /// True when every claim on <paramref name="cell"/> is a Star keep-clear pocket and each of those
+    /// pockets' owners passes <paramref name="accepts"/>. Any other claim (a ship's pocket, a note,
+    /// a corridor) or a refusing Star → false. Used to let a Star's own food regrow in its pocket.
+    /// </summary>
+    public bool IsClaimedOnlyByStarPocketsAccepting(Vector2Int cell, System.Func<UnityEngine.Object, bool> accepts)
+    {
+        var claims = _host.Claims;
+        if (claims == null || accepts == null) return false;
+        int pockets = 0;
+        foreach (var kv in _starPockets)
+        {
+            if (!kv.Value.Contains(cell)) continue;
+            if (!accepts(kv.Key)) return false;
+            pockets++;
+        }
+        return pockets > 0 && pockets == claims.ClaimCount(cell);
+    }
+
     public void SetStarKeepClear(UnityEngine.Object owner, Vector2Int centerCell, int radiusCells, bool forceRemoveExisting)
     {
         int w = _host.GridWidth;

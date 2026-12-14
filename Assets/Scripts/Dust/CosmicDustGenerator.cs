@@ -366,12 +366,29 @@ public partial class CosmicDustGenerator : MonoBehaviour, IVehicleReservationHos
     // The one list of regrow vetoes; IsRegrowBlocked and the stuck-seed log (Seeds.cs) both read it.
     private RegrowVeto RegrowVetoAt(Vector2Int gp)
     {
-        if (IsKeepClearCell(gp)) return RegrowVeto.KeepClear;
+        if (IsKeepClearCell(gp) && !IsOwnFoodInStarPocket(gp)) return RegrowVeto.KeepClear;
         if (!Collectable.IsCellFreeStatic(gp)) return RegrowVeto.Note;
         if (drums == null || !drums.IsSpawnCellAvailable(gp.x, gp.y))
             return IsRecordVaultCell(gp) ? RegrowVeto.Vault : RegrowVeto.SpawnGrid;
         if (IsStarOverlappingCell(gp)) return RegrowVeto.Star;
         return IsVehicleOverlappingCell(gp) ? RegrowVeto.Ship : RegrowVeto.None;
+    }
+
+    // A Star's keep-clear pocket doesn't block its OWN food (playtest 12-13): a carve bud of the
+    // Star's attuned role may regrow inside the pocket, because the Star eats it. Without this, a
+    // Curious Star (standoff ~1.25 cells, pocket radius 3) kept every Bass cell the player carved
+    // near it from ever blooming. Only when the pockets are the cell's sole claims and every one
+    // belongs to a Star of that role; other roles' dust, plain (budless) regrowth, ship pockets and
+    // notes are still vetoed, and the Star-body overlap veto below still applies. The surplus gate
+    // (KeepCarveOpenAsSurplus) caps how many buds regrow at the Star's need + 2, which bounds how
+    // much solid dust can come back around it.
+    private bool IsOwnFoodInStarPocket(Vector2Int gp)
+    {
+        if (!_pendingRegrowSource.TryGetValue(gp, out var src) || !IsBloomingSource(src)) return false;
+        var role = GetProspectiveRegrowRole(gp);
+        if (role == MusicalRole.None) return false;
+        return _vehicleReservation.IsClaimedOnlyByStarPocketsAccepting(gp,
+            owner => owner is PhaseStarDustAffect affect && affect != null && affect.AttunedRole == role);
     }
 
     // A visible (solid) Star must never have dust regrow on it: the cell's collider would turn on

@@ -7,7 +7,7 @@ using UnityEngine;
 /// editor MotifEnergyReport so the two can't drift.
 ///
 /// For the ship that discovered the burst, each note's demand is
-///   cruise  = budgetCruiseSecondsPerNote × burnRate × spool          (open-space boosting)
+///   cruise  = budgetCruiseSecondsPerNote × (budgetChaseRefSpeed ÷ arcadeMaxSpeed) × burnRate × spool  (chasing)
 ///   access  = min(cap, k × liveDust ÷ possibleNotes) × fuel/path cell (the dust : notes ratio)
 ///   trap    = the note's extraction route (depth cells at its mean hardness) × fuel/path cell for
 ///             THIS ship (bypass and chip make Chonky cheap in Bass, Tumble dear)
@@ -97,6 +97,14 @@ public static class MotifFuelBudget
         return sec * FuelPerSecond(s, hardness01, cfg.budgetHullDrainPerSecond) + carve * BrokenCellsPerPathCell(s);
     }
 
+    /// <summary>Chase boost seconds per note: slower ships boost longer to catch the same notes.</summary>
+    public static float CruiseSecondsPerNote(ShipMusicalProfile s, VehicleConfig cfg)
+    {
+        if (s == null || cfg == null) return 0f;
+        float speed = Mathf.Max(1f, s.arcadeMaxSpeed);
+        return cfg.budgetCruiseSecondsPerNote * Mathf.Max(1f, cfg.budgetChaseRefSpeed) / speed;
+    }
+
     /// <summary>Access cells per note from the dust : notes ratio.</summary>
     public static float AccessCellsPerNote(VehicleConfig cfg, in Context ctx)
     {
@@ -112,7 +120,7 @@ public static class MotifFuelBudget
     public static float NoteDemand(ShipMusicalProfile s, VehicleConfig cfg, in Context ctx, int trapDepthCells, float trapCostFiller)
     {
         if (s == null || cfg == null) return 0f;
-        float cruise = cfg.budgetCruiseSecondsPerNote * s.burnRate * SpoolFactor(s);
+        float cruise = CruiseSecondsPerNote(s, cfg) * s.burnRate * SpoolFactor(s);
         float access = AccessCellsPerNote(cfg, ctx) * FuelPerPathCell(s, cfg, 0f, ctx.cellWorld);
         float trap = 0f;
         if (trapDepthCells > 0 && trapCostFiller > 0f)

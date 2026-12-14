@@ -114,6 +114,12 @@ public class MotifProfile : ScriptableObject
     [Range(0, 5), Tooltip("Tier-guided trap placement. 0 = off (Trapped Note Share, or Natural). 1 Drift, 2 Current, 3 Undertow, 4 Riptide, 5 Maelstrom: each note is nudged (within Trap Nudge Radius) toward the extraction cost that keeps the whole motif run on the tier's target cost per note (TrapDifficultyTable). Overrides Trapped Note Share. Never changes the music; if the maze offers nothing near the musical cell, the note stays put. Run Tools/Astral Planes/Report Motif Trap Difficulty to see what each tier achieves on this motif's maze.")]
     public int trapDifficultyTier = 0;
 
+    [Header("Capture Window")]
+    [Tooltip("Difficulty lever: how long a discovery node lives before it expires. Each tier guarantees a minimum life in seconds " +
+             "(DiscoveryTrackNodeConfig: Onboarding 14, Gentle 10, Standard 7, Challenging 5, Mastery 3.5); the node then expires on the next loop boundary, " +
+             "so tempo and loop length no longer change the difficulty. Standard = the default skill level (Ascending). See docs/design/DIFFICULTY_SCALE.md.")]
+    public CaptureWindowTier captureWindow = CaptureWindowTier.Standard;
+
     [Header("Energy")]
     [Range(-1f, 3f), Tooltip("Difficulty lever: income ÷ demand for this motif's notes. Each burst's notes pay the fuel the discovering ship is estimated to need to collect them (open-space boosting + access carving from the motif's dust : notes ratio + each note's actual trap cost), × this. 1 = break even; 0.7 = tight (lean on wisps, voids and route choice); 1.5 = generous. −1 = VehicleConfig.defaultEnergyTightness. See docs/audits/ENERGY_AUDIT.md §9.")]
     public float energyTightness = -1f;

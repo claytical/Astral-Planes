@@ -171,8 +171,40 @@ public sealed class PhaseStarCravingNavigator : MonoBehaviour
         return cells.Count > 0;
     }
 
+    // Frame of the last reach run, so CountReachableFlowers (called per regrow request by the
+    // surplus-regrow gate) costs at most one BFS per frame.
+    private int _targetReachFrame = -1;
+
+    /// <summary>
+    /// Flowers in <paramref name="flowers"/> that a vine from this star can reach (Cosmic Blocks
+    /// and the sealed vault are walls; dust is passable at a cost), skipping <paramref name="skip"/>.
+    /// Used by CosmicDustGenerator's surplus-regrow gate so walled-in flowers don't count as food.
+    /// </summary>
+    public int CountReachableFlowers(IReadOnlyList<Vector2Int> flowers, HashSet<Vector2Int> skip)
+    {
+        if (flowers == null || flowers.Count == 0) return 0;
+        var gen = GameRefs.Dust;
+        var drum = GameRefs.Drums;
+        if (gen == null || drum == null) return 0;
+
+        if (_targetReachFrame != Time.frameCount)
+        {
+            if (!RunTargetReach(gen, drum, transform.position)) return 0;
+        }
+
+        int n = 0;
+        for (int i = 0; i < flowers.Count; i++)
+        {
+            var c = flowers[i];
+            if (skip != null && skip.Contains(c)) continue;
+            if (_targetReach.TryGetBestNear(c, out _, out _)) n++;
+        }
+        return n;
+    }
+
     private bool RunTargetReach(CosmicDustGenerator gen, DrumTrack drum, Vector2 starWorld)
     {
+        _targetReachFrame = Time.frameCount;
         int w = drum.GetSpawnGridWidth();
         int h = drum.GetSpawnGridHeight();
         if (w <= 0 || h <= 0) return false;

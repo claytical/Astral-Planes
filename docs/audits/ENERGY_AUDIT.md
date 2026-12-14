@@ -345,6 +345,33 @@ what everyone who catches those notes gets. Per note:
 
 **Calibrate:** every burst logs `[ENERGY:BURST] track by n trapped trapCost dust possibleNotes access/note demand/note tight → fuel/note` (`logFuelBudget`). Cruise seconds is the softest assumption.
 
+### 9a. Recalibration from Ascending playtests (2026-12-13)
+At tightness 0.25, three ships' logged spend against the budget's estimate:
+
+| Ship | Real spend | Estimate | Estimate ÷ spend |
+|---|---|---|---|
+| Swoop | 196 | ~360 | 1.9× |
+| Chonky | 77 | 380 | 4.9× |
+| Sandwave | 92 | 345 | 3.75× |
+
+So one tightness value repaid Swoop about half its spend, and Chonky and Sandwave nearly all of it.
+
+Changes:
+- **Access:** `budgetAccessCellsPerDustPerNote` 0.25 → **0.08**. At 0.25 the term priced about 10 fuel per note; real carving was 3–4.
+- **Chase:** cruise seconds now scale with ship speed, `budgetCruiseSecondsPerNote` (0.15 → **0.2**) × `budgetChaseRefSpeed` (14) ÷ `arcadeMaxSpeed` (`MotifFuelBudget.CruiseSecondsPerNote`). Swoop at speed 8 gets 0.35 s, Zip at 18 gets 0.16 s.
+- **Ascending:** `energyTightness` 0.25 → **0.32**. This keeps Swoop's income about where it was (~95).
+- **Void log:** each visit to the gravity void logs `[ENERGY] <ship> void +N over Ts`.
+
+Modelled from the logs, not yet played. Under the new estimate, income at 0.32 as a share of real spend:
+
+| Ship | Before (at 0.25) | Modelled now |
+|---|---|---|
+| Swoop | ~48% | ~48% |
+| Sandwave | ~94% | ~77% |
+| Chonky | ~123% | ~95% |
+
+**Remaining gap:** the trap term. It still overestimates the heavy diggers (Chonky's 5-wide plow, chip 2), so they stay close to break-even.
+
 ### 9b. Carve fee (2026-12-12, second playtest pass)
 
 With Sandwave at 1.0, boosting wasn't a challenge: filler had carve pressure 0, so a cut cost only boost time (≈0.3 fuel/cell against a 75 tank), and the budget paid mostly for cruising.

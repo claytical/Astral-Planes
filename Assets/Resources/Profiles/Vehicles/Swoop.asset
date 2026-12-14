@@ -34,7 +34,7 @@ MonoBehaviour:
   followUpDamageWindowSeconds: 0.5
   followUpDamageFloor: 10
   damageCeiling: 120
-  capacity: 175
+  capacity: 110
   burnRate: 20
   boostSpoolUpSeconds: 0
   plowHalfWidthCells: 1

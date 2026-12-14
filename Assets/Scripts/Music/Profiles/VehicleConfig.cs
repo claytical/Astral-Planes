@@ -125,10 +125,14 @@ public class VehicleConfig : ScriptableObject
     public bool fuelBudgetEnabled = true;
     [Range(0.25f, 3f), Tooltip("Income ÷ demand for motifs whose MotifProfile.energyTightness is unset (−1). 1 = notes pay back exactly the estimated cost of collecting them; lower is tighter.")]
     public float defaultEnergyTightness = 1.0f;
-    [Min(0f), Tooltip("Seconds of boosting through open space the budget allows per note (chasing, carrying). The softest assumption in the model; calibrate from [ENERGY:BURST] logs.")]
-    public float budgetCruiseSecondsPerNote = 0.15f;
-    [Min(0f), Tooltip("Filler cells a ship carves per note to get around, per (live dust cells ÷ motif notes). The dust : notes ratio lever: more dust per note = more access carving.")]
-    public float budgetAccessCellsPerDustPerNote = 0.25f;
+    [Min(0f), Tooltip("Seconds of boosting through open space the budget allows per note (chasing, carrying) for a ship whose top speed is Budget Chase Ref Speed. " +
+             "Scaled by ref speed ÷ the ship's top speed: slow ships chase longer (playtest 12-13: Swoop at speed 8 boosted ~0.35 s/note, Sandwave at 14 ~0.16 s).")]
+    public float budgetCruiseSecondsPerNote = 0.2f;
+    [Min(1f), Tooltip("Top speed (arcadeMaxSpeed) at which a ship gets exactly Budget Cruise Seconds Per Note of chase boosting.")]
+    public float budgetChaseRefSpeed = 14f;
+    [Min(0f), Tooltip("Filler cells a ship carves per note to get around, per (live dust cells ÷ motif notes). The dust : notes ratio lever: more dust per note = more access carving. " +
+             "0.25 → 0.08 on 2026-12-13: at 0.25 the access term ran ~3× the carving players really did.")]
+    public float budgetAccessCellsPerDustPerNote = 0.08f;
     [Min(0f), Tooltip("Cap on access cells per note.")]
     public float budgetMaxAccessCellsPerNote = 8f;
     [Min(0f), Tooltip("Hull-contact drain per second assumed while carving (Cosmic Potential.prefab energyDrainPerSecond).")]

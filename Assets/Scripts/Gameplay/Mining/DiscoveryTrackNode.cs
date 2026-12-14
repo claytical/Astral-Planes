@@ -135,12 +135,8 @@ public partial class DiscoveryTrackNode : TrackNode
             ? _track.ActiveProfile
             : MusicalRoleProfileLibrary.GetProfile(_role);
         _activeLocomotionProfile = ResolveLocomotionProfile(prof);
-        // Strength comes from the locomotion profile that drives speed. Expiry is per motif: the
-        // note set config's mineNodeExpireAfterLoops, or the shared config default when it's 0.
+        // Strength comes from the locomotion profile that drives speed.
         _maxStrength = _activeLocomotionProfile != null ? _activeLocomotionProfile.strength : kDefaultStrength;
-        int fallbackExpire = config != null ? config.defaultExpireAfterLoops : 3;
-        _expireAfterLoops = (noteSet != null && noteSet.expireAfterLoops > 0) ? noteSet.expireAfterLoops
-                           : fallbackExpire;
         _roleProfile = prof;
         _behaviorCategory = _role.GetBehaviorCategory();
         _orbitSign = UnityEngine.Random.value < 0.5f ? 1 : -1;
@@ -159,6 +155,9 @@ public partial class DiscoveryTrackNode : TrackNode
         _pathCommitUntil = Time.time + Mathf.Max(0.05f, initialPathCommitmentDuration);
         SetBehaviorIntent(DiscoveryTrackNodeBehaviorIntent.Committing);
         SubscribeLoopBoundary(_drumTrack);
+        // Expiry is per motif: MotifProfile.captureWindow → seconds (DiscoveryTrackNodeConfig).
+        _captureWindowSeconds = ResolveCaptureWindowSeconds();
+        StartExpiryWindow(_captureWindowSeconds);
         // Expiry countdown ring: one pip per loop left, refilled on every hit (LEGIBILITY_AUDIT B3).
         TrackNodeLifetimePips.Attach(this, _lockedColor);
 
@@ -189,6 +188,16 @@ public partial class DiscoveryTrackNode : TrackNode
         RefreshTrackedVehicle();
         _spawnTime = Time.time;
         _hitsTaken = 0;
+    }
+
+    private float _captureWindowSeconds;
+
+    private float ResolveCaptureWindowSeconds()
+    {
+        var gfm = GameFlowManager.Instance;
+        var ptm = gfm != null ? gfm.phaseTransitionManager : null;
+        var tier = ptm != null && ptm.currentMotif != null ? ptm.currentMotif.captureWindow : CaptureWindowTier.Standard;
+        return config != null ? config.SecondsFor(tier) : DiscoveryTrackNodeConfig.DefaultSecondsFor(tier);
     }
 
     private void ResolveMazeNavigation()

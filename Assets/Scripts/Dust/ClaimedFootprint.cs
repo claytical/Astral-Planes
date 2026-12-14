@@ -23,6 +23,7 @@ public sealed class ClaimedFootprint
     }
 
     public IReadOnlyCollection<Vector2Int> Cells => _cells;
+    public bool Contains(Vector2Int cell) => _cells.Contains(cell);
 
     /// <param name="next">The new footprint (null = empty).</param>
     /// <param name="claims">Claim store; null updates only the bookkeeping.</param>

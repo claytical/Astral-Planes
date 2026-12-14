@@ -35,18 +35,19 @@ MonoBehaviour:
   recoveryReturnSeconds: 0.6
   voidEjectExitSpeedMultiplier: 0.35
   voidProbeRadiusWorld: 0.6
-  voidEnergyRecoveryPerSecond: 5
+  voidEnergyRecoveryPerSecond: 20
   roleEnergyEnabled: 1
   noteFuelMin: 5
   noteFuelMax: 16
   carveFuelPerCell: 1
+  carveFuelBasePerCell: 0.75
   freshDustYieldMin: 0.1
   freshDustYieldMax: 0.6
   chipPressureExponent: 0.75
   carvePushbackMax: 0.6
   carveBiteSpeedLoss: 0.3
   carveBiteThreshold: 0.15
-  logEnergyBreakdown: 0
+  logEnergyBreakdown: 1
   vehicleKeepClearRefreshSeconds: 0.1
   trailDecaySeconds: 3
   trailLength: 6

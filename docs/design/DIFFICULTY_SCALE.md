@@ -59,7 +59,7 @@ Maze and role shape (Navigation + Territory) carry 55% of the weight because the
 
 Tutorial Motif is not scored. It has 1 role and `nodesPerStar` 2, so it sits below tier 1 by construction.
 
-**Not scored yet:** the Phase One motifs (Platform Zero, Ascending, Arrival, Space, Adventure Awaits, A New Discovery) and the New World motifs (Curiosities, Picking Up, Grand Entrance, The View, Reminisce). They appear only in the trap tables (§3.5) and the energy report.
+**Not scored yet:** the Phase One motifs (Platform Zero, Ascending, Arrival, Space, Adventure Awaits, A New Discovery) and the New World motifs (Curiosities, Picking Up, Grand Entrance, The View, Reminisce). They appear only in the trap tables (§3.5) and the energy report. For a qualitative reading of each Phase One motif by ship and play style, see [PUZZLE_DESIGN_GUIDE.md §12](PUZZLE_DESIGN_GUIDE.md#12-phase-one-how-each-motif-changes-the-challenge-2026-12-13).
 
 ---
 
@@ -145,7 +145,7 @@ Pressure is the mean of three sub-scores, plus 0.5 for a vehicle trap:
 
 | Sub-score | Formula | Range |
 |---|---|---|
-| **Capture window** | min `mineNodeExpireAfterLoops` × loop seconds; log-scaled, 28 s → 1, 4 s → 5 | Platform Zero has 4.1 s; Funhouse has 28.4 s (8 loops) |
+| **Capture window** | `MotifProfile.captureWindow` tier: Onboarding 1, Gentle 2, Standard 3, Challenging 4, Mastery 5 | See §3.4a. Before 2026-12-13 this was loops × loop seconds (Remix 4.1 s, Funhouse 28.4 s) |
 | **Star** | By personality ([STAR_GAMEPLAY_AUDIT.md](../audits/STAR_GAMEPLAY_AUDIT.md) §4): Curious 0.5, Default Star Behavior (Wanderer, was Drifting) 1, Nester 1.5, Patroller 2, Beat Dancer 2.5, Fast (Wanderer) 3, Teaser 3, Skittish 3.5, Quick (Wanderer) 5; Burrower by speed (≈1) plus a terrain effect. A motif's `starPersonalities` mix scores as the weighted mean. | New personalities are starting values until playtested |
 | **Collectable speed** | tempo × note-weighted mean role `collectableSpeed`; linear, 0.8 → 1, 2.1 → 5 | Tempo = clamp(bpm / 120, 0.5, 1.75) (`CollectableTuning.baseMotion.TempoSpeedMul`, added 2026-11-30) |
 
@@ -169,6 +169,27 @@ The collectable speed figure is in world units per second at `baseLinearSpeed` 1
 The tempo link shifts difficulty: a slow motif is now gentler at catch time, and a fast one is sharper. Platform Zero and Machine Room gain the most. Last Light Boogie and Silhouette Ballroom become the calmest motifs to catch in.
 
 ---
+
+
+### 3.4a Capture-window tiers (2026-12-13)
+A discovery node's lifetime is the game's main execution lever.
+- **What sets it:** the motif's `captureWindow` tier, a guaranteed minimum life in seconds (`DiscoveryTrackNodeConfig`, one place to retune).
+- **When the node expires:** on the first loop boundary at or after that minimum, so expiry stays on the beat. The real window is W to W + one loop.
+- **What no longer changes it:** tempo, loop length and bin expansion. Before, the count was loops from the next boundary: 3 loops meant 4 s at Platform Zero Remix, 21 s in New World, and twice as long after a bin expansion.
+- **A hit restarts the window** and refills the pip ring, as before.
+
+| Tier | W | Meaning | Motifs (assigned 2026-12-13, nearest to their old window) |
+|---|---|---|---|
+| Onboarding | 14 s | Learning the loop | Tutorial (was 3.5–7 s), New World ×5, Funhouse Stumble, Assembly Line Shuffle |
+| Gentle | 10 s | First real motifs | Platform Zero, Last Light Boogie, Machine Room |
+| **Standard** | **7 s** | **The default skill level**: Ascending, playtested 2026-12-13 as moderately hard for an expert with every ship | All other Phase One motifs, Silhouette Ballroom, Switchyard, Midnight Junction, Phantom Strut, Opalite (field default) |
+| Challenging | 5 s | Boost often to catch | Rooftop Hop, Parallax Garden |
+| Mastery | 3.5 s | Show-off label; every catch is a chase | Platform Zero Remix |
+
+**Design rule:** tune each motif's puzzle, fuel and traps at Standard first.
+- Onboarding and Gentle are for motifs that teach.
+- Challenging and Mastery are opt-in labels for players who want to show mastery. Raising the tier should be the main way to make an already-tuned motif harder.
+- Steps are ×0.7, so each tier feels equally harder.
 
 ### 3.5 Trap difficulty (measured, tiers 1–5; reported separately, not in the composite)
 This axis measures the cost of retrieving notes buried in dust or sealed in pockets. Work (§3.3) measures harvest effort; this is a different cost.
@@ -200,7 +221,7 @@ At 21:9 (53 columns) Machine Room, Funhouse Stumble and Parallax Garden grade on
 - It also diverges where walls are thin but numerous: Midnight Junction is Nav 3.0 but Trap 2.
 - Hard-role bulk (Territory) drives its weighted cost: Bass is 38–66 % of Phase One's trap cost in the 12-07 tables (Lead edges it in Adventure Awaits).
 
-**Steering it.** A motif can set **Trap Difficulty Tier** (`MotifProfile`, 1–5) to steer note placement toward a tier within its nudge radius. This doesn't change the music or the maze. The table above is natural placement. Since 2026-12-07 Phase One sets tiers 1, 1, 2, 2, 3, 4 in Phase Library order (Platform Zero → A New Discovery), so in play it ramps where it used to be flat at tier 2. Intentional traps placed this way are **sealed** in dust until dug out. See [TRAPPED_NOTES_AUDIT.md](../audits/TRAPPED_NOTES_AUDIT.md) §8.5.
+**Steering it.** A motif can set **Trap Difficulty Tier** (`MotifProfile`, 1–5) to steer note placement toward a tier within its nudge radius. This doesn't change the music or the maze. The table above is natural placement. Since 2026-12-07 Phase One sets tiers 1, 1, 2, 2, 3, 4 in Phase Library order (Platform Zero → A New Discovery) (Ascending raised to 3 on 2026-12-13 as a test, so currently 1, 3, 2, 2, 3, 4), so in play it ramps where it used to be flat at tier 2. Intentional traps placed this way are **sealed** in dust until dug out. See [TRAPPED_NOTES_AUDIT.md](../audits/TRAPPED_NOTES_AUDIT.md) §8.5.
 
 Don't weight it into the composite until play data (the `[TRAP:CATCH]` energy logs) shows how much it overlaps Work and Territory.
 
@@ -220,7 +241,7 @@ The composite hides shape, and the axes tell you *what kind* of hard a motif is:
 
 0. **Tier 1 is empty (12-01).** Platform Zero re-scored to 2.08 once its filler dropped. To restore an entry tier, give Platform Zero back some filler (`genericFillRatio01` ≈ 0.3). Alternatively, rebase the tier cut-offs.
 1. **Tier 4 is empty.** The jump from Funhouse Stumble (3.30) to Parallax Garden (4.35) is the largest gap on the scale. Parallax Garden is an outlier: 12 harvests, 9 notes per bin, and two hard continents in a solid field. That is about 2× the work of any other motif.
-2. **Platform Zero is a reflex motif, not a beginner puzzle.** Its puzzle is still the easiest in the game. Its walls are only 1–2 cells thick; filler is now 10%, not 57%, so the maze no longer dissolves. Its 4.1 s capture window and 2.0 u/s notes are the harshest catch conditions, and the tempo link made the notes faster still. As an opener, consider raising `mineNodeExpireAfterLoops` to 5–6 (about 7 s).
+2. **Platform Zero is a reflex motif, not a beginner puzzle.** Its puzzle is still the easiest in the game. Its walls are only 1–2 cells thick; filler is now 10%, not 57%, so the maze no longer dissolves. Its 4.1 s capture window and 2.0 u/s notes are the harshest catch conditions, and the tempo link made the notes faster still. (2026-12-13: Platform Zero is now the Gentle capture tier, 10 s, and the Remix is Mastery; §3.4a.)
 3. **Planet order is roughly sound.** Somnambulist Station has tiers 1–2 and Hypnagogic Array has the hardest pair. Fugue Frontier's only motif (Rooftop Hop, 2.51) is tier 2; if it sits late in the run, it will read as a breather.
 4. **Groove at 0.85 resistance is the hidden work multiplier.** Small Groove note counts still cost a lot of carving. Lowering Groove resistance, or Groove notes per bin, is the cheapest way to tune the Work axis.
 5. **The Rings motifs are the most legible yet still tier 3.** Wedges read clearly. The difficulty comes from closed or gated ring walls and, in Funhouse, all-hard dust.
@@ -232,7 +253,7 @@ The composite hides shape, and the axes tell you *what kind* of hard a motif is:
 | Navigation | ↑ `genericFillRatio01`; a pattern with gaps or connectors | Boxes or thick-wall patterns; ↓ braid / gaps |
 | Territory | Make the soft role note-heaviest; Rings wedges | Pin a hard role to Continent via `roleGeoConfigs` (as in Parallax Garden) |
 | Work | ↓ `nodesPerStar`, ↓ notes per bin, ↓ Groove/Bass resistance | The reverse |
-| Pressure | ↑ `mineNodeExpireAfterLoops`; Curious or Default Star Behavior; lower bpm or `tempoSpeedExponent` | Skittish, Teaser or Quick Star; higher bpm; `spawnVehicleTrap` |
+| Pressure | Lower `captureWindow` tier (§3.4a); Curious or Default Star Behavior; lower bpm or `tempoSpeedExponent` | Skittish, Teaser or Quick Star; higher bpm; `spawnVehicleTrap` |
 | Trapped notes | ↓ `trapDifficultyTier`, or tier 0 + `trappedNoteShare01` 0; ↑ `trapNudgeRadiusCells` | ↑ `trapDifficultyTier` (overrides the share); thicker or solid mazes ([traps.md](../systems/traps.md)) |
 | Energy | ↑ `energyTightness` (1.5 = generous) | ↓ `energyTightness` (0.7 = tight); notes pay income ÷ demand × the discovering ship's estimated cost ([ENERGY_AUDIT §9](../audits/ENERGY_AUDIT.md)) |
 

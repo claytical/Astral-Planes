@@ -47,7 +47,7 @@ public sealed class DustSeedField : MonoBehaviour
     [Range(0f, 1f)] [SerializeField] private float wiltedAlphaMul = 0.35f;
     [Tooltip("How far the wilted seed drains to grey (0 = keeps its colour).")]
     [Range(0f, 1f)] [SerializeField] private float wiltedDesaturate01 = 0.8f;
-    [Tooltip("Stalled this long → one [DUST:SEED] log with the veto reason (VerboseLogging).")]
+    [Tooltip("Stalled this long → one [DUST:SEED] log with the veto reason (always on).")]
     [SerializeField] private float stuckLogSeconds = 3f;
 
     // Class, not struct: Update writes wilt state back while iterating the dictionary.
@@ -206,8 +206,9 @@ public sealed class DustSeedField : MonoBehaviour
             if ((!s.stuckLogged && now - s.stalledSince >= stuckLogSeconds) || reasonChanged)
             {
                 s.stuckLogged = true;
-                if (GameFlowManager.VerboseLogging)
-                    Debug.Log($"[DUST:SEED] stuck cell={kv.Key} for {now - s.stalledSince:0.0}s " +
+                // Always on (one line per stalled seed): a bud that never blooms is the main
+                // "carved but nothing to zap" symptom, and the veto reason names the cause.
+                Debug.Log($"[DUST:SEED] stuck cell={kv.Key} for {now - s.stalledSince:0.0}s " +
                               $"(delay {s.duration:0.0}s over) veto={reason}");
             }
         }
@@ -215,7 +216,7 @@ public sealed class DustSeedField : MonoBehaviour
 
     private static void LogUnstuck(Vector2Int cell, Seed s, string how)
     {
-        if (!s.stuckLogged || !GameFlowManager.VerboseLogging) return;
+        if (!s.stuckLogged) return;
         Debug.Log($"[DUST:SEED] unstuck cell={cell} after {Time.time - s.stalledSince:0.0}s ({how}; was {s.stallReason})");
     }
 

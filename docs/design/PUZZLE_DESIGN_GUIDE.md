@@ -1,14 +1,15 @@
 # Puzzle Design Guide: Mazes × Motifs (2026-11-25)
 
-*Last checked against code and `docs/systems/`: 2026-12-08 (6a6e1e2c).*
+*Last checked against code and `docs/systems/`: 2026-12-13 (289efffe).*
 
 **What this is.** A designer's guide to the puzzle that a `MotifProfile` and its `MazePatternConfig` create together. **Platform Zero** (Somnambulist Station) is the worked example throughout.
 
-> **Naming (2026-12-08).** The worked example is the 175 bpm Somnambulist Station motif, renamed `Somnambulist Station/Platform Zero Remix.asset` on 12-01. The motif now called **Platform Zero** (`Phase One/Motifs/`) is a different, smaller motif: 137 bpm, 32 steps, `nodesPerStar` 2, Bass + Guitar. In this guide "Platform Zero" means the Remix, except where a passage says **Phase One Platform Zero** (the trap-tier material in §1 and §6b).
+> **Naming (2026-12-08).** The worked example is the 175 bpm Somnambulist Station motif, renamed `Somnambulist Station/Platform Zero Remix.asset` on 12-01. The motif now called **Platform Zero** (`Phase One/Motifs/`) is a different, smaller motif: 137 bpm, 32 steps, `nodesPerStar` 2, Bass + Lead (Electric Guitar). §12 covers it with the rest of Phase One. In this guide "Platform Zero" means the Remix, except where a passage says **Phase One Platform Zero** (the trap-tier material in §1 and §6b).
 
 - Each layer explains what the knobs do to play.
 - §9 estimates how many ways there are to solve a motif.
 - §10 lists recipes.
+- §12 walks through the six **Phase One** motifs, and how each changes the challenge by ship and by play style.
 - File and line references are collected in the appendix.
 
 **Companions:**
@@ -31,6 +32,14 @@
 - **Trapped notes are a designed layer.** Each motif can set a trap tier (1–5). Intentional traps are **sealed** in dust: boxed in, crusted, bright, and uncatchable until dug out (new §6b).
 - Notes keep their landing cell open; landing cells are unique across tracks; note speed follows tempo (§6).
 - Territory assignment lives in the pure `TerritoryPlanner` (appendix).
+
+**Fourth pass, 2026-12-13** (after the 12-12 playtest fixes; compiled, not playtested):
+- **Notes pay a fuel budget, not a flat rate.** Each burst's note fuel is sized to the discovering ship's cost to work that motif, × `MotifProfile.energyTightness` (§4).
+- **Every broken cell costs a flat carve fee**, filler included, and wide plows pay it per cell they break (§4).
+- **Carving beyond what Stars need stays open for the motif** instead of regrowing (§4).
+- **Star personalities are per motif** (§5). Phase One uses **Curious**, not the Default/Drifting Star the worked example uses.
+- **Groove style** (Cozy Co-Pilot / Groove Commander) is now covered as a puzzle lever (§6).
+- New **§12**: the Phase One motifs, by ship and play style.
 
 Older counts that depend on the filler ratio or Voronoi territories are marked where they changed.
 
@@ -236,20 +245,21 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 
   Pressure is felt three ways:
   1. **Pushback.** Boosting through dust caps speed at `max × (1 − 0.6 × pressure)`: Tumble in Bass runs at about half speed, Chonky barely slows. Entering harder dust adds a one-time **bite** (velocity × (1 − 0.3 × pressure)).
-  2. **Fuel per broken cell.** `carveFuelPerCell (1.0) × pressure`, charged once when the cell breaks (not per chip).
+  2. **Fuel per broken cell.** `carveFuelBasePerCell (0.75) + carveFuelPerCell (1.0) × pressure`, charged once when the cell breaks (not per chip). The base is the **carve fee**: 0.25 from 2026-12-12 (ENERGY_AUDIT.md §9b), raised to **0.75** on `DefaultVehicleConfig` on 2026-12-13 after the Ascending playtest (§12.2). Even filler costs fuel, and a wide plow pays the fee on every cell it breaks.
   3. **Hull drain.** Each dust cell touching the hull drains `energyDrainPerSecond × lerp(1, 0.1, drainResistance) × lerp(1, 5, pressure)` per second.
 
   Knobs: `DefaultVehicleConfig` → **Carve Pressure** (`chipPressureExponent`, `carvePushbackMax`, `carveBiteSpeedLoss`, `carveBiteThreshold`) and role energy (`carveFuelPerCell`). With pushback and bite at 0, movement is as before. Calibrate with `logEnergyBreakdown` (`[ENERGY]`, once per second while boosting). Details: `ENERGY_AUDIT.md` §8.
 - **Fuel.** Boosting burns the ship's `burnRate` fuel per second (12.5–40; per second since 2026-12-04). **Role energy (12-04): harder dust is richer.**
   - Breaking a never-carved role cell refunds **fresh-dust yield** `lerp(0.1, 0.6, hardness)`, once per cell. Regrown bud and flower cells and filler pay nothing, so there is no carve-regrow farming. Untouched territory is a resource.
-  - Caught notes pay `lerp(5, 16, hardness)` fuel by role (Rhythm ≈ 6, Bass ≈ 14). Failed-release refunds are 25% of that.
-  - Net: notes pay about 10× what carving costs, and chip-heavy or bypass ships profit on fresh hard dust. Per-motif fuel budgets and the ship × role table: `ENERGY_AUDIT.md` §7; **Tools/Astral Planes/Report Motif Energy Budget**.
+  - **Caught notes pay a fuel budget (2026-12-12).** For each burst, the ship that hit the discovery node is the reference: each note pays clamp(that ship's estimated cost per note × `MotifProfile.energyTightness`, 2, 25). The cost per note is cruise time + access carving (more live dust → more) + the note's own trap route, all priced for that ship (`MotifFuelBudget.cs`; ENERGY_AUDIT.md §9). Tightness 1.0 breaks even, 0.7 is tight and 1.5 is generous. Before 12-12 a note paid a flat `lerp(5, 16, hardness)` by role, which made motifs too easy; `fuelBudgetEnabled` off restores that. Failed-release refunds are 25% of the note's fuel.
+  - Net: a ship that carves expensively is paid more per note, so the budget evens ships out on average, but not within a burst: over-carving, detours and deep traps still come out of the tank. Per-motif budgets per ship: the "Fuel budget" table in `ENERGY_AUDIT_TABLES.md`; **Tools/Astral Planes/Report Motif Energy Budget**.
 - **Hardness grain (2026-12-01).** Carve resistance is shown on its own axis, the grain of each cell's dense **core** layer: hard dust (Bass) is packed and fine, soft dust (Rhythm, filler) is loose and see-through. Colour and brightness are untouched, because they mean star readiness. It shows on uncarved territory too, since resistance resolves from the hidden role. When not boosting, the ship's scouting preview briefly packs the grain of the cells ahead, harder cells more (it used to brighten them, which read as "ripe"). Knobs: `CosmicDustGeneratorConfig` → Core / Haze (`hardnessGrainEnabled`, `coreSoftEmissionMul`, `coreHardEmissionMul`, `coreHardSizeMul`). Code: `CosmicDust.CoreHaze.cs`, `CosmicDust.ResistancePreview.cs`.
 - **Reveal.** A carved cell drops its latent tint and shows its true role colour. Carving is also how you **scout**: territories are only hinted at until you cut into them.
 - **Regrow.** Cleared role cells come back after a **constant 3 s**, carrying a **flower bud**.
   - Only plow and bomb-blast clears bloom. Every other clear regrows without one, including a note's spawn-flight carve and a failed attempt's regrowth (§6).
   - **Seed (2026-12-01):** while a blooming cell waits to regrow, it shows a small dim diamond in its role's latent colour that grows over the delay; the two-diamond flower replaces it on regrow. Seeds vanish if the regrow is cancelled, suspended (role harvested) or walled. Code: `DustSeedField.cs`, `CosmicDustGenerator.Seeds.cs`; toggle `carveSeedsEnabled` on the generator.
   - Filler never regrows.
+  - **Only what Stars need regrows (2026-12-12).** Once a role's bloomed and incoming flowers cover its live Stars' remaining zaps + 2, further carves of that role **stay open for the rest of the motif** and show no seed (`KeepCarveOpenAsSurplus`, DUST_LIFECYCLE_AUDIT.md §0d). With no live Star for the role, cells regrow as before. Over-carving therefore reshapes the maze for good, on top of its fuel cost.
   - The per-role `regrowthDelay` values (Bass 8, Harmony 2, Rhythm 4, Lead 1) are **stale data**. No code reads them.
 
 **Design reading.** Carving is the "spend" verb, and it does three jobs: cutting a path, making food for Stars, and digging out trapped notes (§6b). A carve through a Rhythm wall opens a shortcut *and* plants Rhythm buds. A carve through filler opens a shortcut that stays open forever, but plants nothing. Ship choice now changes the map: to a Tumble a Bass wall is slow, expensive mud; to a Chonky it is almost a corridor.
@@ -259,7 +269,7 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 ## 5. Layer 4: Stars (who you are feeding)
 
 - **One Star per active role**, so Platform Zero has 4 on screen. A role is skipped while it is walled, mid-sequence, or out of budget.
-- **The Default Star Behavior (Drifting) personality:** drift 0.5, hungry 1.1, jitter 0.2. It is slow, so the player usually brings food to it rather than chasing it.
+- **Personality is per motif (2026-12-09).** `MotifProfile.starPersonalities` is a weighted list of 8 personalities (Curious, Teaser, Skittish, Beat Dancer, …; [stars.md](../systems/stars.md)). The worked example uses the **Default Star Behavior (Drifting)**: drift 0.5, hungry 1.1, jitter 0.2. It is slow, so the player usually brings food to it rather than chasing it. **Every Phase One motif uses Curious**, which swims to the nearest ship and hovers there, so the Star comes to the player (§12).
 - **Navigation.** Tunnels with nav mode Auto resolves to **CorridorFollow**: a BFS through open cells, looking 2 cells ahead. The Star travels the boulevards and does not cut walls.
 - **Keep-clear pocket.** While its tendrils are active, the Star claims a disk of radius **3** around itself: cells there can't regrow. It does **not** remove standing dust (`forceRemoveExisting: false`). In 5-wide corridors the disk spans the corridor and its walls, so holes a player cuts next to a hunting Star stay open.
 - **Feeding rule.** A Star eats only **bloomed cells of its own role**. Its required zap count is the number of notes in its role's **next bin** (`PhaseStar.ZapState.cs:276-300`). Tendrils (buds) show how many it still needs.
@@ -271,7 +281,10 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 
 ## 6. Layer 5: Capture and its consequences
 
-- **Discovery node.** A fed Star ejects a node, which expires after `mineNodeExpireAfterLoops` = **3 loops** (set on each note set config; it overrides the role's locomotion-profile `expireAfterLoops`, and every shipped config sets it). At 175 bpm that is about **4.1 s**, a tight window. An expired node refunds its budget slot.
+- **Discovery node.** A fed Star ejects a node, which lives for the motif's `captureWindow` tier.
+  - The tier guarantees a minimum life (Onboarding 14 s, Gentle 10, Standard 7, Challenging 5, Mastery 3.5). The node then expires on the next loop boundary, and a hit restarts the window (DIFFICULTY_SCALE §3.4a).
+  - The Remix is **Mastery**, about 3.5–4.1 s, a tight window.
+  - An expired node refunds its budget slot.
 - **Nodes repaint dust.** A node doesn't carve, but every dust cell it pushes into takes on the node's role (`DiscoveryTrackNodeDustInteractor`). A chase through another role's walls slowly moves territory, star food and the next wall.
 - **Catching it is role-shaped (2026-12-07, `DISCOVERY_NODE_BEHAVIOR.md`).** The chase mirrors the energy trade:
   - **Bass** (hardest dust, richest notes) is easy to reach but takes work. It holds its own territory, so you meet it inside expensive Bass dust, and it takes 2–5 hits depending on the ship.
@@ -293,6 +306,11 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
   - It no longer clears a plus-shape when it lands, or while it moves; dust simply deflects it.
   - **Speed follows tempo** (11-29): base speed × clamp(bpm / 120, 0.5, 1.75) × role `collectableSpeed` × ±25% by MIDI velocity. Pulses (Bass slam, Lead pulse …) already follow tempo through the note's duration.
   - The one exception is a note **no ship can reach**, walled off by Cosmic Blocks or uncarveable dust. It breaks itself out along the cheapest ship-wide route: blocks on the route turn into passage, uncarveable (`Solid`) cells are carved, and ordinary dust is left for ships to plow. The vault shell is never broken. The check runs every `CollectableTuning.dustCollision.escapeCheckSeconds` (0.5 s): `Collectable.Movement.cs` `TickEscapeCheck` → `CosmicDustGenerator.OpenNoteEscape`.
+- **Groove style: how caught notes enter the loop** (chosen per player at ship select and in Options; `NotePlacementMethod`, `Vehicle.NoteRelease.cs`, `Collectable.Collection.cs`):
+  - **Cozy Co-Pilot (Auto, the default).** A caught note deposits by itself at its quantized moment. The ship is free to keep flying, and a note is lost only if the ship dies while carrying it.
+  - **Groove Commander (Manual).** A caught note joins the ship's carry queue (up to `manualReleaseQueueCapacity` = 9; a full ship bounces further notes off). The player releases each note with the release button while its window is open. The cue shows the state: an outline means wait, a pulsing disc means release now (`DefaultVehicleConfig`: arm 1 step / at least 0.5 s ahead, 1 step grace).
+  - **A miss is a bomb.** A release outside the window, or ship death with notes queued, **sacrifices** the note. It refunds 25% of its fuel and becomes a **time bomb** (`Collectable.Bomb.cs`). The blast clears a disc of radius 2 world units × the role's `bombBlastRadiusMul`: about **13 cells for Upright Bass** (×3), 9 for Soul Oohs (×2) and 4 for Electric Guitar (×1) at 0.45 units per cell. Blast clears **bloom** like plow clears, and part of the disc stays clear for good (`bombPermanentClearRatio01`: Bass 0.40, Soul 0.33, Guitar 0). The blast also drains and shoves ships nearby.
+  - **Puzzle reading.** Auto keeps the puzzle to routing and fuel. Manual adds a timing task while flying. It also gives the player a costly carve: a botched Bass release opens a room-sized hole and plants Bass food. If none of a burst's notes make it into the loop, the harvest is a **failed attempt** (below), so the role's flowers wilt.
 - **Bins and rings.** Each successful harvest fills one bin, which lands on the record as one ring. The cap is `maxLoopMultiplier` = **4** bins per role.
 - **Every ring → the wall moves** (`CosmicBlockField.cs`). When a ring lands, the **previous** role's Cosmic Blocks revert and every solid cell of the **just-harvested** role becomes a block. So each harvest walls the role you just fed, and you can't feed that role again until another role's harvest moves the wall.
   - The walled role has no Star: the ejecting Star is destroyed at ejection and isn't respawned while its role is walled (`StarPool.Spawning.cs`). It swims back in when the wall reverts.
@@ -341,7 +359,7 @@ Nudges stay within `trapNudgeRadiusCells` (3) of the musical cell. If nothing ne
 
 - **Guided placement** (`TrapTargetPlacer`) scores each candidate cell `|cost − wanted| + 0.35 × distance / radius`. *Wanted* comes from the motif-wide `TrapBudgetLedger`: target × (notes + 1) − cost so far, clamped to [0, max single]. The ledger is shared by every track and reset when the maze is generated, so a shortfall rolls forward and an expensive early note makes later notes cheaper (error diffusion on cost).
 - **Reach depends on the maze.** Guided placement moves a motif about ±2 tiers from Natural. Phase One's Tunnels reach T1–T4; Phase One Platform Zero can't go below about T3 by severity, because its Bass ridge is hard; New World mazes reach only T4–T5. Run **Tools/Astral Planes/Report Motif Trap Difficulty** before choosing a tier.
-- **Phase One ramp** (Phase Library order): Platform Zero (Phase One) 1, Ascending 1, Arrival 2, Space 2, Adventure Awaits 3, A New Discovery 4. No other phase sets a tier yet. A New Discovery at 4 drained the ship in playtest; its tier is still undecided.
+- **Phase One ramp** (Phase Library order): Platform Zero (Phase One) 1, Ascending **3** (raised from 1 on 2026-12-13 as a test; §12.2), Arrival 2, Space 2, Adventure Awaits 3, A New Discovery 4. No other phase sets a tier yet. A New Discovery at 4 drained the ship in playtest; its tier is still undecided. How the ramp feels per ship and play style: §12.
 
 ### Sealed traps: what the player sees and does
 An intentional trap is **sealed**: the note lands in its cell's dust and stays there until dug out.
@@ -476,10 +494,14 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | `corridorStep`, `corridorWidth` | C | Room count (from step) and wall thickness ((grid ÷ rooms) − width, since rooms spread evenly). About 1–2 = carvable maze (Boulevards); 3+ = real maze (Braided Loops). |
 | `corridorStep` | C | Room count ≈ (40/step) × (18/step). |
 | `genericFillRatio01` | C | Permanent free holes, so walls leak. |
-| `mineNodeExpireAfterLoops`, bpm | — | Execution difficulty, not solution count: they shorten the capture window. |
+| `captureWindow` tier, bpm | — | Execution difficulty, not solution count. The tier sets the capture window in seconds (DIFFICULTY_SCALE §3.4a); bpm sets note speed. |
 | Node `strength`, dodge knobs, `discoveryNavigation` | — | Execution difficulty: hits to capture, how hard a Lead is to reach, how far a hit node runs (`DISCOVERY_NODE_BEHAVIOR.md`). |
 | `trapDifficultyTier`, `trapNudgeRadiusCells` | — | Execution difficulty: fuel and time to dig released notes out (§6b). |
 | Ship choice (chip, bypass) | C, — | Carve pressure (§4): a chip-heavy ship turns hard walls into soft ones, raising effective ρ. |
+| `energyTightness` | — | Execution difficulty: note fuel ÷ the discovering ship's estimated work (§4). |
+| `starPersonalities` | C, — | Where demand sits: a Curious Star comes to the player and shortens legs; a Skittish or Teaser Star lengthens them (§5). |
+| Groove style (Auto / Manual) | — | Execution difficulty: Manual adds release timing, and turns misses into bombs that carve (§6). |
+| Number of roles = 2 | A | The moving wall (§6) forces strict alternation, so a two-role motif has exactly **2** sequences (§12). |
 
 **Caveats.** This model assumes that each successful harvest fills exactly one bin, in order 0 → 3. It ignores the moving wall (§6): since each harvest walls that role until another role is harvested, the same role can't be harvested twice in a row (except when no other role can progress). That rules out sequences with adjacent repeats, so W is an **upper bound**; for Platform Zero, words of length 6 over 4 letters with no adjacent repeat and no letter more than 4 times number 4·3⁵ = **972**. Grid rows (18) and dead-end counts are estimates; check them with `[MAZE:DIAG]`. Scratch script: `solutions.py` in the session scratchpad, not checked in.
 
@@ -509,7 +531,7 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 - **Shorter, denser motif.** Set `nodesPerStar = 4`: W drops to 4⁴ = 256, and the vault shell thins to 1.
 - **More room for a heavy role / bigger walls.** Raise `harvestCellsPerNote` (`CosmicDustGeneratorConfig`) so note-heavy roles keep a large wall after their harvest. Lower `densityShareFloor01` to make every share follow note counts more closely.
 - **Truly no filler.** Set the motif's `genericFillRatio01` to 0 **and** the pattern's `minGenericFillRatio01` to 0. The pattern floor otherwise keeps 10%.
-- **Longer capture window at speed.** Raise `mineNodeExpireAfterLoops` on each NoteSetConfig to 5–6. At 175 bpm, 3 loops is only about 4 s.
+- **Longer capture window.** Raise the motif's `captureWindow` tier, for example Mastery → Challenging. Tempo no longer shortens the window.
 - **Easier node chases for new players.** No maze has a Custom block yet; add one on the maze asset. Set its Discovery Navigation to Custom with `evasionMultiplier` ≈ 0.5 (Lead dodges only point-blank) and `fleeSpeedMultiplier` ≈ 0.8. To make Lead harder instead, raise `dodgeSpeedMultiplier` or shorten `dodgeCooldownSeconds` on `Lead Movement.asset`.
 - **Dig-heavy motif.** Set `trapDifficultyTier` to the top tier the report marks ✓ for this maze. Thick walls (Braided Loops, Nested Boxes) give the placer deep cells to use; 1–2-cell Boulevards walls do not.
 - **Soften a motif's traps.** Lower the tier, or set it to 0 and `trappedNoteShare01 = 0` (nudge buried notes out to open space). If the floor is set by hard dust next to the music (Phase One Platform Zero's Bass ridge), raise `trapNudgeRadiusCells` for that motif or lower the role's carve resistance instead.
@@ -545,6 +567,236 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | §10 sibling table (to 12-08) | Switchyard Long Hallways 4/3, braid .1, ~40 rooms; Last Light Boogie Braided Loops 5/3, ~24 rooms | 5/4, braid .15, ~24 rooms; 6/4, ~18 rooms. The 5/3 asset is *Braided Loops Existing* (Adventure Awaits, A New Discovery). Fixed 2026-12-08. |
 | §2, §6, §8–§10 (to 12-08) | Boulevards walls are 6 − 5 = 1 cell; Braided Loops 2 | Rooms are spread evenly across the grid (`BuildRoomAnchors`, since 2026-08), so walls are (grid ÷ rooms) − width: Boulevards 2 across / 1–2 between rows, Braided Loops 3–4 / 3. Busyness can also change the room grid (Phase One Platform Zero: 5 × 2). Measured with a port of the generator; fixed 2026-12-08. |
 | §3 (to 12-08) | Continent vs. Island read as different shapes | Same growth, different size; Glade falls back to Continent. |
+| §4 (to 12-13) | Notes pay a flat `lerp(5, 16, hardness)`; carving filler is free; every role carve regrows | Per-burst fuel budget × `energyTightness` (12-12); flat carve fee on every broken cell (0.25 on 12-12, 0.75 since 12-13); surplus carves stay open (DUST_LIFECYCLE_AUDIT §0d). Fixed 2026-12-13. |
+| §5 (to 12-13) | Every motif's Star is the slow Default (Drifting) Star | Personalities are weighted per motif since 12-09; Phase One is all Curious. Fixed 2026-12-13. |
+| §1 naming note | Phase One Platform Zero is "Bass + Guitar" | Its Guitar role is **Lead** (Electric Guitar, hardness 0.30) playing one 32-step held note per bin (`PlatformZero-Underpad-0`). Detailed in §12. |
+| DIFFICULTY_SCALE.md:62 | Phase One "not scored yet" | Still not scored on the scale's axes. §12 gives the qualitative reading. |
+
+---
+
+## 12. Phase One: how each motif changes the challenge (2026-12-13)
+
+*Read from the six `Phase One/Motifs/*.asset` profiles, their NoteSetConfigs and riffs, the maze and ship assets, and the generated tables (`ENERGY_AUDIT_TABLES.md` and `TRAP_DIFFICULTY_TABLES.md`, both generated 2026-12-12). Readings of ships and styles are **(est.)** unless marked as playtested. One playtest so far: Ascending, 2026-12-13 (§12.2). Since that playtest the carve fee is **0.75** (was 0.25), and the fee figures below are updated; the generated tables are not.*
+
+### 12.0 What Phase One shares
+
+| Constant | Value | Effect |
+|---|---|---|
+| Tempo | 137 bpm, 32 steps | Loop ≈ **3.5 s**. Node expiry (3 loops) ≈ **10.5 s**, against 4.1 s in the Remix. Phase One catches are forgiving. |
+| Roles | **Bass** (Upright Bass, hardness 0.78) + **Lead** (Electric Guitar, 0.30). A New Discovery adds **Harmony** (Soul Oohs, 0.575). | Two hardness levels: Bass is mud for light ships, Lead is soft. Guitar notes are fast (`collectableSpeed` 1.6 × tempo 1.14). |
+| Role order | Bass is listed first everywhere | On Tunnels, Bass is always the **Ridge**: the hard dust sits at the two far ends of the map (§3). |
+| Selection | `RandomPerBin` on every role | Where a role has several configs (Ascending, A New Discovery), each bin draws one, so the Star's tendril count is the only reliable price tag. |
+| Star | **Curious** on every motif | Swims to the nearest ship and hovers there. The Star comes to you, so food carved near *where you are going to be* is worth more than food carved along the way. |
+| Mazes | All Tunnels; motif filler 0 → pattern floor **10%** | The pattern alone sets the wall shape. |
+| Fuel | `energyTightness` 1 (break-even) | Notes pay each burst's cost for the ship that hit the node (§4). |
+
+**Two roles means no ordering puzzle.** The moving wall (§6) walls the role you just harvested. With only two roles, the next harvest must be the other one, so a two-role motif has exactly **2 sequences**: Bass first or Lead first. Five of the six Phase One motifs are two-role. Their challenge is maze, fuel and execution, not strategy. Only A New Discovery has a real order choice (§12.6).
+
+**Play-style axes used below.**
+
+| Axis | Style | What it means here |
+|---|---|---|
+| Carve vs route | **Plower** | Boosts straight through walls toward the Star, the node or home. Pays the carve fee, pressure and drain on every cell, and leaves surplus holes that stay open (§4). |
+| | **Navigator** | Follows corridors, and carves only for food, a node or a trapped note. Pays distance and time instead of fuel. |
+| Groove style (§6) | **Cozy Co-Pilot** (Auto) | Caught notes deposit themselves. Only routing and fuel. |
+| | **Groove Commander** (Manual) | Carries up to 9 notes and releases each in its window. A miss makes a bomb: Bass ≈ 13-cell radius with 40% left permanently clear, Soul ≈ 9 cells / 33%, Guitar ≈ 4 cells / 0%. |
+
+**Ship groups.** Columns are from the ship assets and `ENERGY_AUDIT_TABLES.md` (Ships, Role energy). "In Bass" = carve pressure / boost speed while carving Bass. "Fresh Bass" = fuel net per never-carved Bass cell (yield − carve cost), before the carve fee (0.75 since 12-13), which every broken cell also pays.
+
+| Group | Ship | Chip / bypass | Plow (w × d) | Max speed | Tank / burn | In Bass | Fresh Bass |
+|---|---|---|---|---|---|---|---|
+| **Dozer** | Chonky | 2 / 0.8 | 5 × 4 | 11 | 50 / 15 | 0.09 / 94% | **+0.15** |
+| **Heavy chippers** | Howler | 3 / 0 | 3 × 3 | 18 | 125 / 40 | 0.34 / 79% | −0.10 |
+| | Cruz | 3 / 0 | 3 × 2 | 12 | 50 / 25, 1 s spool | 0.34 / 79% | −0.10 |
+| **All-rounders** | Zip | 2 / 0 | 3 × 2 | 18 | 100 / 25 | 0.46 / 72% | −0.22 |
+| | Swoop | 2 / 0 | 3 × 2 | **8** | **110** / 20 (was 175 until 12-13) | 0.46 / 72% | −0.22 |
+| **Needles** | Tumble | 1 / 0 | 3 × 2 | 16 | 50 / 12.5 | 0.78 / 53% | −0.54 |
+| | Sandwave | 1 / 0 | 3 × 1 | 14 | 75 / 12.5 | 0.78 / 53% | −0.54 |
+| | Squiggle | 1 / 0 | **1 × 1** | 20 | 50 / 15, 1.5 s spool | 0.78 / 53% | −0.54 |
+
+- The carve fee is paid per broken cell, so a wide plow pays it several times per path cell. At 0.75 per cell, Chonky pays about 3.75 fuel per cell of path in fees, most ships 2.25, and Squiggle 0.75. Chonky's edge in Bass is real but expensive when it plows wide.
+- Lead nodes dodge and fall to one full-speed hit; Bass nodes hold their territory and take 2–5 hits (§6). Fast ships (Squiggle, Zip, Howler) suit Lead chases. Slow ships (Swoop 8, Chonky 11) struggle with dodges but meet Bass nodes where they are.
+
+**Gross fuel burned ÷ tank, 1 player, mean sequence** (`ENERGY_AUDIT_TABLES.md`). Above 1, the ship must refuel from its own catches mid-motif. `!` = one harvest's share costs more than a full tank.
+
+| Motif | Chonky | Cruz | Howler | Sandwave | Squiggle | Swoop | Tumble | Zip |
+|---|---|---|---|---|---|---|---|---|
+| Platform Zero | 1.30 | 1.69 | 1.38 | 0.81 | 0.92 | 0.54 | 1.17 | 1.09 |
+| Ascending | 2.09 | **2.81 !** | 2.21 | 1.48 | 1.71 | 0.93 | 2.07 | 1.78 |
+| Arrival | 1.36 | 1.81 | 1.44 | 0.91 | 1.04 | 0.59 | 1.29 | 1.15 |
+| Space | 1.36 | 1.81 | 1.44 | 0.88 | 1.02 | 0.59 | 1.27 | 1.15 |
+| Adventure Awaits | 2.82 | **3.79** | 2.97 | 1.92 | 2.22 | 1.26 | 2.73 | 2.39 |
+| A New Discovery | 2.11 | 2.83 | 2.22 | 1.44 | 1.66 | 0.94 | 2.04 | 1.79 |
+
+The same table's net column ((burn − note income) ÷ tank) stays below 1 everywhere except **Howler on Adventure Awaits (1.04)**, so no other ship runs dry on average. On the small motifs (Platform Zero, Arrival, Space) most ships burn somewhat more than they earn (net 0–0.99; Howler worst). On the big ones (Ascending, Adventure Awaits, A New Discovery) every ship except Howler ends with a surplus, because there are more notes to earn from. Model limits: mean sequence, flat routing skill, no wisp or void refuels; the table predates the 0.75 fee, and the 12-13 playtest showed it overstates careful play (§12.2).
+
+**Territories (est.,** from the §3 share formula; the 10% filler comes out afterwards**).**
+
+| Motif | Bass (Ridge) | Lead | Harmony |
+|---|---|---|---|
+| Platform Zero | 62% | 38%, Island | — |
+| Ascending | 57% | 43%, Archipelago | — |
+| Arrival | 47% | 53%, Archipelago | — |
+| Space | 44% | 56%, Archipelago | — |
+| Adventure Awaits | 42% | 58%, **Continent** | — |
+| A New Discovery | 32% | 40%, **Continent** | 28%, Archipelago |
+
+Across the phase, the map shifts from mostly hard Bass to mostly soft Lead, while the walls get thicker and the traps deeper.
+
+---
+
+### 12.1 Platform Zero: the open road
+
+**Puzzle.** Tunnels – Boulevards at busyness 0, so 6-wide corridors on a 5 × 2 room grid: walls **2–3 cells between room columns and a 6-cell band between the two rows**, about 77% open (COMPOSING_FOR_MAZES §3). `nodesPerStar` **2**. Bass bins hold **3** notes; Lead bins hold **1**: a single held note filling the whole 32-step loop (`PlatformZero-Underpad-0`). 2 sequences, **4 zaps** either way. Trap tier 1 (Drift).
+
+- **What it teaches:** the whole loop at its smallest. Carve Bass, feed the Bass Star, catch, carry; then one Lead flower for one Lead note.
+- **Hidden spike:** natural placement grades **T3 by severity** (TRAP_DIFFICULTY_TABLES), because the 3 Bass notes land in the Bass Ridge with nothing softer within 3 cells. Tier 1 asks for 0.5 per note, but the placer can't reach it, so at least one Bass note is usually a real dig at the map's edge.
+
+**By ship.** Every ship finishes with fuel to spare (gross 0.54–1.69). **Chonky** walks through the Bass Ridge and the trapped Bass notes. **Needles** pay mud prices (53% boost speed) for exactly the cells this motif cares about. That is only 3 notes' worth, so it shows the cost without punishing it. **Howler** (net 0.99 of a tank beyond its income) and **Cruz** (0.71) come closest to empty.
+
+**Carve vs route.**
+- *Navigator:* the roads are wide and straight. The only forced carving is Bass food at the far ends and the trapped Bass note.
+- *Plower:* the 2–3-cell column walls are cheap shortcuts. The 6-cell row band is a real dig, worst for needles if it is Bass. With so few zaps, the Star's food need is tiny (3, then 1), so almost every plow beyond food becomes a **permanent surplus hole** (§4). A Plower turns the map into open field within one harvest.
+- *Order:* Bass first walls the Ridge, which sits at the edges and barely matters. Lead first walls the Lead Island, which is also small. The order hardly changes the map, which suits an opener.
+
+**Groove style.** The gentlest introduction to Manual: at most 3 notes carried. The Lead note is one long held note, so there is one window per Lead harvest. A missed Bass release is a 13-cell bomb that blows through the row band and leaves 40% of it open for good: a costly mistake that happens to help a Navigator. Because N = 2, losing a whole burst (failed attempt, flowers wilt) costs a third of the motif.
+
+### 12.2 Ascending: the long haul
+
+**Puzzle.** Tunnels – Long Hallways: 8 × 3 rooms, walls **1–2 across / 3 between rows**, very straight (0.95), few loops (braid 0.15, ≈1.25 routes per room pair), ~74% open. `nodesPerStar` **3**. Bass bins **7**, Lead bins **4** (both configs of each role have the same count). Sequences: **Lead–Bass–Lead = 15 zaps**, **Bass–Lead–Bass = 18**. **Trap tier 3** (Undertow) since 2026-12-13, raised from 1 after the playtest below. **`energyTightness` 0.5** (test value).
+
+- **What changes from Platform Zero:** about 4× the zaps (16.5 mean vs 4), a third harvest, and the first real **order choice**, even though it is still only 2 sequences. Lead-first is cheaper *and* means you harvest Bass only once.
+- **The model's fuel spike, not the player's.** The energy report puts it second only to Adventure Awaits (gross 0.93–2.81, Cruz flagged `!`). The 12-13 playtest showed that figure assumes far more boosting than a careful player does (below).
+
+**Playtest 2026-12-13 (Tumble and Swoop, tightness 0.5, tier 1, fee 0.25).** Both ships finished with a healthy tank and never needed a gravity void. Each run lost one Star, which forced a second round of carving, and some carving went beyond what the Stars needed. `[ENERGY:BURST]` confirmed that tightness was applied: Tumble earned 3.2–3.8 per note (about 39 fuel over its two logged bursts), Swoop 4.7–5.6 (about 78 over three). Why fuel never got tight:
+1. **Careful play is nearly free.** Only boosting burns fuel; ordinary flying costs nothing. The hallways are open, and the Curious Star comes to you. The only forced carving was a few flower cells per harvest and about one shallow trapped note per burst (trap cost 1.4–5.5 per burst).
+2. **The budget pays for carving a careful player never does.** Its "access" term was 3.9–5.3 cells per note, because Phase One motifs have a lot of dust and few notes (0.25 × 173–235 live cells ÷ 11 notes per round). A Navigator cuts about one cell per note, so even half the estimate still pays well.
+3. **Tightness cuts every ship's margin by the same proportion.** The budget prices each burst for the discovering ship: Swoop's estimate was 9.3–11.2 per note and Tumble's 6.3–7.7. Lowering tightness alone does not make the ships feel different.
+4. **The real cost was the lost Star.** Its flowers wilted, so food had to be carved again (§6).
+
+**Lesson:** `energyTightness` only bites where carving is forced. On a routing-friendly maze it scales income that a careful player hardly needs. It combines with forced digging: trap cost is repaid only at the tightness ratio, so at 0.5 half of every dig comes out of the tank. Hence tier 3 here, together with the global carve fee raised 0.25 → **0.75** (`DefaultVehicleConfig`, 12-13). That makes every broken cell cost something, and makes wide plows pay more for over-carving. *Not yet playtested.*
+
+**Playtest 2026-12-13, third run (Swoop, tier 3, tightness 0.5, fee 0.75).** Swoop still finished easily.
+- **Spend:** 191 fuel (134 boosting over 7.2 s, 57 carving).
+- **Income:** 163 from 18 notes (4.6–11.9 per note).
+- **Margin:** its lowest point was 80 of 175.
+- **Why it stayed easy:**
+  - The pay estimate (about 326 over the run, mostly the trap term) ran about 1.7× actual spend, so tightness 0.5 paid back about 85% of real cost.
+  - A 175 tank covers almost the whole motif on its own.
+- **Lesson:** fuel income settings scale with each ship's own estimate. Only tank size, or a better estimate, makes a big-tank ship feel the motif.
+- **Changed:** Swoop's tank 175 → **110**.
+- **Not yet tried:** a shorter capture window. As of 2026-12-13 that is the motif's `captureWindow` tier.
+
+**Playtests 2026-12-13, runs 4–5 (tightness 0.25, void refuel 20/s):**
+- **Results:** Swoop came close to failing, which reads as a fair challenge for experts. Chonky had one panic moment (low point 10 of 50) and was otherwise easy. Sandwave was very easy.
+- **Why:** income was about 5 per note for every ship. What differed was real spend: Swoop's slow chases versus cheap play from Sandwave and Chonky.
+- **Fix:** the budget estimate was recalibrated (ENERGY_AUDIT §9a), and Ascending now uses tightness **0.32**.
+- **Modelled income as a share of real spend:** Swoop ~48%, Sandwave ~77%, Chonky ~95%.
+- **Still to fix:** the trap term overpays heavy diggers.
+
+**Accepted as Standard, 2026-12-13.** After the runs above, Ascending felt moderately challenging for an expert with every ship. It is now the reference for the **Standard** capture tier (DIFFICULTY_SCALE §3.4a: 7 s minimum, expiring on the next boundary).
+- **Further difficulty:** comes from a lower tier, Challenging or Mastery. A shorter window forces boosting, because letting a node expire and growing a new one is the bigger risk.
+- **Change from the tested runs:** the third harvest, after bin expansion, used to get 14–21 s windows because the loop doubled. It now gets 7–14 s.
+
+**By ship.** Bass owns ~57% of the walls, so most 1–2-cell shortcuts and, at tier 3, most dig routes are Bass. **Chonky** and the **heavy chippers** dig through at 79–94% speed. **Needles** drop to half speed and pay about 1.5 fuel per Bass cell with the 0.75 fee (est.). That difference does not depend on the per-ship pay, so it should show. **Swoop**'s 175 tank absorbs the most shortfall, but its top speed of 8 makes the long hallways slow.
+
+**Carve vs route.**
+- *Navigator:* long hallways with few loops, so detours are long, but they cost time, not fuel. The playtest showed this is the efficient way to play Ascending, not the expensive one.
+- *Plower:* the 1–2-cell walls make straight lines tempting. With the 0.75 fee and surplus carves staying open, each shortcut now costs fuel for every cell the plow breaks (3 cells per path cell for most ships, 5 for Chonky). Expect Plowers to be the ones who run dry.
+- *Digging (tier 3):* the target is about 4.5 cost units per note across 16.5 notes. That forced Bass dig is what should make careful players save fuel.
+- *Order:* each harvest walls the role just fed and releases the previous wall. Lead–Bass–Lead walls the Lead Archipelago twice; its fragments are local, so the hallways stay mostly intact.
+
+**Groove style.** The biggest carry so far: 7 Bass notes from one burst. Manual players release over two loops or more while flying down hallways, and the straight corridors make flying while timing manageable. Missed Bass releases blast permanent holes through several 1–2-cell walls, which opens the maze up for the rest of the motif.
+
+### 12.3 Arrival: go around
+
+**Puzzle.** Tunnels – Braided Loops: 6 × 3 rooms, walls **3–4 across / 3 between rows**, twisty (0.4), many loops (braid 0.8, ≈5 routes per room pair). `nodesPerStar` **2**. Bass **4**, Lead **5**: **9 zaps** either way. Trap tier **2** (Current, target 2 per note).
+
+- **What changes:** walls become real (3–4 thick), loops become plentiful, and the guided placer starts sealing notes on purpose (a 2-per-note target where Ascending had none).
+- Lead is now the larger territory (~53%). Bass is now the minority, but still owns both ends of the map.
+
+**By ship.** The cheapest motif after Platform Zero (gross 0.59–1.81). The thick walls make carving between rooms expensive for every ship. **Chonky** still treats Bass walls as passable. **Needles** should not cut between rooms at all. **Howler** burns well past its income here (net 0.67 of a tank); Zip (0.19) and Swoop (0.04) only just.
+
+**Carve vs route.**
+- *Navigator:* the motif rewards going around: about 5 routes between any two rooms, and Curious Stars meet you on the way.
+- *Plower:* a 3–4-cell wall costs 3–4 × fee × plow width plus pressure, and the cut stays open as surplus once the Star is fed. It pays only for Chonky, or when cutting through soft Lead.
+- *Trapped notes:* tier 2 puts a few notes 1–2 cells into dust. Digging them out is the forced carving.
+
+**Groove style.** 4–5 notes per burst. A Bass bomb is the cheapest way through a 3–4-cell wall, and a Lead bomb (4 cells, nothing permanent) barely dents one. Commander mistakes on Bass are forgiving here; on Lead they are pure loss.
+
+### 12.4 Space ("Here"): big rooms, deep walls
+
+**Puzzle.** Tunnels – Gentle Chambers: 5 × 2 big rooms with plazas (0.4), walls **5 across / 10 between rows**, only ~59% open: the most dust in the phase (wall fraction 48%). `nodesPerStar` **2**. Bass **3**, Lead **5**: **8 zaps** either way. Trap tier **2**. *(The asset's `motifId`/`displayName` is "Here".)*
+
+- **What changes:** rooms are wide and walls are deep. Natural traps grade T1 by load but **T3 by severity** (TRAP_DIFFICULTY_TABLES ⚠): most notes are free, a few sit deep (worst single note ≈ 27 cost units). The 5- and 10-cell walls are what make those deep cells possible.
+- The fuel budget's access term is the phase's highest per note (343 live dust cells), so notes pay well: 6.2–20.3 fuel per note by discovering ship.
+
+**By ship.** Gross is the same as Arrival (0.59–1.81), but the risk is concentrated: one deep trap can cost a needle a large share of its 50 tank (est.). Howler again burns past its income (net 0.78). **Chonky**'s 4-deep plow is the best tool for a 10-cell wall; **Squiggle**'s 1-cell plow is the worst. Fast ships do well in open rooms when chasing Lead nodes and fast Guitar notes.
+
+**Carve vs route.**
+- *Navigator:* very little carving between rooms (braid 0.5 links them), but food lives in wall faces. Carve the room's edge, not into the wall.
+- *Plower:* crossing a 10-cell band is the most expensive straight line in the phase. Plowing is a bad idea here unless the band is soft Lead and the ship is Chonky.
+- *Order:* Lead first walls more than half the walls (Lead ~56%), which can close room exits until the Bass harvest moves the wall. Bass first walls the Ridge ends and keeps the middle rooms open. **Bass first** is the calmer order here.
+
+**Groove style.** Big rooms give room to fly while timing releases. A missed Bass release is the only "free" way through a 10-cell wall (13-cell radius, 40% permanent), but Bass has only 3 notes per bin. Guitar notes move fast in open space, so catching them before carrying is the harder part, in either style.
+
+### 12.5 Adventure Awaits: the marathon
+
+**Puzzle.** Tunnels – Braided Loops Existing: 8 × 3 rooms, walls **2–3 across / 4–5 between rows**, the twistiest maze in the phase (straightness 0.2, braid 0.8), ~64% open. `nodesPerStar` **4** (the phase maximum). Bass **4**, Lead **8**: two Bass and two Lead harvests in either order, **24 zaps**. Trap tier **3** (Undertow, target 4.5 per note).
+
+- **What changes:** the longest motif (4 harvests), the first Lead **Continent** (~58% of walls), and digging out sealed notes becomes routine.
+- **The fuel peak of the phase.** It has the highest gross for every ship (1.26–3.79), above A New Discovery despite a lower trap tier. **Howler runs dry** (net 1.04). Cruz needs nearly four tanks over the motif.
+
+**By ship.** Only **Swoop** comes close to one tank (1.26). Everyone else lives on note income, so a failed attempt (wilted flowers, re-carving) is what breaks a run. Each Lead harvest walls the Continent, so half the time the map is cut by a large hard wall. **Chonky** and **Howler** can cut back through; **needles** must route around.
+
+**Carve vs route.**
+- *Navigator:* twisty but heavily looped, so routes exist. The cost is time, and walling the Lead Continent removes many of them every other harvest.
+- *Plower:* 2–3-cell column walls are cuttable, 4–5-cell row bands are not cheap. With 4 harvests, surplus holes accumulate: a Plower ends with a very different, much more open map than a Navigator.
+- *Trapped notes:* about 4.5 cost units per note, across 24 notes: the dig is now the main fuel sink.
+
+**Groove style.** Up to 8 Lead notes carried, often while digging the next sealed note. That is the first real **timing-while-carving** test. Lead bombs (4 cells, nothing permanent) don't help the dig, so a Commander's Lead misses are pure loss. Bass misses still blast through the 4–5-cell bands.
+
+### 12.6 A New Discovery: choose your road
+
+**Puzzle.** The same maze as Adventure Awaits (Braided Loops Existing). `nodesPerStar` **3**, and the phase's only **three-role** motif: Bass (bins draw **4, 9 or 3**), Lead (**8** every bin), Harmony (Soul Oohs, bins draw **2, 5 or 5**). Trap tier **4** (Riptide, target 9 per note). In playtest it drained the ship (§6b); its tier is still open.
+
+- **What changes:** a third Star and a real **order puzzle**. There are 3 × 2 × 2 = **12 sequences** of 3 harvests with no adjacent repeat. Zaps range from about **7** (Harmony 2 → Bass 3 → Harmony 2, the luckiest draws) to **25** (Lead → Bass 9 → Lead). With mean draws: Harmony–Bass–Harmony ≈ 13, Lead–x–Lead ≈ 20–21.
+- **RandomPerBin makes it a reading test.** The Bass Star might want 3 or 9. The tendrils show the price once the Star is charging, and the best order depends on that draw.
+- Three walls rotate: walling Lead closes the Continent (~40%), walling Harmony closes an Archipelago, and walling Bass closes the Ridge ends.
+
+**By ship.** Gross 0.94–2.83, below Adventure Awaits, because N is 3, not 4. The deepest traps in the phase (9 per note target) make it the most dig-heavy: a needle digging a sealed note through Bass pays about 1 fuel per cell. **Chonky** or **Swoop** are the safe picks. **Cruz** and **Howler** are the risky ones.
+
+**Carve vs route.**
+- *Planner first:* skipping Lead (Harmony–Bass–Harmony or Bass–Harmony–Bass) roughly halves the zaps and leaves the Lead Continent unwalled all motif. This is the phase's first case where **strategy beats execution**.
+- *Navigator:* the cheap order keeps the twisty maze's loops intact.
+- *Plower:* surplus holes and deep traps both drain the tank. Plowing pays only on a Dozer.
+
+**Groove style.** A Bass bin of 9 fills the carry queue exactly (capacity 9). Soul Oohs adds a mid-size bomb (≈9 cells, 33% permanent). Groove Commander on tier 4 traps is the hardest combination in Phase One: releasing on time while digging sealed notes out of the deepest dust.
+
+### 12.7 Phase-wide summary
+
+| Motif | Main test | Easiest ship | Hardest ship | Favoured style | Groove Commander adds |
+|---|---|---|---|---|---|
+| Platform Zero | Learn the loop; one Bass dig at the edge | Swoop, Sandwave | Howler, Cruz | Either | 3 notes max; a Bass miss blows open the row band |
+| Ascending | Distance; Bass digs at tier 3 (since 12-13) | Swoop, Chonky | Needles in digs; Cruz | **Navigator** (proven in play); Plowers pay the fee | 7-note carries while flying |
+| Arrival | Going around real walls | Swoop | Howler, Cruz | **Navigator** | Bass misses are useful carves |
+| Space | Deep walls, a few deep traps | Chonky, Swoop | Howler, Cruz; Squiggle in digs | **Navigator**, Bass first | Timing in open rooms; fast Guitar notes |
+| Adventure Awaits | Endurance: 4 harvests, tier 3 digs | Swoop | **Cruz; Howler runs dry** | Navigator | Timing while digging |
+| A New Discovery | Order choice + deepest digs | Chonky, Swoop | Cruz, Howler | **Planner**, then Navigator | Full 9-note queue; tier 4 digs |
+
+**Design reading.**
+1. **The modelled fuel ramp is not monotonic, but the model overstates what players spend.** In the report, Ascending (2nd) and Adventure Awaits (5th) are the two heaviest motifs. In the 12-13 playtest, Ascending at tightness 0.5 still left Tumble and Swoop with fuel to spare, because the report assumes 2 s of boosting per harvest and about a dozen access cells, which careful players don't use. Treat the tank-ratio table as a ceiling for Plowers, not a forecast. Fuel pressure on careful players comes from **forced** carving: traps, Star food, and re-carving after a lost Star (§12.2).
+2. **Strategy arrives only at the end.** Five motifs are two-role (2 sequences each), so the phase teaches execution, maze reading and fuel first, then asks for planning in its last motif. That suits a first phase. Moving Harmony into an earlier motif would teach order choice sooner.
+3. **Cruz has the highest gross burn in every Phase One motif** (50 tank, 25 burn, 1 s spool), **Howler the worst balance** (it burns past its income everywhere), and Swoop was the safest (175 tank; cut to 110 on 2026-12-13 after it finished Ascending at 46% of its tank with tightness 0.5). If ship choice should be a style rather than a difficulty setting, those two need tuning, or Phase One a higher tightness.
+4. **The maze sequence alternates "carve" and "route" well:** Boulevards (both) → Long Hallways (carve) → Braided Loops (route) → Gentle Chambers (route, deep) → Braided Loops Existing (both, with digs).
+5. **Bomb size follows the role, not the motif.** In thick-wall motifs, Groove Commander's Bass misses are a hidden carving tool. Decide whether that is intended before tuning Manual difficulty.
+
+**Open questions.**
+- Rerun **Report Motif Energy Budget** and **Report Motif Trap Difficulty**: regenerate with the 0.75 fee and surplus regrow, and recheck Space's severity flag.
+- Replay Ascending (tier 3, tightness 0.5, fee 0.75) with Tumble and Swoop, with `logEnergyBreakdown` on (enabled 12-13) to see what fuel goes to boosting, carving and drain. If careful players still finish full, add `budgetAccessCellsPerDustPerNote` to the review: with few notes per round, the access term pays for carving a Navigator never does.
+- Playtest each motif with one Dozer, one Needle and Swoop, in both groove styles. Log `[ENERGY:BURST]`, `[TRAP:RUN]` and `[DUST:PERSIST]`.
+- Should A New Discovery stay at tier 4, given it is also the phase's only strategy motif?
+- Score Phase One on DIFFICULTY_SCALE.md's axes, using this section as the qualitative reading.
 
 ---
 

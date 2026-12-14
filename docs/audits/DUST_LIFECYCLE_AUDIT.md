@@ -71,7 +71,7 @@ Flowers (Star food) come only from carved role dust regrowing from a blooming so
 **New gate** in `RequestRegrowCellAt` (`KeepCarveOpenAsSurplus`, `CosmicDustGenerator.RoleRegrowth.cs`):
 - **Applies to:** blooming-source role cells.
 - **Need** = Σ `RemainingZapCount` of that role's live Stars.
-- **Coming** = bloomed flowers + blooming regrows already on the way.
+- **Coming** = **usable** bloomed flowers + blooming regrows already on the way. *Usable* (fix 2026-12-13): flowers the role's Star can reach past Cosmic Blocks and the vault, and that none of its vines has already failed to reach (`PhaseStarDustAffect.CountUsableFlowers`, `PhaseStarCravingNavigator.CountReachableFlowers`). Before the fix the gate counted every flower on the map. In the 12-13 Ascending playtest a Bass Star with 2 zaps left starved: flowers it couldn't eat filled the quota, so every fresh Bass carve stayed open with no bud.
 - **Rule:** when coming ≥ need + `foodRegrowSurplus` (2), the cell goes into `_surplusClearCells` and stays open for the motif. It shows no carve seed.
 
 **Exceptions:**
@@ -82,6 +82,14 @@ Flowers (Star food) come only from carved role dust regrowing from a blooming so
 **Config and logs:**
 - Kill switch: `CosmicDustGeneratorConfig.regrowOnlyWhatStarsNeed`.
 - Logs: `[DUST:PERSIST]` per kept cell (verbose), plus a motif total at `ClearMaze`.
+
+**Second fix, 2026-12-13 (same playtest, Bass bin 1):** carving near the Bass Star still produced no food.
+- **Cause:** a Curious Star hovers ~1.25 cells from the ship, and its radius-3 keep-clear pocket vetoed every regrow near it. The seeds stalled, and the gate also counted those stalled regrows as food coming.
+- **Fixes:**
+  - **Gate:** vetoed regrows no longer count as coming (`CountPendingBloomingRegrows`).
+  - **Pocket:** a Star's pocket no longer vetoes its own food (`IsOwnFoodInStarPocket` in `RegrowVetoAt`). A blooming-source cell of the Star's attuned role may regrow there when the cell's only claims are pockets of Stars of that role. The Star-body overlap veto still applies, and the gate caps the number of regrowing buds at need + 2.
+  - **Log:** the stuck-seed log `[DUST:SEED] stuck … veto=` is now always on.
+- Compiled, not playtested.
 
 It pairs with the flat carve fee (`VehicleConfig.carveFuelBasePerCell`, ENERGY_AUDIT §9): over-carving costs fuel and also reshapes the maze for good.
 

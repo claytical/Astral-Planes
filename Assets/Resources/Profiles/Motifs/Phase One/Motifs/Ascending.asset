@@ -42,4 +42,5 @@ MonoBehaviour:
   trapRole: 4
   trappedNoteShare01: -1
   trapNudgeRadiusCells: 3
-  trapDifficultyTier: 1
+  trapDifficultyTier: 3
+  energyTightness: 0.32

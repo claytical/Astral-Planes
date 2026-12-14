@@ -18,6 +18,7 @@ MonoBehaviour:
   audio: {fileID: 11400000, guid: 0b1ee169d02745f3b75d0918bc423a99, type: 2}
   bpm: 168
   stepsPerLoop: 32
+  captureWindow: 3
   phraseLengthLoopsOverride: 0
   nodesPerStar: 12
   starBehavior: {fileID: 11400000, guid: 9dd08ed983d384107aaff4f28fa8803d, type: 2}

@@ -241,8 +241,35 @@ public partial class PhaseStarDustAffect
     private readonly List<Vector2Int> _blockedExpiredScratch = new();
     private string _lastRejectLog;
 
+    // Flowers a vine of this star has failed to reach at least once (blocked or bore timeout).
+    // They stay star food (the vine retries after the cooldown), but the surplus-regrow gate
+    // doesn't count them as food on its way. Cleared with the tentacles (ResetTentacles).
+    private readonly HashSet<Vector2Int> _failedTargets = new();
+
+    /// <summary>
+    /// Bloomed cells of <paramref name="role"/> this star can actually feed on: reachable past
+    /// Cosmic Blocks / the vault, and not already failed by one of its vines. The surplus-regrow
+    /// gate (CosmicDustGenerator.KeepCarveOpenAsSurplus) counts these, not every flower on the map,
+    /// so walled-in or unboreable flowers can't stop fresh carves from blooming (playtest 12-13).
+    /// </summary>
+    public int CountUsableFlowers(MusicalRole role)
+    {
+        var gen = GameRefs.Dust;
+        if (gen == null || role == MusicalRole.None) return 0;
+        var flowers = gen.GetFlowerCells(role);
+        if (flowers.Count == 0) return 0;
+        if (_navigator == null)
+        {
+            int n = 0;
+            for (int i = 0; i < flowers.Count; i++) if (!_failedTargets.Contains(flowers[i])) n++;
+            return n;
+        }
+        return _navigator.CountReachableFlowers(flowers, _failedTargets);
+    }
+
     private void MarkTargetBlocked(Vector2Int cell)
     {
+        _failedTargets.Add(cell);
         _blockedUntil[cell] = Time.time + Mathf.Max(0f, Cfg.blockedTargetCooldownSeconds);
         if (GameFlowManager.VerboseLogging)
             Debug.Log($"[STAR:TARGET] vine blocked cell={cell} role={_attunedRole} cooldown={Cfg.blockedTargetCooldownSeconds:0.##}s");
