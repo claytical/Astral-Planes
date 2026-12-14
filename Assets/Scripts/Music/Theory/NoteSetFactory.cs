@@ -163,7 +163,9 @@ public class NoteSetFactory : MonoBehaviour
     bool sameRootAcrossBins = track.ActiveProfile != null
         ? track.ActiveProfile.sameRootAcrossBins
         : (cfg.roleProfile != null && cfg.roleProfile.sameRootAcrossBins);
-    Chord targetChord = sameRootAcrossBins ? chordSeq[0] : chordSeq[binIndex % chordSeq.Count];
+    // Same chord-index rule as every runtime path (quantize, clash-avoid, retune) so the riff is
+    // built on the chord the bin will actually be judged against.
+    Chord targetChord = sameRootAcrossBins ? chordSeq[0] : chordSeq[track.ResolveChordRegionIndex(binIndex, chordSeq.Count)];
 
     // ByVoice roles (voiceIndex > 0): anchor this voice to its own chord tone — root for voice 0,
     // the chord's next interval for voice 1, etc. — instead of every voice converging on the bare

@@ -23,6 +23,10 @@ public class HarmonyDirector : MonoBehaviour
     public int ProgressionOffset => _progressionOffset;
 
     private bool _hasPendingProfileSwap;
+    // Whether the staged swap may pivot (rotate) into the new progression. Only mid-motif swaps
+    // (the alternate progression) pivot. A motif's own progression always starts unrotated,
+    // because NoteSetFactory bakes each bin's riff against chordSequence[bin] with no offset.
+    private bool _pendingPivot;
 
     // Re-key offset so TryGetChordAt agrees with NoteSetFactory's authored register:
     // NoteSetFactory rekeys chordSequence[0].rootNote to the current motif's keyRootMidi
@@ -140,7 +144,7 @@ public class HarmonyDirector : MonoBehaviour
             ptm.currentMotif.chordProgression != null)
         {
             if (GameFlowManager.VerboseLogging) Debug.Log($"[CHORD][HD] Initializing from motif '{ptm.currentMotif.name}' profile '{ptm.currentMotif.chordProgression.name}'.");
-            SetActiveProfile(ptm.currentMotif.chordProgression, applyImmediately: true);
+            SetActiveProfile(ptm.currentMotif.chordProgression, applyImmediately: true, pivot: false);
         }
     }
 }
@@ -157,8 +161,11 @@ public class HarmonyDirector : MonoBehaviour
 {
     if (!useMotifChordProfiles) return;
     if (newMotif?.chordProgression == null) return;
+    // The new motif's NoteSets are generated right after this event with no rotation, so drop
+    // any pivot left over from the previous motif's alternate swap now, not at the next boundary.
+    _progressionOffset = 0;
     if (newMotif.chordProgression == profile) return;
-    SetActiveProfile(newMotif.chordProgression, applyImmediately: false);
+    SetActiveProfile(newMotif.chordProgression, applyImmediately: false, pivot: false);
 }
     private void HandlePhaseChangedBridgeAware()
 {
@@ -172,7 +179,7 @@ public class HarmonyDirector : MonoBehaviour
         if (motif != null && motif.chordProgression != null)
         {
             // Stage for swap at the next commit (do not apply immediately here).
-            SetActiveProfile(motif.chordProgression, applyImmediately: false);
+            SetActiveProfile(motif.chordProgression, applyImmediately: false, pivot: false);
         }
     }
 
@@ -180,14 +187,17 @@ public class HarmonyDirector : MonoBehaviour
     //    PhaseBridgeSignature start/mid-bridge timings and the CommitNextChordNow force flag were
     //    never reachable (BridgeLibrary.Default() always returned AtBridgeEnd) and were removed.
 }
-    public void SetActiveProfile(ChordProgressionProfile profile, bool applyImmediately)
+    /// <param name="pivot">True for a mid-motif swap (alternate progression): rotate the new
+    /// progression to pivot on the chord sounding now. False for a motif's own progression,
+    /// which must stay unrotated to match the riffs NoteSetFactory baked for each bin.</param>
+    public void SetActiveProfile(ChordProgressionProfile profile, bool applyImmediately, bool pivot = true)
     {
         if (profile == null) return;
 
         if (applyImmediately)
         {
             // Swap NOW and snap everyone to chord 0
-            _progressionOffset = ComputeProgressionOffset(profile, GetPlayheadBinSafe());
+            _progressionOffset = pivot ? ComputeProgressionOffset(profile, GetPlayheadBinSafe()) : 0;
             this.profile = profile;
             RecomputeKeyRekeyDelta();
 
@@ -208,6 +218,7 @@ public class HarmonyDirector : MonoBehaviour
             // Stage for the next downbeat commit
             _pendingProfile        = profile;
             _hasPendingProfileSwap = true;
+            _pendingPivot          = pivot;
         }
     }
     private int GetPlayheadBinSafe()
@@ -327,7 +338,9 @@ public class HarmonyDirector : MonoBehaviour
             // IMPORTANT: only a real profile swap should reset all tracks to chord 0.
             if (_hasPendingProfileSwap && _pendingProfile != null)
             {
-                _progressionOffset = ComputeProgressionOffset(_pendingProfile, GetPlayheadBinSafe());
+                _progressionOffset = _pendingPivot
+                    ? ComputeProgressionOffset(_pendingProfile, GetPlayheadBinSafe())
+                    : 0;
                 profile = _pendingProfile;
                 RecomputeKeyRekeyDelta();
                 _pendingProfile = null;

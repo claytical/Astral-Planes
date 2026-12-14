@@ -133,6 +133,19 @@ public partial class InstrumentTrack
         return best;
     }
 
+    // Retune rule: keep the root-transposed note when it sits comfortably on the chord — either a
+    // chord tone or a non-chord tone (passing tone / 9th / 6th) that doesn't clash with any chord
+    // tone. Snap only when it clashes (minor 2nd / major 7th / tritone against a chord tone), e.g.
+    // a major 3rd landing on a minor chord. Without this, a riff's authored passing tones
+    // collapsed onto chord tones on every progression swap.
+    private static int KeepPassingToneOrSnap(int shifted, List<int> allowedSorted)
+    {
+        foreach (var tone in allowedSorted)
+            if (IsClashingInterval(shifted, tone))
+                return SnapToNearestChordTone(shifted, allowedSorted);
+        return shifted;
+    }
+
     // Circular pitch-class distance. Clash = minor 2nd/major 7th (dist 1) or tritone (dist 6).
     private static bool IsClashingInterval(int noteA, int noteB)
     {
@@ -186,6 +199,14 @@ public partial class InstrumentTrack
         var soundingAtStep = GetSoundingNotesFromSiblings(stepIndex);
         if (soundingAtStep.Count == 0) return midiNote;
 
+        // Keep the authored pitch unless it genuinely clashes. A riff's non-chord tones (e.g. a
+        // D passing tone over a C chord) are intentional; snapping them to a chord tone just
+        // because a sibling note shares the step changed the placed note vs. what the player heard.
+        bool clashes = false;
+        foreach (var sounding in soundingAtStep)
+            if (IsClashingInterval(midiNote, sounding)) { clashes = true; break; }
+        if (!clashes) return midiNote;
+
         int bin = BinIndexForStep(stepIndex);
         var ns = GetNoteSetForBin(bin);
         var region = ns?.chordRegion;
@@ -206,7 +227,11 @@ public partial class InstrumentTrack
         if (allowed.Count == 0) return midiNote;
         allowed.Sort();
 
-        return ShiftByOctavesIntoTrackRange(SelectChordToneAvoidingClashes(midiNote, allowed, soundingAtStep));
+        int resolved = ShiftByOctavesIntoTrackRange(SelectChordToneAvoidingClashes(midiNote, allowed, soundingAtStep));
+        if (GameFlowManager.VerboseLogging && resolved != midiNote) Debug.Log(
+            $"[CLASH] track={name} step={stepIndex} bin={bin} in={midiNote} out={resolved} " +
+            $"sounding=[{string.Join(",", soundingAtStep)}] chordRoot={chord.rootNote}");
+        return resolved;
     }
 
     private int QuantizeNoteToBinChord(int stepIndex, int midiNote, int authoredRootMidi = int.MinValue) {
@@ -381,7 +406,7 @@ public partial class InstrumentTrack
             // match with the target chord must not skip it — that discards the octave
             // encoded in the progression. Octave-fit only if the result is unplayable.
             int shifted = ShiftByOctavesIntoTrackRange(note + rootDelta);
-            int retuned = ShiftByOctavesIntoTrackRange(SnapToNearestChordTone(shifted, allowed));
+            int retuned = ShiftByOctavesIntoTrackRange(KeepPassingToneOrSnap(shifted, allowed));
             if (GameFlowManager.VerboseLogging && retuned != note) Debug.Log(
                 $"[RETUNE_CHANGED] track={name} step={step} bin={bin} noteIn={note} authoredRoot={authoredRoot} " +
                 $"chordRoot={chord.rootNote} rootDelta={rootDelta} retuned={retuned}");
