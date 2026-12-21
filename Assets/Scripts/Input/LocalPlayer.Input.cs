@@ -39,6 +39,12 @@ public partial class LocalPlayer
     private InputAction _driveAction;       // Keyboard: S/Down = -1, W/Up = +1 (screen Y)
     private InputAction _thrustAction;      // Keyboard: Shift; Mouse: left click — boost
     private bool _kbmThrustHeld;            // KBM boost currently on (TurnOnBoost sent)
+    private bool _padThrustHeld;            // gamepad boost currently on (TurnOnBoost sent)
+    private Vehicle _padThrustPlane;        // plane _padThrustHeld refers to (reset when it changes)
+
+    // Gamepad trigger hysteresis for the polled boost (no Hold interaction: boost engages at once).
+    private const float PadThrustOnThreshold  = 0.2f;
+    private const float PadThrustOffThreshold = 0.1f;
 
     // ---- Device / scheme queries -----------------------------------------------------------
 
@@ -281,18 +287,56 @@ public partial class LocalPlayer
             else if (!held && _kbmThrustHeld) plane.TurnOffBoost();
             _kbmThrustHeld = held;
         }
+        else if (!IsKbmPlayer)
+        {
+            TickPadThrust();
+        }
     }
 
-    public void OnThrust(InputValue value)
+    // Gamepad boost is level-triggered: the trigger is read every frame and the boost state is
+    // reconciled to it, so a missed release event (device disable/enable, map switch, Steam Input
+    // fallback) can no longer leave the ship boosting on its own (playtest 12-20, Steam Deck).
+    private void TickPadThrust()
     {
-        if (IsKbmPlayer) return; // keyboard/mouse boost is polled in Update
-        float v = value.Get<float>();
-        if (v > 0 && ModalMenu.ShouldSuppressInput) return;
-        if (v > 0) plane?.TurnOnBoost(v);
-        else plane?.TurnOffBoost();
-        if (GameFlowManager.VerboseLogging) Debug.Log($"[VEHICLE] Thrusting stopped at {v}");
+        if (_padThrustPlane != plane)
+        {
+            _padThrustPlane = plane;
+            _padThrustHeld = false;
+        }
 
+        float v = ReadPadThrust();
+        bool allowed = !_inputLocked && !ModalMenu.ShouldSuppressInput;
+        bool held = allowed && (_padThrustHeld ? v > PadThrustOffThreshold : v >= PadThrustOnThreshold);
+
+        if (held)
+        {
+            // Called every frame while held: idempotent apart from refreshing the analog burn
+            // multiplier, and it re-engages boost once the tank has fuel again.
+            plane.TurnOnBoost(v);
+        }
+        else if (_padThrustHeld || plane.boosting || plane.BoostRequested)
+        {
+            if (!_padThrustHeld && GameFlowManager.VerboseLogging)
+                Debug.Log($"[INPUT:THRUST] {name}: boost was on with the trigger released (v={v:F2}); turning it off.");
+            plane.TurnOffBoost();
+        }
+        _padThrustHeld = held;
     }
+
+    private float ReadPadThrust()
+    {
+        // Play map off (selection, continue window): no boost, same as the old event path.
+        if (_thrustAction != null)
+            return _thrustAction.enabled ? Mathf.Clamp01(_thrustAction.ReadValue<float>()) : 0f;
+        if (_playerInput != null)
+            foreach (var device in _playerInput.devices)
+                if (device is Gamepad gp) return gp.rightTrigger.ReadValue();
+        return 0f;
+    }
+
+    // PlayerInput (SendMessages) callback. Boost is polled in Update for every device now
+    // (TickPadThrust / the KBM branch); kept so SendMessages has a receiver.
+    public void OnThrust(InputValue value) { }
 
     // PlayerInput (SendMessages) callbacks for Turn/Drive, which are polled in Update instead.
     public void OnTurn(InputValue value) { }

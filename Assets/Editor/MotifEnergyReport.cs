@@ -59,11 +59,12 @@ public static class MotifEnergyReport
     };
 
     // ───────────────────────────── Data ─────────────────────────────
-    private sealed class Bin
+    internal sealed class Bin
     {
         public RoleVoiceKey voice;
         public int binIndex;
         public string riffName;
+        public float events;      // authored riff events (territory weight; zaps fold long riffs into one bar)
         public int zaps;          // = notes released = flowers eaten (PhaseStar.EjectionLogic CountDiscoveryNotes)
         public float carve;       // MusicalRoleProfile.carveResistance01
         public float drain;       // MusicalRoleProfile.drainResistance01
@@ -71,7 +72,7 @@ public static class MotifEnergyReport
         public float Work => zaps / Mathf.Max(0.05f, 1f - carve); // docs/design/DIFFICULTY_SCALE.md "Work" unit
     }
 
-    private sealed class MotifRow
+    internal sealed class MotifRow
     {
         public string phase;
         public MotifProfile motif;
@@ -133,6 +134,20 @@ public static class MotifEnergyReport
         Vector2Int grid = GridSize(drumCfg);
 
         s_noteAmount = noteAmount;
+        var rows = BuildRows(library, maxBins, dustCfg, grid);
+
+        var sb = new StringBuilder();
+        WriteDoc(sb, rows, ships, noteAmount, drainPerSec, grid, maxBins);
+        string outPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "docs/audits/ENERGY_AUDIT_TABLES.md"));
+        File.WriteAllText(outPath, sb.ToString());
+
+        summary = BuildSummary(rows, ships, noteAmount, drainPerSec);
+        return outPath;
+    }
+
+    /// <summary>One row per library entry, in play order (shared with MotifStrategyReport).</summary>
+    internal static List<MotifRow> BuildRows(PhaseLibrary library, int maxBins, CosmicDustGeneratorConfig dustCfg, Vector2Int grid)
+    {
         var rows = new List<MotifRow>();
         var wallCache = new Dictionary<(MazePatternConfig, float), (float frac, bool sim)>();
         foreach (var phase in library.phases)
@@ -144,14 +159,7 @@ public static class MotifEnergyReport
                 rows.Add(BuildMotifRow(phase.phaseName, motif, maxBins, dustCfg, grid, wallCache));
             }
         }
-
-        var sb = new StringBuilder();
-        WriteDoc(sb, rows, ships, noteAmount, drainPerSec, grid, maxBins);
-        string outPath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "docs/audits/ENERGY_AUDIT_TABLES.md"));
-        File.WriteAllText(outPath, sb.ToString());
-
-        summary = BuildSummary(rows, ships, noteAmount, drainPerSec);
-        return outPath;
+        return rows;
     }
 
     private static MotifRow BuildMotifRow(string phase, MotifProfile motif, int maxBins,
@@ -184,7 +192,7 @@ public static class MotifEnergyReport
                 voiceNotes += notes / n;
                 bins.Add(new Bin
                 {
-                    voice = voice, binIndex = b,
+                    voice = voice, binIndex = b, events = notes / n,
                     riffName = n == 1 ? configs[0].riff?.name ?? "(none)" : $"random of {n}",
                     zaps = Mathf.Max(1, Mathf.RoundToInt(zaps / n)),
                     carve = carve / n, drain = drain / n, noteFuel = noteFuel / n,
@@ -216,7 +224,7 @@ public static class MotifEnergyReport
     }
 
     // GetConfigForRoleAtBin, except RandomPerBin returns every matching config (expectation).
-    private static List<RoleMotifNoteSetConfig> ConfigsForBin(MotifProfile motif, RoleVoiceKey voice, int bin, int totalBins)
+    internal static List<RoleMotifNoteSetConfig> ConfigsForBin(MotifProfile motif, RoleVoiceKey voice, int bin, int totalBins)
     {
         var matches = motif.roleNoteConfigs.Where(c => c != null && c.role == voice.role).ToList();
         if (matches.Count > 1 && matches[0].roleProfile != null
@@ -227,7 +235,7 @@ public static class MotifEnergyReport
     }
 
     // Mirrors PhaseStar.EjectionLogic.cs CountDiscoveryNotes: distinct bin-local steps.
-    private static int DistinctSteps(RoleMotifNoteSetConfig cfg, int binSize)
+    internal static int DistinctSteps(RoleMotifNoteSetConfig cfg, int binSize)
     {
         var events = cfg?.riff != null ? cfg.riff.riff.events : null;
         if (events == null || events.Count == 0) return 0;
@@ -331,7 +339,7 @@ public static class MotifEnergyReport
 
 
     // DrumTrackGridMapper.AutoSizeSpawnGridIfEnabled at the reference aspect.
-    private static Vector2Int GridSize(PlayfieldConfig cfg)
+    internal static Vector2Int GridSize(PlayfieldConfig cfg)
     {
         int cols = cfg != null && cfg.referenceColumns > 0 ? cfg.referenceColumns : 40;
         float cellPx = (cfg != null && cfg.referenceWidthPx > 0 ? cfg.referenceWidthPx : 1920) / (float)cols;
@@ -657,7 +665,7 @@ public static class MotifEnergyReport
     private static string Csv(string s) => s != null && (s.Contains(',') || s.Contains('"')) ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
 
     // ───────────────────────────── Asset helpers ─────────────────────────────
-    private static T LoadFirst<T>(string nameHint) where T : UnityEngine.Object
+    internal static T LoadFirst<T>(string nameHint) where T : UnityEngine.Object
     {
         var guids = AssetDatabase.FindAssets($"t:{typeof(T).Name}");
         T fallback = null;

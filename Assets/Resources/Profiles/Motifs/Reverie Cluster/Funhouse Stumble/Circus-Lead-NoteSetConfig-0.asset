@@ -13,7 +13,6 @@ MonoBehaviour:
   m_Name: Circus-Lead-NoteSetConfig-0
   m_EditorClassIdentifier: Assembly-CSharp::RoleMotifNoteSetConfig
   id: circus-lead-0
-  roleProfile: {fileID: 11400000, guid: aa4a3255c51e74fe5ae31274a4564cfd, type: 2}
+  roleProfile: {fileID: 11400000, guid: d8626576df6c7407aa19ec493aa9b10e, type: 2}
   riff: {fileID: 11400000, guid: dd132935a61ac4855ba758bfdb697bd1, type: 2}
-  mineNodeExpireAfterLoops: 8
   ascendLoops: 2

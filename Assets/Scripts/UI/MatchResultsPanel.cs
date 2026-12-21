@@ -2,11 +2,14 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 /// <summary>
-/// Competitive match-end overlay: headline, per-player vehicles with totals (winner in rainbow), and a
+/// Competitive match-end overlay: headline, per-player vehicles ranked by total (winner in rainbow), and a
 /// prompt. While shown, any button press (after a short grace delay) returns to the main menu.
 /// <see cref="root"/> may be this object (disabled in the scene) or a child that holds the visuals.
+/// Positions are applied in code on Show (headline top, cards centered, prompt bottom), so the scene's
+/// rects only need to exist; if headline and prompt share one label, the prompt gets its own copy.
 /// </summary>
 public class MatchResultsPanel : MonoBehaviour
 {
@@ -19,6 +22,14 @@ public class MatchResultsPanel : MonoBehaviour
     [SerializeField] private string prompt = "Press any button to return to the main menu";
     [Tooltip("Seconds before a press is accepted, so the input that ended the match doesn't dismiss it.")]
     [SerializeField] private float inputGraceSeconds = 1f;
+
+    [Header("Layout")]
+    [Tooltip("Alpha of the root's backdrop Image, dark enough that the play field doesn't read through.")]
+    [Range(0f, 1f)] [SerializeField] private float backdropAlpha = 0.85f;
+    [SerializeField] private float headlineFontSize = 96f;
+    [SerializeField] private float promptFontSize = 32f;
+    [Range(0f, 1f)] [SerializeField] private float promptAlpha = 0.7f;
+    [SerializeField] private float cardSpacing = 120f;
 
     private bool _shown;
     private bool _leaving;
@@ -38,11 +49,78 @@ public class MatchResultsPanel : MonoBehaviour
         _leaving = false;
         _acceptInputAt = Time.unscaledTime + inputGraceSeconds;
 
+        ApplyLayout();
         if (headlineText != null) headlineText.text = HeadlineFor(reason);
-        int winnerIndex = WinnerIndex(scores, out bool tie);
-        BuildVehicleRow(scores, tie ? -1 : winnerIndex);
+        BuildVehicleRow(scores);
         if (promptText != null) promptText.text = prompt;
         if (root != null) root.SetActive(true);
+    }
+
+    // Headline across the top, cards centered in the middle, prompt along the bottom.
+    private void ApplyLayout()
+    {
+        var rootGo = root != null ? root : gameObject;
+        if (rootGo.TryGetComponent(out Image backdrop))
+        {
+            var c = backdrop.color;
+            c.a = backdropAlpha;
+            backdrop.color = c;
+        }
+
+        // The scene wired one label as both headline and prompt: the prompt overwrote the headline.
+        if (headlineText != null && (promptText == null || promptText == headlineText))
+        {
+            promptText = Instantiate(headlineText, headlineText.transform.parent);
+            promptText.name = "Prompt";
+        }
+
+        if (headlineText != null)
+        {
+            PlaceBand(headlineText.rectTransform, top: true, offset: -120f, height: 140f);
+            headlineText.enableAutoSizing = false;
+            headlineText.fontSize = headlineFontSize;
+            headlineText.alignment = TextAlignmentOptions.Center;
+        }
+
+        if (promptText != null)
+        {
+            PlaceBand(promptText.rectTransform, top: false, offset: 80f, height: 60f);
+            promptText.enableAutoSizing = false;
+            promptText.fontSize = promptFontSize;
+            promptText.alignment = TextAlignmentOptions.Center;
+            var c = promptText.color;
+            c.a = promptAlpha;
+            promptText.color = c;
+        }
+
+        if (vehicleRow is RectTransform row)
+        {
+            row.anchorMin = new Vector2(0f, 0.5f);
+            row.anchorMax = new Vector2(1f, 0.5f);
+            row.pivot = new Vector2(0.5f, 0.5f);
+            row.anchoredPosition = Vector2.zero;
+            row.sizeDelta = new Vector2(-80f, VehicleResultView.CardHeight);
+        }
+        if (vehicleRow != null && vehicleRow.TryGetComponent(out HorizontalLayoutGroup group))
+        {
+            group.childAlignment = TextAnchor.MiddleCenter;
+            group.spacing = cardSpacing;
+            group.childControlWidth = false;
+            group.childControlHeight = false;
+            group.childForceExpandWidth = false;
+            group.childForceExpandHeight = false;
+        }
+    }
+
+    // Full-width horizontal band anchored to the top or bottom edge.
+    private static void PlaceBand(RectTransform rt, bool top, float offset, float height)
+    {
+        float y = top ? 1f : 0f;
+        rt.anchorMin = new Vector2(0f, y);
+        rt.anchorMax = new Vector2(1f, y);
+        rt.pivot = new Vector2(0.5f, y);
+        rt.anchoredPosition = new Vector2(0f, offset);
+        rt.sizeDelta = new Vector2(-80f, height);
     }
 
     private static string HeadlineFor(MatchEndReason reason) => reason switch
@@ -52,32 +130,43 @@ public class MatchResultsPanel : MonoBehaviour
         _ => "EVERYONE ELIMINATED",
     };
 
-    // Index of the highest score; `tie` is true when that score is shared.
-    private static int WinnerIndex(IReadOnlyList<(LocalPlayer player, int total)> scores, out bool tie)
+    private static string Ordinal(int n) => (n % 100) switch
     {
-        int best = int.MinValue, bestCount = 0, bestIndex = -1;
-        for (int i = 0; i < scores.Count; i++)
-        {
-            if (scores[i].total > best) { best = scores[i].total; bestCount = 1; bestIndex = i; }
-            else if (scores[i].total == best) bestCount++;
-        }
-        tie = bestCount > 1;
-        return bestIndex;
-    }
+        11 or 12 or 13 => n + "th",
+        _ => (n % 10) switch { 1 => n + "st", 2 => n + "nd", 3 => n + "rd", _ => n + "th" },
+    };
 
-    private void BuildVehicleRow(IReadOnlyList<(LocalPlayer player, int total)> scores, int winnerIndex)
+    // Cards in score order, best first. Equal totals share a placement (1st, 1st, 3rd); a sole
+    // top score is the winner (rainbow + "WINNER"), a shared one is a tie (no winner).
+    private void BuildVehicleRow(IReadOnlyList<(LocalPlayer player, int total)> scores)
     {
         if (vehicleRow == null || vehicleResultPrefab == null) return;
 
         for (int i = vehicleRow.childCount - 1; i >= 0; i--)
             Destroy(vehicleRow.GetChild(i).gameObject);
 
-        for (int i = 0; i < scores.Count; i++)
+        var ranked = new List<(LocalPlayer player, int total)>();
+        foreach (var s in scores)
+            if (s.player != null) ranked.Add(s);
+        // Stable: equal totals keep join order.
+        var order = new List<int>();
+        for (int i = 0; i < ranked.Count; i++) order.Add(i);
+        order.Sort((a, b) => ranked[b].total != ranked[a].total ? ranked[b].total.CompareTo(ranked[a].total) : a.CompareTo(b));
+
+        bool tie = ranked.Count > 1 && order.Count > 1 && ranked[order[0]].total == ranked[order[1]].total;
+
+        int place = 1;
+        for (int k = 0; k < order.Count; k++)
         {
-            var (player, total) = scores[i];
+            var (player, total) = ranked[order[k]];
+            if (k > 0 && total != ranked[order[k - 1]].total) place = k + 1;
+
+            bool winner = k == 0 && !tie && ranked.Count > 1;
+            string label = winner ? "WINNER" : (tie && place == 1 ? "TIE" : Ordinal(place));
+
             var view = Instantiate(vehicleResultPrefab, vehicleRow);
-            view.Bind(player.DisplaySprite, player.DisplayColor, total);
-            view.SetWinner(i == winnerIndex);
+            view.Bind(player.DisplaySprite, player.DisplayColor, total, label);
+            view.SetWinner(winner);
         }
     }
 

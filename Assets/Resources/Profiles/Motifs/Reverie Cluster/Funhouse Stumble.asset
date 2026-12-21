@@ -18,13 +18,14 @@ MonoBehaviour:
   audio: {fileID: 11400000, guid: 21c90695619d4f7a87aa917b97be5da5, type: 2}
   bpm: 135
   stepsPerLoop: 32
-  captureWindow: 0
   phraseLengthLoopsOverride: 0
   nodesPerStar: 8
   starBehavior: {fileID: 11400000, guid: 9dd08ed983d384107aaff4f28fa8803d, type: 2}
   starPersonalities:
-  - profile: {fileID: 11400000, guid: 88ba1a2d049f49409ee646537e76bbf7, type: 2}
-    weight: 1
+  - profile: {fileID: 11400000, guid: a24e7f42cbe146a4b53f4d8440a933ee, type: 2}
+    weight: 0.6
+  - profile: {fileID: 11400000, guid: 951e3d6a72bf43609423caec916afe7b, type: 2}
+    weight: 0.4
   mazePattern: {fileID: 11400000, guid: c55b34c5e82d4376bc5d4c8ee42a9be9, type: 2}
   roleGeoConfigs: []
   fillerPlacement: 0
@@ -52,3 +53,5 @@ MonoBehaviour:
   trappedNoteShare01: -1
   trapNudgeRadiusCells: 3
   trapDifficultyTier: 0
+  captureWindow: 0
+  energyTightness: -1

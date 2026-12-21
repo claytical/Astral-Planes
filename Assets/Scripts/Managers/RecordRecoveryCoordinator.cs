@@ -793,7 +793,7 @@ public sealed class RecordRecoveryCoordinator
         _closeUpLockedInput = freeze;
         if (_gfm.SessionState != null)
             foreach (var lp in _gfm.SessionState.Players)
-                if (lp != null) lp.SetInputLocked(freeze);
+                if (lp != null) lp.SetInputLocked(InputLockOwner.RecordCloseUp, freeze);
     }
 
     /// <summary>

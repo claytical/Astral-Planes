@@ -75,7 +75,7 @@ Calls out: `NoteVisualizer` (markers), `MidiVoice` (playback), `CosmicDustGenera
 | Role colours, MIDI preset/range, mix trim, collectable motion, bomb, drum carve weight | `MusicalRoleProfile` (`Resources/Profiles/Musical Roles/`) |
 | Gravity void size / ring / tick | `CosmicDustGeneratorConfig` → Gravity Void (world side); `VehicleConfig` (refuel side) |
 
-Precedence: node expiry = `MotifProfile.captureWindow` tier → seconds (`DiscoveryTrackNodeConfig`). Ascend loops = config `ascendLoops` when > 0, else `defaultAscendLoops`.
+Precedence: node expiry = `MotifProfile.captureWindow` tier → seconds (`DiscoveryTrackNodeConfig`). Ascend loops = config `ascendLoops` when > 0, else `defaultAscendLoops`, plus `ascensionLoopsPerExtraBin` per extra bin. Known quirk, kept on purpose: callers pass `BinSize()` (steps) as the bin count, so a 32-step ring lasts about 66 loops ([STRATEGY_AUDIT §7](../audits/STRATEGY_AUDIT.md)).
 
 ## Debug & tools
 - `[GFM:GenerateNotes]` warns when a pre-built NoteSet is missing.

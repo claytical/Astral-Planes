@@ -1,15 +1,15 @@
 # Puzzle Design Guide: Mazes × Motifs (2026-11-25)
 
-*Last checked against code and `docs/systems/`: 2026-12-14 (3bece49e + the uncommitted Tank Refills modifier).*
+*Last checked against code and `docs/systems/`: 2026-12-14. The strategy sections (§1 roles, §6 SuperNode, §9, §10, §12.6–12.8) were rechecked 2026-12-16.*
 
 **What this is.** A designer's guide to the puzzle that a `MotifProfile` and its `MazePatternConfig` create together. **Platform Zero** (Somnambulist Station) is the worked example throughout.
 
 > **Naming (2026-12-08).** The worked example is the 175 bpm Somnambulist Station motif, renamed `Somnambulist Station/Platform Zero Remix.asset` on 12-01. The motif now called **Platform Zero** (`Phase One/Motifs/`) is a different, smaller motif: 137 bpm, 32 steps, `nodesPerStar` 2, Bass + Lead (Electric Guitar). §12 covers it with the rest of Phase One. In this guide "Platform Zero" means the Remix, except where a passage says **Phase One Platform Zero** (the trap-tier material in §1 and §6b).
 
 - Each layer explains what the knobs do to play.
-- §9 estimates how many ways there are to solve a motif.
-- §10 lists recipes.
-- §12 walks through the six **Phase One** motifs, and how each changes the challenge by ship and by play style.
+- §9 estimates how many ways there are to solve a motif, and whether the choice between them matters.
+- §10 starts with **how to choose roles, harvests and maze together**, then lists recipes.
+- §12 walks through the seven **Phase One** motifs, and how each changes the challenge by ship and by play style.
 - File and line references are collected in the appendix.
 
 **Companions:**
@@ -17,6 +17,7 @@
 - [docs/systems/](../systems/README.md): current reference per system, especially [mazes-territory](../systems/mazes-territory.md), [dust-grid](../systems/dust-grid.md), [stars](../systems/stars.md), [track-nodes](../systems/track-nodes.md), [traps](../systems/traps.md), [vehicle-energy](../systems/vehicle-energy.md) and [rings-records](../systems/rings-records.md).
 - [ECOSYSTEM.md](../../ECOSYSTEM.md): how the systems connect.
 - [DIFFICULTY_SCALE.md](DIFFICULTY_SCALE.md): motif difficulty tiers.
+- [STRATEGY_AUDIT.md](../audits/STRATEGY_AUDIT.md): how much role choice matters in every motif, with suggested retunes. [STRATEGY_TABLES.md](../audits/STRATEGY_TABLES.md) holds the generated numbers.
 - History: [CONFIG_AUDIT.md](../audits/CONFIG_AUDIT.md), [DUST_LIFECYCLE_AUDIT.md](../audits/DUST_LIFECYCLE_AUDIT.md), [MAZE_VAULT_AUDIT.md](../audits/MAZE_VAULT_AUDIT.md), [RECORD_RECOVERY_STATUS.md](../audits/RECORD_RECOVERY_STATUS.md).
 
 **Updated 2026-12-01** for code that changed after the first draft: walls move with every harvest (§6), territories are BudgetedConnected (§3), and three new tells (next-wall preview, hardness grain, carve seeds).
@@ -37,7 +38,7 @@
 - **Notes pay a fuel budget, not a flat rate.** Each burst's note fuel is sized to the discovering ship's cost to work that motif, × `MotifProfile.energyTightness` (§4).
 - **Every broken cell costs a flat carve fee**, filler included, and wide plows pay it per cell they break (§4).
 - **Carving beyond what Stars need stays open for the motif** instead of regrowing (§4).
-- **Star personalities are per motif** (§5). Phase One uses **Curious**, not the Default/Drifting Star the worked example uses.
+- **Star personalities are per motif** (§5). Phase One uses **Curious**, the worked example uses **Teaser**.
 - **Groove style** (Cozy Co-Pilot / Groove Commander) is now covered as a puzzle lever (§6).
 - New **§12**: the Phase One motifs, by ship and play style.
 
@@ -48,6 +49,12 @@
 - **Swoop's tank is 110** (was 175): its figures are rescaled (est.) and it is no longer the "easiest ship" (§12).
 - **Vault edge strips:** no note lands in a ship-too-narrow strip between the vault and the edge (§6, §8).
 - **Tank Refills** (Options → Modifiers) noted as a player-side assist, not a puzzle lever (§4, §9).
+
+**Sixth pass, 2026-12-16** (brought in line with the strategy audit):
+- **Solutions are counted with the moving wall** (§9). The Remix has 972 orders, not 4,020.
+- **Live roles and the SuperNode race** are now design levers (§9E), and §10 opens with a table for choosing roles, `nodesPerStar` and maze.
+- **Building** joins Phase One (§12.7), and A New Discovery is now 5 harvests at trap tier 3 (§12.6).
+- Two facts about the worked example are fixed: its Harmony and Rhythm note counts were swapped (§1), and its Stars are Teasers (§1, §5).
 
 Older counts that depend on the filler ratio or Voronoi territories are marked where they changed.
 
@@ -87,12 +94,12 @@ The puzzle is a routing and scheduling problem:
 | `captureWindow` | **Mastery** | A node lives at least 3.5 s, then expires on the next loop boundary: **3.5–4.9 s**, the tightest window in the game (§6). |
 | `keyRootMidi` | 60 (C) | None (musical only). |
 | `nodesPerStar` | **6** | The harvest budget, shared across all roles. It also sets vault shell thickness ⌈6/4⌉ = **2**. |
-| `starBehavior` | Default Star Behavior (was Drifting Star) | Slow (drift 0.5, hungry 1.1), keep-clear radius 3, jitter 0.2. |
+| `starPersonalities` | **Teaser** ×1 | Keeps its distance from the nearest ship and backs off when you close in; it gives a little less ground each time (§5). Keep-clear radius 3. |
 | `mazePattern` | Tunnels – Boulevards | See §2. |
 | `roleGeoConfigs` | *(empty)* | Territory comes from defaults (§3). |
 | `genericFillRatio01` | **0** (set 2026-12-01; it was 0.57 for a while) | The pattern's `minGenericFillRatio01` (0.1) wins, so **10%** of the walls are still grey filler, which never regrows once carved. A 12-01 run logged 16 filler cells out of 162. |
 | `chordProgression` | Uneasy – Mirror (i-V-i-V) | None (musical only). |
-| `alternateChordProgressionProfile` | Sad – Resolve (i-iv-V-i) | Enables the **SuperNode** branch (§6). |
+| `alternateChordProgressionProfile` | Sad – Resolve (i-iv-V-i) | Allows a **SuperNode**, but 6 harvests is too few to reach one (§9E). |
 | `intensityClipTags` | 6 clips on the diagonal (0, .2 … 1) | Carving moves one ladder of intensity (§7). |
 | `entryLoopCount` | 1 | The drums wait one loop and then for the first carry. |
 | `spawnVehicleTrap` | off | — |
@@ -104,11 +111,11 @@ The puzzle is a routing and scheduling problem:
 | # | Role | Profile | Carve resistance | Selection | Riff (notes per bin) |
 |---|---|---|---|---|---|
 | 0 | **Bass** | Finger Bass | **0.78** (hardest) | RandomPerBin, 1 config | bass-bounce: **3** |
-| 1 | **Rhythm** | Jazz Keys | **0.10** (softest) | ByVoice, 1 config, so 1 voice | groove-bounce: **3** |
-| 2 | **Harmony** | Still Sky | **0.475** | RandomPerBin, 1 config | harmony-bounce: **2** |
+| 1 | **Rhythm** | Jazz Keys | **0.10** (softest) | ByVoice, 1 config, so 1 voice | groove-bounce: **2** |
+| 2 | **Harmony** | Still Sky | **0.475** | RandomPerBin, 1 config | harmony-bounce: **3** |
 | 3 | **Lead** | Palm Guitar | **0.25** | **ByBin, 2 configs** | lead-bounce uses `lead-16`: **16**; lead-bounce-alt: **1**. Alternates 16 / 1 / 16 / 1. |
 
-*Counts are from the riff assets. A 12-01 `[MAZE:TERRITORY] harvest supply` log reported the largest bin as Harmony **3** and Rhythm **2**: the reverse of this table. That log counts `persistentTemplate` entries; Star zaps count distinct note steps. Confirm in play before relying on the Harmony/Rhythm split.*
+*Counts are distinct steps in the riff assets, which is what Star flowers count. Corrected 2026-12-16: Harmony and Rhythm were swapped.*
 
 Things to notice:
 - **Lead costs the most and swings the most.** Its first bin needs 16 zaps; its second needs 1. That makes Lead a toll you pay once to unlock a cheap follow-up (see §9).
@@ -194,7 +201,7 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
    - It is never fed to a Star.
 
 **Platform Zero (filler 0, so the 10% floor applies).**
-- Shares: Bass ≈ 22%, Rhythm ≈ 22%, Harmony ≈ 19%, Lead ≈ 37%. Lead's 16-note bin saturates its weight; the others sit near the 0.35 floor.
+- Shares: Bass ≈ 22%, Harmony ≈ 22%, Rhythm ≈ 19%, Lead ≈ 37%. Lead's 16-note bin saturates its weight; the others sit near the 0.35 floor.
 - A 12-01 run, before the growth-order change, had **162** wall cells.
 
 | Role | Budget | Cells after filler | Largest bin | Floor (×3) | Wall after that harvest ≈ |
@@ -280,7 +287,8 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 ## 5. Layer 4: Stars (who you are feeding)
 
 - **One Star per active role**, so Platform Zero has 4 on screen. A role is skipped while it is walled, mid-sequence, or out of budget.
-- **Personality is per motif (2026-12-09).** `MotifProfile.starPersonalities` is a weighted list of 8 personalities (Curious, Teaser, Skittish, Beat Dancer, …; [stars.md](../systems/stars.md)). The worked example uses the **Default Star Behavior (Drifting)**: drift 0.5, hungry 1.1, jitter 0.2. It is slow, so the player usually brings food to it rather than chasing it. **Every Phase One motif uses Curious**, which swims to the nearest ship and hovers there, so the Star comes to the player (§12).
+- **Personality is per motif (2026-12-09).** `MotifProfile.starPersonalities` is a weighted list of 8 personalities (Curious, Teaser, Skittish, Beat Dancer, …; [stars.md](../systems/stars.md)). The worked example uses **Teaser**, which keeps a distance from the nearest ship and retreats along corridors when you close in, a little less each time. **Every Phase One motif but Building uses Curious**, which swims to the nearest ship and hovers there, so the Star comes to the player (§12). Building uses **Beat Dancer**, which hops on the beat and doesn't seek ships.
+- **A stray touch can cost a harvest (2026-12-16).** Any ship contact with a charged Star ejects its node. Catch it and one harvest is spent, on a role you may not have wanted. Ignore it and no harvest is spent, but that role's flowers wilt and no other Star can eject until the node expires. Roles that need 3 flowers or fewer are **hair-trigger**: their Stars charge almost by accident.
 - **Navigation.** Tunnels with nav mode Auto resolves to **CorridorFollow**: a BFS through open cells, looking 2 cells ahead. The Star travels the boulevards and does not cut walls.
 - **Keep-clear pocket.** While its tendrils are active, the Star claims a disk of radius **3** around itself: cells there can't regrow. It does **not** remove standing dust (`forceRemoveExisting: false`). In 5-wide corridors the disk spans the corridor and its walls, so holes a player cuts next to a hunting Star stay open.
 - **Feeding rule.** A Star eats only **bloomed cells of its own role**. Its required zap count is the number of notes in its role's **next bin** (`PhaseStar.ZapState.cs:276-300`). Tendrils (buds) show how many it still needs.
@@ -331,9 +339,10 @@ After the walls are laid, `BuildMazeRoleImprintsRoutine` paints every wall cell 
 - **Next-wall preview (2026-12-01).** From the moment a burst spawns, the burst's role's dust swells part-way toward block form, growing as its notes resolve (`CosmicBlockField` → `CosmicDustGenerator.SetPreBlockPreview`). The standing wall shimmers at the same time. When the ring lands, the blocks finish the swell rather than pop in. The preview is suppressed when the outcome is uncertain (SuperNode shards: several bursts live) or no wall will rise. **Previewed cells are still carvable**, so cutting a path through the coming wall before it lands is a readable strategy. Knobs on `CosmicBlockField`: `preBlockEnabled`, `preBlockMaxShare01`, `preBlockFloor01`.
 - **Lead's alternation.** `GetConfigForRoleAtBin` hands Lead bin 0 → lead-bounce (16 notes) and bin 1 → lead-bounce-alt (1 note). The first Lead harvest is the most expensive action in the motif; the second is the cheapest.
 - **SuperNode.**
-  - **Trigger:** a Star's target track is already full (4 bins), and `alternateChordProgressionProfile` is set.
+  - **Trigger:** a Star's target track has completed all 4 of its bins this motif (`InstrumentTrack.IsFullyExpanded`), and `alternateChordProgressionProfile` is set.
+  - **Reachable only at `nodesPerStar` ≥ 9:** 7 harvests to fill the role around its own wall, plus one from another role to bring its Star back. The Remix (6) never gets there. See §9E and [STRATEGY_AUDIT §2](../audits/STRATEGY_AUDIT.md).
   - **Effect:** the Star ejects a SuperNode instead, whose shards fan out to other roles that aren't full yet.
-  - **Payoff:** catching every shard ends the motif early. Once every track is full, harmony switches to i-iv-V-i.
+  - **Payoff:** catching every shard ends the motif early. After a partial catch the filled rings stay and play continues (2026-12-16). Once every track is full, harmony switches to i-iv-V-i.
 
 ---
 
@@ -370,7 +379,7 @@ Nudges stay within `trapNudgeRadiusCells` (3) of the musical cell. If nothing ne
 
 - **Guided placement** (`TrapTargetPlacer`) scores each candidate cell `|cost − wanted| + 0.35 × distance / radius`. *Wanted* comes from the motif-wide `TrapBudgetLedger`: target × (notes + 1) − cost so far, clamped to [0, max single]. The ledger is shared by every track and reset when the maze is generated, so a shortfall rolls forward and an expensive early note makes later notes cheaper (error diffusion on cost).
 - **Reach depends on the maze.** Guided placement moves a motif about ±2 tiers from Natural. Phase One's Tunnels reach T1–T4; Phase One Platform Zero can't go below about T3 by severity, because its Bass ridge is hard; New World mazes reach only T4–T5. Run **Tools/Astral Planes/Report Motif Trap Difficulty** before choosing a tier.
-- **Phase One ramp** (Phase Library order): Platform Zero (Phase One) 1, Ascending **3** (raised from 1 on 2026-12-13 and kept: the runs at tier 3 were accepted as Standard; §12.2), Arrival 2, Space 2, Adventure Awaits 3, A New Discovery 4. No other phase sets a tier yet. A New Discovery at 4 drained the ship in playtest; its tier is still undecided. How the ramp feels per ship and play style: §12.
+- **Phase One ramp** (Phase Library order): Platform Zero (Phase One) 1, Ascending **3** (raised from 1 on 2026-12-13 and kept: the runs at tier 3 were accepted as Standard; §12.2), Arrival 2, Space 2, Adventure Awaits 3, A New Discovery **3** (lowered from 4 on 2026-12-16: 4 drained the ship in playtest, and the motif grew from 3 to 5 harvests; not yet replayed). No other phase sets a tier yet. How the ramp feels per ship and play style: §12.
 
 ### Sealed traps: what the player sees and does
 An intentional trap is **sealed**: the note lands in its cell's dust and stays there until dug out.
@@ -434,31 +443,42 @@ A "solution" is a run that spends the budget. Failed harvests refund their slot,
 
 ### A. Strategic: which role, in what order
 
-N = `nodesPerStar` harvests across R active roles, each role capped at c = `maxLoopMultiplier` bins. Only one ejection is in flight at a time, so harvests form an **ordered sequence**:
+N = `nodesPerStar` harvests across R active roles, each role capped at c = `maxLoopMultiplier` = 4 bins per voice. Only one ejection is in flight at a time, so harvests form an **ordered sequence**. The moving wall (§6) forbids harvesting the same role twice running, unless no other role has an empty bin.
 
 ```
-W(N, R, c) = N! · [xᴺ] ( Σ_{i=0..c} xⁱ / i! )ᴿ        (words of length N, no letter more than c times)
-A(N, R, c) = [xᴺ] ( Σ_{i=0..c} xⁱ )ᴿ                  (allocations: how many harvests each role gets)
+W(N, R) = R · (R − 1)^(N − 1)        for N ≤ 8 and R ≥ 2
 ```
 
-For Platform Zero (N = 6, R = 4, c = 4):
-- W = 4⁶ − 4·(C(6,5)·3 + C(6,6)) = 4096 − 76 = **4,020 ordered sequences**.
-- A = C(9,3) − 4·C(4,3) = 84 − 16 = **68 allocations**.
-- The SuperNode branch (§6) adds endings that don't fit this count. When it is enabled, treat W as a lower bound.
+Any role can come first, and every later harvest picks from the other R − 1. Up to N = 8 no role can reach a fifth harvest, so the bin cap never matters. From N = 9 it does, and the count needs enumerating: run **Tools/Astral Planes/Report Motif Strategy**.
+
+| Roles | N = 3 | 4 | 5 | 6 | 8 |
+|---|---|---|---|---|---|
+| 2 | 2 | 2 | 2 | 2 | 2 |
+| 3 | 12 | 24 | 48 | 96 | 384 |
+| 4 | 36 | 108 | 324 | 972 | 8,748 |
+| 5 | 80 | 320 | 1,280 | 5,120 | 81,920 |
+
+For Platform Zero (N = 6, R = 4):
+- W = 4 × 3⁵ = **972 legal orders**.
+- They fall into **44 allocations** (how many harvests each role gets). No role can take more than 3 of the 6.
+
+Every motif's count is in [STRATEGY_TABLES.md](../audits/STRATEGY_TABLES.md).
 
 ### B. Work: what each sequence costs to feed
 
-Feeding cost = Σ (notes in that role's next bin). With the per-bin note counts Bass 3, Rhythm 3, Harmony 2 and Lead 16 / 1 / 16 / 1, here is how the 4,020 sequences break down (computed):
+Feeding cost = Σ (notes in that role's next bin). With the per-bin note counts Bass 3, Harmony 3, Rhythm 2 and Lead 16 / 1 / 16 / 1, here is how the 972 legal orders break down (computed):
 
-| Lead harvests in sequence | Zaps to feed | Share of sequences | Cheapest / priciest |
+| Lead harvests | Zaps to feed | Share of orders | Cheapest / priciest |
 |---|---|---|---|
-| 0 | **14–18** | 17% | 14 = 4× Harmony + Bass + Rhythm (or 4× H + 2× B, or 4× H + 2× R) |
-| 1–2 | **25–31** | 64% | median 29 |
-| 3–4 | **38–42** | 19% | 42 = 3× Lead + three of Bass/Rhythm |
+| 0 | **15–18** | 10% | 15 = 3× Rhythm + three of Bass/Harmony |
+| 1–2 | **26–31** | 81% | 26 = 2× Lead + 3× Rhythm + one of Bass/Harmony |
+| 3 | **39–42** | 9% | 42 = 3× Lead + three of Bass/Harmony |
+
+Zaps ignore hardness. To compare roles, use **work** = flowers ÷ (1 − carve resistance), which counts a Bass flower as about four Rhythm flowers. By that measure the Remix runs from 24 to 85, and all four roles are live (§9E).
 
 The solution space splits into **three bands**, and Lead's 16-note opener is the dividing line. Notes on the bands:
 - **Second Lead harvest.** It costs 1, so once a player has paid the toll, a second Lead harvest is the best value in the motif.
-- **Cheap band trade-off.** It fills Harmony's ring, which walls Harmony off. Because Harmony is the Island, that hardly matters, which is why the cheap band is genuinely cheap here.
+- **Cheap band trade-off.** Skipping Lead means alternating the three light roles for the whole motif. It saves zaps, but the largest territory (Lead's 37%) never gets walled, so the map changes least.
 
 ### C. Navigation: routes between the places you must reach
 
@@ -481,24 +501,43 @@ There are C(T, Z) ways to choose Z bloomed cells out of a territory of T cells. 
 ### Headline
 
 ```
-Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
+Distinct solutions  S ≈ W(N,R) · ρ^(L·N)
    ρ = mean routes per leg (§C),  L = legs per harvest (≥ 1: reach food → reach Star → chase node → carry home)
 ```
 
 **Platform Zero:**
-- **Floor** (no carving, L = 1): 4,020 × 1.8⁶ ≈ **1.4 × 10⁵**.
-- **Realistic** (L = 2, light carving, ρ ≈ 3): 4,020 × 3¹² ≈ **2 × 10⁹**.
-- **Ceiling** (walls fully carvable, L = 1): 4,020 × 189⁶ ≈ **2 × 10¹⁷**.
-- The **strategic core** is small and readable: **68 allocations in 3 cost bands**. That is the part a player actually plans around.
+- **Floor** (no carving, L = 1): 972 × 1.8⁶ ≈ **3 × 10⁴**.
+- **Realistic** (L = 2, light carving, ρ ≈ 3): 972 × 3¹² ≈ **5 × 10⁸**.
+- **Ceiling** (walls fully carvable, L = 1): 972 × 189⁶ ≈ **4 × 10¹⁶**.
+- The **strategic core** is small and readable: **44 allocations in 3 cost bands**. That is the part a player actually plans around.
+
+### E. Choice: do the orders differ in ways that matter?
+
+A large W is not a good puzzle by itself. Three checks, all reported per motif by the strategy tool (full reading in [STRATEGY_AUDIT.md](../audits/STRATEGY_AUDIT.md)):
+
+1. **Live roles.** A role is live if its mean work is within 2.5× the second-cheapest role. Above that it is a **dead choice**, taken only when forced.
+   - Seven of the nine motifs with a dead role have it in **Bass**, because 0.78 hardness multiplies every note by about 4.5.
+   - Opalite has five roles and 81,920 orders, but only two live roles. The Remix, with four live roles, is the better decision.
+2. **Walls that bite.** Role choice also picks the next wall. In a closed maze that redraws the map; in an open one it is mostly cosmetic.
+3. **The SuperNode race.** Filling one role takes 7 harvests (A·B·A·B·A·B·A), and an 8th from another role brings its Star back.
+
+| `nodesPerStar` | Race |
+|---|---|
+| ≤ 8 | Not possible: the motif ends normally first |
+| 9 | Possible, with no stray harvest allowed |
+| 10 | One stray allowed, saves 2 harvests |
+| 12 | Three strays allowed, saves 4 |
+
+The race also needs every SuperNode shard caught. A role with several voices needs 4 harvests per voice, so it makes a poor target. Only Parallax Garden (12) offers the race today.
 
 ### How the knobs scale each layer
 
 | Knob | Layer | Effect |
 |---|---|---|
-| `nodesPerStar` (N) | A | Grows W roughly as Rᴺ, and thickens the vault shell. |
-| Number of roles (R) | A | Same: raises the base. Each role also adds a Star and a territory. |
-| `maxLoopMultiplier` (c) | A | Only matters once c < N. Lower c forces you to spread across roles. |
-| Riff note counts | B | Widen or narrow the bands. One heavy role creates a toll gate (Lead here). |
+| `nodesPerStar` (N) | A | Each extra harvest multiplies W by R − 1. At 9 or more it opens the SuperNode race (§9E). Also thickens the vault shell. |
+| Number of roles (R) | A | Raises the multiplier R − 1. Each role also adds a Star and a territory. It only adds real choice if the role is **live** (§9E). |
+| `maxLoopMultiplier` (c) | A | Only matters from N = 9 (2c + 1), where it caps how long you can alternate and sets when a SuperNode is ready. |
+| Riff note counts | B | Widen or narrow the bands. One heavy role creates a toll gate (Lead here). Too heavy for its hardness and the role is dead; 3 notes or fewer and its Star is hair-trigger (§5). |
 | Carve resistance | C | Decides which walls are really walls. |
 | `braid01` | C | Increases loops k, so ρ ≈ 2ᵏ. |
 | `straightness01` | C | Fewer dead ends, which means fewer braid opportunities and longer sightlines. |
@@ -515,11 +554,31 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | Tank Refills (Options → Modifiers) | — | None on the puzzle: a player-side assist that turns running dry into a full tank (Infinite: never drains). Balance with it Off (§4). |
 | Number of roles = 2 | A | The moving wall (§6) forces strict alternation, so a two-role motif has exactly **2** sequences (§12). |
 
-**Caveats.** This model assumes that each successful harvest fills exactly one bin, in order 0 → 3. It ignores the moving wall (§6): since each harvest walls that role until another role is harvested, the same role can't be harvested twice in a row (except when no other role can progress). That rules out sequences with adjacent repeats, so W is an **upper bound**; for Platform Zero, words of length 6 over 4 letters with no adjacent repeat and no letter more than 4 times number 4·3⁵ = **972**. Grid rows (18) and dead-end counts are estimates; check them with `[MAZE:DIAG]`. Scratch script: `solutions.py` in the session scratchpad, not checked in.
+**Caveats.** This model assumes that each successful harvest fills exactly one bin, in order 0 → 3, and that no ring fades during the motif. Grid rows (18) and dead-end counts are estimates; check them with `[MAZE:DIAG]`.
 
 ---
 
 ## 10. Difficulty levers and recipes
+
+### Choosing roles, harvests and maze together
+
+These three set what kind of puzzle a motif is. Decide the intent first, then tune notes, traps and fuel.
+
+| Intent | Roles | `nodesPerStar` | Maze | Example |
+|---|---|---|---|---|
+| Teach the loop | 2 | 2–3 | Thin Tunnels, Lanes | Phase One Platform Zero |
+| Teach order choice | 3, all live | 4–5 | Braided Tunnels, gated Rings | A New Discovery |
+| Order puzzle | 4, at least 3 live | 6–8 | Thick Lanes, Rings, Gentle Chambers | Funhouse Stumble |
+| SuperNode race | 4, at least 3 live, one a single-voice target | 10, or 12 to be forgiving | Solid: Windows, Boxes | Building, if raised to 10 |
+
+1. **Roles.** Three is the minimum for a real choice. Keep each within 2.5× the second-cheapest role's work, unless one is a deliberate toll. Change note counts before resistance, because other motifs share the role profiles.
+2. **Stray risk.** Give **one** role 2–3 notes so its Star can interrupt a plan. Several, and Stars go off constantly.
+3. **Harvests.** Use the race table in §9E. Avoid 9. Eight is fine for an order puzzle without a race.
+4. **Race target.** Make the cheapest race role awkward another way: a large territory, or far from the start.
+5. **Maze.** If role choice is the point, use a closed maze. A solid maze also adds digging, traps and fuel cost, so don't raise those at the same time.
+6. **Check it.** Run **Report Motif Strategy**, then the energy and trap reports. Every added harvest costs fuel.
+
+The ranges are from the model in [STRATEGY_AUDIT.md](../audits/STRATEGY_AUDIT.md), not from playtests.
 
 ### Platform Zero vs. its siblings
 
@@ -531,16 +590,19 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | Maze | Boulevards (6/5, walls 2 / 1–2, braid .3, 18 rooms) | Long Hallways (5/4, walls 1–2 / 3, straight .95, braid .15, 24 rooms) | Braided Loops (6/4, **walls 3–4 / 3**, straight .4, braid .8, 18 rooms) |
 | Territory | BudgetedConnected density shares (Bass Ridge; Lead largest, grows first) | **Exact-count**, 20 cells per note, minimum 25 | Defaults |
 | Filler | 10% (pattern floor; motif 0) | **33%** | 10% (floor) |
-| Star | Default (slow, pocket 3) | **Quick** (drift 10, pocket 5) | Default |
-| Character | Wide roads, paper walls, one toll role | Long hallways, a Star you chase, leaky grey walls | Slow tempo, real walls, many loops |
+| Star | Teaser | Teaser | Teaser |
+| Character | Wide roads, paper walls, one toll role | Long hallways, leaky grey walls, many Rhythm harvests available | Slow tempo, real walls, many loops |
 
 ### Recipes
 
+- **Revive a dead role.** Cut its notes until its work is within 2.5× the second-cheapest role. For Upright Bass that usually means 3–4 notes. [STRATEGY_AUDIT §6](../audits/STRATEGY_AUDIT.md) lists the cut for each motif.
+- **Add order choice to a two-role motif.** Add a third live role first; more harvests alone never add orders. Then raise `nodesPerStar` to 4–5.
+- **Open the SuperNode race.** Set `nodesPerStar` to 10 in a motif with an alternate progression and a single-voice cheap role.
 - **Harder Platform Zero.** Switch to *Tunnels – Braided Loops*. Walls become 3–4 thick and stop being shortcuts, so routes actually matter. Keep `braid01` high so there are still about 5 routes per pair.
 - **Remove the toll.** Replace `lead-16` with an 8-note riff. The bands merge and Lead stops dominating strategy. (It also shrinks Lead's Continent, since density rank uses note counts.)
 - **Make Bass the hub.** Add `roleGeoConfigs { Bass: Continent }`. The hardest dust now dominates the map, so routes curve around it.
 - **Leaky maze for new players.** Set `genericFillRatio01 = 0.3`. Carved grey holes never close, so the maze opens up permanently as you play.
-- **Shorter, denser motif.** Set `nodesPerStar = 4`: W drops to 4⁴ = 256, and the vault shell thins to 1.
+- **Shorter, denser motif.** Set `nodesPerStar = 4`: W drops from 972 to 108, and the vault shell thins to 1.
 - **More room for a heavy role / bigger walls.** Raise `harvestCellsPerNote` (`CosmicDustGeneratorConfig`) so note-heavy roles keep a large wall after their harvest. Lower `densityShareFloor01` to make every share follow note counts more closely.
 - **Truly no filler.** Set the motif's `genericFillRatio01` to 0 **and** the pattern's `minGenericFillRatio01` to 0. The pattern floor otherwise keeps 10%.
 - **Longer capture window.** Raise the motif's `captureWindow` tier, for example Mastery → Challenging. Tempo no longer shortens the window.
@@ -567,7 +629,9 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | §8 (first draft) | Vault "preferring spots far from the Stars" | Only RingChokepoints weights star distance; Tunnels weights open room + walls. Fixed 2026-12-08. |
 | §0, §6 (first draft) | "When a ring is complete (4 bins) → Cosmic Blocks" | Walls move with **every** harvest; the previous wall reverts (`CosmicBlockField.cs`). Fixed 2026-12-01. |
 | §1 (first draft → 12-01) | Platform Zero filler | It went 0 → 0.57 → **0** (12-01). The effective figure is 10% from the Boulevards floor. |
-| §1 role table vs. 12-01 log | Harmony 2 / Rhythm 3 notes per bin | `harvest supply` reported Harmony 3 / Rhythm 2. This is unconfirmed (template entries vs. distinct steps). |
+| §1, §3, §9 (to 12-16) | Harmony 2 / Rhythm 3 notes per bin; Default Star | The riff assets have Harmony 3 / Rhythm 2, matching the 12-01 log, and the Remix's Stars are Teasers. Fixed 2026-12-16. |
+| §9, §10 (to 12-16) | 4,020 orders and 68 allocations, ignoring the moving wall | 972 legal orders in 44 allocations. Fixed 2026-12-16. |
+| §6, §9 (to 12-16) | A full track gives a SuperNode; catching it ends the motif early | Needs `nodesPerStar` ≥ 9 and four completed rings (STRATEGY_AUDIT §2, §7). Fixed 2026-12-16. |
 | ECOSYSTEM.md (Collectable, ≈375) | "While an intent is armed the note plows through dust" | Removed 12-01. Notes only carve on spawn flight, or to escape when unreachable. Fixed in ECOSYSTEM.md. |
 | §3 (first draft) | Voronoi territories | BudgetedConnected on all shipping motifs (ROLE_SHAPE_AUDIT.md). |
 | `CosmicDust.ResistancePreview.cs` (before 12-01) | Scouting preview brightened hard cells | Clashed with brightness = ripe; now a grain pulse. |
@@ -583,7 +647,7 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | §5 (to 12-13) | Every motif's Star is the slow Default (Drifting) Star | Personalities are weighted per motif since 12-09; Phase One is all Curious. Fixed 2026-12-13. |
 | §1 naming note | Phase One Platform Zero is "Bass + Guitar" | Its Guitar role is **Lead** (Electric Guitar, hardness 0.30) playing one 32-step held note per bin (`PlatformZero-Underpad-0`). Detailed in §12. |
 | §1, §12.0 (to 12-14) | Node expiry "3 loops" (Remix ≈ 4.1 s, Phase One ≈ 10.5 s) | `captureWindow` tiers since 12-13: Remix Mastery (3.5–4.9 s), Phase One Platform Zero Gentle, rest of Phase One Standard. Fixed 2026-12-14. |
-| §12.2, §12.7 (to 12-14) | Ascending `energyTightness` 0.5 "test value"; Swoop 175 tank, "safest ship" | Final 12-13 values: tightness 0.32, Swoop 110 (closest to failing on Ascending). Fixed 2026-12-14. |
+| §12.2, §12.8 (to 12-14; §12.8 was §12.7) | Ascending `energyTightness` 0.5 "test value"; Swoop 175 tank, "safest ship" | Final 12-13 values: tightness 0.32, Swoop 110 (closest to failing on Ascending). Fixed 2026-12-14. |
 | §4 (to 12-14) | Budget access term 0.25, chase time the same for every ship | 0.08, and chase time × 14 ÷ ship speed (ENERGY_AUDIT §9a). Fixed 2026-12-14. |
 | DIFFICULTY_SCALE.md:62 | Phase One "not scored yet" | Still not scored on the scale's axes. §12 gives the qualitative reading. |
 
@@ -591,9 +655,9 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 
 ## 12. Phase One: how each motif changes the challenge (2026-12-13)
 
-*Read from the six `Phase One/Motifs/*.asset` profiles, their NoteSetConfigs and riffs, the maze and ship assets, and the generated tables (`ENERGY_AUDIT_TABLES.md` and `TRAP_DIFFICULTY_TABLES.md`, both generated 2026-12-12). Readings of ships and styles are **(est.)** unless marked as playtested. Playtested so far: Ascending only, five runs on 2026-12-13 (§12.2). The generated tables predate four 12-13 changes: the 0.75 carve fee, the budget recalibration (access 0.08, speed-scaled chase), Swoop's 110 tank and Ascending's 0.32 tightness. Fee figures below are updated by hand and Swoop's tank ratios are rescaled; everything else awaits a report rerun.*
+*§12.0–12.6 and the ship figures cover the six motifs in `Phase One/Motifs/`. Building joined the phase on 2026-12-16 and has its own section (§12.7). Read from those six profiles, their NoteSetConfigs and riffs, the maze and ship assets, and the generated tables (`ENERGY_AUDIT_TABLES.md` and `TRAP_DIFFICULTY_TABLES.md`, both generated 2026-12-12). Readings of ships and styles are **(est.)** unless marked as playtested. Playtested so far: Ascending only, five runs on 2026-12-13 (§12.2). The generated tables predate four 12-13 changes: the 0.75 carve fee, the budget recalibration (access 0.08, speed-scaled chase), Swoop's 110 tank and Ascending's 0.32 tightness. Fee figures below are updated by hand and Swoop's tank ratios are rescaled; everything else awaits a report rerun.*
 
-### 12.0 What Phase One shares
+### 12.0 What Phase One shares (except Building, §12.7)
 
 | Constant | Value | Effect |
 |---|---|---|
@@ -606,7 +670,7 @@ Distinct solutions  S ≈ W(N,R,c) · ρ^(L·N)
 | Mazes | All Tunnels; motif filler 0 → pattern floor **10%** | The pattern alone sets the wall shape. |
 | Fuel | `energyTightness` 1 (break-even), **except Ascending 0.32** | Notes pay each burst's cost for the ship that hit the node (§4). Only Ascending has been tuned in play; the other four values are untested defaults. |
 
-**Two roles means no ordering puzzle.** The moving wall (§6) walls the role you just harvested. With only two roles, the next harvest must be the other one, so a two-role motif has exactly **2 sequences**: Bass first or Lead first. Five of the six Phase One motifs are two-role. Their challenge is maze, fuel and execution, not strategy. Only A New Discovery has a real order choice (§12.6).
+**Two roles means no ordering puzzle.** The moving wall (§6) walls the role you just harvested. With only two roles, the next harvest must be the other one, so a two-role motif has exactly **2 sequences**: Bass first or Lead first. Five of the seven Phase One motifs are two-role. Their challenge is maze, fuel and execution, not strategy. Only A New Discovery (§12.6) and Building (§12.7) have a real order choice.
 
 **Play-style axes used below.**
 
@@ -774,22 +838,43 @@ Across the phase, the map shifts from mostly hard Bass to mostly soft Lead, whil
 
 ### 12.6 A New Discovery: choose your road
 
-**Puzzle.** The same maze as Adventure Awaits (Braided Loops Existing). `nodesPerStar` **3**, and the phase's only **three-role** motif: Bass (bins draw **4, 9 or 3**), Lead (**8** every bin), Harmony (Soul Oohs, bins draw **2, 5 or 5**). Trap tier **4** (Riptide, target 9 per note). In playtest it drained the ship (§6b); its tier is still open.
+**Puzzle.** The same maze as Adventure Awaits (Braided Loops Existing). `nodesPerStar` **5** (was 3 until 2026-12-16), and the phase's only **three-role** motif, all three live: Bass (bins draw **4, 9 or 3**), Lead (**8** every bin), Harmony (Soul Oohs, bins draw **2, 5 or 5**). Trap tier **3** (Undertow, target 4.5 per note). It was 4, which drained the ship in playtest (§6b). The new settings haven't been playtested.
 
-- **What changes:** a third Star and a real **order puzzle**. There are 3 × 2 × 2 = **12 sequences** of 3 harvests with no adjacent repeat. Zaps range from about **7** (Harmony 2 → Bass 3 → Harmony 2, the luckiest draws) to **25** (Lead → Bass 9 → Lead). With mean draws: Harmony–Bass–Harmony ≈ 13, Lead–x–Lead ≈ 20–21.
+- **What changes:** a third Star and a real **order puzzle**. There are 3 × 2⁴ = **48 sequences** of 5 harvests with no adjacent repeat (12 when it was 3 harvests). Zaps range from about **12** (Harmony 2 and Bass 3 alternating, the luckiest draws) to **42** (Lead 8 and Bass 9 alternating). With mean draws: Harmony–Bass alternating ≈ 23, Lead with anything ≈ 32–35.
 - **RandomPerBin makes it a reading test.** The Bass Star might want 3 or 9. The tendrils show the price once the Star is charging, and the best order depends on that draw.
 - Three walls rotate: walling Lead closes the Continent (~40%), walling Harmony closes an Archipelago, and walling Bass closes the Ridge ends.
 
-**By ship.** Gross 1.44–2.83, below Adventure Awaits, because N is 3, not 4. The deepest traps in the phase (9 per note target) make it the most dig-heavy: a needle digging a sealed note through Bass pays about 1 fuel per cell. **Chonky** is the safe pick (Swoop's slow speed matters less in a dig-heavy motif, est.). **Cruz** and **Howler** are the risky ones.
+**By ship.** *Written for 3 harvests at tier 4; rerun the energy report.* Gross was 1.44–2.83, below Adventure Awaits. At 5 harvests expect about 5/3 of that, which makes this the phase's fuel peak among the Tunnels motifs. Its traps were the deepest in the phase (9 per note target), now level with Adventure Awaits: a needle digging a sealed note through Bass pays about 1 fuel per cell. **Chonky** is the safe pick (Swoop's slow speed matters less in a dig-heavy motif, est.). **Cruz** and **Howler** are the risky ones.
 
 **Carve vs route.**
-- *Planner first:* skipping Lead (Harmony–Bass–Harmony or Bass–Harmony–Bass) roughly halves the zaps and leaves the Lead Continent unwalled all motif. This is the phase's first case where **strategy beats execution**.
+- *Planner first:* skipping Lead (alternating Harmony and Bass for all 5 harvests) takes about 23 zaps instead of 32–35, and leaves the Lead Continent unwalled all motif. But Bass flowers are the hardest to carve, so count work, not zaps: alternating Lead and Harmony is the cheapest to carve (≈ 51 work, against ≈ 77 for Harmony and Bass). This is the phase's first case where **strategy beats execution**.
 - *Navigator:* the cheap order keeps the twisty maze's loops intact.
 - *Plower:* surplus holes and deep traps both drain the tank. Plowing pays only on a Dozer.
 
-**Groove style.** A Bass bin of 9 fills the carry queue exactly (capacity 9). Soul Oohs adds a mid-size bomb (≈9 cells, 33% permanent). Groove Commander on tier 4 traps is the hardest combination in Phase One: releasing on time while digging sealed notes out of the deepest dust.
+**Groove style.** A Bass bin of 9 fills the carry queue exactly (capacity 9). Soul Oohs adds a mid-size bomb (≈9 cells, 33% permanent). Groove Commander is demanding here: releasing on time while digging out sealed notes, over 5 harvests.
 
-### 12.7 Phase-wide summary
+### 12.7 Building: plan the whole motif (added 2026-12-16)
+
+**Puzzle.** Windows: a nearly solid field with small clearings, about 76% walls, so almost all movement is carving. `nodesPerStar` **8**, 98 bpm, 32 steps (loop ≈ 4.9 s), Standard capture window, no trap tier, default `energyTightness`, **Beat Dancer** Stars. **8,748 orders**, against 48 in A New Discovery.
+
+| Role | Flowers | Work | Share of walls | Reading |
+|---|---|---|---|---|
+| Lead (Contact) | 2 | 2.9 | 19% | Cheapest, and hair-trigger |
+| Rhythm (Jazz Keys) | 6 | 6.7 | 31% | Easy to carve, but walls off the most map |
+| Harmony (Soul Oohs) | 3 | 7.1 | 22% | Middle, also hair-trigger |
+| Bass (Upright Bass) | 5 | 22.7 | 28% | Over 3× any other role: a dead choice |
+
+- **What changes:** this is the phase's first motif about planning the whole run. The dearest order costs about 3× the cheapest (119 against 38 work).
+- **Every pick counts three times:** what it costs to carve, which territory walls up, and which role is open next. In a solid field, a new wall really changes where you can go.
+- **Stars interfere.** A stray touch on a charged Lead Star spends a harvest, or locks the other Stars until its node expires (§5).
+- **The race is one harvest short.** At 8, alternating two roles ends the motif just as the SuperNode would be ready (§9E).
+- **The step up is steep.** It adds a fourth role, 3 harvests, a solid maze and a new Star behaviour at once.
+
+**By ship and style (est.).** With this much carving, the carve fee and pressure (§4) should matter more than anywhere else in the phase. There is no energy or trap report for it yet, so it isn't in the §12.0 tables.
+
+**Suggested retune (not applied):** `nodesPerStar` 10 and Bass at 3 notes. All four roles become live, and the race costs about 38 work against 52 for the cheapest normal finish, with one stray allowed. See [STRATEGY_AUDIT §6](../audits/STRATEGY_AUDIT.md).
+
+### 12.8 Phase-wide summary
 
 | Motif | Main test | Easiest ship | Hardest ship | Favoured style | Groove Commander adds |
 |---|---|---|---|---|---|
@@ -798,13 +883,14 @@ Across the phase, the map shifts from mostly hard Bass to mostly soft Lead, whil
 | Arrival | Going around real walls | Sandwave, Swoop | Howler, Cruz | **Navigator** | Bass misses are useful carves |
 | Space | Deep walls, a few deep traps | Chonky, Sandwave | Howler, Cruz; Squiggle in digs | **Navigator**, Bass first | Timing in open rooms; fast Guitar notes |
 | Adventure Awaits | Endurance: 4 harvests, tier 3 digs | Sandwave, Chonky | **Cruz; Howler runs dry** | Navigator | Timing while digging |
-| A New Discovery | Order choice + deepest digs | Chonky | Cruz, Howler | **Planner**, then Navigator | Full 9-note queue; tier 4 digs |
+| A New Discovery | Order choice over 5 harvests | Chonky | Cruz, Howler | **Planner**, then Navigator | Full 9-note queue; tier 3 digs (was 4) |
+| Building | Planning 8 harvests in a solid field | Not modelled yet | Not modelled yet | **Planner** (est.) | Small carries (2–6 notes) while carving |
 
 **Design reading.**
-1. **The modelled fuel ramp is not monotonic, but the model overstates what players spend.** In the report, Ascending (2nd) and Adventure Awaits (5th) are the two heaviest motifs. In the first 12-13 playtests, Ascending at tightness 0.5 still left Tumble and Swoop with fuel to spare (it took tightness 0.25–0.32, a 0.75 fee, tier 3 and a smaller Swoop tank before it felt Standard), because the report assumes 2 s of boosting per harvest and about a dozen access cells, which careful players don't use. Treat the tank-ratio table as a ceiling for Plowers, not a forecast. Fuel pressure on careful players comes from **forced** carving: traps, Star food, and re-carving after a lost Star (§12.2).
-2. **Strategy arrives only at the end.** Five motifs are two-role (2 sequences each), so the phase teaches execution, maze reading and fuel first, then asks for planning in its last motif. That suits a first phase. Moving Harmony into an earlier motif would teach order choice sooner.
+1. **The modelled fuel ramp is not monotonic, but the model overstates what players spend.** In the 12-12 report, Ascending (2nd) and Adventure Awaits (5th) were the two heaviest motifs (before A New Discovery grew to 5 harvests). In the first 12-13 playtests, Ascending at tightness 0.5 still left Tumble and Swoop with fuel to spare (it took tightness 0.25–0.32, a 0.75 fee, tier 3 and a smaller Swoop tank before it felt Standard), because the report assumes 2 s of boosting per harvest and about a dozen access cells, which careful players don't use. Treat the tank-ratio table as a ceiling for Plowers, not a forecast. Fuel pressure on careful players comes from **forced** carving: traps, Star food, and re-carving after a lost Star (§12.2).
+2. **Strategy arrives only at the end.** Five motifs are two-role (2 sequences each), so the phase teaches execution, maze reading and fuel first, then asks for planning in its last two. Orders go 2, 2, 2, 2, 2, **48**, **8,748**. A New Discovery's move to 5 harvests softens the last jump, but it is still the only lesson in order choice before Building. Adding a third role to an earlier motif would teach it sooner.
 3. **Cruz has the highest gross burn in every Phase One motif** (50 tank, 25 burn, 1 s spool), **Howler the worst balance** (it burns past its income everywhere), and Swoop was the safest until its tank was cut 175 → 110 on 2026-12-13; on Ascending it is now the closest to failing, because its top speed of 8 makes every chase cost real fuel. If ship choice should be a style rather than a difficulty setting, Cruz and Howler need tuning and Swoop needs watching on the other motifs, or Phase One a higher tightness.
-4. **The maze sequence alternates "carve" and "route" well:** Boulevards (both) → Long Hallways (carve) → Braided Loops (route) → Gentle Chambers (route, deep) → Braided Loops Existing (both, with digs).
+4. **The maze sequence alternates "carve" and "route" well:** Boulevards (both) → Long Hallways (carve) → Braided Loops (route) → Gentle Chambers (route, deep) → Braided Loops Existing (both, with digs) → Windows (carve everything).
 5. **Bomb size follows the role, not the motif.** In thick-wall motifs, Groove Commander's Bass misses are a hidden carving tool. Decide whether that is intended before tuning Manual difficulty.
 
 **Open questions.**
@@ -812,7 +898,8 @@ Across the phase, the map shifts from mostly hard Bass to mostly soft Lead, whil
 - Set `energyTightness` for the other Phase One motifs. Ascending is 0.32 at Standard; the rest are still the untested 1.0, which pays well above what a careful player spends.
 - The budget's trap term still overpays heavy diggers (Chonky ~95% repaid vs Swoop ~48%; ENERGY_AUDIT §9a).
 - Playtest each motif with one Dozer, one Needle and Swoop, in both groove styles. Log `[ENERGY:BURST]`, `[TRAP:RUN]` and `[DUST:PERSIST]`.
-- Should A New Discovery stay at tier 4, given it is also the phase's only strategy motif?
+- A New Discovery at 5 harvests and tier 3 (2026-12-16): does it last the tank, especially for Howler, and does order choice now show?
+- Building: does it belong in Phase One at this difficulty? Try the retune in §12.7, then run the energy and trap reports for it.
 - Score Phase One on DIFFICULTY_SCALE.md's axes, using this section as the qualitative reading.
 
 ---
@@ -850,7 +937,9 @@ Paths are relative to `Assets/Scripts/`.
 | Regrowth hold and suspend | `Dust/CosmicDustGenerator.RoleRegrowth.cs`, `PhaseStar.ZapState.cs:95`, `PhaseStar.EjectionLogic.cs:193` |
 | Failed attempt: wilt + budless regrow, unfilled-harvest release | `Dust/CosmicDustGenerator.RoleRegrowth.cs` (`ReleaseRoleRegrowthHold`, `WiltRoleFlowers`, `ResumeRoleRegrowthBudless`, `NotifyRoleBurstCleared`); hook in `Music/InstrumentTrackController.cs` `HandleCollectableBurstCleared` |
 | Note dust rules (spawn carve, escape) | `Gameplay/Mining/Collectable.SpawnArrival.cs` (flight carve), `Collectable.Movement.cs` (`TickEscapeCheck`), `Dust/CosmicDustGenerator.Blocks.cs` (`IsCellReachableForShipsAnyWalls`, `OpenNoteEscape`) |
-| SuperNode | `Phase/Star/PhaseStar.EjectionLogic.cs` (`ShouldSpawnSuperNodeForTrack`, `SpawnSuperNodeCommon`) |
+| SuperNode | `Phase/Star/PhaseStar.EjectionLogic.cs` (`ShouldSpawnSuperNodeForTrack`, `SpawnSuperNodeCommon`); `Music/InstrumentTrack.BinState.cs` (`IsFullyExpanded`); `Music/InstrumentTrackController.ChordProgression.cs` (full sweep vs partial catch) |
+| No role twice running, and its exception | `Dust/CosmicBlockField.cs` (`ApplyPendingSwap`, `AnyOtherRoleCanProgress`) |
+| Orders, live roles, race report | `Assets/Editor/MotifStrategyReport.cs` → `docs/audits/STRATEGY_TABLES.md` |
 | Ring → Cosmic Blocks, next-wall preview | `Dust/CosmicBlockField.cs`, `CosmicDustGenerator.Blocks.cs` (`SetPreBlockPreview`, `ApplyRoleBlock`), `CosmicDust.BlockForm.cs` (`SetPreBlock`) |
 | Hardness grain | `Dust/CosmicDust.CoreHaze.cs` (`SetHardness01`), `CosmicDustGenerator.RefreshHardnessVisual` |
 | Carve seeds | `Dust/DustSeedField.cs`, `CosmicDustGenerator.Seeds.cs` |

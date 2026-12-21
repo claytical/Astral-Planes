@@ -596,7 +596,7 @@ public sealed class PathChoiceCoordinator
             {
                 if (lp != null && lp.plane == v)
                 {
-                    lp.SetInputLocked(true);
+                    lp.SetInputLocked(InputLockOwner.PathFlow, true);
                     break;
                 }
             }

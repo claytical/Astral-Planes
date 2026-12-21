@@ -31,7 +31,21 @@ public partial class GameFlowManager
             dustGenerator.HardStopRegrowthForBridge(hideTransientDust: true);
             dustGenerator.BeginSlowFadeAllDust(1f);
         }
+
+        // The record (still in its vault unless the motif bridge already spun it off) and the note
+        // wave lanes would otherwise show through the results. Visuals only: the loop keeps playing.
+        if (reason != MatchEndReason.MotifComplete)
+        {
+            var rings = GetMotifRingGlyphApplicator();
+            if (rings != null) rings.FadeRecordOut(MatchEndFadeSeconds);
+        }
+        if (noteViz != null) noteViz.FadeOutWaves(0f, MatchEndFadeSeconds);
+
+        // Per-player HUD tiles compete with the results cards; nothing uses them again before Main loads.
+        if (PlayerStatsGrid != null) PlayerStatsGrid.gameObject.SetActive(false);
     }
+
+    private const float MatchEndFadeSeconds = 0.5f;
 
     public void BeginCompetitiveMatchEnd(MatchEndReason reason)
     {
@@ -44,7 +58,7 @@ public partial class GameFlowManager
         foreach (var lp in SessionState.Players)
         {
             if (lp == null) continue;
-            lp.SetInputLocked(true);
+            lp.SetInputLocked(InputLockOwner.MatchEnd, true);
             var tracking = lp.GetComponent<PlayerStatsTracking>();
             scores.Add((lp, tracking != null ? tracking.CompetitiveTotal : 0));
         }

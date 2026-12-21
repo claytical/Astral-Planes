@@ -186,6 +186,7 @@ public partial class Vehicle
 
     private void UpdateVoidEnergyRecovery(float dt)
 {
+    if (IsStunned) return; // the empty-tank stun owns the refuel tell and the fill (Vehicle.Stun.cs)
     bool refueling = vehicleConfig.voidEnergyRecoveryPerSecond > 0f
                      && energyLevel < capacity
                      && !_isDead
@@ -344,6 +345,15 @@ public partial class Vehicle
     _movementLocked = false;
     _recoveryRoutine = null;
     Debug.LogWarning($"[VEHICLE:RECOVER] {name} animated return complete (reason={reason})", this);
+}
+
+    // The glide is the only owner of _movementLocked. If it is locked with no glide running (the
+    // coroutine was stopped some other way), release it so steering and boost can't die for good.
+    private void ClearStaleMovementLock()
+{
+    if (!_movementLocked || _recoveryRoutine != null) return;
+    _movementLocked = false;
+    Debug.LogWarning($"[VEHICLE:RECOVER] {name} stale movement lock cleared (no glide running)", this);
 }
 
     // ---- Wall unwedge ----

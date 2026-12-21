@@ -234,7 +234,8 @@ public partial class Vehicle
     var viz = (gfm != null) ? gfm.noteViz : null;
 
     // Peek first — only dequeue once we know the window passes.
-    // An early press must leave the note in the queue so the cue remains visible.
+    // Outside the window: the hold-cascade retry (allowSacrifice=false) leaves the note queued
+    // so the cue stays visible; a real press sacrifices it (25% fuel refund → time bomb), by design.
     var p = _pendingNotes.Peek();
     if (p.track == null || p.track.controller == null || p.track.drumTrack == null)
     {

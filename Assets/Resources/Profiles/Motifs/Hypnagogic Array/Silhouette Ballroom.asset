@@ -19,12 +19,12 @@ MonoBehaviour:
   bpm: 75
   stepsPerLoop: 16
   phraseLengthLoopsOverride: 0
-  nodesPerStar: 6
+  nodesPerStar: 4
   starBehavior: {fileID: 11400000, guid: 40e4098fb94c1460aaf328cc0cbf8f8d, type: 2}
   starPersonalities:
-  - profile: {fileID: 11400000, guid: c6a7ea7e724c46a28025c749c3108f7a, type: 2}
+  - profile: {fileID: 11400000, guid: 3983b1fdc47d400e80769d530641d536, type: 2}
     weight: 1
-  mazePattern: {fileID: 11400000, guid: b23b5785003148639c0f2687270353ba, type: 2}
+  mazePattern: {fileID: 11400000, guid: 46cb81d2be1441949c39b7889cdf99c3, type: 2}
   roleGeoConfigs: []
   fillerPlacement: 0
   genericFillRatio01: 0
@@ -44,3 +44,5 @@ MonoBehaviour:
   trappedNoteShare01: -1
   trapNudgeRadiusCells: 3
   trapDifficultyTier: 0
+  captureWindow: 2
+  energyTightness: -1

@@ -611,8 +611,14 @@ public sealed class SceneFlowCoordinator
             foreach (var kv in entryCells) { wispEntryCell = kv.Value; haveEntryCell = true; break; }
         Wisp.BeginPendingCarry(haveEntryCell ? _gameFlow.activeDrumTrack : null, entryEdge, wispEntryCell);
 
+        // Release the path-flow lock for every player, not only the ones whose ship was staged:
+        // path choice locked them all, and a player it locked but entry didn't stage would
+        // otherwise stay without steering or boost.
         foreach (var lp in lockedOwners)
-            if (lp != null) lp.SetInputLocked(false);
+            if (lp != null) lp.SetInputLocked(InputLockOwner.PathFlow, false);
+        if (_session != null)
+            foreach (var lp in _session.Players)
+                if (lp != null) lp.SetInputLocked(InputLockOwner.PathFlow, false);
 
         _gameFlow.PlayVehiclePhaseInFx();
         // Not yielded — starts once input is back and the drive-in/FX have the player's

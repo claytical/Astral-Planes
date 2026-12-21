@@ -150,7 +150,7 @@ PlayerSettings:
   loadStoreDebugModeEnabled: 0
   visionOSBundleVersion: 1.0
   tvOSBundleVersion: 1.0
-  bundleVersion: 1.2026.12.12
+  bundleVersion: 1.2026.12.16
   preloadedAssets: []
   metroInputSource: 0
   wsaTransparentSwapchain: 0
@@ -307,7 +307,7 @@ PlayerSettings:
   - m_BuildTarget: 
     m_Icons:
     - serializedVersion: 2
-      m_Icon: {fileID: 2800000, guid: 50b24b54937a9448c9f2a93641cea6a8, type: 3}
+      m_Icon: {fileID: 2800000, guid: c9d10aa8c8ff446b6912bd86cc69dccc, type: 3}
       m_Width: 128
       m_Height: 128
       m_Kind: 0

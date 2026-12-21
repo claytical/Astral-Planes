@@ -524,6 +524,11 @@ public partial class InstrumentTrack : MonoBehaviour, IExpansionHost, ICollapseH
         return Mathf.Max(1, Mathf.CeilToInt((float)ascendByConfig / leaderBins)) * leaderBins;
     }
 
+    /// <summary>Loops a harvested ring lives before its notes leave; same value CompleteBurst uses.</summary>
+    // BinSize() (steps) where a bin count is expected is deliberate parity with CompleteBurst: rings
+    // last ~66 loops at 32 steps. See STRATEGY_AUDIT.md before changing either.
+    public int HarvestAscendLoops() => ComputeEffectiveAscendLoops(BinSize());
+
     private int ResolveAscendLoopsFromMotif()
     {
         var motif = GameRefs.CurrentMotif;

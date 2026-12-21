@@ -7,8 +7,8 @@
 // raw Gamepad polls all keep working unchanged.
 //
 // If Steam isn't running, SteamInput.Init fails, or no Steam controller has a bound "Choose"
-// action (e.g. the action manifest/configs aren't set up yet), nothing is disabled and the game
-// falls back to Unity's native devices (see PadSemantics.cs for the Switch A/B swap there).
+// action (e.g. the action manifest/configs aren't set up yet), nothing is disabled, no
+// SteamInputGamepads are created (they'd be silent phantom pads), and the game falls back to Unity's native devices (see PadSemantics.cs for the Switch A/B swap there).
 //
 // Mirrors SteamManager.cs's init-then-poll shape, lives on the SteamManager prefab, and every
 // Steam call is fail-silent like SteamStatsManager.cs. The public API uses only plain C# / Unity
@@ -108,6 +108,7 @@ public class SteamInputManager : MonoBehaviour
     private bool _initAttempted;
     private bool _ready;
     private bool _nativesDisabled;
+    private bool _loggedUnbound;
     private InputActionSetHandle_t _actionSetHandle;
 
     private struct DigitalBinding
@@ -247,15 +248,35 @@ public class SteamInputManager : MonoBehaviour
                 if (id == 0) continue;
                 _seenThisFrame.Add(id);
 
+                // Activate before the device exists, so Steam can load this controller's config.
+                if (!_devices.ContainsKey(id)) SteamInput.ActivateActionSet(handle, _actionSetHandle);
+                if (!HasBinding(handle, _digital[0].handle)) allBound = false;
+            }
+
+            // New devices are created only once every controller is bound: an unbound one never
+            // reports a press but still looks like a real pad to the join screen. Existing
+            // devices keep being fed so their players aren't dropped.
+            for (int i = 0; i < count; i++)
+            {
+                var handle = _handleBuffer[i];
+                ulong id = handle.m_InputHandle;
+                if (id == 0) continue;
+
                 if (!_devices.TryGetValue(id, out var device))
                 {
+                    if (!allBound) continue;
                     device = AddSteamDevice(handle);
-                    if (device == null) { allBound = false; continue; }
                 }
 
-                if (!HasBinding(handle, _digital[0].handle)) allBound = false;
-
                 InputSystem.QueueStateEvent(device, ReadState(handle));
+            }
+
+            if (allBound) _loggedUnbound = false;
+            else if (count > 0 && !_loggedUnbound)
+            {
+                _loggedUnbound = true;
+                Debug.Log($"[STEAMINPUT] '{ActionChoose}' is not bound on every controller ({count} connected); " +
+                          "using Unity native gamepads.");
             }
 
             // Disconnected controllers are parked, not removed: neutral state once, and the same
@@ -314,8 +335,6 @@ public class SteamInputManager : MonoBehaviour
 
     private SteamInputGamepad AddSteamDevice(InputHandle_t handle)
     {
-        SteamInput.ActivateActionSet(handle, _actionSetHandle);
-
         var type = SteamInput.GetInputTypeForHandle(handle);
         var device = InputSystem.AddDevice<SteamInputGamepad>($"SteamInput_{ToControllerBrand(type)}");
         device.SteamHandle = handle.m_InputHandle;

@@ -52,10 +52,11 @@ grid-sweep containment
 **Expiry pips** (`TrackNodeLifetimePips`): one translucent disc per loop left; the outer disc fades at each boundary; discs re-emanate on a hit; constant world size.
 
 ## SuperNode lifecycle
-- **When:** the star's target track is at `maxLoopMultiplier` and the motif has `alternateChordProgressionProfile`. A role-striped ring around the star tells the player in advance.
-- **Spawn** (`SpawnSuperNodeCommon`): `difficulty01` from harvests so far; one `SuperNodeTrackNode` chaser per other active track still below max, in a ring. No shard tracks → resolves the same frame.
+- **When:** the star's target track is `InstrumentTrack.IsFullyExpanded` (full width, every bin completed this motif) and the motif has `alternateChordProgressionProfile`. A role-striped ring around the star tells the player in advance.
+- **Spawn** (`SpawnSuperNodeCommon`): `difficulty01` from harvests so far; one `SuperNodeTrackNode` chaser per other active track not yet fully expanded, in a ring. No shard tracks → resolves the same frame.
 - **Chasers:** dust-seeking wander that favours dust of its assigned role (raycast scoring via `TrackNode.RunDirectionScan`), flees ships, burst/pause, wall-hugs, random 140–200° stall flip, loop-boundary expiry. On matching dust it carves gray (`CarveCellPreserveGray`, source `SuperNode`, never feeds a star). On ship contact, `Collect()` → `AssignedTrack.InstantFillAllBins(toMaxCapacity: true)`.
 - **Resolve:** each chaser decrements `_pendingChaseCount`; at zero `SuperNode.OnResolved` fires. The star mirrors the fill for the target track and enters the same await-clear tail. `MotifRingGlyphApplicator.SetSuperNodeMode(true)` keeps the ring stack visible while bins fill.
+- **After:** a full sweep clears Stars and dust at the next boundary and ends the motif (`SuperNodeCompletionCoroutine`). A partial catch skips that cleanup: filled rings live as long as harvested ones and the remaining harvest budget stands. Reachable only at `nodesPerStar` ≥ 9 ([STRATEGY_AUDIT.md](../audits/STRATEGY_AUDIT.md)).
 
 **What `TrackNode` deliberately does not share:** the scoring formula (grid dust lookups vs. raycasts), gap finding (discovery only), stall-escape direction, boundary clamping, and when-to-rescan gating. Merging these was the top regression risk when the base was designed.
 

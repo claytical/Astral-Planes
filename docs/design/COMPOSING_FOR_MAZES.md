@@ -62,6 +62,8 @@ When it is fleeing a ship, a node's speed runs from its role's `baseSpeed` to `m
 
 ## 3. Density → territory and maze shape
 
+Note counts per role for every motif: [COMPOSITION_TABLE](../audits/COMPOSITION_TABLE.md) (**Tools/Astral Planes/Report Motif Composition**).
+
 ### Your role's territory
 Every role gets a connected region of hidden dust (`Dust/TerritoryPlanner.cs`):
 
@@ -237,8 +239,8 @@ These three are the **Wanderer** personality at different speeds. A motif can in
 - **Per-maze feel** comes from the multipliers in §6.
 
 ### SuperNode (bonus round)
-- **Trigger:** the motif sets `alternateChordProgressionProfile`, **and** a Star's role has already filled all 4 of its bins. With a small `nodesPerStar` (2–4) that rarely happens *(reading)*.
-- **What happens:** one shard flies out for each other role whose track isn't full. Shards tunnel through **their own role's dust** and bounce off everything else. Catching every shard fills those tracks and switches to the alternate chords.
+- **Trigger:** the motif sets `alternateChordProgressionProfile`, **and** a Star's role has already filled all 4 of its bins. That needs `nodesPerStar` of at least 9 ([STRATEGY_AUDIT §2](../audits/STRATEGY_AUDIT.md)).
+- **What happens:** one shard flies out for each other role whose track isn't full. Shards tunnel through **their own role's dust** and bounce off everything else. Each shard caught fills its track. Catching every shard switches to the alternate chords and ends the motif.
 
 ---
 

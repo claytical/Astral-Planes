@@ -81,6 +81,7 @@ public partial class LocalPlayer
     {
         if (_launched || _launchStarted) return;
         _launchStarted = true;
+        ClearInputLocks(); // a new ship starts with full control
         StartCoroutine(LaunchWhenReady());
     }
 

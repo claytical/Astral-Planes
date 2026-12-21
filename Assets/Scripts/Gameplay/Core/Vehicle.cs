@@ -252,12 +252,15 @@ public partial class Vehicle : MonoBehaviour
 
         float dt = Time.fixedDeltaTime;
 
+        ClearStaleMovementLock();
+
         _isActivePlow = false;   // always reset; DoPlowTick sets true only when cells are carved
         _dustResistance01 = 0f;  // always reset; DoPlowTick and CosmicDust.ReportCollisionResistance both feed it this tick
         _carvePressure01 = 0f;
         _lastContactCarvePressure01 = _contactCarvePressure01;
         _contactCarvePressure01 = 0f;
 
+        TickEmptyTankStun(dt); // Score mode: refill + brake while stunned (Vehicle.Stun.cs)
         DoPlowTick();
         UpdateScoutingPreview();
         RefreshVehicleKeepClearIfNeeded();
@@ -574,6 +577,7 @@ public partial class Vehicle : MonoBehaviour
         // input driver (local player, AI, ...) since the lock lives here rather than on any one
         // input source.
         if (_movementLocked) return;
+        if (IsStunned) return; // empty-tank stun (Score): no steering; _moveInput times out to zero
 
         if (direction.magnitude < profile.inputDeadzone) direction = Vector2.zero;
 
@@ -596,6 +600,7 @@ public partial class Vehicle : MonoBehaviour
         }
     public void TurnOnBoost(float triggerValue)
     {
+        if (IsStunned) return; // empty-tank stun (Score): the polled trigger re-engages boost after
         BoostRequested = true;
 
         if (energyLevel > 0 && !boosting)        {
@@ -625,6 +630,13 @@ public partial class Vehicle : MonoBehaviour
     }
     void OnDisable()
     {
+        // A recovery glide stops with the object; without this its movement lock (which also
+        // blocks boost) would outlive it.
+        if (_recoveryRoutine != null || _movementLocked)
+        {
+            _recoveryRoutine = null;
+            _movementLocked = false;
+        }
         CancelRingPhase();
         RestoreFromCloseUp();
         if (gfm == null || gfm.dustGenerator == null) return;

@@ -318,7 +318,7 @@ public partial class PhaseStar
             foreach (var t in ctrl.tracks)
                 if (t != null && t != targetTrack
                     && activeRoles.Contains(t.assignedRole)
-                    && t.loopMultiplier < t.maxLoopMultiplier)
+                    && !t.IsFullyExpanded)
                     shardTracks.Add(t);
 
         var alternateProg = _assignedMotif?.alternateChordProgressionProfile;
@@ -386,17 +386,17 @@ public partial class PhaseStar
         if (_assignedMotif?.alternateChordProgressionProfile == null) return false;
 
         int  maxBins       = Mathf.Max(1, track.maxLoopMultiplier);
-        bool fullyExpanded = track.loopMultiplier >= maxBins;
+        bool fullyExpanded = track.IsFullyExpanded;
 
         if (!fullyExpanded)
         {
             if (GameFlowManager.VerboseLogging) Debug.Log(
-                $"[SuperNodeGate] NO: track={track.name} role={track.assignedRole} loopMul={track.loopMultiplier} maxBins={maxBins}"
+                $"[SuperNodeGate] NO: track={track.name} role={track.assignedRole} loopMul={track.loopMultiplier} filled={track.GetFilledBinCount()} maxBins={maxBins}"
             );
             return false;
         }
 
-        // Shard tracks (other active-role tracks still below max) are optional bonus content,
+        // Shard tracks (other active-role tracks not yet fully expanded) are optional bonus content,
         // not a prerequisite — SuperNode fires once this track is fully expanded and an
         // alternate chord progression exists, even for single-active-role motifs.
         var activeRoles = _assignedMotif.GetActiveRoles();
@@ -404,7 +404,7 @@ public partial class PhaseStar
         bool anyShards = false;
         if (ctrl?.tracks != null)
             foreach (var t in ctrl.tracks)
-                if (t != null && t != track && activeRoles.Contains(t.assignedRole) && t.loopMultiplier < t.maxLoopMultiplier)
+                if (t != null && t != track && activeRoles.Contains(t.assignedRole) && !t.IsFullyExpanded)
                 { anyShards = true; break; }
 
         if (GameFlowManager.VerboseLogging) Debug.Log(

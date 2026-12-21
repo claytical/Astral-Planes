@@ -16,7 +16,7 @@ public partial class InstrumentTrackController
 
     // Shared precondition for both AllTracksMaxed paths below: resolves GameFlowManager
     // and the motif's alternate chord profile, and confirms every track whose role is
-    // active in the current motif has reached its max loopMultiplier.
+    // active in the current motif is fully expanded (full width, every bin filled this motif).
     private bool TryGetAllTracksMaxedAltProfile(out GameFlowManager gfm, out ChordProgressionProfile alt)
     {
         gfm = null;
@@ -38,7 +38,7 @@ public partial class InstrumentTrackController
         {
             if (t == null) continue;
             if (!activeRoles.Contains(t.assignedRole)) continue;
-            if (t.loopMultiplier < t.maxLoopMultiplier) return false;
+            if (!t.IsFullyExpanded) return false;
         }
 
         alt = candidateAlt;
@@ -98,10 +98,15 @@ public partial class InstrumentTrackController
     {
         if (drum != null) yield return drum.WaitForNextLoopBoundary();
 
+        // Only a full sweep ends the motif. ExplodeAndClearAll zeroes the harvest budget, so
+        // running this cleanup after a partial catch left no Stars, no dust and nothing to finish.
+        bool fullSweep = _pendingFullSweepHarvestCompletion
+                         && TryGetAllTracksMaxedAltProfile(out _, out _);
+
         // N+1 boundary: visual cleanup loop — explode remaining gameplay objects and fade dust
         // before the record appears next loop.
         var gfm = GameFlowManager.Instance;
-        if (gfm != null)
+        if (gfm != null && fullSweep)
         {
             foreach (var n in Object.FindObjectsByType<DiscoveryTrackNode>())
             {
@@ -115,7 +120,12 @@ public partial class InstrumentTrackController
             gfm.dustGenerator?.BeginSlowFadeAllDust(Mathf.Max(1f, GetEffectiveLoopLengthInSeconds()));
         }
 
-        noteVisualizer?.TriggerStepRangeAscend(track, fromBin * binSz, toBin * binSz, ascendLoopsOverride);
+        // Play continues after a partial catch (or while other shards are still being chased): the
+        // filled rings live as long as harvested ones. The short override would also pull this
+        // track's earlier rings down with it (TriggerBurstAscend shares one countdown per track).
+        if (!fullSweep) GameRefs.RingGlyphs?.SetSuperNodeMode(false);
+        int ascendLoops = fullSweep || track == null ? ascendLoopsOverride : track.HarvestAscendLoops();
+        noteVisualizer?.TriggerStepRangeAscend(track, fromBin * binSz, toBin * binSz, ascendLoops);
 
         if (drum != null) yield return drum.WaitForNextLoopBoundary();
 

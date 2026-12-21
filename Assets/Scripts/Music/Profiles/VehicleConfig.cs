@@ -53,6 +53,14 @@ public class VehicleConfig : ScriptableObject
     [Tooltip("Seconds before auto-zero if Move() isn't called.")]
     public float inputTimeout = 0.15f;
 
+    [Header("Empty Tank Stun (Versus Score only)")]
+    [Min(0f)]
+    [Tooltip("Versus → Score: a ship that runs dry is stunned (no steering or boost, can't be drained) for this many seconds while its tank refills, instead of being eliminated. Carried notes are dropped.")]
+    public float emptyTankStunSeconds = 5f;
+    [Range(0f, 20f)]
+    [Tooltip("How quickly a stunned ship's velocity bleeds off (per second, exponential). It stays collidable, so it can still be shoved.")]
+    public float emptyTankStunBrake = 4f;
+
     [Header("Recovery")]
     [Tooltip("Master switch for out-of-bounds / stuck-in-void recovery (glide or teleport the ship back to its last safe cell).")]
     public bool enableRecovery = true;

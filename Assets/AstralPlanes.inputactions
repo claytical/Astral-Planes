@@ -221,7 +221,7 @@
                     "id": "f7e61601-7744-4c7c-aa2d-6e067b92a039",
                     "expectedControlType": "Analog",
                     "processors": "",
-                    "interactions": "Hold",
+                    "interactions": "",
                     "initialStateCheck": true,
                     "priority": 0
                 },

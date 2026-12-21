@@ -27,6 +27,19 @@ public partial class InstrumentTrack
                 SetBinAllocated(b, true);
         }
 
+        // A max-capacity fill counts as completing every bin, including any bin with no NoteSet
+        // (skipped below), so the track reads as IsFullyExpanded afterwards. A track that started
+        // wide (long riff) skipped the allocation above, so allocate here too.
+        if (toMaxCapacity)
+        {
+            EnsureBinList();
+            for (int b = 0; b < bins; b++)
+            {
+                SetBinAllocated(b, true);
+                _binEverFilled[b] = true;
+            }
+        }
+
         // Fill every bin across the whole track that isn't already filled — including bins
         // behind the playhead that were allocated but never collected during normal play —
         // instead of only the newly-expanded bins above the old loopMultiplier. Already-filled

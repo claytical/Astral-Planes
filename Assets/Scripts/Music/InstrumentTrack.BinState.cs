@@ -41,8 +41,37 @@ public partial class InstrumentTrack
                 for (int i = 0; i < n; i++) binAllocated[i] = old[i];
             }
         }
+        if (_binEverFilled == null || _binEverFilled.Length != want)
+        {
+            var old = _binEverFilled;
+            _binEverFilled = new bool[want];
+            for (int i = 0; old != null && i < Mathf.Min(old.Length, want); i++)
+                _binEverFilled[i] = old[i];
+        }
         Harmony_Bins_EnsureSize(_binFilled.Count);
     }
+
+    // Bins that have completed a ring at least once in this motif. Unlike _binFilled, a bin stays
+    // marked after its notes ascend; cleared when the bin is collapsed away or the motif resets.
+    private bool[] _binEverFilled;
+
+    /// <summary>
+    /// True when the loop is at full width and every bin has completed a ring this motif. This is
+    /// the SuperNode condition. Width alone isn't enough: a riff longer than the bar starts the
+    /// track wide, and a burst lost entirely leaves the track wide with an empty bin.
+    /// </summary>
+    public bool IsFullyExpanded
+    {
+        get
+        {
+            int max = Mathf.Max(1, maxLoopMultiplier);
+            if (loopMultiplier < max || _binEverFilled == null || _binEverFilled.Length < max) return false;
+            for (int b = 0; b < max; b++)
+                if (!_binEverFilled[b]) return false;
+            return true;
+        }
+    }
+
     public bool IsBinAllocated(int bin) {
         if (binAllocated == null) return false;
         if (bin < 0 || bin >= binAllocated.Length) return false;
@@ -82,6 +111,7 @@ public partial class InstrumentTrack
         {
             SetBinAllocated(b, false);
             if (b < _binFilled.Count) _binFilled[b] = false;
+            _binEverFilled[b] = false;
             if (_binCompletionTime != null && b < _binCompletionTime.Length) _binCompletionTime[b] = -1f;
             Harmony_OnBinEmptied(b);
         }
@@ -149,6 +179,7 @@ public partial class InstrumentTrack
     {
         EnsureBinList();
         if (bin < 0 || bin >= _binFilled.Count) return;
+        if (filled) _binEverFilled[bin] = true;
         if (_binFilled[bin] == filled) return;
 
         _binFilled[bin] = filled;
@@ -245,6 +276,7 @@ public partial class InstrumentTrack
 
         _binFilled = Enumerable.Repeat(false, want).ToList();
         _binCompletionTime = Enumerable.Repeat(-1f, want).ToArray();
+        _binEverFilled = new bool[want];
 
         // Allocation drives span (EffectiveLoopBins). Ensure we clear it too.
         binAllocated = new bool[want];
@@ -265,6 +297,7 @@ public partial class InstrumentTrack
         loopMultiplier = 1;
 
         _binFilled.Clear();
+        _binEverFilled = null;
 
         _expansionCtrl?.ResetForNewPhase();
 

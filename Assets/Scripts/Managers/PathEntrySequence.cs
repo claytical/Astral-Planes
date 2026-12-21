@@ -87,7 +87,7 @@ public sealed class PathEntrySequence
             {
                 if (lp != null && lp.plane == v)
                 {
-                    lp.SetInputLocked(true);
+                    lp.SetInputLocked(InputLockOwner.PathFlow, true);
                     lockedOwners.Add(lp);
                     break;
                 }

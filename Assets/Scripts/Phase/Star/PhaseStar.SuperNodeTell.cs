@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // SuperNode tell (docs/audits/LEGIBILITY_AUDIT.md B4): when this star's next ejection will be a SuperNode
-// instead of a normal DiscoveryTrackNode — its track is fully expanded and the motif has an
+// instead of a normal DiscoveryTrackNode — its track has filled every bin (InstrumentTrack.IsFullyExpanded) and the motif has an
 // alternate chord progression (ShouldSpawnSuperNodeForTrack) — a slowly turning ring striped
 // with every active role's color surrounds the star. The SuperNode is a multi-track bonus
 // round, so the ring wears all the tracks it will touch. Hidden whenever the star itself is
@@ -32,7 +32,7 @@ public partial class PhaseStar
         if (_attunedRole == MusicalRole.None) return false;
         if (_assignedMotif == null || _assignedMotif.alternateChordProgressionProfile == null) return false;
         var track = _cachedTrack != null ? _cachedTrack : FindTrackByRole(_attunedRole);
-        return track != null && track.loopMultiplier >= Mathf.Max(1, track.maxLoopMultiplier);
+        return track != null && track.IsFullyExpanded;
     }
 
     private bool IsStarVisibleForTell()

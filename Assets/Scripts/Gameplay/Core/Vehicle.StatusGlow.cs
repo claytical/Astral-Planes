@@ -47,7 +47,16 @@ public partial class Vehicle
         _refillFlash01 = Mathf.Max(0f, _refillFlash01 - dt / kRefillFlashSeconds);
         bool refillFlash = visible && _refillFlash01 > 0f;
 
-        if (refillFlash)
+        bool stunned = visible && IsStunned;
+
+        if (stunned)
+        {
+            // Empty-tank stun (Score): refuel-coloured shimmer that grows as the tank fills.
+            float p = 0.5f + 0.5f * Mathf.Sin(Time.time * kRefuelShimmerHz * 2f * Mathf.PI * 2f);
+            color = Look.voidRefuelGlowColor;
+            targetAlpha = Mathf.Min(1f, maxA * 1.5f) * (0.25f + 0.75f * StunRefill01) * (0.7f + 0.3f * p);
+        }
+        else if (refillFlash)
         {
             color = Look.voidRefuelGlowColor;
             targetAlpha = Mathf.Min(1f, maxA * 1.5f) * _refillFlash01;
@@ -72,7 +81,7 @@ public partial class Vehicle
         if (_isDead && _voidRefueling) SetVoidRefueling(false);
 
         // While a state is active, track its (already smooth) pulse closely; ease out when off.
-        bool active = visible && (low || _voidRefueling || refillFlash);
+        bool active = visible && (low || _voidRefueling || refillFlash || stunned);
         float speed = active ? kStatusGlowFadeSpeed * 4f : kStatusGlowFadeSpeed;
         _statusGlowAlpha = Mathf.Lerp(_statusGlowAlpha, targetAlpha, 1f - Mathf.Exp(-speed * dt));
 

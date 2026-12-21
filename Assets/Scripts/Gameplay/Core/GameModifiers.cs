@@ -16,6 +16,20 @@ public static class GameModifiers
         }
     }
 
+    /// <summary>
+    /// Versus → Score: running dry stuns the ship while its tank refills (Vehicle.Stun.cs) instead of
+    /// eliminating it, so every ship finishes the motif. Not a player modifier, a mode rule; it lives
+    /// here so all "what happens at empty" gates sit together. Survival keeps permadeath.
+    /// </summary>
+    public static bool StunRefillOnEmpty
+    {
+        get
+        {
+            var session = GameRefs.Session;
+            return session != null && session.IsCompetitive && session.Mode == GameMode.CompetitiveMotif;
+        }
+    }
+
     /// <summary>Tank Refills = Infinite: the tank never drains, so energy can't end the run.</summary>
     public static bool InfiniteEnergy => Applies && GameSettings.TankRefills == GameSettings.InfiniteRefills;
 

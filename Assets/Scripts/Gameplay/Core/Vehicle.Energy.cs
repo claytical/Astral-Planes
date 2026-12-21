@@ -180,6 +180,8 @@ public partial class Vehicle
         {
             // Competitive match over: gameplay is frozen, so survivors must not drain or die while results show.
             if (GameFlowManager.Instance != null && GameFlowManager.Instance.MatchEnded) return;
+            // Empty-tank stun (Score): the tank is refilling on a fixed schedule; nothing drains it.
+            if (IsStunned) return;
             if (amount > 0f) _energySpentBySource[(int)source] += Mathf.Min(amount, energyLevel);
 
             // Modifiers → Tank Refills = Infinite: spend is still recorded above (telemetry), the
@@ -209,6 +211,15 @@ public partial class Vehicle
                 energyLevel = capacity;
                 TriggerRefillFlash();
                 Debug.Log($"[ENERGY] {(profile != null ? profile.name : name)} tank refill used, {_tankRefillsLeft} left");
+            }
+
+            // Versus → Score: running dry stuns the ship while the tank refills instead of
+            // eliminating it, so every ship finishes the motif (Vehicle.Stun.cs).
+            if (energyLevel <= 0 && !_isDead && GameModifiers.StunRefillOnEmpty)
+            {
+                BeginEmptyTankStun();
+                if (playerStatsUI != null) playerStatsUI.UpdateFuel(energyLevel, capacity, _dustResistance01);
+                return;
             }
 
             // !_isDead guards against re-entering the death cascade if this vehicle is drained

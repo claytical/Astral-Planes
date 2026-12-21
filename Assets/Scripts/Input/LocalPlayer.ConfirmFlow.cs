@@ -125,6 +125,7 @@ public partial class LocalPlayer
 
     public void ResetReady()
     {
+        ClearInputLocks();
         IsEliminated = false;
         _isReady = false;
         _isInContinueWindow = false;

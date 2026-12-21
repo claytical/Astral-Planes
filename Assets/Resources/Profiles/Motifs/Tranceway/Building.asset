@@ -12,19 +12,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 644406ac13b5548d3940aef1183c6592, type: 3}
   m_Name: Building
   m_EditorClassIdentifier: Assembly-CSharp::MotifProfile
-  motifId: 
-  displayName: 
+  motifId: building
+  displayName: Building
   keyRootMidi: 60
   audio: {fileID: 11400000, guid: fe6810d64ea8c448c90e1bb49a13d0b2, type: 2}
   bpm: 98
   stepsPerLoop: 32
   phraseLengthLoopsOverride: 0
-  nodesPerStar: 4
+  nodesPerStar: 8
   starBehavior: {fileID: 11400000, guid: 9dd08ed983d384107aaff4f28fa8803d, type: 2}
   starPersonalities:
-  - profile: {fileID: 11400000, guid: b1468403f58f479ebd56005945ccf12c, type: 2}
+  - profile: {fileID: 11400000, guid: 951e3d6a72bf43609423caec916afe7b, type: 2}
     weight: 1
-  mazePattern: {fileID: 11400000, guid: b4daafe9cfc8d4817a1f79c7e401f31b, type: 2}
+  mazePattern: {fileID: 11400000, guid: c90fade64b1a04f608cacc42c162a9a6, type: 2}
   roleGeoConfigs: []
   fillerPlacement: 0
   genericFillRatio01: 0

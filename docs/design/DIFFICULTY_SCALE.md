@@ -59,7 +59,9 @@ Maze and role shape (Navigation + Territory) carry 55% of the weight because the
 
 Tutorial Motif is not scored. It has 1 role and `nodesPerStar` 2, so it sits below tier 1 by construction.
 
-**Not scored yet:** the Phase One motifs (Platform Zero, Ascending, Arrival, Space, Adventure Awaits, A New Discovery) and the New World motifs (Curiosities, Picking Up, Grand Entrance, The View, Reminisce). They appear only in the trap tables (§3.5) and the energy report. For a qualitative reading of each Phase One motif by ship and play style, see [PUZZLE_DESIGN_GUIDE.md §12](PUZZLE_DESIGN_GUIDE.md#12-phase-one-how-each-motif-changes-the-challenge-2026-12-13).
+**Not scored yet:** the Phase One motifs (Platform Zero, Ascending, Arrival, Space, Adventure Awaits, A New Discovery, Building) and the New World motifs (Curiosities, Picking Up, Grand Entrance, The View, Reminisce). They appear only in the trap tables (§3.5) and the energy report. For a qualitative reading of each Phase One motif by ship and play style, see [PUZZLE_DESIGN_GUIDE.md §12](PUZZLE_DESIGN_GUIDE.md#12-phase-one-how-each-motif-changes-the-challenge-2026-12-13).
+
+**Not an axis: strategy.** This scale doesn't measure how much role choice matters. [STRATEGY_AUDIT.md](../audits/STRATEGY_AUDIT.md) scores that for every motif (2026-12-16). It also found that Parallax Garden's 9 notes per bin looks like an unfolded count (about 5 flowers once its 64-step riffs fold into the 32-step loop), so its Work score is probably too high.
 
 ---
 
@@ -221,7 +223,7 @@ At 21:9 (53 columns) Machine Room, Funhouse Stumble and Parallax Garden grade on
 - It also diverges where walls are thin but numerous: Midnight Junction is Nav 3.0 but Trap 2.
 - Hard-role bulk (Territory) drives its weighted cost: Bass is 38–66 % of Phase One's trap cost in the 12-07 tables (Lead edges it in Adventure Awaits).
 
-**Steering it.** A motif can set **Trap Difficulty Tier** (`MotifProfile`, 1–5) to steer note placement toward a tier within its nudge radius. This doesn't change the music or the maze. The table above is natural placement. Since 2026-12-07 Phase One sets tiers 1, 1, 2, 2, 3, 4 in Phase Library order (Platform Zero → A New Discovery) (Ascending raised to 3 on 2026-12-13 as a test, so currently 1, 3, 2, 2, 3, 4), so in play it ramps where it used to be flat at tier 2. Intentional traps placed this way are **sealed** in dust until dug out. See [TRAPPED_NOTES_AUDIT.md](../audits/TRAPPED_NOTES_AUDIT.md) §8.5.
+**Steering it.** A motif can set **Trap Difficulty Tier** (`MotifProfile`, 1–5) to steer note placement toward a tier within its nudge radius. This doesn't change the music or the maze. The table above is natural placement. Since 2026-12-07 Phase One sets tiers 1, 1, 2, 2, 3, 4 in Phase Library order (Platform Zero → A New Discovery) (Ascending raised to 3 on 2026-12-13 as a test, and A New Discovery lowered to 3 on 2026-12-16, so currently 1, 3, 2, 2, 3, 3; Building sets none), so in play it ramps where it used to be flat at tier 2. Intentional traps placed this way are **sealed** in dust until dug out. See [TRAPPED_NOTES_AUDIT.md](../audits/TRAPPED_NOTES_AUDIT.md) §8.5.
 
 Don't weight it into the composite until play data (the `[TRAP:CATCH]` energy logs) shows how much it overlaps Work and Territory.
 

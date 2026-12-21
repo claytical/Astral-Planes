@@ -24,9 +24,9 @@ using UnityEngine.SceneManagement;
 ///   • Steam Deck built-in mirrors the initial A press → second player at scene load.
 ///
 /// Fix:
-///   1. ExcludeRawHidDuplicates() at startup: if Steam Virtual gamepads (non-HID interface)
-///      exist, permanently exclude all raw HID gamepads. They are always redundant with the
-///      virtual devices and have the wrong button layout for the game's action maps.
+///   1. Only PadFilter.IsUsable pads may join: if Steam Virtual gamepads (non-HID interface)
+///      exist, raw HID gamepads are ignored as duplicates with the wrong button layout. Checked
+///      live, so Steam Input taking over or falling back mid-screen can't lock a pad out.
 ///   2. Global 500ms join cooldown: after any device joins, all other devices are blocked for
 ///      GraceSeconds, catching delayed mirrors from the Steam Deck built-in.
 ///   3. Any button joins ("Press any button to join"; JoinButtonPressedThisFrame): face,
@@ -52,7 +52,6 @@ public class TrackSelectionJoinController : MonoBehaviour
     // (LocalPlayer.ActiveKbmScheme), not a setting — the old scheme option was removed 2026-11-28.
     private const string KeyboardSchemeName = "Keyboard";
 
-    private readonly HashSet<int> _excludedIds = new();
     private float _lastJoinTime = float.MinValue;
     private const float GraceSeconds = 0.5f;
 
@@ -94,49 +93,6 @@ public class TrackSelectionJoinController : MonoBehaviour
             foreach (var dev in InputSystem.devices)
                 Debug.Log($"[JoinController] Device: {dev.name} | id={dev.deviceId} | " +
                           $"product={dev.description.product} | interface={dev.description.interfaceName}");
-
-        // Exclude any HID gamepads already present.
-        foreach (var gp in InputSystem.devices.OfType<Gamepad>())
-            TryExcludeHidGamepad(gp);
-
-        // Also catch devices added after Start() — Unity's input system sometimes registers
-        // controllers asynchronously, so a second controller's raw HID may appear after the
-        // initial scan and would otherwise bypass exclusion.
-        InputSystem.onDeviceChange += OnDeviceChange;
-    }
-
-    private void OnDestroy()
-    {
-        InputSystem.onDeviceChange -= OnDeviceChange;
-    }
-
-    private void OnDeviceChange(InputDevice dev, InputDeviceChange change)
-    {
-        if (change == InputDeviceChange.Added && dev is Gamepad gp)
-        {
-            if (GameFlowManager.VerboseLogging)
-                Debug.Log($"[JoinController] Device added: {gp.name} | id={gp.deviceId} | " +
-                          $"product={gp.description.product} | interface={gp.description.interfaceName}");
-            TryExcludeHidGamepad(gp);
-        }
-        else if (change == InputDeviceChange.Removed)
-        {
-            _excludedIds.Remove(dev.deviceId);
-        }
-    }
-
-    // Excludes a raw HID gamepad when Steam Virtual (non-HID) gamepads also exist.
-    // Raw HID devices use the controller's native button layout (Switch Pro: physical-A = buttonEast,
-    // physical-B = buttonSouth) rather than the Xbox remapping the game's action maps expect.
-    // They are always redundant with the Steam Virtual entry for the same physical controller.
-    private void TryExcludeHidGamepad(Gamepad gp)
-    {
-        if (!PadFilter.IsRedundantHid(gp)) return;
-
-        _excludedIds.Add(gp.deviceId);
-        if (GameFlowManager.VerboseLogging)
-            Debug.Log($"[JoinController] Excluded raw HID (Steam Virtual present): " +
-                      $"{gp.name} | id={gp.deviceId} | product={gp.description.product}");
     }
 
     private void Update()
@@ -185,7 +141,7 @@ public class TrackSelectionJoinController : MonoBehaviour
         var candidates = InputSystem.devices
             .OfType<Gamepad>()
             .Where(gp => !assignedIds.Contains(gp.deviceId) &&
-                         !_excludedIds.Contains(gp.deviceId) &&
+                         PadFilter.IsUsable(gp) &&
                          !_leftDeviceIds.Contains(gp.deviceId) &&
                          JoinButtonPressedThisFrame(gp, backJoins) != null)
             .OrderBy(g => g.deviceId)
@@ -241,10 +197,10 @@ public class TrackSelectionJoinController : MonoBehaviour
             var held = InputSystem.devices.OfType<Gamepad>()
                 .FirstOrDefault(g => g.deviceId == _holdBackDeviceId);
 
-            if (held == null || _excludedIds.Contains(held.deviceId) || !PadSemantics.BackButton(held).isPressed)
+            if (!PadFilter.IsUsable(held) || !PadSemantics.BackButton(held).isPressed)
             {
-                // Released before the hold threshold (or device vanished) — treat as a tap: join.
-                bool releasedNotDisconnected = held != null && !PadSemantics.BackButton(held).isPressed;
+                // Released before the hold threshold — treat as a tap: join (unless the pad vanished).
+                bool releasedNotDisconnected = PadFilter.IsUsable(held) && !PadSemantics.BackButton(held).isPressed;
                 CancelHoldBack();
 
                 if (releasedNotDisconnected && Time.unscaledTime - _lastJoinTime >= GraceSeconds)
@@ -272,7 +228,7 @@ public class TrackSelectionJoinController : MonoBehaviour
         }
 
         var starter = InputSystem.devices.OfType<Gamepad>()
-            .FirstOrDefault(gp => !_excludedIds.Contains(gp.deviceId) && PadSemantics.BackButton(gp).wasPressedThisFrame);
+            .FirstOrDefault(gp => PadFilter.IsUsable(gp) && PadSemantics.BackButton(gp).wasPressedThisFrame);
         if (starter == null) return;
 
         _holdBackDeviceId = starter.deviceId;
@@ -336,7 +292,7 @@ public class TrackSelectionJoinController : MonoBehaviour
 
         foreach (var gp in InputSystem.devices.OfType<Gamepad>())
         {
-            if (!_leftDeviceIds.Contains(gp.deviceId) || assignedIds.Contains(gp.deviceId)) continue;
+            if (!_leftDeviceIds.Contains(gp.deviceId) || assignedIds.Contains(gp.deviceId) || !PadFilter.IsUsable(gp)) continue;
             if (!PadSemantics.ConfirmButton(gp).wasPressedThisFrame) continue;
 
             _rejoinDeviceId = gp.deviceId;

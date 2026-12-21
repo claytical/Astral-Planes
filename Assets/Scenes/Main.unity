@@ -708,41 +708,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 100}
   m_SizeDelta: {x: 100, y: 0}
   m_Pivot: {x: 0, y: 1}
---- !u!114 &611656619
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d5fc8a054b054664d86e518b31d75b7c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MidiPlayer.Run::MidiPlayerTK.MPTKEffectUnity
-  applyReverb: 0
-  reverbRoom: 0.9
-  reverbRoomHF: 0.99
-  reverbRoomLF: 1
-  reverbReflectionLevel: 0.67254543
-  reverbReflectionDelay: 0
-  reverbDryLevel: 1
-  reverbDecayTime: 1.49
-  reverbDecayHFRatio: 0.83
-  reverbLevel: 0.85
-  reverbDelay: 0.011
-  reverbHfReference: 5000
-  reverbLfReference: 250
-  reverbDiffusion: 1
-  reverbDensity: 1
-  applyChorus: 0
-  chorusDryMix: 0.5
-  chorusWetMix1: 0.5
-  chorusWetMix2: 0.5
-  chorusWetMix3: 0.5
-  chorusDelay: 40
-  chorusRate: 0.8
-  chorusDepth: 0.03
 --- !u!1 &655149690
 GameObject:
   m_ObjectHideFlags: 0
@@ -1308,14 +1273,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e84647cb53cd94c9eb8da1d63d8a23ac, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  recordDockRadiusCells: 2
-  recordDockMinShipDistanceCells: 5
-  recordSizeInChamber: 0.5
-  recordExitMaxHoldSeconds: 8
-  recordZoomFraming: 2.6
-  recordZoomSettleSeconds: 0.9
-  recordRingHoldSeconds: 0.6
-  recordRingMaxLoops: 1.25
+  recordRecovery:
+    recordDockRadiusCells: 2
+    recordDockMinShipDistanceCells: 5
+    recordSizeInChamber: 0.5
+    recordExitMaxHoldSeconds: 8
+    recordCollectGraceCells: 0.15
+    recordZoomFraming: 2.6
+    recordCollectFill: 0.55
+    recordCollectPushGapRadii: 2
+    recordCollectTwoShotMinSeconds: 0.6
+    recordCollectTwoShotMaxSeconds: 1.6
+    recordCollectTwoShotSmooth: 0.35
+    recordCollectSpiralFraming: 1.6
+    recordCollectPushSmooth: 0.7
+    recordZoomSettleSeconds: 0.9
+    recordRingHoldSeconds: 0.6
+    recordRingMaxLoops: 1.25
   motifRingGlyphApplicator: {fileID: 0}
   binRingController: {fileID: 0}
   vehiclePhaseInFxPrefab: {fileID: 4807525718738022760, guid: 5962a9437261f4908b0f4999318283dd,
@@ -1323,7 +1297,6 @@ MonoBehaviour:
   pathExitConfig: {fileID: 11400000, guid: 1d121a94b8f774af297dc53236a0a12d, type: 2}
   wispPrefab: {fileID: 2567590292593330884, guid: 6120d0fb3b6a8405abb162fc41452f69,
     type: 3}
-  demoMode: 0
   verboseLogging: 0
   harmony: {fileID: 1151719980}
   controller: {fileID: 0}
@@ -1336,7 +1309,6 @@ MonoBehaviour:
   pointsPerNote: 1
   discoveryMultiplier: 2
   playerStatsGrid: {fileID: 0}
-  _activeTracks: []
 --- !u!114 &1151719980
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2065,33 +2037,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 819e08eb0311545b6b574630b02792e9, type: 3}
---- !u!114 &2135367879
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dc2b118d1a6c1154983be5ee4bf1b510, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MidiPlayer.Run::MidiPlayerTK.MPTKEffectSoundFont
-  applySFReverb: 0
-  applySFChorus: 0
-  applySFFilter: 1
-  FilterFreqOffset: 0
-  ReverbAmplify: 0
-  ChorusAmplify: 0
-  filterQModOffset: 0
-  sfReverbRoomSize: 0.5
-  sfReverbDamp: 0.3
-  sfReverbWidth: 0.8
-  sfReverbLevel: 0.7
-  sfChorusLevel: 0.6
-  sfChorusSpeed: 0.2
-  sfChorusDepth: 4.25
-  sfChorusWidth: 10
 --- !u!1001 &3032964157223298668
 PrefabInstance:
   m_ObjectHideFlags: 0
