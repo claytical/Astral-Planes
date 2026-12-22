@@ -48,6 +48,17 @@ public class PlayerStatsTracking : MonoBehaviour
         CompetitiveChanged?.Invoke();
     }
 
+    /// <summary>Versus rematch: the players stay, their match score starts over.</summary>
+    public void ResetCompetitive()
+    {
+        CompetitiveTotal = 0;
+        RoundNoteScore = 0;
+        _roundBursts = 0;
+        _multiplierBursts = 0;
+        _multiplierValue = 0;
+        CompetitiveChanged?.Invoke();
+    }
+
     public void AddNotePoints(int totalPoints, int roundPoints)
     {
         CompetitiveTotal += totalPoints;

@@ -1157,6 +1157,14 @@ public class PhaseLibraryCarousel : MonoBehaviour
             yield return StartCoroutine(previewPlayer.StopAndFadeRoutine());
 
         onMotifConfirmed.Invoke();
+
+        // Versus → New Motif: same players and ships, straight back into the game.
+        if (VersusRematch.PendingCarousel && GameFlowManager.Instance != null)
+        {
+            GameFlowManager.Instance.BeginRematchFromCarousel();
+            yield break;
+        }
+
         GameFlowManager.Instance?.StartShipSelectionPhase();
         SceneManager.LoadScene(trackSelectionScene);
     }

@@ -188,8 +188,15 @@ public partial class LocalPlayer
         _launched = true;
     }
 
+    // Ship name confirmed in ship select. The PlayerSelect lives under the TrackSelection scene's
+    // hangar UI and is destroyed with it, so later track setups (and rematches) read this.
+    private string _shipName;
+
     public string GetSelectedShipName()
     {
-        return _selection?.GetCurrentShipName();
+        if (_selection != null) return _selection.GetCurrentShipName();
+        if (!string.IsNullOrEmpty(_shipName)) return _shipName;
+        // Destroyed PlayerSelect: its managed string field is still readable (the old behaviour).
+        return ReferenceEquals(_selection, null) ? null : _selection.GetCurrentShipName();
     }
 }

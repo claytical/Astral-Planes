@@ -77,15 +77,54 @@ public sealed class MainMenu : MonoBehaviour
 
     void Start()
     {
-        // Back on the title screen: whatever was chosen last session no longer applies.
-        StartIntent.Clear();
-        PhaseLibraryStartConfig.Consume();
-
         _carousel = FindAnyObjectByType<PhaseLibraryCarousel>();
         // Read from disk, not the carousel: its Start may not have run yet this frame.
         _tutorialComplete = StartIntent.TutorialComplete;
         Build();
+
+        // Versus → New Motif: the players are still joined and StartIntent is still Versus + mode.
+        // Skip the title and open the carousel; its confirm goes straight back into the game.
+        if (VersusRematch.PendingCarousel)
+        {
+            PhaseLibraryStartConfig.Consume();
+            Show(false);
+            _launching = true;
+            StartCoroutine(OpenRematchCarouselNextFrame());
+            return;
+        }
+
+        // Back on the title screen: whatever was chosen last session no longer applies.
+        StartIntent.Clear();
+        PhaseLibraryStartConfig.Consume();
         Show(true);
+    }
+
+    // A frame later: the carousel builds its entries in its own Start, which may run after ours.
+    System.Collections.IEnumerator OpenRematchCarouselNextFrame()
+    {
+        yield return null;
+        OpenRematchCarousel();
+    }
+
+    void OpenRematchCarousel()
+    {
+        void BackToTitle()
+        {
+            GameFlowManager.Instance?.CancelRematchToTitle();
+            _launching = false;
+            Show(true);
+        }
+
+        if (_carousel != null && _carousel.Engage(BackToTitle))
+        {
+            _launching = false;
+            return;
+        }
+        // Nothing to pick: replay the match's motif instead of stranding the players here.
+        Debug.LogWarning("[MainMenu] Rematch carousel couldn't open; retrying the last motif.");
+        var gfm = GameFlowManager.Instance;
+        if (gfm != null && VersusRematch.RequestCapturedStart()) gfm.BeginRematchFromCarousel();
+        else BackToTitle();
     }
 
     void OnDestroy()

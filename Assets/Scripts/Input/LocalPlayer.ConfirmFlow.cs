@@ -50,6 +50,7 @@ public partial class LocalPlayer
                     break;
                 }
                 playerVehicle = _selection.GetChosenPlane();
+                _shipName = _selection.GetCurrentShipName();
                 ConfirmPlacementMethod(_selection.CurrentPlacementMethod);
                 _selection.Confirm();
                 SetColor();
@@ -80,6 +81,7 @@ public partial class LocalPlayer
                         break;
                     }
                     playerVehicle = _selection.GetChosenPlane();
+                    if (_selection != null) _shipName = _selection.GetCurrentShipName();
                     if (_selection != null) ConfirmPlacementMethod(_selection.CurrentPlacementMethod);
                     if (playerVehicle == null)
                     {
@@ -130,6 +132,45 @@ public partial class LocalPlayer
         _isReady = false;
         _isInContinueWindow = false;
         _isRespawning = false;
+    }
+
+    /// <summary>
+    /// Versus rematch (Retry / New Motif): keep this player, its ship choice, colour and groove
+    /// style, and drop everything from the match that ended, so the next track setup's Launch()
+    /// spawns a fresh ship. Stays ready (_isReady), so no ship select.
+    /// </summary>
+    public void PrepareForRematch()
+    {
+        // The ship is a child of this DontDestroyOnLoad object, so it would survive the reload.
+        if (plane != null) Destroy(plane.gameObject);
+        plane = null;
+        _launched = false;
+        _launchStarted = false;
+        IsEliminated = false;
+        _isInContinueWindow = false;
+        _isRespawning = false;
+        if (_continueCountdown != null)
+        {
+            Destroy(_continueCountdown.gameObject);
+            _continueCountdown = null;
+        }
+        _dustKeepClearActive = false; // the dust it referred to goes with the old scene
+        ClearInputLocks();
+        _isReady = true;
+        var tracking = GetComponent<PlayerStatsTracking>();
+        if (tracking != null) tracking.ResetCompetitive();
+    }
+
+    /// <summary>The ship prefab this player confirmed (a rematch re-claims it in the Hangar).</summary>
+    public GameObject PlayerVehiclePrefab => playerVehicle;
+
+    /// <summary>New Motif: the carousel (Main) polls pads itself, so this player's actions must
+    /// stay quiet there. Re-activated before the rematch loads; LaunchWhenReady then picks Play.</summary>
+    public void SetRematchInputActive(bool active)
+    {
+        if (_playerInput == null) return;
+        if (active) _playerInput.ActivateInput();
+        else _playerInput.DeactivateInput();
     }
 
     public void OnVehicleDied()

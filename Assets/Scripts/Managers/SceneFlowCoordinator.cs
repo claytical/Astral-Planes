@@ -84,7 +84,26 @@ public sealed class SceneFlowCoordinator
 
         _gameFlow.ClearVehicles();
         _session.ResetForNewRun();
+        ClearSessionSceneRefs();
 
+        yield return _gameFlow.StartCoroutine(TransitionToScene("Main"));
+    }
+
+    /// <summary>
+    /// Versus rematch: the same teardown as <see cref="QuitToSelection"/> minus destroying the
+    /// players, so the next GeneratedTrack load runs a full track setup for them again.
+    /// </summary>
+    public void ResetForRematch()
+    {
+        _gameFlow.ClearVehicles();
+        _session.ResetForNewRun();
+        ClearSessionSceneRefs();
+    }
+
+    // Scene refs of the GeneratedTrack session being left, and the setup guards, so the next
+    // GeneratedTrack load sets up from scratch.
+    private void ClearSessionSceneRefs()
+    {
         _gameFlow.phaseTransitionManager = null;
         _gameFlow.activeDrumTrack = null;
         _gameFlow.controller = null;
@@ -94,8 +113,6 @@ public sealed class SceneFlowCoordinator
 
         _setupDone = false;
         _setupInFlight = false;
-
-        yield return _gameFlow.StartCoroutine(TransitionToScene("Main"));
     }
 
     /// <summary>
@@ -385,6 +402,14 @@ public sealed class SceneFlowCoordinator
         else
         {
             _gameFlow.phaseTransitionManager.StartChapter(_gameFlow.phaseTransitionManager.FirstPhaseIndex, "GFM/Setup");
+        }
+
+        // Versus: remember the motif this match starts on, for the end-of-match Retry.
+        if (_session.IsCompetitive)
+        {
+            var ptm = _gameFlow.phaseTransitionManager;
+            VersusRematch.CaptureStart(ptm.CurrentPhaseId, ptm.CurrentPhaseIndex, ptm.currentMotifIndex,
+                                       ptm.currentMotif != null ? ptm.currentMotif.motifId : null);
         }
 
         // New session from TrackSelection: open in the control sandbox. Its path into the

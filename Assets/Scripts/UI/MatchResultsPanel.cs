@@ -6,7 +6,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Competitive match-end overlay: headline, per-player vehicles ranked by total (winner in rainbow), and a
-/// prompt. While shown, any button press (after a short grace delay) returns to the main menu.
+/// prompt. While shown, any button press (after a short grace delay) opens the end-of-match menu:
+/// Retry (same motif), New Motif (carousel, same players and ships) or Main Menu (GameFlowManager.Rematch.cs).
 /// <see cref="root"/> may be this object (disabled in the scene) or a child that holds the visuals.
 /// Positions are applied in code on Show (headline top, cards centered, prompt bottom), so the scene's
 /// rects only need to exist; if headline and prompt share one label, the prompt gets its own copy.
@@ -19,7 +20,7 @@ public class MatchResultsPanel : MonoBehaviour
     [SerializeField] private Transform vehicleRow;
     [SerializeField] private VehicleResultView vehicleResultPrefab;
     [SerializeField] private TMP_Text promptText;
-    [SerializeField] private string prompt = "Press any button to return to the main menu";
+    [SerializeField] private string prompt = "Press any button to continue";
     [Tooltip("Seconds before a press is accepted, so the input that ended the match doesn't dismiss it.")]
     [SerializeField] private float inputGraceSeconds = 1f;
 
@@ -173,10 +174,47 @@ public class MatchResultsPanel : MonoBehaviour
     private void Update()
     {
         if (!_shown || _leaving || Time.unscaledTime < _acceptInputAt) return;
+        // The menu is open (or closed on this very press): it owns input.
+        if (ModalMenu.ShouldSuppressInput) return;
         if (!AnyButtonPressedThisFrame()) return;
 
+        if (!ShowEndOfMatchMenu())
+        {
+            // No modal prefab: the old behaviour.
+            _leaving = true;
+            GameFlowManager.Instance?.QuitToSelection();
+        }
+    }
+
+    private bool ShowEndOfMatchMenu()
+    {
+        var options = new List<ModalMenuOption>
+        {
+            new ModalMenuOption("Retry", () => Leave(g => g.RetryVersusMotif()),
+                "Play this motif again with the same ships"),
+        };
+        // The carousel only offers saved rings; with none there's nothing to pick from.
+        if (StartIntent.TutorialComplete)
+            options.Add(new ModalMenuOption("New Motif", () => Leave(g => g.VersusNewMotif()),
+                "Pick another motif, same players and ships"));
+        options.Add(new ModalMenuOption("Main Menu", () => Leave(g => g.QuitToSelection()),
+            "Back to the title screen"));
+
+        return ModalMenu.Show(new ModalMenuSpec
+        {
+            title = "Match Over",
+            options = options,
+            defaultIndex = 0,
+            cancelable = false, // a press on the results reopens it anyway; Main Menu is explicit
+        });
+    }
+
+    private void Leave(System.Action<GameFlowManager> go)
+    {
+        if (_leaving) return;
         _leaving = true;
-        GameFlowManager.Instance?.QuitToSelection();
+        var gfm = GameFlowManager.Instance;
+        if (gfm != null) go(gfm);
     }
 
     private static bool AnyButtonPressedThisFrame()
