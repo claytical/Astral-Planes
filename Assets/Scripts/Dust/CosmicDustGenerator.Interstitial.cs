@@ -25,12 +25,15 @@ public partial class CosmicDustGenerator
     /// <paramref name="interstitialPattern"/>.porousBorder.exitCount. Reports the exits via
     /// <paramref name="onExitsComputed"/> once growth and permanent-disk carving are done, so
     /// every exit's mouth is already guaranteed open before a trigger gets placed there.
+    /// With <paramref name="scorePlan"/> (the motif just finished), the walls are that motif drawn
+    /// as a piano roll in hardened role dust instead (CosmicDustGenerator.InterstitialScore.cs).
     /// </summary>
     public IEnumerator GenerateInterstitialMaze(
         IReadOnlyList<Vector2Int> vehicleCells,
         MazePatternConfig interstitialPattern,
         float totalSpawnDuration,
-        Action<List<PathExitInfo>> onExitsComputed)
+        Action<List<PathExitInfo>> onExitsComputed,
+        RingPlaybackPlan scorePlan = null)
     {
         _isBootstrappingMaze = true;
 
@@ -92,8 +95,16 @@ public partial class CosmicDustGenerator
             }
         }
 
-        var mazeResult = BuildMazeGrowthFromConfig(interstitialPattern, contextAnchor, reserved, out var gapGroups, busyness01Override: 0.5f);
-        LogMazeDiag("interstitial-built", contextAnchor, w, h, mazeResult.Count, 0, interstitialPattern);
+        // Score maze: the finished motif as walls. Falls back to blind Tunnels when there's nothing to draw.
+        List<(Vector2Int grid, Vector3 world)> mazeResult = null;
+        List<List<Vector2Int>> gapGroups = null;
+        _interstitialScore = (scorePlan != null && ScoreCfg.enabled)
+            ? BuildInterstitialScoreCells(scorePlan, interstitialPattern, reserved, w, h, out mazeResult, out gapGroups)
+            : null;
+        if (_interstitialScore == null)
+            mazeResult = BuildMazeGrowthFromConfig(interstitialPattern, contextAnchor, reserved, out gapGroups, busyness01Override: 0.5f);
+        LogMazeDiag(_interstitialScore != null ? "interstitial-score-built" : "interstitial-built",
+                    contextAnchor, w, h, mazeResult.Count, 0, interstitialPattern);
 
         _mazePatternCells = new HashSet<Vector2Int>(mazeResult.Count);
         foreach (var (cell, _) in mazeResult)
@@ -101,7 +112,9 @@ public partial class CosmicDustGenerator
 
         // Blind exits: skip BuildMazeRoleImprints' per-role Voronoi coloring (it exists to
         // telegraph musical-role territory for a real motif's maze) — flat tint instead, so no
-        // wall color can accidentally hint at which exit leads where. Walls are the bypass-proof
+        // wall color can accidentally hint at which exit leads where. A score maze colours each
+        // wall by the note that drew it, which says nothing about the exits either (role stays
+        // None, so it's never star food or a legibility hint). Walls are the bypass-proof
         // "Solid" dust type (CellFlags.Solid), not just high resistance, so no ship's
         // carveResistanceBypass01 can carve through them — see CosmicDustGenerator.CellLifecycle.cs.
         _imprints.EnsureAllocated(mazeResult.Count * 2);
@@ -113,7 +126,9 @@ public partial class CosmicDustGenerator
                 // Explicit: MusicalRole's default (0) is Bass, and a hidden role makes the
                 // legibility rule paint the wall as a darkened Bass hint (brown/purple).
                 hiddenRole        = MusicalRole.None,
-                color             = LookCfg.inertBlockTint,
+                color             = (_interstitialScore != null && _interstitialScore.Cells.TryGetValue(gp, out var sc))
+                                        ? HardenedScoreTint(sc)
+                                        : LookCfg.inertBlockTint,
                 carveResistance01 = 1f,
                 drainResistance01 = 1f,
                 maxEnergyUnits    = 1,
@@ -130,15 +145,18 @@ public partial class CosmicDustGenerator
             StopCoroutine(_spawnRoutine);
             _spawnRoutine = null;
         }
-        for (int s = cellsToFill.Count - 1; s > 0; s--)
-        {
-            int r = UnityEngine.Random.Range(0, s + 1);
-            (cellsToFill[s], cellsToFill[r]) = (cellsToFill[r], cellsToFill[s]);
-        }
+        // A score maze already comes sorted left → right when growInStepOrder is on (it plays itself in).
+        if (_interstitialScore == null || !ScoreCfg.growInStepOrder)
+            for (int s = cellsToFill.Count - 1; s > 0; s--)
+            {
+                int r = UnityEngine.Random.Range(0, s + 1);
+                (cellsToFill[s], cellsToFill[r]) = (cellsToFill[r], cellsToFill[s]);
+            }
         _spawnRoutine = StartCoroutine(StaggeredGrowthFitDuration(cellsToFill, spawnDuration));
         yield return _spawnRoutine;
         EnterRuntimeVoidOnlyDustCreationMode();
         _spawnRoutine = null;
+        HardenInterstitialScoreCells();
 
         // Corridor width is sized to the widest active ship (see PathChoiceCoordinator), so the
         // exit-gap and connector carves below must scale with it too, or they become the new
@@ -206,6 +224,12 @@ public partial class CosmicDustGenerator
         // a tunnel at a corner, or an exit joined through a pinch, passes them while the hull can't
         // fit through. Re-check at real ship clearance and widen whatever the hull would brush.
         EnsureInterstitialShipPassable(holeCells, exits, w, h);
+
+        if (_interstitialScore != null)
+        {
+            LogInterstitialScore();
+            BeginInterstitialScoreAnimation();
+        }
 
         _isBootstrappingMaze = false;
 

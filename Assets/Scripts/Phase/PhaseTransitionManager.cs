@@ -37,6 +37,9 @@ public class PhaseTransitionManager : MonoBehaviour
 
     public NoteSetFactory noteSetFactory;
 
+    /// <summary>The phase library this manager plays from (RingPlaybackPlan.Build needs it to resolve a snapshot).</summary>
+    public PhaseLibrary Library => chapterLibrary;
+
     public int FirstPhaseIndex  => 0;
     public int PhaseCount       => (chapterLibrary != null && chapterLibrary.phases != null) ? chapterLibrary.phases.Count : 0;
 

@@ -400,6 +400,12 @@ A discovery node doesn't carve, but every dust cell it pushes into takes on the 
 - **Pattern** sets how much a wall matters: Boulevards walls are 1–2 cells, so a wall mostly undoes shortcuts; Gentle Chambers walls are 5–10, so a wall can close whole rooms.
 - **`nodesPerStar`** sets how many times the wall moves.
 
+### After the motif: the score maze
+When the record spins off, the interstitial maze is your motif written out as walls: a piano roll, with the loop running left → right and pitch running bottom → top. Every note is a wall in its role's hardened colour: Bass a thick bar, Harmony chords joined into blocks, Lead one continuous melody line, Groove short stubs, Rhythm dots. While the loop is still playing, each wall lights up when its note sounds.
+- **Note count sets the density.** A sparse motif gets thicker walls and a dense one thinner, so the maze always stays passable.
+- **Register sets the layout.** A wide-range Lead draws tall diagonals, a low Bass line a floor, stacked chords solid blocks.
+- Details: [path-choice.md](../systems/path-choice.md).
+
 ---
 
 ## 11. Recipes for composers

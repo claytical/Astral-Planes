@@ -39,6 +39,8 @@ public partial class AstralPlanesToolSuiteWindow : EditorWindow
         { "WispConfig",                          Cfg + "Dust & Maze/Gameplay" },
         { "TrapDifficultyTable",                 Cfg + "Dust & Maze/Gameplay" },
         { "CosmicDustLookConfig",                Cfg + "Dust & Maze/Visual" },
+        { "InterstitialScoreConfig",             Cfg + "Dust & Maze/Gameplay" },
+        { "InterstitialScoreLookConfig",         Cfg + "Dust & Maze/Visual" },
         { "PathExitConfig",                      Cfg + "Path Exit/Gameplay" },
         { "PathExitLookConfig",                  Cfg + "Path Exit/Visual" },
         { "RecordKnockConfig",                   Cfg + "Rings & Records/Gameplay" },

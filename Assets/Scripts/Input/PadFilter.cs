@@ -10,6 +10,9 @@ using UnityEngine.InputSystem;
 ///     are the real ones, and it must neither join nor shadow them.
 ///   - A raw HID pad is redundant when a non-HID (Steam Virtual) pad also exists: it is the same
 ///     physical controller in its native button layout (Switch Pro: physical A = buttonEast).
+///     Only hardware-backed pads (non-empty interface, e.g. XInput) can shadow it: a pad added from
+///     script with an empty description (playtest 12-21: an "AutopilotPlaytestGamepad" from an
+///     editor automation tool) is not a Steam twin, and used to lock the real Switch Pro out of joining.
 /// </summary>
 public static class PadFilter
 {
@@ -18,7 +21,14 @@ public static class PadFilter
     {
         if (gp == null || gp.description.interfaceName != "HID") return false;
         return InputSystem.devices.OfType<Gamepad>()
-            .Any(g => g.enabled && g is not SteamInputGamepad && g.description.interfaceName != "HID");
+            .Any(g => g.enabled && g is not SteamInputGamepad && IsHardwareNonHid(g));
+    }
+
+    // A real non-HID pad (Steam Virtual / XInput). Script-added virtual devices have no interface.
+    private static bool IsHardwareNonHid(Gamepad g)
+    {
+        string iface = g.description.interfaceName;
+        return !string.IsNullOrEmpty(iface) && iface != "HID";
     }
 
     /// <summary>Enabled, not a redundant HID duplicate, and not an idle SteamInputGamepad.</summary>

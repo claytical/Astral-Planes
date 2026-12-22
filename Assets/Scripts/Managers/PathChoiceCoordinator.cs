@@ -132,6 +132,20 @@ public sealed class PathChoiceCoordinator
             onNoExits: () => _sceneFlow.StartNextMotifInPhase()));
     }
 
+    // The motif the players just finished (BridgeCoordinator adds its snapshot before the path
+    // choice) as a playback plan: the score maze draws its walls from it. Null = blind Tunnels.
+    private RingPlaybackPlan BuildFinishedMotifPlan(PhaseTransitionManager ptm)
+    {
+        var snaps = _gameFlow.BridgeFlow != null ? _gameFlow.BridgeFlow.MotifSnapshots : null;
+        if (snaps == null || snaps.Count == 0 || ptm == null || ptm.Library == null) return null;
+        try { return RingPlaybackPlan.Build(snaps[snaps.Count - 1], ptm.Library); }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"[MAZE:SCORE] Could not build the finished motif's plan; using Tunnels. {e.Message}");
+            return null;
+        }
+    }
+
     private readonly struct ExitTarget
     {
         public readonly BoundaryWrap.BoundarySide Side;
@@ -195,7 +209,8 @@ public sealed class PathChoiceCoordinator
         List<CosmicDustGenerator.PathExitInfo> exitInfos = null;
         yield return _gameFlow.StartCoroutine(dust.GenerateInterstitialMaze(
             vehicleCells, pattern, totalSpawnDuration: 1.0f,
-            onExitsComputed: infos => exitInfos = infos));
+            onExitsComputed: infos => exitInfos = infos,
+            scorePlan: BuildFinishedMotifPlan(ptm)));
 
         // The players now stand in the interstitial maze: the collected record's exit spotlight
         // lifts and everything fades back in (RecordRecovery.cs).
@@ -238,11 +253,13 @@ public sealed class PathChoiceCoordinator
                 if (exit != null) Object.Destroy(exit.gameObject);
             _allExits.Clear();
             ResolveWispAtMazeEnd(null);
+            dust.EndInterstitialScore();
             Boundaries.SetWrapEnabled(prevWrap);
             yield break;
         }
 
         yield return _gameFlow.StartCoroutine(RedirectLosersAndAdvance(vehicleCells, dust, drums));
+        dust.EndInterstitialScore(); // idempotent; the next maze's ClearMaze also ends it
 
         Boundaries.SetWrapEnabled(prevWrap);
     }
@@ -568,7 +585,8 @@ public sealed class PathChoiceCoordinator
         foreach (var exit in _allExits)
         {
             if (exit == winnerExit || exit == null) continue;
-            dust.SpawnDustAtCells(exit.GapCells, MusicalRole.None, dust.InertBlockColor(), energy01: 1f, growInSeconds: 0.5f, solid: true);
+            dust.SpawnDustAtCells(exit.GapCells, MusicalRole.None, dust.InterstitialWallColorNear(exit.AnchorCell),
+                                  energy01: 1f, growInSeconds: 0.5f, solid: true);
         }
 
         var geo = winnerExit.Geometry;

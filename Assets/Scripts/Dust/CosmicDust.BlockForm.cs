@@ -35,6 +35,7 @@ public partial class CosmicDust
     public void SetPreBlock(float sizeMul)
     {
         if (IsBlockForm) return;
+        CancelBlockPulse();
         sizeMul = Mathf.Max(1f, sizeMul);
         if (Mathf.Abs(sizeMul - _preBlockTarget) < 0.01f) return;
         _preBlockTarget = sizeMul;
@@ -45,6 +46,7 @@ public partial class CosmicDust
 
     public void SetBlockForm(bool on, float sizeMul = 1f) // sizeMul only matters when on; callers pass their config value
     {
+        CancelBlockPulse();
         IsBlockForm = on;
         _preBlockTarget = 1f; // the real form (on or off) supersedes any next-wall preview
         // A block shows no flower bud and never reads as bright star food. The bloom itself is
@@ -118,8 +120,59 @@ public partial class CosmicDust
     private void ResetBlockFormImmediate()
     {
         if (_blockFormRoutine != null) { StopCoroutine(_blockFormRoutine); _blockFormRoutine = null; }
+        if (_blockPulseRoutine != null) { StopCoroutine(_blockPulseRoutine); _blockPulseRoutine = null; }
         IsBlockForm = false;
         _preBlockTarget = 1f;
         ApplyBlockSizeMul(1f);
+    }
+
+    // ------------------------------------------------------------------
+    // Transient size pulse (score maze, InterstitialScoreAnimator)
+    // ------------------------------------------------------------------
+    // Rides the same size lane as block form: swells from the size the lane rests at (the block
+    // or preview target) up to rest × peak, then eases back. A real form change (SetBlockForm /
+    // SetPreBlock) cancels it first, and a pulse never starts while the form swell is running.
+    private Coroutine _blockPulseRoutine;
+    private float _blockPulseRestMul = 1f;
+
+    /// <summary>Swell to <paramref name="peakMul"/> × the resting size over <paramref name="rise"/>
+    /// seconds, then back over <paramref name="fall"/>. A new pulse replaces one in flight.</summary>
+    public void PulseBlockSize(float peakMul, float rise, float fall)
+    {
+        if (!isActiveAndEnabled || _blockFormRoutine != null || peakMul <= 1.001f) return;
+        if (_blockPulseRoutine != null) StopCoroutine(_blockPulseRoutine);
+        else _blockPulseRestMul = _blockSizeMul;
+        _blockPulseRoutine = StartCoroutine(BlockPulseRoutine(peakMul, Mathf.Max(0.01f, rise), Mathf.Max(0.01f, fall)));
+    }
+
+    private IEnumerator BlockPulseRoutine(float peakMul, float rise, float fall)
+    {
+        float rest = _blockPulseRestMul;
+        float from = _blockSizeMul;
+        float to = rest * peakMul;
+        float t = 0f;
+        while (t < rise)
+        {
+            t += Time.deltaTime;
+            ApplyBlockSizeMul(Mathf.Lerp(from, to, Mathf.Clamp01(t / rise)), budgeted: true);
+            yield return null;
+        }
+        t = 0f;
+        while (t < fall)
+        {
+            t += Time.deltaTime;
+            ApplyBlockSizeMul(Mathf.Lerp(to, rest, Mathf.SmoothStep(0f, 1f, t / fall)), budgeted: true);
+            yield return null;
+        }
+        ApplyBlockSizeMul(rest);
+        _blockPulseRoutine = null;
+    }
+
+    private void CancelBlockPulse()
+    {
+        if (_blockPulseRoutine == null) return;
+        StopCoroutine(_blockPulseRoutine);
+        _blockPulseRoutine = null;
+        ApplyBlockSizeMul(_blockPulseRestMul);
     }
 }

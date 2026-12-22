@@ -326,6 +326,7 @@ public partial class CosmicDustGenerator
     public void BeginRainbowPulseAllDust(float durationSeconds, float hueCyclesPerSecond, float saturation, float value)
     {
         if (_gridState.CellState == null || _gridState.CellGo == null || _gridState.Width <= 0 || _gridState.Height <= 0) return;
+        PauseInterstitialScore(durationSeconds); // score reactions share the tint lane
 
         for (int x = 0; x < _gridState.Width; x++)
         for (int y = 0; y < _gridState.Height; y++)

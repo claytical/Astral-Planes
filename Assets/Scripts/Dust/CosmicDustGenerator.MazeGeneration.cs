@@ -58,6 +58,7 @@ public partial class CosmicDustGenerator
         // the next motif at old coordinates. Safe to call even if HardStopRegrowthForBridge
         // already ran (idempotent: dictionaries already empty, StopCoroutine(null) no-ops).
         CancelAllInFlightDustCoroutines();
+        EndInterstitialScore(); // the score maze's animation belongs to the maze being cleared
         _padsGrowing.Clear();
         HideAllCarveSeeds();
 
