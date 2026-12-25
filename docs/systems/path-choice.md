@@ -27,12 +27,13 @@ Between motifs, after the record spins off, players drive through a small **inte
 3. **Locked exits.** A phase-change exit withheld by `AllMotifsRecordedInPhase` gets a `PathExitLockedStub`: dust across the edge's centre band shimmers (`TryFlashSolidCell`) with intensity = recorded / total motifs in the phase.
 4. **Wisp.** One wisp (not one per exit) spawns where the record shrank away (fallback: a route band). `PickWispExit` aims it at the next unexplored motif (Right first, then Left), or the next-phase (Up) exit once the phase is done. It walks a `WispExitPathfinder` route to that exit, playing the option's bridge sample. Grabbing it refills that ship's tank; touching it never makes the choice. An uncaught wisp rides along only if the players take its exit.
 5. **Choose.** The first ship into a portal picks it (`OnVehicleReachedExit`); others are redirected (`RedirectLosersAndAdvance`). `SceneFlowCoordinator.StartChosenMotifOrPhase` then builds the new maze and `PathEntrySequence` drives ships in from off-screen along the road. Stubs are destroyed on choice and at the end of `RunPathChoiceAndAdvance`.
+6. **Tutorial signals.** `TutorialEvents.InterstitialMazeReady` (exits open, ships steerable), `NextMotifPortalApproached` (once, a ship within `approachDistanceCells` of an exit) and `NextMotifPortalEntered`. In the tutorial only, the next motif waits for `NarratedTutorialController.OutroActive` to clear, then the narration's fade to black lifts as the new maze grows.
 
 ## Config & tuning
 `Resources/Config/Path Exit/Gameplay/PathExitConfig.asset` (gameplay):
 | Section | What |
 |---|---|
-| 1. Placement | Centre-third Top/Bottom exits, side inset, capture depth, trigger size |
+| 1. Placement | Centre-third Top/Bottom exits, side inset, capture depth, trigger size, `approachDistanceCells` 6 (tutorial cue only) |
 | 5. Capture | `pullAcceleration`, `centerPull` |
 | 6. Entry | `spitSpeed` |
 | 7. Timing | Seal/close/dissolve waits, `vehiclePhaseInDelaySeconds` 1.2, `motifBridgeHoldSeconds` 2, off-screen margin, travel timeout |

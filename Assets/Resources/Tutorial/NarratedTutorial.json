@@ -37,7 +37,7 @@
       "gateName": "StarPoked",
       "cueLineIndex": -1,
       "lines": [
-        "An idea formed! Get it!"
+        "Try and catch it."
       ]
     },
     {
@@ -45,7 +45,7 @@
       "gateName": "DiscoveryBurst",
       "cueLineIndex": -1,
       "lines": [
-        "Break it and let the notes out!"
+        "When it breaks, the idea will release its notes."
       ]
     },
     {
@@ -62,7 +62,7 @@
       "cueLineIndex": 1,
       "lines": [
         "Hear it go quiet?",
-        "Use {button} to place it on any white spot in the loop."
+        "Use {button} to place it at a dot on the loop."
       ],
       "cueLineIndexAuto": -1,
       "linesAuto": [
@@ -88,12 +88,11 @@
     },
     {
       "id": "09_record",
+      "fadeLastLine": true,
       "gateName": "RecordFilled",
       "cueLineIndex": -1,
       "lines": [
-        "Look! The first ring has been recorded.",
-        "Each ring changes the field.",
-        "Finish the remaining ring to free the record."
+        "Notice how recording a ring changes the field."
       ]
     },
     {
@@ -101,8 +100,7 @@
       "gateName": "RecordAccessible",
       "cueLineIndex": -1,
       "lines": [
-        "That's every note.",
-        "The final ring will be recorded as the playhead passes through."
+        "Listen as the final ring records."
       ]
     },
     {
@@ -110,7 +108,31 @@
       "gateName": "RecordCollected",
       "cueLineIndex": -1,
       "lines": [
-        "You have recorded your first record, go collect it!"
+        "That's how you make a record. Go give it a nudge."
+      ]
+    },
+    {
+      "id": "11_record_animation",
+      "gateName": "InterstitialMazeReady",
+      "cueLineIndex": -1,
+      "lines": []
+    },
+    {
+      "id": "12_interstitial",
+      "finishLines": true,
+      "gateName": "NextMotifPortalApproached",
+      "cueLineIndex": -1,
+      "lines": [
+        "Can you see it now?",
+        "Those are the notes you just recorded."
+      ]
+    },
+    {
+      "id": "13_portal",
+      "gateName": "NextMotifPortalEntered",
+      "cueLineIndex": -1,
+      "lines": [
+        "There's another record waiting to be made."
       ]
     }
   ],
@@ -126,7 +148,8 @@
   },
   "outOfEnergy": {
     "lines": [
-      "Drift when you can to conserve energy."
+      "You've run out of energy. Here's a little more to keep you going.",
+      "Drift whenever you can to conserve energy."
     ]
   },
   "cueWindowTexts": [

@@ -120,7 +120,7 @@ public partial class LocalPlayer
                 }
                 if (LivingScorePanel.ShouldSuppressConfirm) break;
                 _sfxSource?.PlayOneShot(confirmFx);
-                Restart();
+                if (!RunHandicap.PromptToKeep(Restart)) Restart();
                 break;
         }
     }

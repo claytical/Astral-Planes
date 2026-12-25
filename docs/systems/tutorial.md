@@ -1,13 +1,13 @@
 # Tutorial: control sandbox & narrated tutorial
 
 ## Purpose
-Teaches a new player in two steps: a **control sandbox** (drive, boost, carve on an empty field) and a **narrated tutorial** over the first real motif (carve → star → poke → catch → place → ring → record). The narration only listens to gameplay events; gameplay never waits on it.
+Teaches a new player in two steps: a **control sandbox** (drive, boost, carve on an empty field) and a **narrated tutorial** over the first real motif (carve → star → poke → catch → place → ring → record), then through the interstitial maze to the first exit. The narration only listens to gameplay events; gameplay never waits on it, except the next motif waiting out the outro line.
 
 ## Owning code
 | File | Responsibility |
 |---|---|
 | `Tutorial/ControlSandboxDirector.cs`, `ControlSandboxConfig.cs` | The sandbox lesson; copy in `Resources/Tutorial/ControlSandbox.json` |
-| `Tutorial/NarratedTutorialController.cs`, `NarratedTutorialScript.cs` | Narration stages from `Resources/Tutorial/NarratedTutorial.json`; `IsRunning`, `ClaimsRingSpotlight`, static `Completed` |
+| `Tutorial/NarratedTutorialController.cs`, `NarratedTutorialScript.cs` | Narration stages from `Resources/Tutorial/NarratedTutorial.json`; `IsRunning`, `OutroActive`, static `Completed` |
 | `Tutorial/TutorialEvents.cs` | Static gameplay events (no-ops with zero subscribers) |
 | `Tutorial/TutorialPromptView.cs` | Lower-third text; `ExpandTokens` |
 | `Tutorial/TutorialHighlightRing.cs` | Callout rings |
@@ -19,10 +19,10 @@ Teaches a new player in two steps: a **control sandbox** (drive, boost, carve on
 1. **Main:** START (CONTINUE once any ring is saved). Both go to TrackSelection.
 2. **Join screen:** "Press any button to join" and a mini control diagram per player. When everyone is ready, `GameFlowManager.BeginGameAfterTutorial` sets `RunControlSandbox` for a first solo run (tutorial not done) or **any** multiplayer session, raises `GameFlowManager.SandboxActive`, and loads GeneratedTrack.
 3. **Control sandbox** (`SceneFlowCoordinator.RunControlSandboxThenFirstMotif`): lower-third narration, the Drift and Charge diagram (`ControlTutorialDirector.BeginSandboxPanel`, pinned centred), then a dust lesson with role-coloured patches. No Star, no transport. Returning players hold South to skip. Tanks are topped up, a wrap-up line plays, leftover dust dissolves, and the resolved first motif **grows in place** around the ships (no interstitial); only then is `SandboxActive` cleared. Holding East leaves for that player only; the full abort to the join screen (`AbortTutorialSession`) happens only when nobody would remain.
-4. **Narrated tutorial:** auto-created on every GeneratedTrack load; waits for `SandboxActive` to clear, runs only on phase 0 (destroys itself otherwise), after `IntroRecordHidden`. Gameplay raises `TutorialEvents`, the controller latches them, and the stage is derived from the latches, so narration never lags. Gates: carve, tentacle, star armed, poke, burst, catch, place, ring, record filled / accessible / collected. Interruptions: discovery escaped, note discarded, out of energy (the tutorial motif rescues the ship at 0 energy). `cueLineIndex` turns a line into a Now!/Here! loop synced to the release window; `linesAuto` is the Auto-placement copy.
+4. **Narrated tutorial:** auto-created on every GeneratedTrack load; waits for `SandboxActive` to clear, runs only on phase 0 (destroys itself otherwise), after `IntroRecordHidden`. Gameplay raises `TutorialEvents`, the controller latches them, and the stage is derived from the latches, so narration never lags. Gates: carve, tentacle, star armed, poke, burst, catch, place, ring, record filled / accessible / collected, interstitial maze ready, portal approached, portal entered. A stage with no lines is silent (panel hidden until its gate fires); `fadeLastLine` fades the last line after `holdSeconds`; `finishLines` plays every line even if the gate fires early. Interruptions: discovery escaped, note discarded, out of energy (the tutorial motif rescues the ship at 0 energy). `cueLineIndex` turns a line into a Now!/Here! loop synced to the release window; `linesAuto` is the Auto-placement copy.
 5. **Tokens:** `{s}` (plural) and `{button}` (per-device Place label) expand in `TutorialPromptView.ExpandTokens`.
 6. **Record zooms are tutorial-only:** the only record zoom outside the collect close-up is the narration's own spotlight (stage `spotlightLine` / `spotlightEndLine` / `spotlightBeatSeconds` → `Records.BeginNarrationSpotlight`), currently just the `01_welcome` beat. Recorded rings never zoom (removed 2026-12-09, including `09_record`'s spotlight).
-7. **Finish:** collecting the record latches the last gate; the controller fades out, raises `NarratedTutorialController.Completed` (Steam `tutorial_completed`), and destroys itself. The saved ring marks the tutorial done, so later solo sessions skip the sandbox and phase-0 narration.
+7. **Finish:** collecting the record hides the narration, which resumes in the interstitial maze ([path-choice.md](path-choice.md)). Taking an exit starts the outro: the last line stays up for `holdSeconds` while everything else fades to black (`SceneFlowCoordinator.BeginNarrationFade`, sorted under the panel); the next motif waits on `OutroActive`. Then the controller raises `NarratedTutorialController.Completed` (Steam `tutorial_completed`) and destroys itself. Competitive motif mode has no interstitial, so it finishes on the record. The saved ring marks the tutorial done, so later solo sessions skip the sandbox and phase-0 narration.
 
 ## Config & tuning
 | Knob | Where |

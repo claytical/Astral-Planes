@@ -591,7 +591,7 @@ public sealed class RecordRecoveryCoordinator
         }
 
         // End of transmission: the timeline's wave lets go on the hit (its notes come back as the
-        // close-up's fountain dots, TimelineFountains.cs).
+        // close-up's lane dots, MotifRingGlyphApplicator.RecordLanes.cs).
         if (_gfm.noteViz != null) _gfm.noteViz.FadeOutWavesOnCollect();
 
         // Collect close-up (all co-op/solo play, not just the tutorial; RecordExitRoutine films it).
@@ -642,16 +642,17 @@ public sealed class RecordRecoveryCoordinator
 
         // Shot 2 — the record spirals out into the third dimension: push in to a medium framing
         // (the ships already faded out on the hit, Vehicle.CloseUpFade.cs). While it wobbles, the
-        // timeline's committed notes become fountain bases and fill the screen with fireworks, each
-        // firing as the playhead passes its step on the timeline (TimelineFountains.cs). The rings only start
-        // collecting once the display has cleared.
+        // timeline's committed notes come back as dots, and each smears into a lane up to the
+        // record's vanishing point as the playhead passes its step (RecordLanes.cs). The rings only
+        // start collecting once the road is laid; the record rides it out in Part 5.
         if (rings.RingCollider != null) rings.RingCollider.enabled = false; // ships leave the scene
         {
             float beatSec = Mathf.Max(0.05f, rings.ScatterBeatSeconds);
             float window  = Mathf.Max(1f, (rings.config != null ? rings.GameCfg.collectTumbleBeats : 4f) * beatSec);
             var   markers = _gfm.noteViz != null ? _gfm.noteViz.TakeLoopMarkersForReplay() : null;
-            float clearAt = rings.CelebrateTimelineNotes(markers, pushSm * 0.8f, window);
-            rings.RescheduleScatterCollectAt(Mathf.Max(pushSm * 1.5f, clearAt - Time.time));
+            float lift    = closeHalf * (rings.config != null ? rings.GameCfg.horizonFrameFraction : 0.6f);
+            float laidAt  = rings.LayRecordLanes(markers, pushSm * 0.8f, window, lift);
+            rings.RescheduleScatterCollectAt(Mathf.Max(pushSm * 1.5f, laidAt - Time.time));
         }
         float spiralHalf = closeHalf * Mathf.Max(1f, _t.recordCollectSpiralFraming);
         float pushStart  = Time.time;
@@ -685,7 +686,8 @@ public sealed class RecordRecoveryCoordinator
         float hold = Mathf.Max(0f, (rings.config != null ? rings.GameCfg.wholeHoldBeats : 1f) * beat);
         if (hold > 0f) yield return new WaitForSeconds(hold);
 
-        // Part 5 — the escape rises toward the top of the held frame and dwindles away (SpinOff.cs).
+        // Part 5 — the escape rises toward the top of the held frame and dwindles away, riding the
+        // lanes its notes laid (they converge on the same point; SpinOff.cs).
         if (zoom != null && _recordExitZoomId != 0)
         {
             float frac = rings.config != null ? rings.GameCfg.horizonFrameFraction : 0.6f;

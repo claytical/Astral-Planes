@@ -738,7 +738,8 @@ public partial class MotifRingGlyphApplicator
         ClearScatter();
         _exitHorizon = null;
         _markersSentEarly = false;
-        DestroyTimelineFountains();
+        DestroyRecordLanes();
+        SetRecordFaceSolid(false);
         if (_knockActive) transform.rotation = Quaternion.identity;
         _knockActive             = false;
         _knockRoutine            = null; // killed by StopAllCoroutines above
@@ -830,7 +831,7 @@ public partial class MotifRingGlyphApplicator
                 _placedBgMpb);
         if (_fullBgDisc != null)
             SetFillColor(_fullBgDisc,
-                config.backgroundDiscColor.WithAlpha(config.fullBackgroundAlpha * k),
+                config.backgroundDiscColor.WithAlpha(FullBackdropAlpha * k),
                 _fullBgMpb);
     }
 }

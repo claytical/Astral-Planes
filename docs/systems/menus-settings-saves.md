@@ -28,7 +28,7 @@ The title menu and start flow, the Options / Paused screens, the generic modal, 
 1. **Main:** START until any ring is saved, then CONTINUE (carousel pick → `PhaseLibraryStartConfig`). VERSUS needs 2+ usable pads (`PadFilter`) and asks Survival / Score in a modal. OPTIONS opens the options screen.
 2. **TrackSelection:** join + ship select. The mode comes from `StartIntent` (ship select has no mode picker). Ship select starts on the saved Groove Style and writes the choice back.
 3. **GeneratedTrack:** see [backbone.md](backbone.md); the control sandbox runs first for a first solo run or any multiplayer session ([tutorial.md](tutorial.md)).
-4. **TrackFinished:** this session's records.
+4. **TrackFinished:** plays this session's completed records back phase by phase ([rings-records.md](rings-records.md)), then returns to Main by itself; a button press returns early. With no completed motif it returns after `emptySessionSeconds` (6). If out-of-fuel refills raised the handicap during the run, it first asks whether to keep it as the Tank Refills setting (`RunHandicap.PromptToKeep`; an early button press asks too).
 
 ## Options & pause
 - Categories: **AUDIO** (Master / Music / Effects; PREVIEW BEAT shows only while the carousel is engaged), **CONTROLS** (Default Groove Style; CONTROL REFERENCE cycles the gamepad / KBM diagram), **DISPLAY** (hidden on mobile; window mode is left to Unity), **DATA** (Main only, outside a run: telemetry consent, Reset All Progress).
@@ -47,6 +47,8 @@ The title menu and start flow, the Options / Paused screens, the generic modal, 
 
 ## Carousel
 - Shows saved rings and the next unplayed motif (locked preview). Up/Down change phase; landing in an unvisited phase goes to its first playable motif; Confirm refuses an unplayable motif.
+- **Unlock:** the tutorial opens all of phase 1; each later phase opens once every playable motif in the phase before it has a record (`MotifMazeGraph.IsVisible`, same rule as the in-run exits). A recorded motif always stays selectable.
+- **Orbit height** is capped (`ShapeFor`) so that on wide screens the back record clears the next phase's front one.
 - **Idle autoplay:** after `idleBeforeAutoplaySec` (10) without input, it cycles through completed motifs in the phase, two loops each, with boundary-synced seamless drums.
 - Rendering details: [rings-records.md](rings-records.md).
 

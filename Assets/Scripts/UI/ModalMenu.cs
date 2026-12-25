@@ -36,6 +36,8 @@ public sealed class ModalMenuSpec
     /// <summary>Fired once whenever this spec stops being shown — chosen, cancelled, replaced or
     /// closed externally. Runs before any onChosen/onCancel.</summary>
     public Action onClosed;
+    /// <summary>Seconds after opening during which presses are ignored, for prompts that interrupt play.</summary>
+    public float inputDelaySeconds;
 }
 
 /// <summary>
@@ -80,6 +82,7 @@ public class ModalMenu : MonoBehaviour
     readonly List<ModalMenuButton> _rows = new List<ModalMenuButton>();
     ModalMenuSpec _spec;
     int _selected;
+    float _acceptInputAt;
     readonly MenuNav _nav = new MenuNav();
     Coroutine _fade;
 
@@ -153,6 +156,7 @@ public class ModalMenu : MonoBehaviour
         _nav.RequireRelease(); // ignore a stick/direction already held at open
         _shown = true;
         _openedFrame = Time.frameCount;
+        _acceptInputAt = Time.unscaledTime + spec.inputDelaySeconds;
 
         if (title != null) title.text = spec.title ?? string.Empty;
         BuildRows(spec.options);
@@ -242,7 +246,7 @@ public class ModalMenu : MonoBehaviour
         if (_spec.keepOpen != null && !_spec.keepOpen()) { CloseInternal(); return; }
 
         // The press that opened us must not also act on us.
-        if (Time.frameCount == _openedFrame) return;
+        if (Time.frameCount == _openedFrame || Time.unscaledTime < _acceptInputAt) return;
 
         var f = _nav.Poll();
         // Vertical wins; a fresh Left/Right press (not a repeat tick) also moves (Yes/No prompts).

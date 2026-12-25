@@ -3,7 +3,7 @@ using UnityEngine.Serialization;
 
 // Ring glyph look for the gameplay record: per-bin rings filling the play area, note travel dots,
 // tethers, the ring-complete flare, the spin-off exit, the docked/trapped record and its beat
-// throb, and the collect close-up (scatter + timeline fountains). Read by MotifRingGlyphApplicator's
+// throb, and the collect close-up (scatter + record lanes). Read by MotifRingGlyphApplicator's
 // gameplay partials through GameCfg. Shared layout/fill/contour fields live on RingGlyphConfig.
 [CreateAssetMenu(fileName = "InGameRingGlyphConfig", menuName = "Astral Planes/Rings & Records/In-Game Ring Glyph Config")]
 public class InGameRingGlyphConfig : RingGlyphConfig
@@ -221,47 +221,106 @@ public class InGameRingGlyphConfig : RingGlyphConfig
     [Tooltip("Zoomed-in record: opacity of sparks and note-marker particles at full zoom (1 = as authored).")]
     [Range(0f, 1f)] public float closeUpParticleAlpha = 0.5f;
 
-    [Header("Close-Up Timeline Fountains (collect close-up)")]
-    [Tooltip("Each timeline note becomes a fountain base: an opaque dot that rises in at its size × this, " +
-             "then squeezes down to nothing as it fires (bigger = a more tangible squeeze).")]
-    [Range(1f, 4f)] public float fountainBaseScale = 1.6f;
+    [Header("Close-Up Record Lanes (collect close-up)")]
+    [Tooltip("Each timeline note comes back as an opaque dot that rises in at its size × this, then smears " +
+             "into its lane: a streak from its place on the timeline up to the record's vanishing point.")]
+    [FormerlySerializedAs("fountainBaseScale")]
+    [Range(1f, 4f)] public float laneDotScale = 1.6f;
     [Tooltip("Seconds each dot takes to rise from below the screen into its place on the timeline.")]
-    [Range(0.1f, 2f)] public float fountainRiseSeconds = 0.6f;
+    [FormerlySerializedAs("fountainRiseSeconds")]
+    [Range(0.1f, 2f)] public float laneRiseSeconds = 0.6f;
     [Tooltip("Spread of the dots' rise starts, in step order (0 = all rise together).")]
-    [Range(0f, 2f)] public float fountainRiseStaggerSeconds = 0.4f;
+    [FormerlySerializedAs("fountainRiseStaggerSeconds")]
+    [Range(0f, 2f)] public float laneRiseStaggerSeconds = 0.4f;
     [Tooltip("How far a rising dot overshoots its place before settling, × the rise distance.")]
-    [Range(0f, 0.3f)] public float fountainRiseOvershoot = 0.08f;
-    [Tooltip("Squeeze curve while firing: scale = 1 − t^this (>1 = gives slowly, then empties).")]
-    [Range(0.5f, 4f)] public float fountainSqueezeEase = 1.6f;
-    [Tooltip("Seconds each note's fountain streams sparks upward.")]
-    [Range(0.1f, 3f)] public float fountainStreamSeconds = 0.7f;
-    [Tooltip("Stream sparks per second per note.")]
-    [Range(5f, 300f)] public float fountainStreamRate = 70f;
-    [Tooltip("Half-angle of the stream's upward cone, in degrees.")]
-    [Range(0f, 45f)] public float fountainConeDeg = 6f;
-    [Tooltip("Pull on the stream, × the screen height per second² (higher = faster, snappier rise).")]
-    [Range(0.2f, 8f)] public float fountainGravity = 2.4f;
-    [Tooltip("How far up the screen the stream reaches, as a fraction of the distance to the top (min..max).")]
-    [Range(0.2f, 1f)] public float fountainReachMin = 0.7f;
-    [Range(0.2f, 1.2f)] public float fountainReachMax = 0.98f;
-    [Tooltip("Stream spark size, × the screen height.")]
-    [Range(0.002f, 0.08f)] public float fountainSparkSize = 0.018f;
-    [Tooltip("Shells per note: sparks that rise to the top of the stream and burst there.")]
-    [Range(0, 6)] public int fountainShellsPerNote = 2;
-    [Tooltip("Sparks in each shell's burst.")]
-    [Range(4, 120)] public int fountainBurstCount = 40;
-    [Tooltip("Burst spark speed, × the screen height per second.")]
-    [Range(0.05f, 1.5f)] public float fountainBurstSpeed = 0.4f;
-    [Tooltip("Seconds each burst spark lives (the display clears once the last one is gone).")]
-    [Range(0.3f, 3f)] public float fountainBurstLifetime = 1.4f;
-    [Tooltip("Pull on burst sparks, × the screen height per second² (low = they hang and drift down).")]
-    [Range(0f, 3f)] public float fountainBurstGravity = 0.25f;
-    [Tooltip("Air drag on burst sparks (0 = none).")]
-    [Range(0f, 0.3f)] public float fountainBurstDrag = 0.06f;
-    [Tooltip("Burst spark size, × the screen height.")]
-    [Range(0.002f, 0.08f)] public float fountainBurstSparkSize = 0.014f;
-    [Tooltip("Random hue shift of each spark around its role colour (0..0.5 of the hue wheel).")]
-    [Range(0f, 0.5f)] public float fountainHueJitter = 0.12f;
+    [FormerlySerializedAs("fountainRiseOvershoot")]
+    [Range(0f, 0.3f)] public float laneRiseOvershoot = 0.08f;
+    [Tooltip("Seconds for a note's lane to shoot from its dot up to the vanishing point once its step plays.")]
+    [Range(0.05f, 2f)] public float laneGrowSeconds = 0.35f;
+    [Tooltip("Progress of a lane's head over laneGrowSeconds (0→1). Ease-out = it shoots, then reaches.")]
+    public AnimationCurve laneGrowEase = new AnimationCurve(
+        new Keyframe(0f, 0f, 2.5f, 2.5f), new Keyframe(1f, 1f, 0f, 0f));
+    [Tooltip("Lane width at the timeline, × the camera's view height.")]
+    [Range(0.002f, 0.1f)] public float laneBaseWidth = 0.03f;
+    [Tooltip("Lane width where it starts hazing into the distance, × the camera's view height; it narrows " +
+             "on to nothing at the vanishing point.")]
+    [Range(0f, 0.05f)] public float laneTipWidth = 0.004f;
+    [Tooltip("Share of each lane's run (nearest the vanishing point) over which it narrows to nothing and " +
+             "dims into the distance, instead of stopping at a point.")]
+    [Range(0.05f, 0.8f)] public float laneHorizonFade = 0.3f;
+    [Tooltip("Perspective strength: 0 = flat, the texture and streamers move evenly; toward 1 the dashes " +
+             "bunch up and the streamers slow as they recede, as on a road running to infinity. The record " +
+             "riding them out recedes on the same curve (its size = its screen distance to the vanishing point).")]
+    [Range(0f, 0.97f)] public float laneDepthCurve = 0.85f;
+    [Tooltip("Soft glow where the lanes meet the horizon (hides their meeting point), × the view height.")]
+    [Range(0f, 0.5f)] public float laneHorizonGlowSize = 0.12f;
+    [Tooltip("Horizon glow opacity (pulses with the lane flashes, flares as the record rides into it).")]
+    [Range(0f, 1f)] public float laneHorizonGlowAlpha = 0.55f;
+    [Tooltip("Opacity of a laid lane between flashes.")]
+    [Range(0f, 1f)] public float laneHoldAlpha = 0.75f;
+    [Tooltip("Flash when a lane is born (lifts it toward white and full opacity, then decays).")]
+    [Range(0f, 1.5f)] public float laneBirthFlash = 1f;
+    [Tooltip("Flash each time the playhead passes a laid lane's step again (0 = off).")]
+    [Range(0f, 1f)] public float laneRepeatFlash = 0.35f;
+    [Tooltip("Seconds a lane flash takes to decay.")]
+    [Range(0.05f, 2f)] public float laneFlashDecaySeconds = 0.45f;
+    [Tooltip("How fast the lane texture flows toward the vanishing point (texture tiles per second).")]
+    [Range(0f, 5f)] public float laneFlowSpeed = 1.2f;
+    [Tooltip("Lane texture tiles along a lane's full length.")]
+    [Range(0.25f, 8f)] public float laneTextureTiles = 2f;
+    [Tooltip("Seconds after the last lane lands before the rings start collecting.")]
+    [Range(0f, 3f)] public float laneSettleSeconds = 0.5f;
+    [Tooltip("While the record rides away the road reels in behind it: the share of the ride by which " +
+             "it is fully reeled in.")]
+    [Range(0.1f, 1f)] public float laneRideTailLead = 0.9f;
+    [Tooltip("Share of the record's ride at which the lanes (and their particles, shadow and ring bevels) " +
+             "start to narrow and fade; they reach nothing as the record vanishes.")]
+    [Range(0f, 0.95f)] public float laneRideFadeStart = 0.4f;
+    [Tooltip("Fallback when the escape is cut short: seconds for what is left of the lanes to drain into the vanishing point.")]
+    [Range(0.05f, 2f)] public float laneCollapseSeconds = 0.4f;
+    [Tooltip("Ripple waves along a lane's soft sides (the exit road's gravity vibration; its amplitude and " +
+             "edge feather come from PathExitLookConfig).")]
+    [Range(0f, 12f)] public float laneRippleWaves = 4f;
+    [Tooltip("How fast the side ripples travel toward the vanishing point (waves per second).")]
+    [Range(0f, 6f)] public float laneRippleSpeed = 1.5f;
+    [Tooltip("Streamers (exit-road speed-lines) per second per laid lane, racing up it.")]
+    [Range(0f, 20f)] public float laneStreamerRate = 4f;
+    [Tooltip("Streamer base speed in lane-lengths per second (they accelerate 0.4→2.5× over their life, as on the road).")]
+    [Range(0.1f, 4f)] public float laneStreamerSpeed = 0.9f;
+    [Tooltip("Streamer thickness, × the lane's local width.")]
+    [Range(0.02f, 1f)] public float laneStreamerWidth = 0.22f;
+    [Tooltip("Streamer length, × the lane's length.")]
+    [Range(0.01f, 0.4f)] public float laneStreamerLength = 0.08f;
+    [Tooltip("Streamer opacity.")]
+    [Range(0f, 1f)] public float laneStreamerAlpha = 0.5f;
+    [Tooltip("Stray motes per second per laid lane, drifting off its sides.")]
+    [Range(0f, 10f)] public float laneStrayRate = 1.5f;
+    [Tooltip("Stray mote size, × the lane's local width.")]
+    [Range(0.05f, 2f)] public float laneStraySize = 0.45f;
+    [Tooltip("Seconds a stray mote lives.")]
+    [Range(0.2f, 4f)] public float laneStrayLife = 1.6f;
+    [Tooltip("How far a stray drifts out past the lane's edge over its life, in lane widths.")]
+    [Range(0f, 5f)] public float laneStrayDrift = 1.5f;
+    [Tooltip("As a dot starts to smear it tips back by this angle (its length along the lane squashes to cos(angle)) " +
+             "before it stretches into its lane.")]
+    [Range(0f, 85f)] public float laneDotTipBackDeg = 65f;
+    [Tooltip("While its lanes are up the record's face is solid (no lane colour shows through) and casts a soft " +
+             "shadow on the lanes beneath it. Shadow opacity.")]
+    [Range(0f, 1f)] public float laneShadowAlpha = 0.7f;
+    [Tooltip("How far below the record (toward the bottom of the screen) its shadow falls, × its radius.")]
+    [Range(0f, 1f)] public float laneShadowOffset = 0.35f;
+    [Tooltip("Shadow size, × the record's footprint (it flattens and shrinks with the record's tilt-back and escape).")]
+    [Range(0.5f, 2f)] public float laneShadowScale = 1.05f;
+    [Tooltip("Ring bevel: the lanes' glow catching each ring's outer edge (brightest on the side facing the road). Opacity.")]
+    [Range(0f, 1f)] public float laneRimAlpha = 0.85f;
+    [Tooltip("Ring bevel line width (lit and shaded edges), × the ring line width.")]
+    [Range(0.1f, 3f)] public float laneRimWidth = 0.6f;
+    [Tooltip("Rim light colour: the committed tracks' average colour lifted toward white by this much.")]
+    [Range(0f, 1f)] public float laneRimWhite = 0.5f;
+    [Tooltip("Lit edge brightness on the side away from the road, × the near side.")]
+    [Range(0f, 1f)] public float laneRimTopDim = 0.3f;
+    [Tooltip("Ring bevel: how dark each ring's inner edge is on the side facing the road (it faces away from the light).")]
+    [Range(0f, 1f)] public float laneBevelShadeAlpha = 0.55f;
 
     [Header("Record Dock (trapped drift)")]
     [Tooltip("Speed of the docked record's slow wander inside its chamber.")]

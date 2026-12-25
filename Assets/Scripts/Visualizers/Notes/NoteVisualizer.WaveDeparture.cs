@@ -4,7 +4,7 @@ using UnityEngine;
 // ── Wave departure ──────────────────────────────────────────────────────
 // When the record leaves, the waves fade out. Collect close-up: the whole wave lets go the moment a
 // ship hits the record (RecordRecoveryCoordinator.TryCollectRecord), and the committed notes come
-// back as opaque dots that rise in and squeeze out fireworks (TimelineFountains.cs). Spin-off: each
+// back as opaque dots that rise in and smear into lanes (MotifRingGlyphApplicator.RecordLanes.cs). Spin-off: each
 // committed note's marker is pinned onto its wave as a role-coloured dot and swirls away while the
 // waves fade.
 // States: None (normal) → Departing → Gone (hidden until BeginNewMotif_ClearAll).
@@ -83,7 +83,7 @@ public partial class NoteVisualizer
 
     // Each committed note's marker moves onto its wave (the top of its resting envelope, as the
     // open-slot dots sit) and, with show, appears as a role-coloured dot; every other marker stays
-    // hidden. Without show the dots stay hidden until their owner reveals them (collect fountains).
+    // hidden. Without show the dots stay hidden until their owner reveals them (collect close-up lanes).
     private void PinNoteMarkersToWave(Dictionary<(InstrumentTrack, int), Transform> keyed, IEnumerable<Transform> all,
                                       bool show = true)
     {

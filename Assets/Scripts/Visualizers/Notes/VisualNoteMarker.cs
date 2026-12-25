@@ -18,6 +18,7 @@ public class VisualNoteMarker : MonoBehaviour
     private Sprite _inkDotSprite;
     private Sprite _solidDotSprite;
     private Sprite _opaqueDotSprite;
+    private Sprite _glowOrbSprite;   // own (collect close-up orb); destroyed with the marker
     private Coroutine _scaleIn;
     private Vector3 _rootScale = Vector3.one; // authored scale; a restarted scale-in grows back to it
 
@@ -71,9 +72,9 @@ public class VisualNoteMarker : MonoBehaviour
     }
 
     /// <summary>
-    /// Collect close-up fountain base: a fully opaque solid dot (role centre at full alpha, ink rim)
-    /// at <paramref name="dotScale"/> of the marker sprite's size, so the sparks it squeezes out read
-    /// as coming out of a dense body. Shows the renderer.
+    /// Collect close-up lane dot: a fully opaque solid dot (role centre at full alpha, ink rim)
+    /// at <paramref name="dotScale"/> of the marker sprite's size, so the lane it smears into reads
+    /// as coming out of a dense body (MotifRingGlyphApplicator.RecordLanes.cs). Shows the renderer.
     /// </summary>
     public void ShowFountainDot(Color color, float dotScale)
     {
@@ -90,6 +91,41 @@ public class VisualNoteMarker : MonoBehaviour
         _spriteRenderer.sprite = _opaqueDotSprite;
         color.a = 1f;
         _spriteRenderer.color = color;
+    }
+
+    /// <summary>
+    /// Collect close-up lane dot: a soft glowing orb with no rim (<paramref name="orb"/>, from
+    /// PathExitParticleBuilder.BuildOrbTexture: the lane's glow as a circle), at
+    /// <paramref name="dotScale"/> of the marker sprite's size, untinted. Shows the renderer. The
+    /// sprite belongs to this marker (destroyed with it); the texture belongs to the caller.
+    /// </summary>
+    public void ShowGlowOrb(Texture2D orb, float dotScale)
+    {
+        ResolveSprite();
+        if (_spriteRenderer == null || orb == null) return;
+        _spriteRenderer.enabled = true;
+        if (_spriteTf != null)
+        {
+            _dotScale = dotScale;
+            _spriteTf.localScale = _spriteBaseScale * dotScale;
+        }
+        EnsureDotSprites(); // keep the prefab footprint cached before the sprite is swapped
+        if (_glowOrbSprite == null || _glowOrbSprite.texture != orb)
+        {
+            if (_glowOrbSprite != null) Destroy(_glowOrbSprite);
+            // Same footprint as the prefab sprite (MakeDot): diameter world units across.
+            float diameter = _inkDotSprite != null ? Mathf.Max(_inkDotSprite.bounds.size.x, 0.01f) : 1f;
+            _glowOrbSprite = Sprite.Create(orb, new Rect(0f, 0f, orb.width, orb.height), new Vector2(0.5f, 0.5f),
+                                           orb.width / diameter);
+            _glowOrbSprite.hideFlags = HideFlags.HideAndDontSave;
+        }
+        _spriteRenderer.sprite = _glowOrbSprite;
+        _spriteRenderer.color  = Color.white;
+    }
+
+    private void OnDestroy()
+    {
+        if (_glowOrbSprite != null) Destroy(_glowOrbSprite);
     }
 
     // Ink first: MakeDot reads the current sprite's footprint, so it must come from the prefab sprite.

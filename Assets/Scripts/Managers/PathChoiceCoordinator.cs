@@ -42,6 +42,7 @@ public sealed class PathChoiceCoordinator
         ascension?.SetAscentLineVisible(false);
         yield return _gameFlow.StartCoroutine(RunPathChoiceAndAdvanceInner());
         _gameFlow.Records.ReleaseRecordExitZoom("path choice over"); // idempotent backstop
+        _sceneFlow.EndNarrationFade(); // idempotent backstop
         DestroyLockedStubs(); // idempotent; covers every exit path out of the inner routine
         ascension?.SetAscentLineVisible(true);
     }
@@ -242,7 +243,19 @@ public sealed class PathChoiceCoordinator
         _laneRadiusCells = Mathf.Max(1, Mathf.CeilToInt(widestVehicleRadiusWorld / cellWorld));
         dust.SetTravelCorridors(vehicleCells, exitAnchors, radiusCells: _laneRadiusCells);
 
-        yield return new WaitUntil(() => _winnerExit != null || _session.AllPlayersOutOfEnergy());
+        // The record animation is over, the ships are steerable and the exits are open.
+        TutorialEvents.RaiseInterstitialMazeReady();
+        float approachWorld = _gameFlow.PathExitConfig.approachDistanceCells * cellWorld;
+        bool approached = false;
+        while (_winnerExit == null && !_session.AllPlayersOutOfEnergy())
+        {
+            if (!approached && AnyVehicleNearExit(approachWorld))
+            {
+                approached = true;
+                TutorialEvents.RaiseNextMotifPortalApproached();
+            }
+            yield return null;
+        }
 
         if (_winnerExit == null)
         {
@@ -264,6 +277,18 @@ public sealed class PathChoiceCoordinator
         Boundaries.SetWrapEnabled(prevWrap);
     }
 
+    private bool AnyVehicleNearExit(float distanceWorld)
+    {
+        foreach (var v in _gameFlow.GetVehicles())
+        {
+            if (v == null || !v.isActiveAndEnabled) continue;
+            foreach (var e in _allExits)
+                if (e != null && Vector2.Distance(v.transform.position, e.Geometry.Center) <= distanceWorld)
+                    return true;
+        }
+        return false;
+    }
+
     // Called by MazePathExit.OnTriggerEnter2D. First vehicle to reach any exit wins; every other
     // exit's collider is disabled in the same call so no later same-frame trigger can race it.
     public void OnVehicleReachedExit(MazePathExit exit, Vehicle vehicle)
@@ -276,6 +301,7 @@ public sealed class PathChoiceCoordinator
         foreach (var e in _allExits)
             if (e != exit) e.SetSealed(true);
         DestroyLockedStubs();
+        TutorialEvents.RaiseNextMotifPortalEntered();
     }
 
     // ── Locked phase-exit dust gates (docs/audits/LEGIBILITY_AUDIT.md E2) ───────────────────────────
@@ -720,6 +746,9 @@ public sealed class PathChoiceCoordinator
             Debug.Log($"[PathExitFade] carry-out took {elapsed:F2}s; closing winner over {closeSeconds:F2}s, dissolving maze over {dissolveSeconds:F2}s");
         yield return new WaitForSeconds(Mathf.Max(closeSeconds, dissolveSeconds, _gameFlow.PathExitConfig.sealFadeSeconds));
 
+        // Tutorial outro: its last line holds over a fade to black before the next motif begins.
+        while (NarratedTutorialController.OutroActive) yield return null;
+
         int chosenPhase = winnerExit.TargetPhaseIndex;
         int chosenMotif = winnerExit.TargetMotifIndex;
         var chosenKind = winnerExit.Kind;
@@ -737,6 +766,7 @@ public sealed class PathChoiceCoordinator
         // Bring the Line of Ascent back before the next motif starts (the wrapper also restores it).
         Object.FindAnyObjectByType<NoteAscensionDirector>()?.SetAscentLineVisible(true);
 
+        _sceneFlow.EndNarrationFade(); // no-op unless the tutorial faded out; lifts as the new maze grows
         yield return _gameFlow.StartCoroutine(_sceneFlow.StartChosenMotifOrPhase(chosenPhase, chosenMotif, mirroredEdge, exitAnchorCell, chosenKind));
     }
 

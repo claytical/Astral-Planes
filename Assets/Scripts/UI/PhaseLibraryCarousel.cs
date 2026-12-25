@@ -36,8 +36,10 @@ using UnityEngine.SceneManagement;
 ///
 /// Input: direct polling of Gamepad.current / Keyboard.current.
 /// No PlayerInput required — compatible with Main scene's any-device model.
+///
+/// TrackFinished uses the same orbits, without input, to play a session back: SessionReplay.cs.
 /// </summary>
-public class PhaseLibraryCarousel : MonoBehaviour
+public partial class PhaseLibraryCarousel : MonoBehaviour
 {
     [Tooltip("Pool of ring glyphs the carousel reuses, one per motif on screen. The first is cloned " +
              "when more are needed, and its depth (z) is the depth the orbit is drawn at.")]
@@ -218,6 +220,12 @@ public class PhaseLibraryCarousel : MonoBehaviour
             return;
         }
 
+        if (sessionReplay)
+        {
+            StartForSessionReplay();
+            return;
+        }
+
         var rings = RingSessionStore.LoadAllRingsFromDisk();
         foreach (var r in rings)
         {
@@ -252,17 +260,21 @@ public class PhaseLibraryCarousel : MonoBehaviour
             foreach (var g in _pool) g.gameObject.SetActive(false);
         }
 
-        if (previewPlayer != null)
-        {
-            previewPlayer.OnBinIndexChanged += HandlePreviewBinChanged;
-            previewPlayer.OnNoteFired       += HandleNoteFired;
-            previewPlayer.OnNotePulse       += HandleNotePulse;
-            previewPlayer.OnNoteApproach    += HandleNoteApproach;
-        }
+        SubscribePreviewEvents();
+    }
+
+    private void SubscribePreviewEvents()
+    {
+        if (previewPlayer == null) return;
+        previewPlayer.OnBinIndexChanged += HandlePreviewBinChanged;
+        previewPlayer.OnNoteFired       += HandleNoteFired;
+        previewPlayer.OnNotePulse       += HandleNotePulse;
+        previewPlayer.OnNoteApproach    += HandleNoteApproach;
     }
 
     private void OnDestroy()
     {
+        if (_sessionLibrary != null) Destroy(_sessionLibrary);
         if (previewPlayer != null)
         {
             previewPlayer.OnBinIndexChanged -= HandlePreviewBinChanged;
@@ -474,12 +486,15 @@ public class PhaseLibraryCarousel : MonoBehaviour
     }
 
     // Neighbours always land one cell to the side for small orbits; bigger orbits widen past the
-    // screen so the visible front arc keeps the same glyph spacing.
+    // screen so the visible front arc keeps the same glyph spacing. Rx grows with the screen's width but
+    // phaseSpacing doesn't, so Ry is capped: the glyph at the back must clear the next phase's front one.
     private OrbitShape ShapeFor(int count)
     {
         float a  = Mathf.PI * 2f / Mathf.Max(1, count);
         float rx = _grid.CellW / Mathf.Sin(Mathf.Min(a, Mathf.PI * 0.5f));
-        return new OrbitShape { A = a, Rx = rx, Ry = rx * orbitFlatten };
+        float tippedHalfH = _grid.R * Mathf.Cos(neighborTiltDegrees * Mathf.Deg2Rad) + linePadding;
+        float maxRy = Mathf.Max(0f, _grid.S - 2f * tippedHalfH) * 0.5f; // the back glyph rises 2 * Ry
+        return new OrbitShape { A = a, Rx = rx, Ry = Mathf.Min(rx * orbitFlatten, maxRy) };
     }
 
     // Where a glyph `d` steps round the orbit sits (ring turned by `spin` steps) and its tip.
@@ -646,6 +661,7 @@ public class PhaseLibraryCarousel : MonoBehaviour
         }
 
         if (!_graph.TryGetNeighbor(_phase, _motif, MazeArm.Up, out int p, out int m) || p == _phase) return;
+        if (sessionReplay && p < _phase) return; // last song: the graph's Up loops back to the first
         var g = BuildGroup(p, m, _grid.S, false);
         g.LineAlpha = orbitDimAlpha;
         _groups.Add(g);
@@ -1039,7 +1055,7 @@ public class PhaseLibraryCarousel : MonoBehaviour
 
     // The whole scene glides by one phase spacing: the destination orbit (built in full and carried in
     // with the scene) arrives at the centre while the current one leaves the opposite way.
-    private IEnumerator ShiftPhase(int dir, int targetPhase, int targetMotif)
+    private IEnumerator ShiftPhase(int dir, int targetPhase, int targetMotif, float duration = -1f)
     {
         _sliding = true;
         var cur = _groups[0];
@@ -1054,7 +1070,7 @@ public class PhaseLibraryCarousel : MonoBehaviour
                 cur.YOff  = -dir * _grid.S * t;
                 dest.YOff = dir * _grid.S * (1f - t);
             },
-            cur.Nodes.Find(n => n.D == 0), dest.Nodes.Find(n => n.D == 0));
+            cur.Nodes.Find(n => n.D == 0), dest.Nodes.Find(n => n.D == 0), duration);
 
         ReleaseGroup(cur);
         _groups = new List<OrbitGroup> { dest };
@@ -1063,15 +1079,16 @@ public class PhaseLibraryCarousel : MonoBehaviour
         UpdatePreviewForCenter();
     }
 
-    // Runs `apply(t)` for t eased 0 -> 1 over slideDuration, fading the outgoing / incoming selected
+    // Runs `apply(t)` for t eased 0 -> 1 over `duration` (negative = slideDuration), fading the outgoing / incoming selected
     // glyphs and redrawing the scene each frame.
-    private IEnumerator AnimateSlide(System.Action<float> apply, OrbitNode oldSel, OrbitNode newSel)
+    private IEnumerator AnimateSlide(System.Action<float> apply, OrbitNode oldSel, OrbitNode newSel, float duration = -1f)
     {
+        if (duration < 0f) duration = slideDuration;
         float elapsed = 0f;
-        while (elapsed < slideDuration)
+        while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
-            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / slideDuration));
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
             apply(t);
             FadeSelection(oldSel, newSel, t);
             RefreshScene();

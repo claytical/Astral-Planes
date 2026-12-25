@@ -36,6 +36,8 @@ public class PathExitConfig : ScriptableObject
     [Range(0.5f, 4f)] public float triggerDepthCells = 1.5f;
     [Tooltip("Capture collider width as a fraction of the carved opening width (centred on the road). Smaller = easier to slip past an exit without being captured.")]
     [Range(0.2f, 1f)] public float triggerWidthFraction = 0.6f;
+    [Tooltip("A ship within this many cells of an exit's mouth counts as approaching it (cues the tutorial's portal line; no effect on capture).")]
+    [Min(1f)] public float approachDistanceCells = 6f;
     [Tooltip("How far the road reaches into the maze before the wall, as a fraction of the trigger depth. It fades from transparent there to fully opaque at the wall. Also sets where an entering vehicle is spat out. (Also drives the look.)")]
     [Range(0.05f, 2f)] public float roadInnerLength = 0.25f;
 

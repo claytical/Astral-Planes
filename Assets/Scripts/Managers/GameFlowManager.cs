@@ -197,7 +197,24 @@ public partial class GameFlowManager : MonoBehaviour
     
     private Coroutine _quitRoutine;
 
-    public void QuitToSelection()
+    public void QuitToSelection() => QuitToMain(throughBlack: false);
+
+    /// <summary>TrackFinished's automatic return: fades to black, then the same teardown as
+    /// <see cref="QuitToSelection"/>, and fades back in on Main. A quit press during the fade-out
+    /// aborts it and quits straight away.</summary>
+    public void FadeOutToMainMenu()
+    {
+        if (_quitRoutine != null) return;
+        StartCoroutine(FadeOutToMainMenuRoutine());
+    }
+
+    private IEnumerator FadeOutToMainMenuRoutine()
+    {
+        yield return SceneFlow.FadeScreen(toBlack: true);
+        QuitToMain(throughBlack: true);
+    }
+
+    private void QuitToMain(bool throughBlack)
     {
         if (_quitRoutine != null) return; // already quitting
         // Every session flow (bridge, path choice, track setup, game over) runs as a coroutine
@@ -207,13 +224,15 @@ public partial class GameFlowManager : MonoBehaviour
         // Start fading any wisp bridge sample now rather than after players are torn down
         // (TransitionToScene also does this as the catch-all for every scene load).
         Wisp.FadeOutActiveBridgeSamples(0.25f);
-        _quitRoutine = StartCoroutine(QuitToSelectionRoutine());
+        if (throughBlack) SceneFlow.SnapScreenBlack(); // the abort above cleared the overlay
+        _quitRoutine = StartCoroutine(QuitToSelectionRoutine(throughBlack));
     }
 
-    private IEnumerator QuitToSelectionRoutine()
+    private IEnumerator QuitToSelectionRoutine(bool throughBlack)
     {
         yield return SceneFlow.QuitToSelection();
         _quitRoutine = null;
+        if (throughBlack) yield return SceneFlow.FadeScreen(toBlack: false);
     }
 
     private void AbortSessionCoroutines()
@@ -255,10 +274,6 @@ public partial class GameFlowManager : MonoBehaviour
 
         // Out of energy while heading for a docked record: the run ends with it uncollected.
         Records.ResetRecordRecovery();
-
-        // Before BeginGameOverFade: it stretches every loop note to 1920 ticks, which would
-        // corrupt the unfinished record TrackFinished plays back.
-        BridgeFlow?.CaptureUnfinishedSnapshot();
 
         itc?.BeginGameOverFade();
 

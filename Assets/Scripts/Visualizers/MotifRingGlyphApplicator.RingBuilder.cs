@@ -172,8 +172,22 @@ public partial class MotifRingGlyphApplicator
         float fullR = totalCount > 0 ? RingInnerRadius(totalCount - 1) + config.ringThickness : 0f;
         ReplaceDiscMesh(_fullBgDisc, BuildDiscMesh(fullR, segs));
         SetFillColor(_fullBgDisc,
-            config.backgroundDiscColor.WithAlpha(config.fullBackgroundAlpha),
+            config.backgroundDiscColor.WithAlpha(FullBackdropAlpha),
             _fullBgMpb);
+    }
+
+    // The collect close-up's lanes (RecordLanes.cs) run under the record: while they are up its
+    // face is solid so their colours don't show through it.
+    private bool _laneCloseUpSolid;
+    private float FullBackdropAlpha => _laneCloseUpSolid ? 1f : config.fullBackgroundAlpha;
+
+    private void SetRecordFaceSolid(bool solid)
+    {
+        if (_laneCloseUpSolid == solid) return;
+        _laneCloseUpSolid = solid;
+        if (config == null || _fullBgDisc == null) return;
+        _fullBgMpb ??= new MaterialPropertyBlock();
+        SetFillColor(_fullBgDisc, config.backgroundDiscColor.WithAlpha(FullBackdropAlpha), _fullBgMpb);
     }
 
     // Swaps in a freshly built disc mesh, destroying the one it replaces.

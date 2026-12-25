@@ -27,6 +27,10 @@ public static class TutorialEvents
     public static event Action RecordAccessible;                // motif complete: the vault has opened and the record can be collected
     public static event Action RecordCollected;                 // a ship collected the finished record
 
+    public static event Action InterstitialMazeReady;           // record animation over, exits open, ships steerable
+    public static event Action NextMotifPortalApproached;       // a ship came near an interstitial exit (once per maze)
+    public static event Action NextMotifPortalEntered;          // a ship entered an exit: the next motif is chosen
+
     public static void RaiseCellCarvedByVehicle() => CellCarvedByVehicle?.Invoke();
     public static void RaiseRoleCellCarvedByVehicle(MusicalRole role) => RoleCellCarvedByVehicle?.Invoke(role);
     public static void RaiseTentacleAppeared(Transform star) => TentacleAppeared?.Invoke(star);
@@ -46,4 +50,7 @@ public static class TutorialEvents
     public static void RaiseRecordFilled()        => RecordFilled?.Invoke();
     public static void RaiseRecordAccessible()    => RecordAccessible?.Invoke();
     public static void RaiseRecordCollected()     => RecordCollected?.Invoke();
+    public static void RaiseInterstitialMazeReady()     => InterstitialMazeReady?.Invoke();
+    public static void RaiseNextMotifPortalApproached() => NextMotifPortalApproached?.Invoke();
+    public static void RaiseNextMotifPortalEntered()    => NextMotifPortalEntered?.Invoke();
 }

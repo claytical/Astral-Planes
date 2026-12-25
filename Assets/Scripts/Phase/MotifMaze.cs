@@ -28,8 +28,9 @@ public static class MotifMaze
 /// on the ring); moving Left/Right goes around the ring (wrapping), Up/Down move to the motif at the same
 /// position round the next/previous orbit (see MapMotif).
 ///
-/// Unlock: completing the tutorial opens all of phase 1; a motif in phase p >= 2 opens once the
-/// matching motif in phase p - 1 is completed. Up past the outermost orbit loops back to phase 1
+/// Unlock: completing the tutorial opens all of phase 1; all of phase p >= 2 opens once every playable
+/// motif in phase p - 1 is completed (same rule as PathChoiceCoordinator.AllMotifsRecordedInPhase).
+/// A completed motif is always open. Up past the outermost orbit loops back to phase 1
 /// (once the current motif is completed), and Down from phase 1 loops to the outermost open orbit
 /// on that motif index. The tutorial's only move is Up into phase 1, motif 0.
 ///
@@ -43,8 +44,9 @@ public sealed class MotifMazeGraph
     private readonly bool _revealAll;
     private readonly Dictionary<int, int> _remembered = new Dictionary<int, int>();
 
-    /// <param name="isPlayable">Optional: whether a motif can actually be played (has roles). Used
-    /// only to pick the landing motif of an unvisited phase; null treats every motif as playable.</param>
+    /// <param name="isPlayable">Optional: whether a motif can actually be played (has roles). Unplayable
+    /// motifs don't hold back the next phase and are never the landing motif of an unvisited one;
+    /// null treats every motif as playable.</param>
     public MotifMazeGraph(PhaseLibrary library, Func<int, int, bool> isCompleted, bool revealAll = false,
                           Func<int, int, bool> isPlayable = null)
     {
@@ -93,7 +95,7 @@ public sealed class MotifMazeGraph
 
     // The motif to land on in toPhase: the remembered position while it is still open; for a phase
     // with nothing completed yet, its first open + playable motif (a new phase starts at the start);
-    // otherwise the position mapped from the phase being left.
+    // otherwise the position mapped from the phase being left, or the first open motif if that is locked.
     private int ResolveMotif(int fromPhase, int motif, int toPhase)
     {
         if (_remembered.TryGetValue(toPhase, out int r) && IsVisible(toPhase, r)) return r;
@@ -104,7 +106,22 @@ public sealed class MotifMazeGraph
                 if (IsVisible(toPhase, m) && (_isPlayable == null || _isPlayable(toPhase, m)))
                     return m;
         }
-        return MapMotif(fromPhase, motif, toPhase);
+        int mapped = MapMotif(fromPhase, motif, toPhase);
+        if (!IsVisible(toPhase, mapped))
+            for (int m = 0; m < MotifCount(toPhase); m++)
+                if (IsVisible(toPhase, m)) return m;
+        return mapped;
+    }
+
+    private bool AllCompleted(int phase)
+    {
+        int count = MotifCount(phase);
+        for (int m = 0; m < count; m++)
+        {
+            if (!Exists(phase, m) || (_isPlayable != null && !_isPlayable(phase, m))) continue;
+            if (!_isCompleted(phase, m)) return false;
+        }
+        return true;
     }
 
     private bool AnyCompleted(int phase)
@@ -152,7 +169,7 @@ public sealed class MotifMazeGraph
     }
 
     /// <summary>Whether the player can enter this node. The tutorial is only enterable until it is
-    /// completed; phase 1 once it is; later phases once the inner motif on the same index is done.</summary>
+    /// completed; phase 1 once it is; later phases once the whole phase before is done.</summary>
     public bool IsVisible(int phase, int motif)
     {
         if (!Exists(phase, motif)) return false;
@@ -160,7 +177,7 @@ public sealed class MotifMazeGraph
         if (phase >= 1 && _isCompleted(phase, motif)) return true; // explored motifs always selectable
         if (phase == 0) return !TutorialComplete;
         if (phase == 1) return TutorialComplete;
-        return _isCompleted(phase - 1, MapMotif(phase, motif, phase - 1));
+        return AllCompleted(phase - 1);
     }
 
     /// <summary>The node reached by moving <paramref name="dir"/> from (phase, motif), if any.</summary>

@@ -1,5 +1,3 @@
-using UnityEngine;
-
 /// <summary>
 /// Opt-in handicaps/assists from Options → Modifiers (all off by default). Gameplay reads them
 /// here, never from GameSettings directly, so the "co-op only" rule lives in one place:
@@ -33,6 +31,10 @@ public static class GameModifiers
     /// <summary>Tank Refills = Infinite: the tank never drains, so energy can't end the run.</summary>
     public static bool InfiniteEnergy => Applies && GameSettings.TankRefills == GameSettings.InfiniteRefills;
 
-    /// <summary>Full-tank refills each ship gets for the run (captured at spawn). 0 when off or Infinite.</summary>
-    public static int TankRefillsPerRun => Applies ? Mathf.Max(0, GameSettings.TankRefills) : 0;
+    /// <summary>Full-tank refills each ship gets this run: the saved setting at run start, plus any
+    /// raise the player accepted since (RunHandicap). 0 when off or Infinite.</summary>
+    public static int TankRefillsThisRun => Applies ? RunHandicap.Current : 0;
+
+    /// <summary>Running dry on the first motif may offer Retry / Refill (GameFlowManager.OutOfFuel.cs).</summary>
+    public static bool RefillPromptsEnabled => Applies;
 }

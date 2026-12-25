@@ -1,7 +1,7 @@
 using UnityEngine;
 
-// Ring glyph look for playback of a finished/unfinished record outside gameplay: the PhaseLibrary
-// carousel (selected + unselected slots), RingPreviewPlayer, the TrackFinished unfinished record
+// Ring glyph look for playback of a finished record outside gameplay: the PhaseLibrary
+// carousel (selected + unselected slots), RingPreviewPlayer, the TrackFinished session replay
 // and the album-art export. Read by MotifRingGlyphApplicator's RecordRings.cs / Wave.cs / Still.cs
 // through PlayCfg. Shared layout/fill/contour fields live on RingGlyphConfig.
 [CreateAssetMenu(fileName = "PlaybackRingGlyphConfig", menuName = "Astral Planes/Rings & Records/Playback Ring Glyph Config")]

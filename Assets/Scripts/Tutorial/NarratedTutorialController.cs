@@ -54,8 +54,8 @@ public class NarratedTutorialController : MonoBehaviour
     static NarratedTutorialController _instance;
 
     /// <summary>
-    /// Raised once when the tutorial finishes for real (the record was collected and the last line
-    /// faded). SteamStatsManager maps this to the tutorial_completed milestone.
+    /// Raised once when the tutorial finishes for real (a ship took an interstitial exit and the last
+    /// line faded). SteamStatsManager maps this to the tutorial_completed milestone.
     /// </summary>
     public static event System.Action Completed;
 
@@ -74,6 +74,15 @@ public class NarratedTutorialController : MonoBehaviour
             return ptm != null && ptm.CurrentPhaseIndex == 0;
         }
     }
+
+    // Portal entered: the last line holds while the screen fades to black.
+    bool _outro;
+    bool _done;
+    PhaseTransitionManager _ptm;
+
+    /// <summary>True while the outro's last line is still up; PathChoiceCoordinator holds the next
+    /// motif for it. False as soon as the controller is gone, so it can't block the transition.</summary>
+    public static bool OutroActive => _instance != null && _instance._outro && !_instance._done;
 
     void Awake() => _instance = this;
 
@@ -121,6 +130,8 @@ public class NarratedTutorialController : MonoBehaviour
         Subscribe();
         _gfm = GameFlowManager.Instance;
         if (_gfm != null) _gfm.OnMotifCompleted += HandleRecordComplete;
+        _ptm = ptm;
+        _ptm.OnMotifChanged += HandleMotifChanged;
 
         // Hold the first message until the intro rings have disappeared.
         float introWait = 0f;
@@ -150,19 +161,39 @@ public class NarratedTutorialController : MonoBehaviour
         Unsubscribe();
         TutorialHighlightRing.CancelAll();
         if (_gfm != null) _gfm.OnMotifCompleted -= HandleRecordComplete;
+        if (_ptm != null) _ptm.OnMotifChanged -= HandleMotifChanged;
     }
 
     void HandleRecordComplete()
     {
-        // The record was collected: Run is finishing its last line over the bridge and
-        // cleans itself up when it ends.
+        // The record was collected: the narration goes on into the interstitial maze.
         if (_latched.Contains(TutorialGate.RecordCollected)) return;
+        // Bridged without a collection (no dock spot etc.): the interstitial still follows.
+        if (!MatchEndsOnRecord) { OnRecordCollected(); return; }
         // Record finished: the tutorial's job is done. Existing flow owns completion/saving.
         StopAllCoroutines();
         EndSpotlight();
         SetBudHighlight(false);
         _view?.HideImmediate();
         Destroy(gameObject, 0.1f);
+    }
+
+    // Competitive motif mode ends on the record: no interstitial maze (GameFlowManager.BeginMotifBridge).
+    bool MatchEndsOnRecord
+    {
+        get
+        {
+            var s = _gfm != null ? _gfm.SessionState : null;
+            return s != null && s.IsCompetitive && s.Mode == GameMode.CompetitiveMotif;
+        }
+    }
+
+    // The next motif started without anyone taking an exit (no interstitial could be built).
+    void HandleMotifChanged(MotifProfile oldMotif, MotifProfile newMotif)
+    {
+        if (_outro || _done || !_latched.Contains(TutorialGate.RecordCollected)) return;
+        StopAllCoroutines();
+        StartCoroutine(HideAndFinish());
     }
 
     // ---- event wiring -------------------------------------------------------------------
@@ -186,6 +217,9 @@ public class NarratedTutorialController : MonoBehaviour
         TutorialEvents.RecordFilled        += OnRecordFilled;
         TutorialEvents.RecordAccessible    += OnRecordAccessible;
         TutorialEvents.RecordCollected     += OnRecordCollected;
+        TutorialEvents.InterstitialMazeReady     += OnMazeReady;
+        TutorialEvents.NextMotifPortalApproached += OnPortalApproached;
+        TutorialEvents.NextMotifPortalEntered    += OnPortalEntered;
     }
 
     void Unsubscribe()
@@ -207,6 +241,9 @@ public class NarratedTutorialController : MonoBehaviour
         TutorialEvents.RecordFilled        -= OnRecordFilled;
         TutorialEvents.RecordAccessible    -= OnRecordAccessible;
         TutorialEvents.RecordCollected     -= OnRecordCollected;
+        TutorialEvents.InterstitialMazeReady     -= OnMazeReady;
+        TutorialEvents.NextMotifPortalApproached -= OnPortalApproached;
+        TutorialEvents.NextMotifPortalEntered    -= OnPortalEntered;
     }
 
     void OnCarved()
@@ -240,24 +277,69 @@ public class NarratedTutorialController : MonoBehaviour
     // The vault opening also means every note was in (covers a missed RecordFilled).
     void OnRecordAccessible() { _latched.Add(TutorialGate.RecordFilled); _latched.Add(TutorialGate.RecordAccessible); }
     // The record is in hand: the collect close-up takes the screen, so the narration leaves now
-    // instead of holding its last line through minLineSeconds (twice) while the fireworks play.
-    bool _finishing;
+    // instead of holding its last line through minLineSeconds (twice) while the record lanes play.
+    // It picks up again in the interstitial maze.
+    bool _recordHandled;
     void OnRecordCollected()
     {
         _latched.Add(TutorialGate.RecordCollected);
-        if (_finishing) return;
-        _finishing = true;
+        if (_recordHandled) return;
+        _recordHandled = true;
         StopAllCoroutines();
         EndSpotlight();
         SetBudHighlight(false);
-        StartCoroutine(FinishOnRecordCollected());
+        // Anything queued belongs to the motif that just ended.
+        _pending = Interruption.None;
+        _playingInterruption = false;
+        StartCoroutine(MatchEndsOnRecord ? HideAndFinish() : ResumeAfterRecord());
     }
 
-    IEnumerator FinishOnRecordCollected()
+    IEnumerator ResumeAfterRecord()
+    {
+        yield return _view.Hide();
+        yield return Run();
+    }
+
+    IEnumerator HideAndFinish()
     {
         if (_view != null) yield return _view.Hide();
+        Finish();
+    }
+
+    void Finish()
+    {
+        if (_done) return;
+        _done = true;
         Completed?.Invoke();
         Destroy(gameObject);
+    }
+
+    void OnMazeReady()        => _latched.Add(TutorialGate.InterstitialMazeReady);
+    void OnPortalApproached() => _latched.Add(TutorialGate.NextMotifPortalApproached);
+
+    // An exit was taken: whatever was playing gives way to the last line, held over a fade to black.
+    void OnPortalEntered()
+    {
+        _latched.Add(TutorialGate.NextMotifPortalEntered);
+        if (_outro || _done) return;
+        var st = System.Array.Find(_script.stages, s => s.gate == TutorialGate.NextMotifPortalEntered);
+        if (st == null) return; // not authored: Run ends by itself
+        _outro = true;
+        StopAllCoroutines();
+        EndSpotlight();
+        TutorialHighlightRing.CancelAll();
+        StartCoroutine(Outro(LinesFor(st)));
+    }
+
+    IEnumerator Outro(string[] lines)
+    {
+        float hold = _script.holdSeconds;
+        if (_gfm != null) _gfm.SceneFlow?.BeginNarrationFade(hold);
+        if (lines != null && lines.Length > 0)
+            yield return _view.EnsureShown(TutorialPromptView.ExpandTokens(lines[lines.Length - 1]));
+        for (float t = 0f; t < hold; t += Time.unscaledDeltaTime)
+            yield return null;
+        yield return HideAndFinish();
     }
 
     void OnStarArmed(Transform star)
@@ -391,6 +473,15 @@ public class NarratedTutorialController : MonoBehaviour
         return stage;
     }
 
+    // Where to go from _stage: ComputeStage, except a finishLines stage in between is never jumped over.
+    int NextStage()
+    {
+        int target = ComputeStage();
+        for (int i = _stage + 1; i < target; i++)
+            if (_script.stages[i].finishLines) return i;
+        return target;
+    }
+
     bool Superseded() => _pending != Interruption.None || ComputeStage() > _stage;
 
     // Narration waits: a stage advance only replaces the current line once it has been readable
@@ -431,13 +522,24 @@ public class NarratedTutorialController : MonoBehaviour
         {
             var st = stages[_stage];
             var stLines = LinesFor(st);
-            if (stLines == null || stLines.Length == 0) { _stage++; continue; }
+            if (stLines == null || stLines.Length == 0)
+            {
+                // Silent stage: nothing on screen until its gate fires.
+                if (st.gate == TutorialGate.None) { _stage++; continue; }
+                EndSpotlight();
+                SetBudHighlight(false);
+                yield return _view.Hide();
+                while (ComputeStage() <= _stage) yield return null;
+                _stage = NextStage();
+                line = 0;
+                continue;
+            }
             int last = stLines.Length - 1;
             line = Mathf.Clamp(line, 0, last);
             int stCue = CueIndexFor(st);
             // Cozy Co-Pilot copy narrates what the co-pilot is doing; its gates fire on their own,
             // so the lines play through instead of being dropped when the gate latches early.
-            bool finishLines = HasAutoVariant(st);
+            bool finishLines = st.finishLines || HasAutoVariant(st);
 
             // Record spotlight. Range mode: end it once its line range is over; zoom in (and wait
             // for the camera to arrive) before the line that starts it. Beat mode
@@ -494,6 +596,12 @@ public class NarratedTutorialController : MonoBehaviour
                 // Narration line: auto-advance on the hold interval, unless the player got ahead.
                 yield return WaitUntilSuperseded(_script.holdSeconds, ignoreAdvance: finishLines);
             }
+            else if (st.fadeLastLine)
+            {
+                yield return WaitUntilSuperseded(_script.holdSeconds);
+                if (!LineSuperseded()) yield return _view.Hide();
+                while (!LineSuperseded()) yield return null;
+            }
             else
             {
                 // Final line holds until its gate fires (or the player is already further along).
@@ -512,7 +620,7 @@ public class NarratedTutorialController : MonoBehaviour
                 continue;
             }
 
-            int next = ComputeStage();
+            int next = NextStage();
             if (next > _stage && finishLines && line < last)
             {
                 line++;   // co-pilot copy: finish this stage's lines before moving on
@@ -531,12 +639,10 @@ public class NarratedTutorialController : MonoBehaviour
             if (line < last) line++;
         }
 
-        // Every gate is done (record collected): let the last line be read, fade out, finish.
+        // Every gate is done: let the last line be read, fade out, finish.
         for (float t = 0f; t < _script.minLineSeconds; t += Time.unscaledDeltaTime)
             yield return null;
-        yield return _view.Hide();
-        Completed?.Invoke();
-        Destroy(gameObject);
+        yield return HideAndFinish();
     }
 
     // Waits up to `seconds`, ending early on a commit-skip, a queued interruption, or (unless

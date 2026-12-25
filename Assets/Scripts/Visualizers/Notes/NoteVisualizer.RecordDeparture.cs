@@ -65,7 +65,7 @@ public partial class NoteVisualizer
 
     /// <summary>
     /// Collect close-up: hands the committed notes' markers, keyed by (track, step), to the record so
-    /// each can erupt in place (MotifRingGlyphApplicator.TimelineFountains.cs). Markers with no note
+    /// each can smear into its lane (MotifRingGlyphApplicator.RecordLanes.cs). Markers with no note
     /// (ghost / tag-only) are destroyed. Marker creation stays off until the next motif, as with
     /// SendLoopMarkersWithRecord.
     /// </summary>
@@ -76,7 +76,7 @@ public partial class NoteVisualizer
         var kept = new HashSet<Transform>(keyed.Values);
         foreach (var m in all)
             if (m != null && !kept.Contains(m)) SafeDestroy(m.gameObject);
-        // Each note's marker moves to its spot on the (already fading) wave, hidden: the fountains
+        // Each note's marker moves to its spot on the (already fading) wave, hidden: the close-up
         // raise it in from below. The waves faded on the hit; this FadeOutWaves is a safety net.
         PinNoteMarkersToWave(keyed, kept, show: false);
         var look = LookCfg.recordDeparture;

@@ -113,7 +113,7 @@ public partial class NoteVisualizer
         {
             var track = _waveOrder[i];
             var layer = GetOrCreateWaveLayer(track);
-            // Departing: lifted above the collect close-up's dim, under the fountain markers/sparks.
+            // Departing: lifted above the collect close-up's dim, under the lane dots (Foreground 10).
             string sortLayer = departing ? departLook.waveLiftSortingLayer : WaveCfg.sortingLayer;
             int order = departing ? departLook.waveLiftSortingOrder : WaveCfg.baseSortingOrder + i * 2;
             if (layer.fillMr.sortingLayerName != sortLayer) layer.fillMr.sortingLayerName = sortLayer;

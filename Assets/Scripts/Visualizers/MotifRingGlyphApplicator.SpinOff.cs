@@ -107,7 +107,8 @@ public partial class MotifRingGlyphApplicator
         _superNodeMode           = false;
         _docked                  = false;
         _markersSentEarly        = false;
-        DestroyTimelineFountains();
+        DestroyRecordLanes(); // normally already collapsing on its own (RunSpinRollScale)
+        SetRecordFaceSolid(false);
         _pendingDeformationCount = 0;
         transform.localScale     = Vector3.zero;
         transform.rotation       = Quaternion.identity;
@@ -134,6 +135,12 @@ public partial class MotifRingGlyphApplicator
         Vector3 risePos1      = HorizonTarget(risePos0);
         float   riseDur       = Mathf.Max(0.01f, rollDuration + scaleDur);
         float   riseElapsed   = 0f;
+        // Collect close-up: the record rides the lanes its notes laid (RecordLanes.cs). They
+        // converge on exactly where it is going.
+        if (_recordLanes != null) _recordLanes.FreezeVanish(risePos1);
+        // Riding the lanes, the record recedes along the same perspective as they do: its size
+        // follows its screen distance to the vanishing point, from the start of the tilt.
+        bool    rideLanes     = _recordLanes != null;
 
         // Capture each ring's current Z rotation and assign staggered exit speeds.
         // Alternating direction + index spread creates the "deformed but in-sync" wobble.
@@ -171,7 +178,8 @@ public partial class MotifRingGlyphApplicator
             float t = Mathf.Clamp01(elapsed / rollDuration);
             transform.localEulerAngles = new Vector3(Mathf.Lerp(0f, tiltDeg, t), 0f, startZ);
             riseElapsed += Time.deltaTime;
-            StepHorizonRise(risePos0, risePos1, riseElapsed / riseDur);
+            float rk = StepHorizonRise(risePos0, risePos1, riseElapsed / riseDur, rideLanes);
+            if (rideLanes) transform.localScale = originalScale * (1f - rk);
             AdvanceRingZRots(rings, ringZRots, ringSpeeds);
             yield return null;
         }
@@ -183,26 +191,45 @@ public partial class MotifRingGlyphApplicator
         {
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / scaleDur);
-            transform.localScale = Vector3.Lerp(originalScale, Vector3.zero, t);
             riseElapsed += Time.deltaTime;
-            StepHorizonRise(risePos0, risePos1, riseElapsed / riseDur);
+            float rk = StepHorizonRise(risePos0, risePos1, riseElapsed / riseDur, rideLanes);
+            transform.localScale = rideLanes
+                ? originalScale * (1f - rk)
+                : Vector3.Lerp(originalScale, Vector3.zero, t);
             AdvanceRingZRots(rings, ringZRots, ringSpeeds);
             yield return null;
+        }
+
+        // Gone: whatever is left of the road drains into the vanishing point (the field destroys
+        // itself when it has).
+        if (_recordLanes != null)
+        {
+            _recordLanes.Collapse(config != null ? GameCfg.laneCollapseSeconds : 0.4f);
+            _recordLanes = null;
         }
     }
 
     // The vanishing point: straight up the screen by horizonRiseCells, kept a cell inside the
-    // play area so the vanish point (and the wisp that spawns there) stays reachable.
+    // play area so the vanish point (and the wisp that spawns there) stays reachable. Uses up the
+    // collect close-up's SetExitHorizon.
     private Vector3 HorizonTarget(Vector3 from)
+    {
+        var frame = _exitHorizon;
+        _exitHorizon = null;
+        return ResolveHorizon(from, frame);
+    }
+
+    // HorizonTarget without consuming anything: also where the close-up's lanes converge
+    // before the escape (RecordLanes.cs LaneVanishPoint).
+    private Vector3 ResolveHorizon(Vector3 from, Vector3? frameTarget)
     {
         var   drum = Drum;
         float cell = KnockCellSize();
         Vector3 to;
-        if (_exitHorizon.HasValue)
+        if (frameTarget.HasValue)
         {
             // Collect close-up: rise toward the top of the held frame.
-            to = new Vector3(_exitHorizon.Value.x, _exitHorizon.Value.y, from.z);
-            _exitHorizon = null;
+            to = new Vector3(frameTarget.Value.x, frameTarget.Value.y, from.z);
         }
         else
         {
@@ -220,16 +247,33 @@ public partial class MotifRingGlyphApplicator
         return to;
     }
 
-    private void StepHorizonRise(Vector3 from, Vector3 to, float u01)
+    // Returns the rise progress on screen (0 → 1 = at the vanishing point). Riding the lanes, the
+    // eased progress is distance along the road, seen through the lanes' perspective
+    // (laneDepthCurve): the record recedes fast, then crawls into the horizon as they do.
+    private float StepHorizonRise(Vector3 from, Vector3 to, float u01, bool perspective = false)
     {
         u01 = Mathf.Clamp01(u01);
         float k = config != null && GameCfg.horizonEase != null && GameCfg.horizonEase.length > 0
             ? GameCfg.horizonEase.Evaluate(u01) : u01 * u01;
+        if (perspective && config != null) k = PerspectiveScreen(Mathf.Clamp01(k), GameCfg.laneDepthCurve);
         Vector3 p = Vector3.LerpUnclamped(from, to, k);
         transform.position = new Vector3(p.x, p.y, from.z);
+        // The road reels in behind the record as it climbs.
+        if (_recordLanes != null) _recordLanes.SetRide(k);
         // Keep the dock state on the record so a refit or the tutorial zoom follows it up.
         _dockWorldPos    = new Vector3(p.x, p.y, _dockWorldPos.z);
         _dockDriftOffset = Vector3.zero;
+        return k;
+    }
+
+    // Road distance (0→1 of the way to the horizon) → screen share, inverting RecordLaneField.RoadDepth
+    // (depth = t / (1 − c·t)): t = d·D / (1 + c·d·D), D = 1 / (1 − c) the road's full depth.
+    private static float PerspectiveScreen(float road01, float curve)
+    {
+        float c = Mathf.Clamp(curve, 0f, 0.97f);
+        float full = 1f / (1f - c);
+        float d = road01 * full;
+        return Mathf.Clamp01(d / (1f + c * d));
     }
 
     private void AdvanceRingZRots(RingEntry[] rings, float[] zRots, float[] speeds)

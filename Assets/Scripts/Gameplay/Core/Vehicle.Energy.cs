@@ -164,8 +164,30 @@ public partial class Vehicle
 
     private const float TutorialRescueEnergyFraction = 0.5f;
 
-    // Modifiers → Tank Refills (finite): set once at spawn from GameModifiers.TankRefillsPerRun.
-    private int _tankRefillsLeft;
+    // Modifiers → Tank Refills (finite): refills this ship has spent, out of GameModifiers.TankRefillsThisRun.
+    private int _tankRefillsUsed;
+
+    // Ran dry on the run's first motif: the Retry / Refill prompt is up (GameFlowManager.OutOfFuel.cs).
+    private bool _awaitingFuelChoice;
+
+    /// <summary>Answers the out-of-fuel prompt with a full tank. <paramref name="spendRefill"/> is false
+    /// when the prompt closed unanswered (the motif finished underneath it).</summary>
+    public void ResolveOutOfFuel(bool spendRefill)
+    {
+        if (!_awaitingFuelChoice || _isDead) return;
+        _awaitingFuelChoice = false;
+        FillTank(spendRefill);
+        if (playerStatsUI != null) playerStatsUI.UpdateFuel(energyLevel, capacity, _dustResistance01);
+    }
+
+    private void FillTank(bool spendRefill)
+    {
+        if (spendRefill) _tankRefillsUsed++;
+        energyLevel = capacity;
+        TriggerRefillFlash();
+        Debug.Log($"[ENERGY] {(profile != null ? profile.name : name)} tank refilled, " +
+                  $"{_tankRefillsUsed} of {GameModifiers.TankRefillsThisRun} used");
+    }
 
     // Phase 0 is the tutorial motif (same test NarratedTutorialController uses to auto-start),
     // plus the pre-motif control sandbox.
@@ -182,6 +204,7 @@ public partial class Vehicle
             if (GameFlowManager.Instance != null && GameFlowManager.Instance.MatchEnded) return;
             // Empty-tank stun (Score): the tank is refilling on a fixed schedule; nothing drains it.
             if (IsStunned) return;
+            if (_awaitingFuelChoice) return;
             if (amount > 0f) _energySpentBySource[(int)source] += Mathf.Min(amount, energyLevel);
 
             // Modifiers → Tank Refills = Infinite: spend is still recorded above (telemetry), the
@@ -205,12 +228,20 @@ public partial class Vehicle
             }
 
             // Modifiers → Tank Refills: running dry spends a refill (a full tank) instead of dying.
-            if (energyLevel <= 0 && !_isDead && _tankRefillsLeft > 0)
+            if (energyLevel <= 0 && !_isDead && _tankRefillsUsed < GameModifiers.TankRefillsThisRun)
+                FillTank(spendRefill: true);
+
+            // First motif of the run, no refills left: ask Retry / Refill instead of dying.
+            if (energyLevel <= 0 && !_isDead && gfm != null &&
+                gfm.TryOfferRefill(this, playerStats != null ? playerStats.GetComponent<LocalPlayer>() : null, _tankRefillsUsed))
             {
-                _tankRefillsLeft--;
-                energyLevel = capacity;
-                TriggerRefillFlash();
-                Debug.Log($"[ENERGY] {(profile != null ? profile.name : name)} tank refill used, {_tankRefillsLeft} left");
+                _awaitingFuelChoice = true;
+                TurnOffBoost();
+                _moveInput = Vector2.zero;
+                rb.linearVelocity = Vector2.zero;
+                rb.angularVelocity = 0f;
+                if (playerStatsUI != null) playerStatsUI.UpdateFuel(energyLevel, capacity, _dustResistance01);
+                return;
             }
 
             // Versus → Score: running dry stuns the ship while the tank refills instead of

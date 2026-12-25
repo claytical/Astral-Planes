@@ -15,13 +15,16 @@ public enum TutorialGate
     RecordAccessible,
     RecordCollected,
     RecordFilled,       // every note is in: the final ring is about to land and the vault to open
+    InterstitialMazeReady,     // record animation over, the interstitial maze is playable
+    NextMotifPortalApproached, // a ship is near an exit to the next motif
+    NextMotifPortalEntered,    // a ship took an exit: the tutorial's outro
 }
 
 [Serializable]
 public class TutorialStage
 {
     public string id;
-    [Tooltip("Lines shown in order. All but the last auto-advance after holdSeconds; the last stays until the gate fires (or forever if gate is None).")]
+    [Tooltip("Lines shown in order. All but the last auto-advance after holdSeconds; the last stays until the gate fires (or forever if gate is None). Empty = a silent stage: the panel stays hidden until the gate fires.")]
     public string[] lines;
     [Tooltip("JSON name of a TutorialGate (e.g. \"CarveComplete\"); resolved into 'gate' at load.")]
     public string gateName;
@@ -38,6 +41,10 @@ public class TutorialStage
     public int spotlightEndLine = -1;
     [Tooltip("> 0: the spotlight is a standalone beat before spotlightLine — zoom in, hold this long, zoom back out, then show the line (the previous line stays up as its caption). spotlightEndLine is ignored. 0 = the zoom spans spotlightLine..spotlightEndLine.")]
     public float spotlightBeatSeconds = 0f;
+    [Tooltip("The last line fades out after holdSeconds instead of staying up until the gate fires.")]
+    public bool fadeLastLine = false;
+    [Tooltip("Every line plays through even if the gate fires early (instead of dropping the rest).")]
+    public bool finishLines = false;
 }
 
 [Serializable]
@@ -157,11 +164,7 @@ public class NarratedTutorialScript : ScriptableObject
                                $"Valid: {string.Join(", ", Enum.GetNames(typeof(TutorialGate)))}.");
                 return false;
             }
-            if (st.lines == null || st.lines.Length == 0)
-            {
-                Debug.LogError($"[NarratedTutorial] Stage '{label}' has no lines.");
-                return false;
-            }
+            if (st.lines == null) st.lines = Array.Empty<string>(); // no lines = a silent stage
             if (st.cueLineIndex < -1 || st.cueLineIndex >= st.lines.Length)
             {
                 Debug.LogWarning($"[NarratedTutorial] Stage '{label}' cueLineIndex {st.cueLineIndex} is outside its {st.lines.Length} lines; cue disabled.");

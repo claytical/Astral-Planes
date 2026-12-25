@@ -35,6 +35,14 @@ public sealed class PreviewDrumDeck
     /// <summary>Each newly previewed motif starts on a medium/high-intensity loop (beat toggle).</summary>
     public bool PreferHighIntensity { get; set; }
 
+    /// <summary>Extra gain on both decks for RingPreviewPlayer.FadeTo; 1 = the motif's own level.</summary>
+    public float FadeGain
+    {
+        get => _fadeGain;
+        set { _fadeGain = value; RefreshVolume(); }
+    }
+    private float _fadeGain = 1f;
+
     private static AudioSource MakeDeck(GameObject host, AudioMixConfig mix)
     {
         var src = host.AddComponent<AudioSource>();
@@ -73,7 +81,7 @@ public sealed class PreviewDrumDeck
     /// <summary>Re-applies the current motif's drum level (AudioMixConfig.drumVolume × motif.Audio.drumVolumeMultiplier).</summary>
     public void RefreshVolume()
     {
-        float volume = AudioMixConfig.DrumVolumeOrDefault(_motif, AudioMixConfig.DefaultDrumVolume);
+        float volume = AudioMixConfig.DrumVolumeOrDefault(_motif, AudioMixConfig.DefaultDrumVolume) * _fadeGain;
         if (_active != null) _active.volume = volume;
         if (_idle   != null) _idle.volume   = volume;
     }

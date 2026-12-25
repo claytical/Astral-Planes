@@ -154,6 +154,10 @@ public class TutorialPromptView : MonoBehaviour
         yield return FadeTo(1f, d);
     }
 
+    /// <summary>Like Show, but a line that is already up (or fading in) just finishes fading in.</summary>
+    public IEnumerator EnsureShown(string text) =>
+        label.text == text ? FadeTo(1f, lineFadeSeconds) : Show(text, false);
+
     public IEnumerator Hide() => FadeTo(0f, lineFadeSeconds);
 
     public void HideImmediate() => SetAlpha(0f);

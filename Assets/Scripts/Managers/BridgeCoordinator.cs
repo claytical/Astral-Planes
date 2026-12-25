@@ -23,32 +23,9 @@ public sealed class BridgeCoordinator
 
     public IReadOnlyList<MotifSnapshot> MotifSnapshots => _motifSnapshots;
 
-    /// <summary>
-    /// The motif that was in progress when the run ended (all players out of energy), or null if
-    /// no notes had been placed in it. Display-only for TrackFinished — never added to
-    /// MotifSnapshots or saved to disk, so it doesn't count as a completed motif.
-    /// </summary>
-    public MotifSnapshot UnfinishedSnapshot { get; private set; }
-
     public void ClearSessionMotifs()
     {
         _motifSnapshots.Clear();
-        UnfinishedSnapshot = null;
-    }
-
-    /// <summary>
-    /// Game over: records the in-progress motif's loop as an unfinished record. Must run before
-    /// InstrumentTrackController.BeginGameOverFade (which rewrites every loop note's duration)
-    /// and before the scene unload destroys the tracks.
-    /// </summary>
-    public void CaptureUnfinishedSnapshot()
-    {
-        var allTracks = (_gameFlow.controller?.tracks != null)
-            ? _gameFlow.controller.tracks.Where(t => t != null).ToList()
-            : new List<InstrumentTrack>();
-
-        var snap = BuildPhaseSnapshotForBridge(allTracks, _gameFlow.activeDrumTrack);
-        UnfinishedSnapshot = snap.CollectedNotes != null && snap.CollectedNotes.Count > 0 ? snap : null;
     }
 
     /// <param name="endMatchAfterSpin">Competitive motif mode: after the ring spins off, show the match results instead of the interstitial maze.</param>

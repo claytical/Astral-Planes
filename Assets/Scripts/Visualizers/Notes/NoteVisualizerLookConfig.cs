@@ -243,11 +243,11 @@ public class NoteVisualizerLookConfig : ScriptableObject
         [Min(1f)] public float waveSafetySeconds = 30f;
         [Tooltip("Collect close-up: seconds for the whole wave and its lane lines to fade out once a ship hits the record.")]
         [Min(0.01f)] public float waveCollectFadeSeconds = 0.6f;
-        [Tooltip("While notes leave, the waves draw on this layer/order: above the close-up's dim (Foreground 6), under the fountain markers and sparks (Foreground 9).")]
+        [Tooltip("While notes leave, the waves draw on this layer/order: above the close-up's dim (Foreground 6), under the collect close-up's lane dots (Foreground 10).")]
         public string waveLiftSortingLayer = "Foreground";
         public int waveLiftSortingOrder = 7;
     }
 
-    [Tooltip("Notes leaving with the record: the spin-off swirl and the waves during the swirl / collect fountains (NoteVisualizer.RecordDeparture, WaveDeparture).")]
+    [Tooltip("Notes leaving with the record: the spin-off swirl and the waves during the swirl / collect close-up lanes (NoteVisualizer.RecordDeparture, WaveDeparture).")]
     public RecordDepartureLook recordDeparture = new();
 }

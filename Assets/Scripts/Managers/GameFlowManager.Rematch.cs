@@ -60,7 +60,7 @@ public partial class GameFlowManager
             lp.PrepareForRematch();
             if (hangar != null && lp.PlayerVehiclePrefab != null) hangar.MarkPlaneInUse(lp.PlayerVehiclePrefab, true);
         }
-        Debug.Log($"[GFM] Versus rematch: {SessionState.Players.Count} player(s) kept, mode {SessionState.Mode}");
+        Debug.Log($"[GFM] Relaunching the run: {SessionState.Players.Count} player(s) kept, mode {SessionState.Mode}");
     }
 
     private void LaunchRematch()

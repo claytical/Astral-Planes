@@ -20,7 +20,7 @@ using UnityEngine.Audio;
 //
 //  _gameplayRings  — one ring per completed bin, spawned during play
 //  _remainingRings — gray placeholders for motif progress not yet completed
-//  _recordRings    — full-motif snapshot: bridge display, SolarSystemRecordDisplay,
+//  _recordRings    — full-motif snapshot: bridge display, TrackFinished's session replay,
 //                    and the PhaseLibrary carousel's glyphs (selected / vinyl / locked)
 //
 //  Split across partials: GameplayRings.cs (per-bin rings, tether breaking, record
@@ -28,7 +28,8 @@ using UnityEngine.Audio;
 //  backdrop, firework), Wave.cs (carousel note-pulse mode), SpinOff.cs (roll-off exit
 //  animation), RingBuilder.cs (mesh/GameObject construction), Animation.cs (draw-in,
 //  travel-dot, contour-tween and shake coroutines), Dock.cs (trapped record, beat-synced
-//  lunges), Beat.cs (docked record's beat glow/throb), Knock.cs, RingCompleteFlare.cs, Still.cs.
+//  lunges), Beat.cs (docked record's beat glow/throb), Knock.cs, Scatter.cs, RecordLanes.cs
+//  (collect close-up lanes the record rides out on), RingCompleteFlare.cs, Still.cs.
 // =========================================================================
 public partial class MotifRingGlyphApplicator : MonoBehaviour
 {
@@ -243,6 +244,8 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
     {
         DestroyAllChildren();
         ResetHighlightState();
+        DestroyRecordLanes(); // a scene-root object, not a child
+        DestroyLaneOrbTextures();
     }
 
     // Stops any in-flight playing-bin pulse coroutines and clears their bookkeeping. Must run

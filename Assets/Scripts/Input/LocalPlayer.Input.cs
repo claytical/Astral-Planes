@@ -357,9 +357,14 @@ public partial class LocalPlayer
 
         if (GameFlowManager.Instance.CurrentState == GameState.GameOver)
         {
-            GameFlowManager.Instance.QuitToSelection();
-            Destroy(gameObject);
+            if (!RunHandicap.PromptToKeep(QuitFromGameOver)) QuitFromGameOver();
         }
+    }
+
+    private void QuitFromGameOver()
+    {
+        GameFlowManager.Instance.QuitToSelection();
+        Destroy(gameObject);
     }
 
     // Selection Next/Previous (D-pad / arrow Left-Right) cycle ship and Groove Style. (The game

@@ -352,8 +352,42 @@ public class RingPreviewPlayer : MonoBehaviour
             if (src != null) src.volume = 0f;
     }
 
+    // ── Fade ─────────────────────────────────────────────────────────────────────
+    // Fades the whole preview (notes + drums) without stopping it, for the session replay's songs.
+    // MPTK leaves its AudioSource at volume 1 (it ramps there itself after the synth starts), so the
+    // level is the source volume, re-asserted every frame until it is back at 1.
+    private float _fadeLevel = 1f, _fadeTarget = 1f, _fadePerSec;
+
+    /// <summary>Fades to <paramref name="level"/> (0..1) over <paramref name="seconds"/>; 0 s = at once.
+    /// The level survives Play / Stop, so a silent preview can be started and then faded in.</summary>
+    public void FadeTo(float level, float seconds)
+    {
+        _fadeTarget = Mathf.Clamp01(level);
+        _fadePerSec = seconds > 0f ? Mathf.Abs(_fadeTarget - _fadeLevel) / seconds : 0f;
+        if (seconds <= 0f) _fadeLevel = _fadeTarget;
+        ApplyFade();
+    }
+
+    private void TickFade()
+    {
+        if (_fadeLevel >= 1f && _fadeTarget >= 1f) return;
+        _fadeLevel = Mathf.MoveTowards(_fadeLevel, _fadeTarget, _fadePerSec * Time.unscaledDeltaTime);
+        ApplyFade();
+    }
+
+    private void ApplyFade()
+    {
+        foreach (var p in _allPlayers)
+        {
+            var src = p != null ? p.CoreAudioSource : null;
+            if (src != null) src.volume = _fadeLevel;
+        }
+        _drums.FadeGain = _fadeLevel;
+    }
+
     private void Update()
     {
+        TickFade();
         _drums.TickPending(_playing, _loopStartDsp);
         if (_pendingPlan != null)
         {

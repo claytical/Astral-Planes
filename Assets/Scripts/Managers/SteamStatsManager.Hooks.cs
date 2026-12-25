@@ -22,7 +22,7 @@ public partial class SteamStatsManager
             _sessionStateWired = true;
         }
 
-        // tutorial_completed = the narrated tutorial finished (first record collected). The
+        // tutorial_completed = the narrated tutorial finished (a ship took the first interstitial exit). The
         // event is static (the controller is created per GeneratedTrack load), so wire it once.
         if (!_tutorialWired)
         {

@@ -10,7 +10,7 @@ public static class TelemetryConsent
     public static bool PublishFlightPlansEnabled => GameSettings.PublishEnabled;
 
     // Whether the player has ever made an explicit Publish / Don't Publish choice. Gates the
-    // Living Score first-run prompt (SolarSystemRecordDisplay). Set via Decide() from Options → DATA
+    // Living Score first-run prompt (TrackFinishedSequence). Set via Decide() from Options → DATA
     // or that prompt.
     public static bool HasDecided => GameSettings.PublishDecided;
 

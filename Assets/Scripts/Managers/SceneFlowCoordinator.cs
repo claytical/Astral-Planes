@@ -33,6 +33,11 @@ public sealed class SceneFlowCoordinator
     private const float RecordHoldDurationFallback = 1.5f;
 
     private CanvasGroup _screenFadeOverlay;
+    private Canvas _screenFadeCanvas;
+    // Below the narration panel (zoom-safe overlay canvas, order 100), so its line reads over the black.
+    private const int NarrationFadeOrder = 90;
+    private bool _narrationFadeUp;
+    private Coroutine _narrationFadeRoutine;
 
     /// <summary>Intro screen, motif-name banner and captions.</summary>
     public IntroBannerPresenter Banner { get; }
@@ -68,8 +73,10 @@ public sealed class SceneFlowCoordinator
         _setupInFlight = false;
         Banner.ResetAfterAbortedFlows();
         _gameFlow.RunControlSandbox = false;
+        RunHandicap.CancelRetry();
         GameFlowManager.SandboxActive = false;
         _enteringTrackThroughBlack = false;
+        ClearNarrationFade();
         if (_screenFadeOverlay != null)
         {
             _screenFadeOverlay.alpha = 0f;
@@ -168,6 +175,7 @@ public sealed class SceneFlowCoordinator
         // which never crosses a scene load — so any scene change (quit, back-out, game over,
         // session start) must silence them or they keep playing in the menus.
         Wisp.FadeOutActiveBridgeSamples(0.25f);
+        ClearNarrationFade(); // quit mid-outro: the next scene must not start black
         SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
         yield return null;
 
@@ -187,6 +195,7 @@ public sealed class SceneFlowCoordinator
         var canvas = go.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = short.MaxValue;
+        _screenFadeCanvas = canvas;
 
         var image = go.GetComponent<Image>();
         image.color = Color.black;
@@ -207,13 +216,48 @@ public sealed class SceneFlowCoordinator
     public void SnapScreenBlack()
     {
         EnsureScreenFadeOverlay();
+        _screenFadeCanvas.sortingOrder = short.MaxValue;
         _screenFadeOverlay.gameObject.SetActive(true);
         _screenFadeOverlay.alpha = 1f;
     }
 
-    public IEnumerator FadeScreen(bool toBlack, float duration = 0.6f)
+    /// <summary>
+    /// Tutorial outro: fades everything but the narration panel to black. Runs on GameFlowManager and
+    /// stays black until <see cref="EndNarrationFade"/> (or a scene change / session abort).
+    /// </summary>
+    public void BeginNarrationFade(float duration)
+    {
+        ClearNarrationFade();
+        _narrationFadeUp = true;
+        _narrationFadeRoutine = _gameFlow.StartCoroutine(FadeScreen(toBlack: true, duration, underNarration: true));
+    }
+
+    /// <summary>Lifts the narration fade. No-op when none is up.</summary>
+    public void EndNarrationFade(float duration = 0.6f)
+    {
+        if (!_narrationFadeUp) return;
+        _narrationFadeUp = false;
+        if (_narrationFadeRoutine != null) _gameFlow.StopCoroutine(_narrationFadeRoutine);
+        _narrationFadeRoutine = _gameFlow.StartCoroutine(FadeScreen(toBlack: false, duration, underNarration: true));
+    }
+
+    // Drops a narration fade at once, in either direction.
+    private void ClearNarrationFade()
+    {
+        _narrationFadeUp = false;
+        if (_narrationFadeRoutine == null) return;
+        _gameFlow.StopCoroutine(_narrationFadeRoutine);
+        _narrationFadeRoutine = null;
+        // Another fade may own the overlay by now; only clear it while it is still ours.
+        if (_screenFadeOverlay == null || _screenFadeCanvas.sortingOrder != NarrationFadeOrder) return;
+        _screenFadeOverlay.alpha = 0f;
+        _screenFadeOverlay.gameObject.SetActive(false);
+    }
+
+    public IEnumerator FadeScreen(bool toBlack, float duration = 0.6f, bool underNarration = false)
     {
         EnsureScreenFadeOverlay();
+        _screenFadeCanvas.sortingOrder = underNarration ? NarrationFadeOrder : short.MaxValue;
         if (toBlack) _screenFadeOverlay.gameObject.SetActive(true);
 
         // Unscaled (Tween default): a paused/slowed timeScale must never strand the screen half-black.
@@ -364,6 +408,7 @@ public sealed class SceneFlowCoordinator
         Banner.HideFeedbackPanel();
 
         _bridge.ClearSessionMotifs();
+        RunHandicap.BeginRun(); // before any ship spawns
         _gameFlow.Records.ResetRecordRecovery();
 
         float hardTimeout = 8f;

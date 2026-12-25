@@ -7,7 +7,7 @@ public class LivingScorePanel : MonoBehaviour
 {
     // The scene's EventSystem already names this as m_FirstSelected, but that only applies at
     // EventSystem startup — this panel starts inactive and is enabled later by
-    // SolarSystemRecordDisplay, well after that, so nothing is ever actually selected unless we
+    // TrackFinishedSequence, well after that, so nothing is ever actually selected unless we
     // set it ourselves here. Without a selection, gamepad Submit (South) has no target and does
     // nothing until focus is set some other way. Defaults to Do Not Publish (opt-in, not opt-out).
     [SerializeField] private GameObject defaultSelected;

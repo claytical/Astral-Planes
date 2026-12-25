@@ -117,6 +117,65 @@ public static class PathExitParticleBuilder
         return root;
     }
 
+    /// <summary>
+    /// A single lane in the motif road look (one stripe: bright ethereal core easing out to
+    /// <paramref name="color"/>, the Streaks flow dash), for the collect close-up's record lanes
+    /// (RecordLaneField). x = along the lane (tiles seamlessly), y = across it. Caller owns it.
+    /// </summary>
+    public static Texture2D BuildLaneTexture(Color color, PathExitLookConfig lookCfg)
+    {
+        if (lookCfg == null) lookCfg = PathExitLookConfig.OrDefault(null, null);
+        var look = lookCfg.Look(PathExitKind.NewMotif);
+        Color.RGBToHSV(color, out var h, out var s, out var v);
+        if (s > 0.05f) s = Mathf.Max(s, MinSaturation);
+        var c = Color.HSVToRGB(h, s, Mathf.Max(v, MinValue));
+        return BuildRoadTexture(new List<Color> { c }, look, lookCfg);
+    }
+
+    /// <summary>
+    /// The lane's glow as a soft orb: a near-white core easing out to <paramref name="color"/> and a
+    /// soft edge, no rim (the collect close-up's note dot before it smears into its lane).
+    /// Caller owns it.
+    /// </summary>
+    public static Texture2D BuildOrbTexture(Color color, PathExitLookConfig lookCfg)
+    {
+        if (lookCfg == null) lookCfg = PathExitLookConfig.OrDefault(null, null);
+        Color.RGBToHSV(color, out var h, out var s, out var v);
+        if (s > 0.05f) s = Mathf.Max(s, MinSaturation);
+        var c = Color.HSVToRGB(h, s, Mathf.Max(v, MinValue));
+        float coreGlow  = lookCfg.coreGlow;
+        float corePower = Mathf.Max(1f, lookCfg.corePower);
+
+        const int n = 64;
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear,
+            hideFlags = HideFlags.HideAndDontSave,
+        };
+        var px = new Color32[n * n];
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float fx = (x + 0.5f) / n * 2f - 1f, fy = (y + 0.5f) / n * 2f - 1f;
+            float r = Mathf.Sqrt(fx * fx + fy * fy);
+            float core = Mathf.Pow(Smooth(1f - r), corePower);
+            Color k = Color.Lerp(c, Color.white, Mathf.Clamp01(core * coreGlow * 1.3f));
+            float a = Smooth((1f - r) / 0.45f);
+            px[y * n + x] = new Color32((byte)(255f * Mathf.Clamp01(k.r)), (byte)(255f * Mathf.Clamp01(k.g)),
+                                        (byte)(255f * Mathf.Clamp01(k.b)), (byte)(255f * a));
+        }
+        tex.SetPixels32(px);
+        tex.Apply(false, true);
+        return tex;
+    }
+
+    /// <summary>The road's streamer needle material (shared, cached; never destroy it).</summary>
+    public static Material StreakMaterial => GetMaterial(TexStreak);
+
+    /// <summary>The road's halo/stray mote material (shared, cached; never destroy it).</summary>
+    public static Material BubbleMaterial => GetMaterial(TexBubble);
+
     // ── Systems ───────────────────────────────────────────────────────────────
 
     // Fat speed-lines fired from `originLocal` along `travelDeg`, accelerating as they go: from the
