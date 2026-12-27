@@ -31,6 +31,11 @@ The `PhaseTransitionManager` is new every run, so the recorder resets its wiring
 **Solution capture is deliberately narrow:** per voice, role, voice index, committed notes (step, MIDI note, duration, velocity) and bin fill. Untouched voices are skipped. Movement, carving, failed placements, time, energy and collisions are never read. Voices are sorted by (role, voice) and notes by (step, note) so equal solutions serialize identically.
 
 ## Steam
+- **Releasing:** `Tools/Astral Planes/Steam Release` (`Assets/Editor/SteamReleaseWindow.cs`, logic in `SteamReleaseBuilder.cs`), demo only for now:
+  1. **Build** sets the version, builds Windows, Mac (universal) and Linux to `Builds/Steam/`, and replaces the folders in `ContentBuilder/content/demo/` only if every selected platform succeeds. `release.json` there records version and commit (not uploaded).
+  2. Test the builds, then **Upload to Steam** runs steamcmd in Terminal with `scripts/astralplanes/app_build_demo.vdf`.
+  3. Set the build live on the partner site.
+- **No space in the executable name:** the tool builds to `AstralPlanes.exe`, and Unity names `AstralPlanes_Data` after it. Never take the space out of `productName` instead: it is part of the save path.
 - Stats are wired the same lazy way, once per process (only first-time milestones), e.g. `tutorial_completed` from `NarratedTutorialController.Completed`.
 - Ring saves sync through Steam Auto-Cloud (see [menus-settings-saves.md](menus-settings-saves.md)).
 
