@@ -15,6 +15,8 @@ public class ControlSandboxConfig : ScriptableObject
     public float introDelaySeconds = 2.5f;
 
     [Header("Control panel (one command at a time, centred)")]
+    [Tooltip("Seconds between a command's narration line being fully visible and its control diagram fading in.")]
+    [Min(0f)] public float panelDelaySeconds = 1f;
     [Tooltip("Seconds each command takes to fade in.")]
     public float panelFadeInSeconds = 0.8f;
     [Tooltip("Seconds a command takes to fade out once its input is detected.")]

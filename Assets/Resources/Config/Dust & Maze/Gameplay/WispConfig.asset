@@ -24,3 +24,4 @@ MonoBehaviour:
   wanderNoiseFrequency: 0.15
   spawnMinCellsFromVehicle: 4
   spawnMinCellsFromExit: 4
+  expireFadeSeconds: 0.6

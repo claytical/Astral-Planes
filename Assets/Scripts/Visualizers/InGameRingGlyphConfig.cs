@@ -243,19 +243,39 @@ public class InGameRingGlyphConfig : RingGlyphConfig
     [Tooltip("Lane width at the timeline, × the camera's view height.")]
     [Range(0.002f, 0.1f)] public float laneBaseWidth = 0.03f;
     [Tooltip("Lane width where it starts hazing into the distance, × the camera's view height; it narrows " +
-             "on to nothing at the vanishing point.")]
+             "on to laneSlotMergeWidth of this at the rim of the slot on the horizon.")]
     [Range(0f, 0.05f)] public float laneTipWidth = 0.004f;
-    [Tooltip("Share of each lane's run (nearest the vanishing point) over which it narrows to nothing and " +
-             "dims into the distance, instead of stopping at a point.")]
+    [Tooltip("Share of each lane's run (nearest the horizon) over which it narrows to its merge width at the " +
+             "slot's rim. It keeps its opacity up to the rim and runs in under the slot's face.")]
     [Range(0.05f, 0.8f)] public float laneHorizonFade = 0.3f;
     [Tooltip("Perspective strength: 0 = flat, the texture and streamers move evenly; toward 1 the dashes " +
              "bunch up and the streamers slow as they recede, as on a road running to infinity. The record " +
              "riding them out recedes on the same curve (its size = its screen distance to the vanishing point).")]
     [Range(0f, 0.97f)] public float laneDepthCurve = 0.85f;
-    [Tooltip("Soft glow where the lanes meet the horizon (hides their meeting point), × the view height.")]
+    [Tooltip("Soft glow where the lanes meet the horizon (hides their meeting point), × the view height. Lies at the " +
+             "record's final tilt; never smaller than 1.6 × the slot the record lands in.")]
     [Range(0f, 0.5f)] public float laneHorizonGlowSize = 0.12f;
-    [Tooltip("Horizon glow opacity (pulses with the lane flashes, flares as the record rides into it).")]
+    [Tooltip("Horizon glow opacity (pulses with the lane flashes, flares as the record rides into it, flashes on the lock).")]
     [Range(0f, 1f)] public float laneHorizonGlowAlpha = 0.55f;
+    [Tooltip("Size the record has shrunk to when it lands in the slot at the horizon, × its size as it leaves. " +
+             "The slot is sized to match, so the record always fits it.")]
+    [Range(0.05f, 0.6f)] public float laneSlotRecordShare = 0.22f;
+    [Tooltip("Thickness of the slot's rim (just outside the landed record's edge), × the slot's radius.")]
+    [Range(0.02f, 0.5f)] public float laneSlotRimWidth = 0.1f;
+    [Tooltip("Slot rim opacity while it waits for the record.")]
+    [Range(0f, 1f)] public float laneSlotRimAlpha = 0.8f;
+    [Tooltip("Opacity of the slot's glowing face. 1 = the lanes run in under it; lower shows their ends inside the circle.")]
+    [Range(0f, 1f)] public float laneSlotFaceAlpha = 1f;
+    [Tooltip("Lane width where it crosses the slot's rim, × laneTipWidth.")]
+    [Range(0.05f, 1f)] public float laneSlotMergeWidth = 0.4f;
+    [Tooltip("Flash of the slot's rim and glow as the record locks in (0 = none). Decays over laneFlashDecaySeconds.")]
+    [Range(0f, 1.5f)] public float laneLockFlash = 1f;
+    [Tooltip("Peak scale of the record and its slot as they lock together (1 = no pulse).")]
+    [Range(1f, 1.5f)] public float laneLockPulse = 1.12f;
+    [Tooltip("Seconds the locked record holds (the pulse plays over this).")]
+    [Range(0f, 2f)] public float laneLockHoldSeconds = 0.3f;
+    [Tooltip("Seconds the locked record and its slot then take to shrink away together.")]
+    [Range(0.02f, 2f)] public float laneLockOutSeconds = 0.2f;
     [Tooltip("Opacity of a laid lane between flashes.")]
     [Range(0f, 1f)] public float laneHoldAlpha = 0.75f;
     [Tooltip("Flash when a lane is born (lifts it toward white and full opacity, then decays).")]
@@ -274,8 +294,8 @@ public class InGameRingGlyphConfig : RingGlyphConfig
              "it is fully reeled in.")]
     [Range(0.1f, 1f)] public float laneRideTailLead = 0.9f;
     [Tooltip("Share of the record's ride at which the lanes (and their particles, shadow and ring bevels) " +
-             "start to narrow and fade; they reach nothing as the record vanishes.")]
-    [Range(0f, 0.95f)] public float laneRideFadeStart = 0.4f;
+             "start to fade; they reach nothing as the record lands in its slot.")]
+    [Range(0f, 0.95f)] public float laneRideFadeStart = 0.7f;
     [Tooltip("Fallback when the escape is cut short: seconds for what is left of the lanes to drain into the vanishing point.")]
     [Range(0.05f, 2f)] public float laneCollapseSeconds = 0.4f;
     [Tooltip("Ripple waves along a lane's soft sides (the exit road's gravity vibration; its amplitude and " +

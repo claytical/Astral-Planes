@@ -158,7 +158,8 @@ public class TutorialPromptView : MonoBehaviour
     public IEnumerator EnsureShown(string text) =>
         label.text == text ? FadeTo(1f, lineFadeSeconds) : Show(text, false);
 
-    public IEnumerator Hide() => FadeTo(0f, lineFadeSeconds);
+    /// <summary>Fades the panel out, over <paramref name="seconds"/> or (negative) the normal line fade.</summary>
+    public IEnumerator Hide(float seconds = -1f) => FadeTo(0f, seconds >= 0f ? seconds : lineFadeSeconds);
 
     public void HideImmediate() => SetAlpha(0f);
 

@@ -50,4 +50,8 @@ public class WispConfig : ScriptableObject
     [Tooltip("Carried-over wisp (player took its exit without catching it): BFS step distance from the next maze's entry cell where it reappears, so it shows up deep in the maze instead of at the entry road.")]
     public Vector2Int carrySpawnCellRange = new Vector2Int(10, 18);
 
+    [Header("Expire")]
+    [Tooltip("Seconds an uncaught carried-over wisp takes to shrink away at the new motif's first loop boundary. No explosion: that is reserved for catching it.")]
+    [Min(0f)] public float expireFadeSeconds = 0.6f;
+
 }

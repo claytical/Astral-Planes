@@ -7,7 +7,7 @@
       "id": "01_welcome",
       "gateName": "CarveComplete",
       "cueLineIndex": -1,
-      "spotlightLine": 1,
+      "spotlightLine": 0,
       "spotlightBeatSeconds": 2.5,
       "lines": [
         "There's a record waiting to be made.",
@@ -62,7 +62,7 @@
       "cueLineIndex": 1,
       "lines": [
         "Hear it go quiet?",
-        "Use {button} to place it at a dot on the loop."
+        "Press {button} as the moving bar reaches a dot on the loop."
       ],
       "cueLineIndexAuto": -1,
       "linesAuto": [
@@ -100,7 +100,7 @@
       "gateName": "RecordAccessible",
       "cueLineIndex": -1,
       "lines": [
-        "Listen as the final ring records."
+        "Once the last ring finishes recording, you can collect the record."
       ]
     },
     {
@@ -119,12 +119,10 @@
     },
     {
       "id": "12_interstitial",
-      "finishLines": true,
       "gateName": "NextMotifPortalApproached",
       "cueLineIndex": -1,
       "lines": [
-        "Can you see it now?",
-        "Those are the notes you just recorded."
+        "Your music has given shape to this place."
       ]
     },
     {
@@ -148,7 +146,7 @@
   },
   "outOfEnergy": {
     "lines": [
-      "You've run out of energy. Here's a little more to keep you going.",
+      "You ran out of energy. Your tank will be refilled while you're still learning.",
       "Drift whenever you can to conserve energy."
     ]
   },

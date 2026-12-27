@@ -39,12 +39,10 @@ public class TutorialStage
     public int spotlightLine = -1;
     [Tooltip("Line that releases the record spotlight (the camera pulls back as it appears). -1 = when the stage ends.")]
     public int spotlightEndLine = -1;
-    [Tooltip("> 0: the spotlight is a standalone beat before spotlightLine — zoom in, hold this long, zoom back out, then show the line (the previous line stays up as its caption). spotlightEndLine is ignored. 0 = the zoom spans spotlightLine..spotlightEndLine.")]
+    [Tooltip("> 0: the spotlight is a beat under spotlightLine — the camera zooms in as the line fades in, holds this long, and zooms back out with the line still up; then the next line shows. spotlightEndLine is ignored. 0 = the zoom spans spotlightLine..spotlightEndLine.")]
     public float spotlightBeatSeconds = 0f;
     [Tooltip("The last line fades out after holdSeconds instead of staying up until the gate fires.")]
     public bool fadeLastLine = false;
-    [Tooltip("Every line plays through even if the gate fires early (instead of dropping the rest).")]
-    public bool finishLines = false;
 }
 
 [Serializable]
@@ -70,6 +68,8 @@ public class NarratedTutorialScript : ScriptableObject
     public float minLineSeconds = 2.5f;
     [Tooltip("Pause after the motif-start rings have disappeared before the first message appears.")]
     public float introSettleSeconds = 0.5f;
+    [Tooltip("Outro: seconds the last line takes to fade out as the next motif's maze appears.")]
+    public float outroFadeSeconds = 1f;
     [Tooltip("A commit press with no carried note skips the current delay, but only after the line has been up this long (stops accidental double-presses).")]
     public float skipMinLineSeconds = 0.4f;
     [Tooltip("Vehicle-plow cells carved to satisfy the carve gate.")]

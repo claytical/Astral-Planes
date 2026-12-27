@@ -8,8 +8,9 @@ using Random = UnityEngine.Random;
 /// committed note, from the note's place on the timeline up to the record's vanishing point, in
 /// the motif exit-road look (PathExitParticleBuilder.BuildLaneTexture). Each lane shoots up when
 /// its step plays, then holds; it flashes again each later pass of its step. When the record
-/// escapes it rides them: the tails follow it up (SetRide), and once it is gone the rest drain
-/// into the vanishing point (Collapse) and the field destroys itself.
+/// escapes it rides them: the tails follow it up (SetRide) and it lands in a slot at the vanishing
+/// point, a glow and rim lying at the record's final tilt (SetSlot, Lock). They leave together
+/// (SetSlotOut) and the field destroys itself. Collapse drains whatever is left if the escape is cut short.
 ///
 /// Like an exit road (PathExitPortal / PathExitParticleBuilder), each lane has feathered sides that
 /// ripple with a wave travelling toward its far end plus a fine hum, streamers racing up it, and
@@ -92,6 +93,15 @@ public sealed class RecordLaneField : MonoBehaviour
     private MeshBuf   _glowBuf;
     private Material  _glowMat;
     private Texture2D _glowTex;
+    // The slot the record lands in, at the vanishing point: a disc lying at the record's final tilt.
+    private bool       _hasSlot;
+    private Quaternion _slotRotation = Quaternion.identity;
+    private float      _slotRadius;
+    private float      _slotScale = 1f;  // lock pulse, then the shrink away
+    private float      _slotFade  = 1f;
+    private float      _lockedAt  = -1f;
+    private MeshBuf    _slotRimBuf;
+    private Material   _slotRimMat;
     private InGameRingGlyphConfig _cfg;
     private PathExitLookConfig _lookCfg;
     private PathExitLookConfig.RoadLook _look;
@@ -350,6 +360,33 @@ public sealed class RecordLaneField : MonoBehaviour
     /// <summary>The record's rise progress (0→1): the lane tails follow it up.</summary>
     public void SetRide(float k01) => _ride01 = Mathf.Max(_ride01, Mathf.Clamp01(k01));
 
+    /// <summary>
+    /// The slot the record lands in: a rim just outside <paramref name="worldRadius"/> (the landed
+    /// record's radius), lying at <paramref name="rotation"/> (its final tilt). The horizon glow
+    /// lies in the same plane.
+    /// </summary>
+    public void SetSlot(Quaternion rotation, float worldRadius)
+    {
+        _hasSlot      = worldRadius > 0f;
+        _slotRotation = rotation;
+        _slotRadius   = Mathf.Max(0f, worldRadius);
+    }
+
+    /// <summary>The record has landed in its slot: the rim and glow flash.</summary>
+    public void Lock() => _lockedAt = Time.time;
+
+    /// <summary>Slot scale while locked, so it pulses with the record.</summary>
+    public void SetSlotPulse(float scale) => _slotScale = Mathf.Max(0f, scale);
+
+    /// <summary>The locked slot shrinks and fades away with the record (0→1); at 1 the field is destroyed.</summary>
+    public void SetSlotOut(float k01)
+    {
+        k01 = Mathf.Clamp01(k01);
+        _slotScale = 1f - k01;
+        _slotFade  = 1f - k01;
+        if (k01 >= 1f) Destroy(gameObject);
+    }
+
     /// <summary>The rest of every lane drains into the vanishing point; then the field is destroyed.</summary>
     public void Collapse(float seconds)
     {
@@ -409,8 +446,9 @@ public sealed class RecordLaneField : MonoBehaviour
             if (collapse01 >= 1f) { Destroy(gameObject); return; }
             collapse01 = collapse01 * collapse01 * (3f - 2f * collapse01);
         }
-        // The ride: the road reels in behind the record and narrows and fades out, gone when it is.
-        if (_ride01 >= 1f) { Destroy(gameObject); return; }
+        // The ride: the road reels in behind the record and narrows and fades out, gone when it lands.
+        // The slot stays lit until the record leaves with it (SetSlotOut).
+        if (_ride01 >= 1f && !_hasSlot) { Destroy(gameObject); return; }
         float fadeStart = Mathf.Clamp(_cfg.laneRideFadeStart, 0f, 0.95f);
         float rideFade  = Smooth01((_ride01 - fadeStart) / (1f - fadeStart));
         float gone      = Mathf.Max(rideFade, collapse01);
@@ -430,6 +468,8 @@ public sealed class RecordLaneField : MonoBehaviour
         float   horizon = Mathf.Clamp(_cfg.laneHorizonFade, 0.05f, 0.8f);
         var     ease   = _cfg.laneGrowEase;
         bool    hasEase = ease != null && ease.length > 0;
+        float   merge  = Mathf.Clamp01(_cfg.laneSlotMergeWidth);
+        SlotAxes(out var slotX, out var slotY);
 
         Vector3 tipVp = cam.WorldToViewportPoint(tip);
         _peakFlash = 0f;
@@ -464,12 +504,18 @@ public sealed class RecordLaneField : MonoBehaviour
                 bottom.z = tip.z;
                 Vector3 along = tip - bottom;
                 if (along.sqrMagnitude < 1e-6f) continue;
+                float length = along.magnitude;
+                float edge   = _hasSlot ? SlotEdge(along / length, length, slotX, slotY) : 1f;
                 var frame = new LaneFrame
                 {
                     bottom = bottom, along = along, dir = along.normalized,
-                    side = new Vector3(-along.y, along.x, 0f).normalized, length = along.magnitude,
+                    side = new Vector3(-along.y, along.x, 0f).normalized, length = length,
                     baseW = baseW, tipW = tipW, swell = 1f + 0.5f * lane.flash, tail = tail, head = head,
                     fade = 1f - gone, horizon = horizon,
+                    slot = _hasSlot, edge = edge, merge = merge,
+                    widthFade = _hasSlot ? 1f : 1f - gone,
+                    // Fully grown, only the stretch inside the slot's rim stays soft.
+                    headSoft = _hasSlot ? Mathf.Lerp(HeadFade, 1f - edge, Smooth01((head - 0.8f) / 0.2f)) : HeadFade,
                 };
 
                 StepMotes(lane, frame, dt, emitting && head > 0.05f);
@@ -488,8 +534,9 @@ public sealed class RecordLaneField : MonoBehaviour
         UpdateHorizonGlow(tip, viewH, now, collapse01);
     }
 
-    // The lanes' meeting point: a soft glow they disappear into. Brightens as the record rides
-    // toward it, then dies away with the lanes.
+    // The lanes' meeting point: a soft glow they disappear into, lying at the record's final tilt
+    // with a rim the record fits inside. Brightens as the record rides toward it, flashes when it
+    // locks in, and goes with it.
     private void UpdateHorizonGlow(Vector3 tip, float viewH, float now, float collapse01)
     {
         if (_glowBuf == null)
@@ -497,26 +544,131 @@ public sealed class RecordLaneField : MonoBehaviour
             _glowTex = PathExitParticleBuilder.BuildOrbTexture(Color.white, _lookCfg);
             _glowMat = new Material(Shader.Find("Sprites/Default")) { mainTexture = _glowTex, hideFlags = HideFlags.HideAndDontSave };
             _glowBuf = NewBuffer("RecordLaneHorizon", _glowMat);
+            _slotRimMat = new Material(Shader.Find("Sprites/Default")) { mainTexture = Texture2D.whiteTexture, hideFlags = HideFlags.HideAndDontSave };
+            _slotRimBuf = NewBuffer("RecordSlotRim", _slotRimMat);
         }
         _glowBuf.Clear();
+        _slotRimBuf.Clear();
         float size = Mathf.Max(0f, _cfg.laneHorizonGlowSize) * viewH * 0.5f;
         float on   = _firstLaneAt < 0f ? 0f : Smooth01((now - _firstLaneAt) / Mathf.Max(0.05f, _cfg.laneGrowSeconds));
         float flare = 1f + 0.8f * Smooth01(_ride01 / 0.8f);
-        float die   = (1f - Smooth01((_ride01 - 0.8f) / 0.2f)) * (1f - collapse01);
-        float alpha = Mathf.Clamp01(_cfg.laneHorizonGlowAlpha * (0.75f + 0.25f * Mathf.Clamp01(_peakFlash)) * flare) * on * die;
+        // Without a slot to land in, the glow dies as the record dwindles into it.
+        float die   = (_hasSlot ? _slotFade : 1f - Smooth01((_ride01 - 0.8f) / 0.2f)) * (1f - collapse01);
+        float lockFlash = _lockedAt < 0f ? 0f
+            : Mathf.Max(0f, _cfg.laneLockFlash) * (1f - Smooth01((now - _lockedAt) / Mathf.Max(0.01f, _cfg.laneFlashDecaySeconds)));
+        if (_hasSlot) size = Mathf.Max(size, _slotRadius * 1.6f) * _slotScale * (1f + 0.35f * lockFlash);
+        SlotAxes(out var axX, out var axY);
+        float alpha = Mathf.Clamp01(_cfg.laneHorizonGlowAlpha * (0.75f + 0.25f * Mathf.Clamp01(_peakFlash)) * flare + lockFlash) * on * die;
+        float rimAlpha = _hasSlot ? Mathf.Clamp01(_cfg.laneSlotRimAlpha + lockFlash) * on * die : 0f;
+
+        // The lanes' blended colour, kept bright; toward white on the lock.
+        Vector4 sum = Vector4.zero; int n = 0;
+        foreach (var g in _groups.Values)
+            foreach (var lane in g.lanes) { sum += (Vector4)lane.tint; n++; }
+        Color c = n > 0 ? Color.Lerp((Color)(sum / n), Color.white, 0.35f) : Color.white;
+        c = Color.Lerp(c, Color.white, lockFlash);
+
         if (size > 1e-4f && alpha > 0.002f)
         {
-            // The lanes' blended colour, kept bright.
-            Vector4 sum = Vector4.zero; int n = 0;
-            foreach (var g in _groups.Values)
-                foreach (var lane in g.lanes) { sum += (Vector4)lane.tint; n++; }
-            Color c = n > 0 ? Color.Lerp((Color)(sum / n), Color.white, 0.35f) : Color.white;
             c.a = alpha;
             // Over the lanes' particles (AddQuad lifts by ParticleLift; this adds half again).
             Vector3 center = tip; center.z -= ParticleLift * 0.5f;
-            AddQuad(_glowBuf, center, Vector3.up, Vector3.right, size, size, c);
+            AddQuad(_glowBuf, center, axY, axX, size, size, c);
         }
         _glowBuf.Flush();
+
+        float slotR = _slotRadius * _slotScale;
+        if (_hasSlot && slotR > 1e-4f)
+        {
+            Vector3 center = tip; center.z -= RimLift;
+            Vector3 rx = axX * slotR, ry = axY * slotR;
+            float   rimW = Mathf.Max(0.01f, _cfg.laneSlotRimWidth) * (1f + lockFlash);
+            // The slot's face covers the lanes inside the rim, so they run in under it and their ends
+            // never show. Solid before the first lane arrives; same mesh as the rim, so always under it.
+            float faceOn = _firstLaneAt < 0f ? 0f : Smooth01((now - _firstLaneAt) / Mathf.Max(0.05f, _cfg.laneGrowSeconds * 0.5f));
+            float faceAlpha = Mathf.Clamp01(_cfg.laneSlotFaceAlpha) * faceOn * die;
+            if (faceAlpha > 0.002f)
+            {
+                Color mid  = Color.Lerp(Color.black, c, Mathf.Lerp(0.9f,  1f, lockFlash)); mid.a  = faceAlpha;
+                Color edge = Color.Lerp(Color.black, c, Mathf.Lerp(0.55f, 1f, lockFlash)); edge.a = faceAlpha;
+                AddSlotFace(_slotRimBuf, center, rx, ry, SlotClearance + rimW * 0.3f, mid, edge); // to the rim's solid part
+            }
+            if (rimAlpha > 0.002f)
+            {
+                c.a = rimAlpha;
+                AddSlotRim(_slotRimBuf, center, rx, ry, rimW, c);
+            }
+        }
+        _slotRimBuf.Flush();
+    }
+
+    // The slot's plane as it projects on the screen (a tilted disc = an ellipse).
+    private void SlotAxes(out Vector3 axX, out Vector3 axY)
+    {
+        axX = _slotRotation * Vector3.right; axX.z = 0f;
+        axY = _slotRotation * Vector3.up;    axY.z = 0f;
+    }
+
+    // Lane parameter where a lane heading along dir (unit, screen plane) into the slot's centre
+    // crosses its rim.
+    private float SlotEdge(Vector3 dir, float length, Vector3 axX, Vector3 axY)
+    {
+        const float maxEdge = 0.995f; // always leaves a stretch to melt over
+        float det = axX.x * axY.y - axX.y * axY.x;
+        if (Mathf.Abs(det) < 1e-5f) return maxEdge; // edge-on
+        // dir in the slot's own plane, where the rim is a circle.
+        float a = (dir.x * axY.y - dir.y * axY.x) / det;
+        float b = (axX.x * dir.y - axX.y * dir.x) / det;
+        float reach = _slotRadius * SlotClearance / Mathf.Max(1e-5f, Mathf.Sqrt(a * a + b * b));
+        return Mathf.Clamp(1f - reach / length, 0.5f, maxEdge);
+    }
+
+    private const float RimLift       = 0.03f; // nearest the camera of the field, over the glow and the shadow
+    private const float SlotClearance = 1.02f; // the rim starts this far out, × the landed record's radius
+    private const int   RimSegments   = 96;
+
+    // A disc in the plane spanned by ax / ay, shaded from its centre to its edge.
+    private static void AddSlotFace(MeshBuf buf, Vector3 center, Vector3 ax, Vector3 ay, float radius, Color mid, Color edge)
+    {
+        int v0 = buf.verts.Count;
+        buf.verts.Add(center); buf.uvs.Add(new Vector2(0.5f, 0.5f)); buf.colors.Add(mid);
+        for (int i = 0; i <= RimSegments; i++)
+        {
+            float a = i / (float)RimSegments * Mathf.PI * 2f;
+            buf.verts.Add(center + (ax * Mathf.Cos(a) + ay * Mathf.Sin(a)) * radius);
+            buf.uvs.Add(new Vector2(0.5f, 0.5f));
+            buf.colors.Add(edge);
+        }
+        for (int i = 0; i < RimSegments; i++)
+        {
+            buf.tris.Add(v0); buf.tris.Add(v0 + 1 + i); buf.tris.Add(v0 + 2 + i);
+        }
+    }
+
+    // A feathered band around the unit circle spanned by ax / ay: clear, solid, solid, clear.
+    private static void AddSlotRim(MeshBuf buf, Vector3 center, Vector3 ax, Vector3 ay, float width, Color c)
+    {
+        Color clear = c; clear.a = 0f;
+        int v0 = buf.verts.Count;
+        for (int i = 0; i <= RimSegments; i++)
+        {
+            float a = i / (float)RimSegments * Mathf.PI * 2f;
+            Vector3 d = ax * Mathf.Cos(a) + ay * Mathf.Sin(a);
+            for (int r = 0; r < 4; r++)
+            {
+                float share = r switch { 0 => 0f, 1 => 0.3f, 2 => 0.6f, _ => 1f };
+                buf.verts.Add(center + d * (SlotClearance + width * share));
+                buf.uvs.Add(new Vector2(0.5f, 0.5f));
+                buf.colors.Add(r == 0 || r == 3 ? clear : c);
+            }
+        }
+        for (int i = 0; i < RimSegments; i++)
+        for (int r = 0; r < 3; r++)
+        {
+            int b0 = v0 + i * 4 + r, b1 = b0 + 1, n0 = b0 + 4, n1 = n0 + 1;
+            buf.tris.Add(b0); buf.tris.Add(b1); buf.tris.Add(n1);
+            buf.tris.Add(b0); buf.tris.Add(n1); buf.tris.Add(n0);
+        }
     }
 
     // Columns packed toward the horizon: evenly spaced in −ln(1 − t), so the far end, where the
@@ -552,17 +704,24 @@ public sealed class RecordLaneField : MonoBehaviour
     {
         public Vector3 bottom, along, dir, side;
         public float length, baseW, tipW, swell, tail, head;
-        public float fade;    // 1 → 0 as the record rides away: narrows and fades the strip and its motes
+        public float fade;    // 1 → 0 as the record rides away: fades the strip and its motes
+        public float widthFade; // … and narrows them, when there is no slot to stay joined to
+        public float headSoft;  // share of the length the head softens over
+        public bool  slot;    // the lane runs into the slot at the tip
+        public float edge;    // where it crosses the slot's rim
+        public float merge;   // its width there, × the tip width
         public float horizon; // share of the run (nearest the tip) that narrows and hazes into the distance
         // Unclamped below 0: behind the dot the lane keeps widening toward the viewer. Into the
-        // horizon band it narrows on to nothing at the vanishing point: no blunt end.
+        // horizon band it narrows to its merge width at the slot's rim and holds that inside; with
+        // no slot, on to nothing at the vanishing point: no blunt end.
         public float Width(float t) => Mathf.Max(0f, Mathf.LerpUnclamped(baseW, tipW, Mathf.Min(t, 1f)))
-                                       * Mathf.Clamp01((1f - t) / horizon) * swell * fade;
+                                       * (slot ? Mathf.Lerp(merge, 1f, (edge - t) / horizon)
+                                               : Mathf.Clamp01((1f - t) / horizon)) * swell * widthFade;
         public Vector3 Point(float t, float s) => bottom + along * t + side * (s * Width(t) * 0.5f);
-        // Soft ends: 1 inside the drawn segment, easing to 0 at the head and the tail, and dimming
-        // into the distance over the horizon band.
-        public float EndFade(float t) => Smooth01((head - t) / HeadFade) * Smooth01((t - tail) / TailFade)
-                                         * Smooth01((1f - t) / horizon) * fade;
+        // Soft ends: 1 inside the drawn segment, easing to 0 at the head and the tail. Full up to the
+        // slot's rim, then ending unseen under its face; with no slot, dimming over the horizon band.
+        public float EndFade(float t) => Smooth01((head - t) / headSoft) * Smooth01((t - tail) / TailFade)
+                                         * Smooth01((1f - t) / (slot ? 1f - edge : horizon)) * fade;
     }
 
     // ── The lane: 4 rows (outer edge, feather, feather, outer edge) like the exit road's mesh,
@@ -672,7 +831,7 @@ public sealed class RecordLaneField : MonoBehaviour
         float alpha = Mathf.Clamp01(_cfg.laneStreamerAlpha) * Envelope(a, 0.15f, 0.85f) * f.EndFade(m.t);
         if (alpha <= 0.002f) return;
         // Shorter as it recedes, in step with the lane's width.
-        float depth01 = f.baseW > 1e-6f ? Mathf.Clamp01(f.Width(m.t) / (f.baseW * f.swell * Mathf.Max(1e-4f, f.fade))) : 1f;
+        float depth01 = f.baseW > 1e-6f ? Mathf.Clamp01(f.Width(m.t) / (f.baseW * f.swell * Mathf.Max(1e-4f, f.widthFade))) : 1f;
         float halfLen = Mathf.Max(0.001f, _cfg.laneStreamerLength) * f.length * 0.5f * Mathf.Lerp(0.25f, 1f, depth01);
         float halfWid = Mathf.Max(0.001f, _cfg.laneStreamerWidth) * f.Width(m.t) * 0.5f * m.size;
         var c = lane.tint; c.a = alpha;
@@ -741,6 +900,8 @@ public sealed class RecordLaneField : MonoBehaviour
         if (_glowBuf != null && _glowBuf.mesh != null) Destroy(_glowBuf.mesh);
         if (_glowMat != null) Destroy(_glowMat);
         if (_glowTex != null) Destroy(_glowTex);
+        if (_slotRimBuf != null && _slotRimBuf.mesh != null) Destroy(_slotRimBuf.mesh);
+        if (_slotRimMat != null) Destroy(_slotRimMat);
         if (_shadowTex != null) Destroy(_shadowTex);
         // The bevels live on the rings (they may already be gone with them).
         foreach (var rl in _ringLights) DestroyRingLight(rl);

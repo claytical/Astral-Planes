@@ -15,6 +15,9 @@ MonoBehaviour:
   topBottomExitCenterBand: 0.33333334
   leftRightExitInset: 0
   captureDepthCells: 4
+  triggerDepthCells: 1.5
+  triggerWidthFraction: 0.6
+  approachDistanceCells: 10
   roadInnerLength: 0.25
   pullAcceleration: 18
   centerPull: 10

@@ -118,7 +118,9 @@ public partial class MotifRingGlyphApplicator
     // (rings spin independently), tilt the X axis to GameCfg.tiltXDegrees over rollDuration,
     // then scale the parent to zero over GameCfg.scaleDownDuration. Through the tilt and shrink the
     // record also rises toward a vanishing point (GameCfg.horizonRiseCells, eased by horizonEase),
-    // so it reads as flying off into the distance. Callers own pre-wait,
+    // so it reads as flying off into the distance. Riding the collect close-up's lanes, it shrinks
+    // only to the size of the slot waiting there, locks into it, and the two leave together
+    // (LockIntoSlot). Callers own pre-wait,
     // flag setup, ring-list selection, and post-call teardown/scale-reset.
     private IEnumerator RunSpinRollScale(RingEntry[] rings, float spinDuration, float rollDuration)
     {
@@ -141,6 +143,9 @@ public partial class MotifRingGlyphApplicator
         // Riding the lanes, the record recedes along the same perspective as they do: its size
         // follows its screen distance to the vanishing point, from the start of the tilt.
         bool    rideLanes     = _recordLanes != null;
+        // It lands at the size of the slot waiting there, not at nothing.
+        float   landShare     = rideLanes && config != null ? GameCfg.laneSlotRecordShare : 0f;
+        PlaceLaneSlot(originalScale);
 
         // Capture each ring's current Z rotation and assign staggered exit speeds.
         // Alternating direction + index spread creates the "deformed but in-sync" wobble.
@@ -179,7 +184,7 @@ public partial class MotifRingGlyphApplicator
             transform.localEulerAngles = new Vector3(Mathf.Lerp(0f, tiltDeg, t), 0f, startZ);
             riseElapsed += Time.deltaTime;
             float rk = StepHorizonRise(risePos0, risePos1, riseElapsed / riseDur, rideLanes);
-            if (rideLanes) transform.localScale = originalScale * (1f - rk);
+            if (rideLanes) transform.localScale = originalScale * Mathf.Lerp(1f, landShare, rk);
             AdvanceRingZRots(rings, ringZRots, ringSpeeds);
             yield return null;
         }
@@ -194,19 +199,54 @@ public partial class MotifRingGlyphApplicator
             riseElapsed += Time.deltaTime;
             float rk = StepHorizonRise(risePos0, risePos1, riseElapsed / riseDur, rideLanes);
             transform.localScale = rideLanes
-                ? originalScale * (1f - rk)
+                ? originalScale * Mathf.Lerp(1f, landShare, rk)
                 : Vector3.Lerp(originalScale, Vector3.zero, t);
             AdvanceRingZRots(rings, ringZRots, ringSpeeds);
             yield return null;
         }
 
-        // Gone: whatever is left of the road drains into the vanishing point (the field destroys
-        // itself when it has).
-        if (_recordLanes != null)
+        if (rideLanes && landShare > 0f)
         {
-            _recordLanes.Collapse(config != null ? GameCfg.laneCollapseSeconds : 0.4f);
-            _recordLanes = null;
+            StepHorizonRise(risePos0, risePos1, 1f, true);
+            transform.localEulerAngles = new Vector3(tiltDeg, 0f, startZ);
+            yield return LockIntoSlot(originalScale * landShare);
         }
+        else if (_recordLanes != null)
+        {
+            // No slot to land in: whatever is left of the road drains into the vanishing point.
+            _recordLanes.Collapse(GameCfg.laneCollapseSeconds);
+        }
+        _recordLanes = null; // the field destroys itself
+    }
+
+    // The record has arrived in its slot: its rings stop dead, the slot flashes, both pulse once and
+    // hold, then shrink away together. Everything stays at the final tilt.
+    private IEnumerator LockIntoSlot(Vector3 landedScale)
+    {
+        transform.localScale = landedScale;
+        if (_recordLanes != null) _recordLanes.Lock();
+
+        float hold = Mathf.Max(0f, GameCfg.laneLockHoldSeconds);
+        float peak = Mathf.Max(1f, GameCfg.laneLockPulse) - 1f;
+        for (float t = 0f; t < hold; t += Time.deltaTime)
+        {
+            float pulse = 1f + peak * Mathf.Sin(Mathf.Clamp01(t / hold) * Mathf.PI);
+            transform.localScale = landedScale * pulse;
+            if (_recordLanes != null) _recordLanes.SetSlotPulse(pulse);
+            yield return null;
+        }
+
+        float outDur = Mathf.Max(0.02f, GameCfg.laneLockOutSeconds);
+        for (float t = 0f; t < outDur; t += Time.deltaTime)
+        {
+            float k = t / outDur;
+            k *= k;
+            transform.localScale = landedScale * (1f - k);
+            if (_recordLanes != null) _recordLanes.SetSlotOut(k);
+            yield return null;
+        }
+        transform.localScale = Vector3.zero;
+        if (_recordLanes != null) _recordLanes.SetSlotOut(1f);
     }
 
     // The vanishing point: straight up the screen by horizonRiseCells, kept a cell inside the

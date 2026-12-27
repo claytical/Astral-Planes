@@ -13,7 +13,7 @@ using UnityEngine;
 // the dot up to the record's vanishing point (RecordLaneField). The road builds over one loop pass;
 // the rings collect once it is laid (the caller reschedules the collect to the returned time). The
 // lanes hold, flashing on each later pass of their step, until the record escapes along them
-// (SpinOff.cs: the tails follow it up, the rest drain into the vanishing point once it is gone).
+// (SpinOff.cs: the tails follow it up, and it locks into the tilted slot waiting at the vanishing point).
 //
 // The timeline is a Screen Space - Camera canvas, so the zoom's dim (Foreground order 6) covers it.
 // The dots are lifted to Foreground order 10; the lanes sort at 7, under the record's spotlight (8).
@@ -87,6 +87,8 @@ public partial class MotifRingGlyphApplicator
             Color rim = Color.Lerp(avg, Color.white, Mathf.Clamp01(GameCfg.laneRimWhite));
             _recordLanes.SetCaster(transform, StackOuterLocal(_gameplayRings.Count + _remainingRings.Count),
                                    lineMaterial, config.lineWidth, rim);
+            // The slot it will land in, already lying at the angle it arrives at.
+            PlaceLaneSlot(_fitScale.sqrMagnitude > 0.0001f ? _fitScale : transform.localScale);
             // Every band gets its own bevel (lit outer edge, shaded inner edge): gameplay rings,
             // then the grey placeholders outside them.
             AddRingLights(_gameplayRings);
@@ -169,6 +171,19 @@ public partial class MotifRingGlyphApplicator
             if (outer <= 0f) continue;
             _recordLanes.AddRingLight(e.Root.transform, Mathf.Max(0f, outer - config.ringThickness), outer);
         }
+    }
+
+    // The slot at the vanishing point: the record's outline as it lands (RunSpinRollScale), at its
+    // final tilt and laneSlotRecordShare of <paramref name="recordScale"/> (its local scale as it leaves).
+    private void PlaceLaneSlot(Vector3 recordScale)
+    {
+        if (_recordLanes == null || config == null) return;
+        float outer  = StackOuterLocal(_gameplayRings.Count + _remainingRings.Count) + config.lineWidth * 0.5f;
+        var   parent = transform.parent;
+        float scale  = Mathf.Abs(recordScale.x) * (parent != null ? Mathf.Abs(parent.lossyScale.x) : 1f);
+        var   tilt   = Quaternion.Euler(GameCfg.tiltXDegrees, 0f, 0f);
+        _recordLanes.SetSlot(parent != null ? parent.rotation * tilt : tilt,
+                             outer * scale * GameCfg.laneSlotRecordShare);
     }
 
     /// <summary>Removes the close-up's lanes at once (reset, or the escape didn't use them).</summary>

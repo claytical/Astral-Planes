@@ -263,9 +263,10 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
 
     // A placeholder ring has no contour, so its filled band is the line: thin it to
     // remainingRingLineWidth (or, in-game, the shared GameplayLineWidth), centred on the same outer edge.
-    private void ApplyPlaceholderLineWidth(ref float innerR, ref float outerR, bool gameplay = false)
+    // widthScale multiplies that width (locked preview: undoes the free layout's enlargement of small stacks).
+    private void ApplyPlaceholderLineWidth(ref float innerR, ref float outerR, bool gameplay = false, float widthScale = 1f)
     {
-        float w = gameplay ? GameplayLineWidth() : config.remainingRingLineWidth;
+        float w = (gameplay ? GameplayLineWidth() : config.remainingRingLineWidth) * widthScale;
         if (w <= 0f || w >= outerR - innerR) return;
         float edge = outerR;
         innerR = edge - w * 0.5f;
@@ -429,6 +430,10 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
         return ComputeBandedInnerRadii(ringKeys, PlayCfg);
     }
 
+    // Free layout: the configured scale, raised for a small stack so its outer edge reaches _freeMinOuter.
+    private float FreeLayoutScale(float outerRadius) =>
+        _freeMinOuter > 0f && outerRadius > 0f ? Mathf.Max(_freeScale, _freeMinOuter / outerRadius) : _freeScale;
+
     private void RefreshPlayAreaFit(int ringCount, float? actualOuterRadiusOverride = null)
     {
         if (config == null || ringCount == 0) return;
@@ -466,13 +471,8 @@ public partial class MotifRingGlyphApplicator : MonoBehaviour
 
         if (_freeScale > 0f)
         {
-            float scale = _freeScale;
-            if (_freeMinOuter > 0f)
-            {
-                float outerRadius = actualOuterRadiusOverride ?? (RingInnerRadius(ringCount - 1) + config.ringThickness);
-                if (outerRadius > 0f) scale = Mathf.Max(scale, _freeMinOuter / outerRadius);
-            }
-            transform.localScale = Vector3.one * scale;
+            float outerRadius = actualOuterRadiusOverride ?? (RingInnerRadius(ringCount - 1) + config.ringThickness);
+            transform.localScale = Vector3.one * FreeLayoutScale(outerRadius);
             _fitScale            = transform.localScale;
         }
     }

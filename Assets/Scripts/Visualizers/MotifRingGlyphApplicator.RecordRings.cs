@@ -224,12 +224,19 @@ public partial class MotifRingGlyphApplicator
         int segs  = Mathf.Max(16, config.segments);
         alphaScale = Mathf.Clamp01(alphaScale);
 
+        // The free layout enlarges stacks with few rings, and these filled bands would thicken with
+        // it (contours don't: LineRenderer width ignores scale). Cancel that so every ring count
+        // draws the same line weight.
+        float widthScale = 1f;
+        if (_fixedFit <= 0f && _freeScale > 0f && ringCount > 0)
+            widthScale = _freeScale / FreeLayoutScale(RingInnerRadius(ringCount - 1) + config.ringThickness);
+
         for (int i = 0; i < ringCount; i++)
         {
             float innerR = fixedRadii != null ? fixedRadii[i] : RingInnerRadius(i);
             float outerR = innerR + ringThick;
 
-            ApplyPlaceholderLineWidth(ref innerR, ref outerR);
+            ApplyPlaceholderLineWidth(ref innerR, ref outerR, widthScale: widthScale);
 
             var entry = BuildRingEntry($"LockedRing_{i}", innerR, outerR, segs,
                 config.remainingRingColor, default, -1,

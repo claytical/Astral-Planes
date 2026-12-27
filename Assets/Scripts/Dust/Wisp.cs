@@ -402,7 +402,27 @@ public class Wisp : MonoBehaviour
     {
         if (_consumed) return;
         _consumed = true;
-        if (_explode != null) _explode.Permanent(); else Destroy(gameObject);
+        if (_loopDrum != null) _loopDrum.OnLoopBoundary -= OnCarriedLoopBoundary;
+        _rb.linearVelocity = Vector2.zero;
+        foreach (var c in GetComponentsInChildren<Collider2D>(true)) c.enabled = false;
+        StartCoroutine(ExpireFade());
+    }
+
+    // Nobody caught it, so it leaves quietly: the explosion is reserved for Consume(), where the
+    // player caused it. The particle system uses Local scaling, so it shrinks with the transform.
+    private System.Collections.IEnumerator ExpireFade()
+    {
+        foreach (var ps in GetComponentsInChildren<ParticleSystem>(true))
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+
+        float seconds = config != null ? config.expireFadeSeconds : 0f;
+        Vector3 startScale = transform.localScale;
+        for (float t = 0f; t < seconds; t += Time.deltaTime)
+        {
+            transform.localScale = startScale * Mathf.SmoothStep(1f, 0f, t / seconds);
+            yield return null;
+        }
+        Destroy(gameObject);
     }
 
     private void OnDestroy()

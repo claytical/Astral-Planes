@@ -232,6 +232,9 @@ public sealed class SceneFlowCoordinator
         _narrationFadeRoutine = _gameFlow.StartCoroutine(FadeScreen(toBlack: true, duration, underNarration: true));
     }
 
+    /// <summary>True from <see cref="BeginNarrationFade"/> until the black starts to lift (or is dropped).</summary>
+    public bool NarrationFadeUp => _narrationFadeUp;
+
     /// <summary>Lifts the narration fade. No-op when none is up.</summary>
     public void EndNarrationFade(float duration = 0.6f)
     {

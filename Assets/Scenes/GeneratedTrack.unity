@@ -438,6 +438,7 @@ GameObject:
   - component: {fileID: 268323550}
   - component: {fileID: 268323552}
   - component: {fileID: 268323551}
+  - component: {fileID: 268323553}
   m_Layer: 5
   m_Name: Text (TMP)
   m_TagString: Untagged
@@ -564,6 +565,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 268323549}
   m_CullTransparentMesh: 1
+--- !u!114 &268323553
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 268323549}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfabb0440166ab443bba8876756fdfa9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Shadow
+  m_EffectColor: {r: 0, g: 0, b: 0, a: 0.5}
+  m_EffectDistance: {x: 1, y: -1}
+  m_UseGraphicAlpha: 1
 --- !u!1 &269415555
 GameObject:
   m_ObjectHideFlags: 0
@@ -1076,7 +1092,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 0, y: 400}
+  m_AnchoredPosition: {x: 0, y: 225}
   m_SizeDelta: {x: 1800, y: 125}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &700503607
@@ -1240,6 +1256,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CosmicDustGenerator
   roleBlockParticleSizeMul: 4
   logRoleBlocks: 0
+  interstitialScoreConfig: {fileID: 0}
+  interstitialScoreLookConfig: {fileID: 0}
   recordVaultParticleSizeMul: 3
   recordVaultRoleTint01: 0.45
   recordVaultFlashLift01: 0.35
@@ -1493,6 +1511,11 @@ MonoBehaviour:
   promptText: {fileID: 1414488825}
   prompt: Press any button to return to the library
   inputGraceSeconds: 1
+  backdropAlpha: 0.85
+  headlineFontSize: 96
+  promptFontSize: 32
+  promptAlpha: 0.7
+  cardSpacing: 120
 --- !u!114 &1183633627
 MonoBehaviour:
   m_ObjectHideFlags: 0

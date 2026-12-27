@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ControlSandboxConfig
   m_EditorClassIdentifier: Assembly-CSharp::ControlSandboxConfig
   introDelaySeconds: 1
+  panelDelaySeconds: 1
   panelFadeInSeconds: 0.8
   panelFadeOutSeconds: 0.5
   stepConfirmBeatSeconds: 0.6

@@ -95,7 +95,8 @@ public abstract class RingGlyphConfig : ScriptableObject
     [Min(0f)]
     [Tooltip("Width of the remaining/locked placeholder rings. They are filled meshes with no Contour, so " +
              "the fill band is thinned to this width, centred on the ring's outer edge. 0 = use the full " +
-             "ringThickness. Applies to gameplay remaining rings and carousel locked-preview rings.")]
+             "ringThickness. Applies to gameplay remaining rings and carousel locked-preview rings; the " +
+             "selected carousel glyph keeps this width whatever its ring count.")]
     public float remainingRingLineWidth = 0.012f;
 
     [Tooltip("Optional material for placeholder ring fills (e.g. RingLineEthereal.mat for the soft-edged " +

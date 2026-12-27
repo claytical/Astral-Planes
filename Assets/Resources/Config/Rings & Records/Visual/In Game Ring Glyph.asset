@@ -154,7 +154,7 @@ MonoBehaviour:
   laneTextureTiles: 2
   laneSettleSeconds: 0.5
   laneRideTailLead: 0.9
-  laneRideFadeStart: 0.4
+  laneRideFadeStart: 0.7
   laneCollapseSeconds: 0.4
   laneRippleWaves: 4
   laneRippleSpeed: 1.5

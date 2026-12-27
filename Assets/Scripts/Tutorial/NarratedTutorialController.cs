@@ -77,12 +77,16 @@ public class NarratedTutorialController : MonoBehaviour
 
     // Portal entered: the last line holds while the screen fades to black.
     bool _outro;
+    bool _outroHeld; // the hold is over: the line only waits for the black to lift
     bool _done;
+    const float OutroLiftTimeout = 10f; // safety: the line never outstays a fade that isn't lifted
     PhaseTransitionManager _ptm;
 
-    /// <summary>True while the outro's last line is still up; PathChoiceCoordinator holds the next
-    /// motif for it. False as soon as the controller is gone, so it can't block the transition.</summary>
-    public static bool OutroActive => _instance != null && _instance._outro && !_instance._done;
+    /// <summary>True while the outro's last line holds over the fade to black; PathChoiceCoordinator
+    /// holds the next motif for it. The line itself stays up until the new maze appears. False as soon
+    /// as the controller is gone, so it can't block the transition.</summary>
+    public static bool OutroActive =>
+        _instance != null && _instance._outro && !_instance._outroHeld && !_instance._done;
 
     void Awake() => _instance = this;
 
@@ -315,9 +319,23 @@ public class NarratedTutorialController : MonoBehaviour
     }
 
     void OnMazeReady()        => _latched.Add(TutorialGate.InterstitialMazeReady);
-    void OnPortalApproached() => _latched.Add(TutorialGate.NextMotifPortalApproached);
 
-    // An exit was taken: whatever was playing gives way to the last line, held over a fade to black.
+    // A ship is heading out: the maze's lines give way to the portal line at once, without waiting
+    // out their hold, so it is up before the ship reaches the exit.
+    void OnPortalApproached()
+    {
+        _latched.Add(TutorialGate.NextMotifPortalApproached);
+        if (_outro || _done || !_recordHandled) return;
+        StopAllCoroutines();
+        EndSpotlight();
+        TutorialHighlightRing.CancelAll();
+        _pending = Interruption.None;
+        _playingInterruption = false;
+        StartCoroutine(Run());
+    }
+
+    // An exit was taken: whatever was playing gives way to the last line, held over a fade to black
+    // and then until the next motif's maze appears.
     void OnPortalEntered()
     {
         _latched.Add(TutorialGate.NextMotifPortalEntered);
@@ -339,7 +357,15 @@ public class NarratedTutorialController : MonoBehaviour
             yield return _view.EnsureShown(TutorialPromptView.ExpandTokens(lines[lines.Length - 1]));
         for (float t = 0f; t < hold; t += Time.unscaledDeltaTime)
             yield return null;
-        yield return HideAndFinish();
+
+        // The next motif may start now. The line stays over the black until it lifts on the new
+        // maze, then fades as the maze grows in.
+        _outroHeld = true;
+        for (float t = 0f; t < OutroLiftTimeout && _gfm != null && _gfm.SceneFlow != null
+                           && _gfm.SceneFlow.NarrationFadeUp; t += Time.unscaledDeltaTime)
+            yield return null;
+        yield return _view.Hide(_script.outroFadeSeconds);
+        Finish();
     }
 
     void OnStarArmed(Transform star)
@@ -473,15 +499,6 @@ public class NarratedTutorialController : MonoBehaviour
         return stage;
     }
 
-    // Where to go from _stage: ComputeStage, except a finishLines stage in between is never jumped over.
-    int NextStage()
-    {
-        int target = ComputeStage();
-        for (int i = _stage + 1; i < target; i++)
-            if (_script.stages[i].finishLines) return i;
-        return target;
-    }
-
     bool Superseded() => _pending != Interruption.None || ComputeStage() > _stage;
 
     // Narration waits: a stage advance only replaces the current line once it has been readable
@@ -530,7 +547,7 @@ public class NarratedTutorialController : MonoBehaviour
                 SetBudHighlight(false);
                 yield return _view.Hide();
                 while (ComputeStage() <= _stage) yield return null;
-                _stage = NextStage();
+                _stage = ComputeStage();
                 line = 0;
                 continue;
             }
@@ -539,21 +556,21 @@ public class NarratedTutorialController : MonoBehaviour
             int stCue = CueIndexFor(st);
             // Cozy Co-Pilot copy narrates what the co-pilot is doing; its gates fire on their own,
             // so the lines play through instead of being dropped when the gate latches early.
-            bool finishLines = st.finishLines || HasAutoVariant(st);
+            bool finishLines = HasAutoVariant(st);
 
             // Record spotlight. Range mode: end it once its line range is over; zoom in (and wait
             // for the camera to arrive) before the line that starts it. Beat mode
-            // (spotlightBeatSeconds > 0): before that line, zoom in, hold, zoom back out, and only
-            // then show it; the previous line stays up as the caption.
-            bool beat = st.spotlightBeatSeconds > 0f;
+            // (spotlightBeatSeconds > 0): the zoom starts as that line fades in, and the line stays
+            // up while the camera holds and pulls back out (SpotlightBeat, below).
+            bool beat = false;
             if (_spotlightId != 0 && (_spotlightStage != _stage || line < st.spotlightLine ||
                                       (st.spotlightEndLine >= 0 && line >= st.spotlightEndLine)))
                 EndSpotlight();
             if (line == st.spotlightLine && _spotlightId == 0 && _spotlightStage != _stage)
             {
-                if (beat) yield return SpotlightBeat(st.spotlightBeatSeconds);
-                else      yield return BeginSpotlight();
-                if (Superseded())
+                if (st.spotlightBeatSeconds > 0f) beat = StartSpotlight();
+                else yield return BeginSpotlight();
+                if (!beat && Superseded())
                 {
                     // Moved on while the camera travelled: drop the zoom and re-evaluate.
                     EndSpotlight();
@@ -585,6 +602,8 @@ public class NarratedTutorialController : MonoBehaviour
             // StarArmed stage: ring the whole tendril mass as the first line appears.
             if (line == 0 && st.gate == TutorialGate.StarArmed) PulseTendrils();
 
+            if (beat) yield return SpotlightBeat(st.spotlightBeatSeconds);
+
             if (line == stCue && _cueCompletedStage != _stage)
             {
                 // Instruction line that cycles Now!/Here! with the real release window while a
@@ -594,7 +613,8 @@ public class NarratedTutorialController : MonoBehaviour
             else if (line < last)
             {
                 // Narration line: auto-advance on the hold interval, unless the player got ahead.
-                yield return WaitUntilSuperseded(_script.holdSeconds, ignoreAdvance: finishLines);
+                // A line that carried a zoom beat has already had its time on screen.
+                if (!beat) yield return WaitUntilSuperseded(_script.holdSeconds, ignoreAdvance: finishLines);
             }
             else if (st.fadeLastLine)
             {
@@ -620,7 +640,7 @@ public class NarratedTutorialController : MonoBehaviour
                 continue;
             }
 
-            int next = NextStage();
+            int next = ComputeStage();
             if (next > _stage && finishLines && line < last)
             {
                 line++;   // co-pilot copy: finish this stage's lines before moving on
@@ -728,14 +748,21 @@ public class NarratedTutorialController : MonoBehaviour
             Pulse(marker);
     }
 
-    // Zooms in on the docked record and waits (capped) for the camera to arrive.
-    IEnumerator BeginSpotlight()
+    // Starts zooming in on the docked record. False if there is nothing to show.
+    bool StartSpotlight()
     {
         _spotlightStage = _stage; // once per stage, even if there is nothing to show
         var gfm = GameFlowManager.Instance;
-        if (gfm == null) yield break;
+        if (gfm == null) return false;
         _spotlightId = gfm.Records.BeginNarrationSpotlight();
-        if (_spotlightId == 0) yield break;
+        return _spotlightId != 0;
+    }
+
+    // Zooms in on the docked record and waits (capped) for the camera to arrive.
+    IEnumerator BeginSpotlight()
+    {
+        if (!StartSpotlight()) yield break;
+        var gfm = GameFlowManager.Instance;
         // Let the zoom start moving before testing for arrival (it reads settled at rest).
         yield return null;
         yield return null;
@@ -743,19 +770,21 @@ public class NarratedTutorialController : MonoBehaviour
             yield return null;
     }
 
-    // Standalone zoom beat: in on the record, hold, back out, and wait (capped) for the camera to
-    // get home so the next line lands on the normal view. Ends early if the player moves on.
+    // The rest of a zoom beat, under its line (StartSpotlight ran as the line faded in): wait
+    // (capped) for the camera to arrive, hold, pull back out, and wait for it to get home so the
+    // next line lands on the normal view. Ends early if the player moves on, but never before the
+    // line has been readable for minLineSeconds.
     IEnumerator SpotlightBeat(float hold)
     {
-        yield return BeginSpotlight();
-        if (_spotlightId != 0)
-            for (float t = 0f; t < hold && !Superseded() && !ConsumeSkip(); t += Time.unscaledDeltaTime)
-                yield return null;
-        EndSpotlight();
         var gfm = GameFlowManager.Instance;
-        if (gfm == null) yield break;
+        if (gfm == null) { EndSpotlight(); yield break; }
+        for (float t = 0f; t < SpotlightSettleTimeout && !gfm.Records.IsSpotlightSettled && !LineSuperseded(); t += Time.unscaledDeltaTime)
+            yield return null;
+        for (float t = 0f; t < hold && !LineSuperseded() && !ConsumeSkip(); t += Time.unscaledDeltaTime)
+            yield return null;
+        EndSpotlight();
         yield return null; // let the release start easing before testing for home
-        for (float t = 0f; t < SpotlightSettleTimeout && !gfm.Records.IsCameraHome && !Superseded(); t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < SpotlightSettleTimeout && !gfm.Records.IsCameraHome && !LineSuperseded(); t += Time.unscaledDeltaTime)
             yield return null;
     }
 

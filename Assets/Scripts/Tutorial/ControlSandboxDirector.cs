@@ -4,9 +4,9 @@ using UnityEngine;
 
 /// <summary>
 /// Pre-motif control sandbox (GeneratedTrack: a first solo run, and every multiplayer session). Players are in their vehicles
-/// on an empty field. For each command a device-neutral narration line plays and fades out, then
-/// the Control Scheme panel fades the command in centred (never alongside narration), holds until
-/// the input is detected, fades it out, and after a short gap the next one follows:
+/// on an empty field. For each command a device-neutral narration line appears, then a beat
+/// later the Control Scheme panel fades the command in centred. Both hold until the input is
+/// detected, fade out together, and after a short gap the next one follows:
 ///   Drift  -> fly around.
 ///   Charge -> boost; role-coloured dust patches grow in (soft -> hard) and players carve each.
 /// Narration runs in the same lower-third panel as the narrated tutorial
@@ -21,8 +21,7 @@ public class ControlSandboxDirector : MonoBehaviour
 {
     const string ScriptPath = "Tutorial/ControlSandbox"; // Assets/Resources/Tutorial/ControlSandbox.json
 
-    const string StageWelcome  = "01_welcome";
-    const string StageDrift    = "02_drift";
+    const string StageWelcome  = "01_welcome"; // greeting + the Drift command
     const string StageCharge   = "03_charge";
     const string StageDust     = "04_dust";
     const string StageWrapUp   = "05_wrapUp";
@@ -132,10 +131,8 @@ public class ControlSandboxDirector : MonoBehaviour
         if (_canSkip && _script?.skipHint?.lines != null)
             yield return PlayLines(_script.skipHint.lines);
 
-        yield return NarrateUntil(Stage(StageWelcome), 0, null);
-
         // ── Drift ─────────────────────────────────────────────────────────────
-        var drift = Stage(StageDrift);
+        var drift = Stage(StageWelcome);
         float drifted = 0f;
         System.Func<bool> driftDone = () =>
         {
@@ -170,17 +167,21 @@ public class ControlSandboxDirector : MonoBehaviour
         _lessonDone = true;
     }
 
-    // Narration and the control diagram take turns, never on screen together: the stage's
-    // (device-neutral) lines play and fade out, then the diagram fades in alone, centred, and
-    // holds while the player practises (practice counts from the moment it appears). Once the
-    // input is detected: confirm ding, fade out, short gap. Interruptions raised meanwhile
+    // The stage's (device-neutral) last line appears and stays up; panelDelaySeconds later the
+    // diagram fades in centred above it, and both hold while the player practises (practice counts
+    // from the moment the diagram appears). Once the input is detected: confirm ding, line and
+    // diagram fade out together, short gap. Interruptions raised meanwhile
     // (e.g. out of energy during Charge) stay queued and play in the next narration.
     IEnumerator PresentCommand(TutorialStage st, int panelStep, System.Func<bool> practiced)
     {
         if (st?.lines != null && st.lines.Length > 0)
         {
-            yield return PlayLines(st.lines);
-            if (_view != null) yield return _view.Hide();
+            for (int i = 0; i < st.lines.Length; i++)
+            {
+                yield return ShowLine(st.lines[i]);
+                bool last = i == st.lines.Length - 1;
+                yield return WaitSeconds(last ? _cfg.panelDelaySeconds : _script.holdSeconds);
+            }
         }
 
         if (_panel) _panel.PresentSandboxStep(panelStep);
@@ -192,6 +193,7 @@ public class ControlSandboxDirector : MonoBehaviour
             _panel.PlayStepConfirm();
             _panel.DismissSandboxStep();
         }
+        if (_view != null) StartCoroutine(_view.Hide()); // alongside the diagram's fade
         yield return WaitSeconds(_cfg.panelFadeOutSeconds + _cfg.stepConfirmBeatSeconds);
     }
 
