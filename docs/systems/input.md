@@ -15,6 +15,7 @@ Turns devices into players. One `LocalPlayer` per joined device owns its input, 
 | `Input/PadSemantics.cs` | Semantic confirm/back for raw polls (Switch A confirms) |
 | `Input/PadFilter.cs` | The one "which pads count" rule (enabled, not a raw-HID duplicate of a Steam Virtual pad, and a `SteamInputGamepad` only while Steam drives gameplay) |
 | `Managers/TrackSelectionJoinController.cs` | Per-frame join scanning (replaces `PlayerInputManager` auto-join) |
+| `Managers/ControllerDisconnectPause.cs` | Freezes the run while a player's controller is disconnected |
 | `UI/MenuNav.cs` | Raw-polled D-pad / arrows / stick + confirm/back for menus; `ClaimEscape` |
 | `UI/GlobalEscapeQuitListener.cs` | Keyboard Escape arbitration |
 | `UI/ControllerGlyphProvider.cs`, `Tutorial/ControlLabels.cs` | Per-device button glyphs and labels |
@@ -29,6 +30,7 @@ Turns devices into players. One `LocalPlayer` per joined device owns its input, 
 - **Steam Input:** while active, `SteamInputManager` feeds `SteamInputGamepad`s and disables the native pads; otherwise the game falls back to native devices. No `SteamInputGamepad` is created until every connected controller has `Choose` bound, so unconfigured Steam pads can't block native ones from joining.
 - **Menus:** `MenuNav` handles `MainMenu`, `OptionsScreen` and `ModalMenu`. `PhaseLibraryCarousel` keeps its own horizontal poll. No mouse navigation in menus.
 - **Escape:** a 3 s hold is the Leave / give-up flow; a tap opens Paused (in a run) or the Quit prompt, unless a menu claimed it as Back (`MenuNav.ClaimEscape`).
+- **Controller disconnect:** in a run, a lost gamepad (`LocalPlayer.ControllerLost`) freezes the game for everyone: `timeScale` 0 plus `AudioListener.pause`, which also stops `dspTime` so the transport stays in sync. The prompt offers Resume / Quit to Main Menu. The same controller re-pairs by itself; any button on an unused one hands it to that player. Teardown paths call `CancelForTeardown` (in `AbortSessionCoroutines`). Eliminated Versus players and keyboard players never trigger it. Log tag `[INPUT:DISCONNECT]`.
 - **Modal lock:** any open modal suppresses gameplay input (`ModalMenu.ShouldSuppressInput`).
 
 ## Config & tuning
@@ -36,9 +38,10 @@ Turns devices into players. One `LocalPlayer` per joined device owns its input, 
 - Steam Input action sets: `Assets/StreamingAssets/steam_input/` (see its README). Partner-site configuration is pending.
 
 ## Open items
+- Controller-disconnect pause is not hardware-tested. Tutorial and sandbox timers run on unscaled time, so their text can advance during the freeze.
 - The PlayerInput `m_ActionEvents` list on `Local Player.prefab` names long-gone actions. It's inert in Send Messages mode; to clear it, switch to Invoke Unity Events, empty the list, switch back and save.
 - Hold-to-confirm is implemented 5 times (complexity T2-8, open).
 - History: [SETTINGS_AUDIT.md](../audits/SETTINGS_AUDIT.md).
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-27 (d06ec808 + working tree).

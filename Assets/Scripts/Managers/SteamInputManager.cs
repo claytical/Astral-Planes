@@ -105,6 +105,10 @@ public class SteamInputManager : MonoBehaviour
     /// </summary>
     public static bool DrivesGameplay => Instance != null && Instance._ready && Instance._nativesDisabled;
 
+    /// <summary>True for a Steam-driven pad whose controller is disconnected (kept paired, sends nothing).</summary>
+    public static bool IsParked(Gamepad pad)
+        => pad is SteamInputGamepad steamPad && Instance != null && Instance._parked.Contains(steamPad.SteamHandle);
+
     private bool _initAttempted;
     private bool _ready;
     private bool _nativesDisabled;
@@ -281,7 +285,7 @@ public class SteamInputManager : MonoBehaviour
 
             // Disconnected controllers are parked, not removed: neutral state once, and the same
             // device (still paired to its player's PlayerInput) resumes if Steam reports the
-            // same handle again. Nothing in the game handles PlayerInput device-lost/regained.
+            // same handle again. ControllerDisconnectPause freezes the run meanwhile (IsParked).
             foreach (var kv in _devices)
             {
                 if (_seenThisFrame.Contains(kv.Key)) { _parked.Remove(kv.Key); continue; }
@@ -486,6 +490,7 @@ public class SteamInputManager : MonoBehaviour
 #else
     public static bool Initialized => false;
     public static bool DrivesGameplay => false;
+    public static bool IsParked(Gamepad pad) => false;
     private void TryBecomeReady() { }
     public ControllerBrand GetControllerBrand(Gamepad pad = null) => BrandOf(pad);
     public string GetGlyphPngPath(Gamepad pad, string actionName) => null;

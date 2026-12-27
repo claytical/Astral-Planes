@@ -357,6 +357,9 @@ public sealed class OptionsScreen : MonoBehaviour
         if (_spec.keepOpen != null && !_spec.keepOpen()) { CloseInternal(); return; }
         if (Time.frameCount == _openedFrame) return;
 
+        // The pad this menu belongs to disconnected: let any pad drive it.
+        if (_nav.pad != null && !_nav.pad.added) _nav.pad = null;
+
         var f = _nav.Poll();
         if (f.back && MenuNav.EscapePressedThisFrame) MenuNav.ClaimEscape();
 

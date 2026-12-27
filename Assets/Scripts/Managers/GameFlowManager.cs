@@ -237,6 +237,7 @@ public partial class GameFlowManager : MonoBehaviour
 
     private void AbortSessionCoroutines()
     {
+        ControllerDisconnectPause.CancelForTeardown(); // the teardown can't run at timeScale 0
         StopAllCoroutines();
         _quitRoutine = null;
         SceneFlow.ResetAfterAbortedFlows();

@@ -348,7 +348,7 @@ public class TrackSelectionJoinController : MonoBehaviour
     // The first button pressed this frame that may join: any face/shoulder/trigger/d-pad/stick-click
     // button, but not Select (Options), not stick directions (drift would join), and not Back
     // unless backJoins (see UpdateHoldBackToCarousel).
-    private static UnityEngine.InputSystem.Controls.ButtonControl JoinButtonPressedThisFrame(Gamepad gp, bool backJoins)
+    internal static UnityEngine.InputSystem.Controls.ButtonControl JoinButtonPressedThisFrame(Gamepad gp, bool backJoins)
     {
         var back = PadSemantics.BackButton(gp);
         foreach (var c in gp.allControls)

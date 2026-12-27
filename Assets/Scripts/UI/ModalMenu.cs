@@ -248,6 +248,9 @@ public class ModalMenu : MonoBehaviour
         // The press that opened us must not also act on us.
         if (Time.frameCount == _openedFrame || Time.unscaledTime < _acceptInputAt) return;
 
+        // The pad this menu belongs to disconnected: let any pad drive it.
+        if (_nav.pad != null && !_nav.pad.added) _nav.pad = null;
+
         var f = _nav.Poll();
         // Vertical wins; a fresh Left/Right press (not a repeat tick) also moves (Yes/No prompts).
         int step = f.vertical != 0 ? f.vertical : (f.hRepeat ? 0 : f.horizontal);
