@@ -31,8 +31,8 @@
 **Events**
 | Event | Consumers |
 |---|---|
-| `OnStepChanged(step, leaderSteps)` | `InstrumentTrackCompositionSpawner`, ring travel-dot launch, `Collectable` ghost pulse |
-| `OnLoopBoundary` | `TrackNode` expiry, `PhaseStar`, `HarmonyDirector`, `SoloVoice`, `LoopCollapseController`, `TrackExpansionController`, `Wisp`, `NoteAscensionDirector`, `InstrumentTrackController.ChordProgression` |
+| `OnStepChanged(step, leaderSteps)` | `InstrumentTrackCompositionSpawner`, ring travel-dot launch, `Collectable` ghost pulse, Star swim, `CarryoverLoopPlayer`, `InterstitialScoreAnimator` |
+| `OnLoopBoundary` | `TrackNode` expiry, `PhaseStar`, `HarmonyDirector`, `SoloVoice`, `LoopCollapseController`, `TrackExpansionController`, `Wisp`, `NoteAscensionDirector`, `InstrumentTrackController` |
 
 Use `WaitForNextLoopBoundary(abort)` in coroutines: it unsubscribes in a `finally`, so a stopped coroutine can't leak its handler. The vehicle and the NoteVisualizer playhead poll the clock instead of subscribing.
 
@@ -87,4 +87,4 @@ Per motif (`MotifProfile`): BPM, `stepsPerLoop`. Its drums (`MotifAudioProfile`,
 - History: [COMPLEXITY_AUDIT.md](../audits/COMPLEXITY_AUDIT.md) T2-3 (TransportClock, playtested clean 12-07), T2-4, T3-11.
 
 ---
-Last verified against code: 2026-12-11 (DrumClock restore).
+Last verified against code: 2026-12-26 (d06ec808 + working tree).

@@ -12,6 +12,8 @@ The backbone owns the run: which scene is loaded, which players are in it, what 
 | `Managers/GameFlowManager.BridgeOrchestration.cs` | `BeginMotifBridge(who)`: fires `OnMotifCompleted`, then starts the bridge coroutine (passes `endMatch` in CompetitiveMotif) |
 | `Managers/GameFlowManager.BridgeVisuals.cs` | Bridge visual mode toggles |
 | `Managers/GameFlowManager.MatchEnd.cs` | Competitive match end (see [multiplayer.md](multiplayer.md)) |
+| `Managers/GameFlowManager.Rematch.cs` | Versus Retry / New Motif (see [multiplayer.md](multiplayer.md)) |
+| `Managers/GameFlowManager.OutOfFuel.cs` | Out of Fuel prompt (see [vehicle-energy.md](vehicle-energy.md)) |
 | `Managers/GameFlowManager.QuitFlow.cs` | Quit confirmation setup |
 | `Managers/GameFlowManager.RecordRecovery.cs` | Holds only the serialized `RecordRecoveryTuning` and the `Records` property |
 | `Managers/GameRefs.cs` | Static, Unity-null-aware lookups for the run's scene objects |
@@ -32,7 +34,7 @@ The backbone owns the run: which scene is loaded, which players are in it, what 
 | `Utilities/SessionGenome.cs` | Per-session seed; `SessionGenome.For(scope)` gives a deterministic `System.Random` |
 
 ## Scenes
-`Main` (title menu, options) → `TrackSelection` (join + ship select) → `GeneratedTrack` (the run) → `TrackFinished` (records display). `PhaseLibrary` holds the carousel. `GameFlowManager` lives in `Main.unity` and persists.
+`Main` (title menu, options) → `TrackSelection` (join + ship select) → `GeneratedTrack` (the run) → `TrackFinished` (records display). The carousel runs in Main and TrackFinished; the old `PhaseLibrary` scene is disabled in the build list. `GameFlowManager` lives in `Main.unity` and persists.
 
 ## Lifecycle
 **Construction (`GameFlowManager.Awake`):** `SessionState` → `BridgeFlow` → `Records` → `SceneFlow` (which builds `Banner` and the `PathEntrySequence`) → `PathChoice`. All session coroutines run on the `GameFlowManager` object.
@@ -46,7 +48,7 @@ The backbone owns the run: which scene is loaded, which players are in it, what 
 
 **Motif start (`StartNextMotifInPhase` / `StartChosenMotifOrPhase`):** both open with `BeginMotifChange` (shared prologue). `PhaseTransitionManager.AdvanceMotif` (or `AdvancePhase` when the phase is exhausted) → `StartNextPhaseMazeAndStar` (applies the motif's geo config, generates the maze, spawns the star) → `DrumTrack.BeginOrContinueMotifTransport` (same tempo carries straight across) → banner and record intro, not yielded.
 
-**Bridge:** see Flow C in [ECOSYSTEM.md](../../ECOSYSTEM.md#flow-c--bridge--phase-transition).
+**Bridge:** see Flow C in [ECOSYSTEM.md](../../ECOSYSTEM.md#flow-c--bridge--motif-transition).
 
 **Abort:** `QuitToSelection()` and `AbortTutorialSession()` call `AbortSessionCoroutines()` first: `StopAllCoroutines()` plus `SceneFlow.ResetAfterAbortedFlows()` (clears `_setupInFlight`, half-finished fades and the banner). A second quit while one is in flight is ignored.
 
@@ -60,7 +62,7 @@ The backbone owns the run: which scene is loaded, which players are in it, what 
 ## Config & tuning
 | Knob | Where |
 |---|---|
-| Phase / motif order | `Resources/Phase Library.asset` (`PhaseLibrary`) |
+| Phase / motif order | `Resources/Phase Library.asset` (`PhaseLibrary`). Today: Simple Loops (Platform Zero, the tutorial phase) → Phase One (Ascending, Arrival, Space, Adventure Awaits, A New Discovery) → New World (Curiosities, Picking Up, Grand Entrance, The View, Reminisce) → Get to Work (Funhouse Stumble, Midnight Junction, Phantom Strut, Silhouette Ballroom, Building) |
 | A level (BPM, key, drums, maze, chords, riffs, trap) | `MotifProfile` assets under `Resources/Profiles/Motifs/` |
 | Record recovery timing and sizes | `GameFlowManager` → Record Recovery (`RecordRecoveryTuning`, serialized group in Main.unity) |
 | Competitive points | `GameFlowManager` → Competitive Mode (`pointsPerNote`, `discoveryMultiplier`) |
@@ -69,13 +71,14 @@ The backbone owns the run: which scene is loaded, which players are in it, what 
 
 ## Debug & tools
 - `[GFM]`, `[MOTIF]` setup logs; `[DRUM] Deferred timing still pending` if a tempo/step change never commits.
-- `Tools/Astral Planes/` menu holds the editor tool suite (`Assets/Editor/AstralPlanesToolSuiteWindow.cs`).
+- `Tools/Astral Planes/` menu holds the editor tool suite (`Assets/Editor/AstralPlanesToolSuiteWindow.cs`; its `.UnusedAssets` partial lists assets nothing references). Smaller tools: `ContentSiblingValidator` (Validate Content Siblings), `ChordPropertyDrawer` (chord editing in the Inspector), `MotifCompositionReport` and `MotifStrategyReport` (generated tables), `StarPersonalityOverrideMenu`.
 
 ## Open items
 - About 150 sites still cache `var gfm = GameFlowManager.Instance` and mix refs with flow calls (left on purpose).
 - Run-start intent is spread over `StartIntent`, `PhaseLibraryStartConfig`, `RunControlSandbox` and `SandboxActive`; a single consumed-once `RunStartRequest` is proposed (complexity audit T2-12, open).
 - `GameFlowManager` lives only in `Main.unity`. Any `MotifRingGlyphApplicator` calls `RegisterRingGlyphApplicator` in `Start()`, so a display running alongside gameplay would overwrite the gameplay reference.
+- Leftovers: `Utilities/PhaseSessionData.cs` holds only comments; `CosmicPlasmaFeature` / `CosmicPlasmaSetup` belong to the paused plasma experiment ([COSMIC_PLASMA_STATUS.md](../audits/COSMIC_PLASMA_STATUS.md)).
 - History: [COMPLEXITY_AUDIT.md](../audits/COMPLEXITY_AUDIT.md) (T2-1 GameRefs, T2-7 SceneFlow split, T3-1 Records).
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-26 (d06ec808 + working tree).

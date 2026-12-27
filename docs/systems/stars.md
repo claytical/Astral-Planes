@@ -19,12 +19,13 @@ Each active role has a **Star** (`PhaseStar`; player-facing text always says "St
 | `PhaseStar.PokeFeedback.cs` | Rejected-poke head-shake, sleep visual |
 | `PhaseStar.SuperNodeTell.cs` | Role-striped ring when the next ejection would be a SuperNode |
 | `PhaseStar.RoleResolution.cs`, `.PreviewShard.cs`, `.DiamondBody.cs`, `.VisualUpdate.cs`, `.Diagnostics.cs` | Role and target track (a ByVoice role, i.e. more than one track for the role, cycles ejections to the first voice whose bin isn't allocated; since 2026-12-08 it counts the motif's tracks instead of asking `MusicalRoleProfileLibrary`), preview shard, body, visuals, logs |
-| `Phase/Star/PhaseStarMotion2D.cs` (+ `.Swim.cs`, `.Persona.cs`) | Movement integration, screen containment, maze steering, jellyfish swim, personality hooks |
+| `Phase/Star/PhaseStarMotion2D.cs` (+ `.Swim.cs`, `.Persona.cs`, `.Unwedge.cs`) | Movement integration, screen containment, maze steering, jellyfish swim, personality hooks, escape from sealed pockets |
+| `Dust/DustOpenPocket.cs` | Measures open pockets in ship footprints and finds the nearest roomy one |
 | `Phase/Star/Personalities/*.cs` | Star personalities (see Personalities below) |
 | `Phase/Star/PhaseStarCravingNavigator.cs` | Target acquisition and steering intent |
 | `Phase/Star/PhaseStarGridPathfinder.cs` | Multi-goal BFS (nearest by path), throttled, buffer reuse |
 | `Phase/Star/StarSpawnReachabilityWeighter.cs` | Spawn bias toward ship-reachable space |
-| `Phase/Star/PhaseStarDustAffect.cs` (+ `.Vine`, `.TargetAcquisition`, `.TentacleLifecycle`, `.LineRendering`, `.Gradients`, `.Buds`) | Drain tentacles, keep-clear pocket (one per Star; claims cells against regrowth whenever the Star is solid on screen, charging or ready, and is released while parked; does not remove standing dust). Dust also never regrows under a solid Star (`IsRegrowBlocked`), buds/tendrils |
+| `Phase/Star/PhaseStarDustAffect.cs` (+ `.Vine`, `.TargetAcquisition`, `.TentacleLifecycle`, `.LineRendering`, `.Gradients`, `.Buds`) | Drain tentacles, keep-clear pocket (one per Star; claims cells against regrowth whenever the Star is solid on screen, charging or ready, and is released while parked; does not remove standing dust). Dust also never regrows under a solid Star (`IsRegrowBlocked`), but a bud of the Star's own role may regrow inside its pocket. Buds/tendrils |
 | `Phase/Star/TentacleVineRoute.cs` | `TentacleVineRoute` + `TentacleVinePlanner` |
 | `Phase/Star/PhaseStarVisuals2D.cs` | Bright/dim/hidden/sleeping states, not-ready shake |
 | `Phase/Star/PhaseStarInteractionState.cs` | Poke interaction state |
@@ -38,10 +39,10 @@ Two axes plus stacking overlays (documented at the top of `PhaseStar.cs`; delibe
 - **Overlays:** `_burstOffScreen` (hidden while a burst's notes fly), `_awaitingCollectableClear` (node resolved; hold until its burst clears or times out).
 
 ## Lifecycle
-1. **Spawn.** Every active role keeps a star from motif start (buds show how many flowers it needs before any dust is carved), except the role currently walled in Cosmic Blocks (`CosmicDustGenerator.BlockedRole`): its star is not respawned until the wall moves. The first wave spreads across the maze; later stars swim in from off-screen. A slot refills when emptied; a failed spawn retries after a delay instead of rescanning every frame.
+1. **Spawn.** Every active role keeps a star from motif start (buds show how many flowers it needs before any dust is carved), except the role currently walled in Cosmic Blocks (`CosmicDustGenerator.BlockedRole`): its star is not respawned until the wall moves. The first wave spreads across the maze, skipping trap cells and small pockets beside a trap (`minSpawnOpenCells` 8); later stars swim in from off-screen and turn solid only once inside the open pocket they were sent to. A slot refills when emptied; a failed spawn retries after a delay instead of rescanning every frame.
 2. **Charge (Dormant).** The navigator starts at once; tentacles wait `tentacleActivationDelay`. One tentacle per available role cell, capped at the payload (`RemainingZapCount` minus in-flight tentacles). Targeting needs `IsVisuallyPresentForTargeting()`: a role cell with a bloomed flower, not a block or passage. Each drained cell goes through `ZapClearCellHeld` and is credited immediately (`CreditZap`). At quota the star latches `ReadyLatched` and suspends its role's regrowth (see [dust-grid.md](dust-grid.md)).
 3. **Wake & poke.** Readiness is zap-count only; `_displayedCharge01` is a visual lerp. A poke calls `StarPool.CanStarCommitEjection(isSuperNode)` = no node pending, no unresolved sequence, and (SuperNode or budget > 0). Rejected pokes play the head-shake (rate-limited 0.25 s; internal guards stay silent).
-4. **Eject.** `ShouldSpawnSuperNodeForTrack` (target track `IsFullyExpanded`: full width and every bin completed this motif; and `MotifProfile.alternateChordProgressionProfile` set) picks a SuperNode; otherwise a `DiscoveryTrackNode`. The drained cells go to the node (`AttachHeldDustBatch`) along with the role's regrow hold.
+4. **Eject.** `ShouldSpawnSuperNodeForTrack` (target track `IsFullyExpanded`: full width and every bin completed this motif; and `MotifProfile.alternateChordProgressionProfile` set) picks a SuperNode; otherwise a `DiscoveryTrackNode`. The drained cells go to the node (`AttachHeldDustBatch`) along with the role's regrow hold. The node carries the same NoteSet the zaps were counted from; a mismatch logs a `[PhaseStar:Zap]` warning.
 5. **Resolve.** `_mineNodePending` clears by one of four paths: normal burst (`hadNotes:true` spends one harvest), empty-burst race (no spend), SuperNode (no spend), expired/escaped node (no spend). The star re-arms after its burst clears.
 6. **End.** At budget 0, `DespawnLeftoverStars` explodes the rest; `CheckBridgeGate` passes when no live or paused stars and no unresolved sequence remain. Zero captures with every loop empty restarts the motif (`BuildPhasePlan`) instead of bridging.
 
@@ -66,12 +67,13 @@ Each Star draws a personality when it spawns (`MotifProfile.starPersonalities`, 
 **Burrower tells** (the only Star that clears dust; `PhaseStarLookConfig` → Legibility: Burrower): a spinning **drill crown** of shards around the Star from spawn (`PhaseStar.BurrowCrown.cs`, spins faster while digging); dust two cells ahead **shudders** and brightens before it is dug (`CosmicDust.BeginDrainBuildup`); each dug cell **bursts** outward along the heading (`CarveCell` pre-explode with a burst direction). All three key off `PhaseStarDustAffect.Burrows`, so a Burrow-mode maze would show them too.
 
 - **Code:** `Phase/Star/Personalities/` (`StarPersonality`, `SwimIntent`, `StarPersonalityBehavior`, `ShipAwarePersonalities.cs`, `MazeAwarePersonalities.cs`); host helpers in `PhaseStarMotion2D.Persona.cs`. The swim applies the personality's `SwimIntent`; the ready tick uses its velocity only while `PhaseStar.IsCatchableNow` (armed, not sleeping), else the shared drift.
-- **Playtest:** `Tools/Astral Planes/Star Personality/…` forces every new Star to one personality (editor only). `[STAR:PERSONA]` logs each Star's draw; VerboseLogging adds dashes, retreats, nests and loops.
+- **Playtest:** `Tools/Astral Planes/Star Personality/…` forces every new Star to one personality (`StarPersonalityOverride`, editor only). `[STAR:PERSONA]` logs each Star's draw; VerboseLogging adds dashes, retreats, nests and loops.
 
 ## Movement
 - **Swim (charging):** jellyfish stroke on its role's drum step: tendrils pull in, eased thrust along a slowly turning heading, then glide. Curious about a nearby ship, shy when one comes close.
 - **Navigation modes** (`PhaseStarNavMode`, on `MazePatternConfig.starNavigation`): Direct, CorridorFollow (BFS), LaneGlide, RingOrbit (BFS + tangential swirl), Burrow (carves ahead). `Auto`: FullFill→Burrow, ClearBoxes/CA/Tunnels→CorridorFollow, RingChokepoints→RingOrbit, DiagonalLanes→LaneGlide, DrunkenStrokes→Direct.
 - **Physics rules:** the star is a Dynamic body stopped by dust. Parked while collider-less (`SetParked`); kinematic only while crossing the border on entrance; no idle position writes (only out-of-bounds correction, onto the nearest open cell); velocity into an adjacent dust face is stripped (`StripVelocityIntoDust`). Burrow still tunnels by design.
+- **Sealed-pocket escape:** every 0.5 s an unparked Star, charging or armed, checks the room around it. If it has room for at most `sealedPocketMaxCells` (5) ship footprints for `sealedEscapeSeconds` (3 s), it swims through the dust to the nearest roomy, trap-free pocket, accepting smaller ones if there is none. A Star walled in by regrowth can always be reached again. Logs `[STAR:SEALED]`.
 
 ## Vines
 Each tentacle routes with `DustReachability` at clearance 0 (open = 0, dust = 1; first pass protects the star's own role dust), string-pulled to a few corners. `nodes[0]` is re-pinned to the star each tick and the rest stays fixed in the world, so bumping the star stretches the root. A blocked vine stalls and bores one cell (`StarBurrow`), or gives up at Cosmic Blocks after a timeout. LineRenderers share `SharedMaterials.SpriteDefault` unless `tentacleMaterial` is set.
@@ -81,7 +83,7 @@ Each tentacle routes with `DustReachability` at clearance 0 (open = 0, dust = 1;
 **Push to drain.** The Star can be pushed in toward a draining target. `TryRootShortcut` collapses one grown root-end corner per tick once the Star has a dust-free line past it, so the vine really shortens (the far structure never changes). Draining runs at `drainRate` = 1 at `lengthAtLock` → `proximityMaxDrainSpeedup` (3×) at `proximityFullCells` (1.5 cells); it never drops below 1×, and vines that lock on already short get no bonus. The Star's own lock-on drift counts too. Tell: the vine's flow pulse pumps at `tentacleFlowSpeed × drainRate`.
 
 ## Data flow
-- Listens: `InstrumentTrack.OnCollectableBurstCleared` (pool + star), node `OnResolved`, `DrumTrack.OnLoopBoundary`, `DrumTrack.OnStepChanged` (swim).
+- Listens: `InstrumentTrack.OnCollectableBurstCleared` (the pool; the star polls for notes in flight), node `OnResolved`, `DrumTrack.OnLoopBoundary`, `DrumTrack.OnStepChanged` (swim).
 - Calls: `CosmicDustGenerator.ZapClearCellHeld` / `ReleaseHeldCells` / `SetStarKeepClear`, `GameFlowManager.AnyCollectablesInFlightGlobal`, `GameFlowManager.BeginMotifBridge` (via the gate).
 - `PhaseStar.Live` lists live stars (block doorways, tutorial).
 
@@ -99,7 +101,7 @@ Components read config through properties; if unassigned, the Resources asset is
 
 ## Debug & tools
 - `[StarPool] CheckBridgeGate: …` (VerboseLogging) says which gate held.
-- `[STAR:TARGET]`, `[PhaseStar]`, `[DUST:SUPPLY]` (role supply), `[MOTION:HOP]` (`MotionHopProbe`, VerboseLogging: a tick where the star jumps > 1 cell or its centre crosses dust).
+- `[STAR:TARGET]`, `[STAR:SEALED]`, `[PhaseStar]`, `[PhaseStar:Zap]`, `[DUST:SUPPLY]` (role supply), `[MOTION:HOP]` (`MotionHopProbe`, VerboseLogging: a tick where the star jumps > 1 cell or its centre crosses dust).
 
 ## Open items
 - 12-08 playtest: a star with tentacles jumped and regrew them; capture `[MOTION:HOP] owner=Star:…` + `[PhaseStar]` next time.
@@ -110,4 +112,4 @@ Components read config through properties; if unassigned, the Resources asset is
 - History: [COMPLEXITY_AUDIT.md](../audits/COMPLEXITY_AUDIT.md) T3-7, [STAR_NODE_MOTION_AUDIT.md](../audits/STAR_NODE_MOTION_AUDIT.md), [LEGIBILITY_AUDIT.md](../audits/LEGIBILITY_AUDIT.md) B1/B2/B4.
 
 ---
-Last verified against code: 2026-12-09 (star-personalities branch).
+Last verified against code: 2026-12-26 (d06ec808 + working tree).

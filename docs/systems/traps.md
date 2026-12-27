@@ -38,6 +38,7 @@ note lands sealed:
   → Kinematic, pickup trigger OFF, pads fill open sides with filler
   → crust on the cell, bubble + bright ring on the 8 neighbours
   → TickSealedInDust: escape check still runs; waits until the cell has no dust
+  → TickSealForceOpen: a boosting ship within ~1 cell for sealForceOpenBoostSeconds (0.75) carves the cell gray
   → ReleaseSeal(reason): Dynamic, pickup ON (an overlapping ship catches it at once), visuals cleared
 landing + regrowDelaySeconds + 1 s → [TRAP:SETTLE]; each catch → [TRAP:CATCH] (energy by EnergySource)
 ```
@@ -45,8 +46,9 @@ An ordinary (unsealed) note holds its landing cell open (`IsRegrowBlocked`), so 
 
 ## Rules
 - **ExtractionCostField:** positions are N × N ship footprints (N = ⌈hull diameter / cell⌉). Dust costs its hardness in filler units; Cosmic Blocks, uncarveable dust and the vault never pass. `SampleSettled` = reach a neighbour; `SampleLanding` = the full route to a sealed note.
-- **Pads** are generic filler on cells the maze never filled. `PadVetoAt` refuses imprints, borders, keep-clear pockets, ships, notes, vault, blocks, claims and another trap's exit. Once carved, a pad is a permanent clear.
-- **Landing cells** are unique across every track's pending targets and in-flight arrivals. Cosmic Blocks, the vault, other notes, ships, stars and ship-unreachable cells displace a landing.
+- **Pads** are generic filler on cells the maze never filled. `PadVetoAt` refuses existing dust and maze cells, regrowing or permanently clear cells, all four grid edges, any cell that would leave an edge strip thinner than a ship, keep-clear pockets, ships, notes, Stars (checked again when the pad turns solid), the vault, blocks, claims, the spawn grid and another trap's exit. Once carved, a pad is a permanent clear.
+- **Landing cells** are unique across every track's pending targets and in-flight arrivals. Cosmic Blocks, the vault, other notes, ships, stars and ship-unreachable cells displace a landing. Reachability treats blocks, the vault shell and the grid edge as walls, so no note lands in a strip too narrow for a ship.
+- **Force-open.** A sealed note can't be locked in by dust that won't chip: boosting against it for 0.75 s opens the cell (`[TRAP:SEAL] forced`).
 - Border-wall landing traps were removed: landings are inset from the border.
 
 ## Config & tuning
@@ -57,16 +59,16 @@ An ordinary (unsealed) note holds its landing cell open (`IsRegrowBlocked`), so 
 | Crust / bubble look | `CollectableTuning` → `trapShell` (`crustTint01` 1, `bubblePushCells` 0.3, `bubbleEaseSeconds` 0.35) |
 | Vehicle trap at motif start (separate feature) | `MotifProfile` → Vehicle Trap (`spawnVehicleTrap`, shape, radius, role) |
 
-Phase One tiers: 1, 1, 2, 2, 3, 4. Design: [PUZZLE_DESIGN_GUIDE.md](../design/PUZZLE_DESIGN_GUIDE.md) §6b.
+Tiers in use: Platform Zero 1; Ascending 3; Arrival 2; Space 2; Adventure Awaits 3; A New Discovery 3. No other motif sets one. Design: [PUZZLE_DESIGN_GUIDE.md](../design/PUZZLE_DESIGN_GUIDE.md) §6b.
 
 ## Debug & tools
 - Always-on: `[TRAP:SEAL]`, `[TRAP:SETTLE]`, `[TRAP:CATCH]`, `[TRAP:RUN]`; `[TRAP]` placement decisions; `[TRAP:PAD] invisible solid dust` (a solid neighbour with a zero-scale visual; its grow-in is re-run).
 - **Tools/Astral Planes/Report Motif Trap Difficulty** writes [TRAP_DIFFICULTY_TABLES.md](../audits/TRAP_DIFFICULTY_TABLES.md) using the same field and `TerritoryPlanner`.
 
 ## Open items
-- Not playtested end to end; rerun the report after maze changes.
+- Not playtested end to end. The tables (2026-12-14) predate A New Discovery's move to tier 3 and the new mazes on Midnight Junction and Silhouette Ballroom: rerun the report.
 - Root cause of the invisible solid neighbour is not found.
 - History: [TRAPPED_NOTES_AUDIT.md](../audits/TRAPPED_NOTES_AUDIT.md) §8 (calibration), [TRAP_DIFFICULTY_TABLES.md](../audits/TRAP_DIFFICULTY_TABLES.md).
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-26 (d06ec808 + working tree).

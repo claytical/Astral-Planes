@@ -62,4 +62,4 @@ The marker GameObjects still exist under the track rows, one per step: they are 
 - History: [COMPLEXITY_AUDIT.md](../audits/COMPLEXITY_AUDIT.md) T3-8, [NOTE_VISUALIZER_AUDIT.md](../audits/NOTE_VISUALIZER_AUDIT.md).
 
 ---
-Last verified against code: 2026-12-10 (Wave-only streamline; compiled, not playtested).
+Last verified against code: 2026-12-26 (d06ec808 + working tree).

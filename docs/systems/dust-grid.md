@@ -9,7 +9,7 @@
 | `Dust/CosmicDustGenerator.cs` | Core state, solid-transition callback, `CommitRegrowCell`, bridge stop/resume |
 | `…Generator.Clearing.cs` | `ClearCell(cell, in DustClearRequest)` funnel, `CarveCell`, `CarveCellPreserveGray`, `ZapClearCellHeld`, `ClearAndHoldRoleCells`, `DespawnDustAt` |
 | `…Generator.CellLifecycle.cs` | `RequestRegrowCellAt`, `ResolveRegrowDelay`, `FinalizeVehicleCarve` (promotes the hidden role), pooled cell GOs |
-| `…Generator.RoleRegrowth.cs` | Per-role `RoleRegrowState` {Normal, Suspended, Blocked}, holds, budless resume, flower wilt |
+| `…Generator.RoleRegrowth.cs` | Per-role `RoleRegrowState` {Normal, Suspended, Blocked}, holds, budless resume, flower wilt; surplus carves that stay open (`KeepCarveOpenAsSurplus`) |
 | `…Generator.Blocks.cs` | Cosmic Blocks dust side (`ApplyRoleBlock`, `ReleaseRoleBlock`, `OnCellSolidTransitionForBlocks`) |
 | `…Generator.BulkSpawn.cs` | Frame-budgeted staggered maze growth |
 | `…Generator.VoidGrowth.cs` | Gravity-void dust rings (own pipeline) |
@@ -53,10 +53,10 @@ Empty ──(delay ok)──▶ PendingRegrow ──(step gate)──▶ Regrowi
 | `Solid` | Unbreakable (interstitial walls) |
 | `RoleBlocked` | Cosmic Block; `ClearCell` refuses it |
 
-Side sets: `_permanentClearCells` (never regrow this motif: filler, craters, interstitial gaps, star cell), `_heldRegrowCells` (star-drained, held until the node dies), `_pendingRegrowSource` (gates the flower bloom).
+Side sets: `_permanentClearCells` (never regrow this motif: filler, craters, interstitial gaps, star cell), `_surplusClearCells` (role cells carved beyond what the Stars need; open for the motif), `_heldRegrowCells` (star-drained, held until the node dies), `_pendingRegrowSource` (gates the flower bloom).
 
 ## Lifecycle
-**Identity.** Cells spawn with `role = None` and a darkened preview of their `hiddenRole` (territory ground truth). A ship carve (`FinalizeVehicleCarve`) promotes the hidden role, so the cell regrows in its true colour with charge. `hideDustColorAtSpawn` (default off) turns the preview off.
+**Identity.** Cells spawn with `role = None` and a darkened preview of their `hiddenRole` (territory ground truth). A ship carve (`FinalizeVehicleCarve`) promotes the hidden role, so the cell regrows in its true colour with charge (if it regrows: see Surplus carves). `GetCellShownRole` answers "what role does this cell belong to?" as the live role, else the imprint's role or hidden role; the Burrower uses it so it never digs its own role's unrevealed dust. `hideDustColorAtSpawn` (default off) turns the preview off.
 
 **Clearing.** Every removal goes through `ClearCell` with a `DustClearSource`:
 | Source | Caller | Regrow |
@@ -67,13 +67,25 @@ Side sets: `_permanentClearCells` (never regrow this motif: filler, craters, int
 | `CollectableArrival`, `CollectableEscape`, `SuperNode` | `CarveCellPreserveGray` | Gray, uncharged |
 | `CollectableBombBlast` | `TriggerDiscardBlast` | `bombPermanentClearRatio01` become craters; the rest regrow |
 | `StarBurrow`, `Zap`, `System`, `DiscoveryFailed` | Star nav, misc, budless resume | Normal |
-Generic filler never regrows once cleared. Notes no longer clear dust on commit or on landing.
+Generic filler never regrows once cleared, and a ship or bomb carve of a role cell regrows only while a Star still needs the food (below). Notes no longer clear dust on commit or on landing.
+
+**Surplus carves stay open** (`regrowOnlyWhatStarsNeed`, on). When a blooming carve (plow or bomb) asks to regrow:
+- *Need* = the remaining zaps of every live Star of that role, plus `foodRegrowSurplus` (2).
+- *Supply* = the flowers a Star of the role can reach now, plus blooming regrows already on their way (vetoed ones don't count).
+- If supply covers need, the cell stays open for the rest of the motif and shows no seed. A budless territory resume lifts this.
+- With no live Star of the role, cells regrow as normal.
+
+So over-carving reshapes the maze for good. Verbose log: `[DUST:PERSIST]`.
 
 **Regrowth pipeline.**
-1. `RequestRegrowCellAt` drops suppressed / held / permanent / already-solid cells, applies the role gate (a cell whose territory role is not `Normal` never schedules), and resolves the delay: always `regrowDelaySeconds` (3 s).
-2. `CosmicDustRegrowthController` waits the delay. Vetoes go through one predicate, `IsRegrowBlocked` (keep-clear claim, note on the cell, spawn grid, vehicle overlap): keep-clear waits for release, others retry after 0.5 s.
+1. `RequestRegrowCellAt` drops suppressed / held / permanent / already-solid cells, applies the role gate (a cell whose territory role is not `Normal` never schedules), applies the surplus rule above, and resolves the delay: always `regrowDelaySeconds` (3 s).
+2. `CosmicDustRegrowthController` waits the delay. Vetoes go through one predicate, `IsRegrowBlocked` (`RegrowVeto`: KeepClear, Note, Vault, SpawnGrid, Star, Ship): keep-clear waits for release, others retry after 0.5 s. A Star's own keep-clear pocket doesn't veto a bud of its own role; the Star's body still does.
 3. Step gate: each drum step adds `regrowCellsPerStep` to a budget (banks up to 2 steps).
 4. `CommitRegrowCell` resolves the role (`ResolveRegrowVoice`: force-gray → None, filler → None, hidden voice if active, imprint voice, neighbour plurality, least-dense), picks the tint, blooms the flower if the source was `VehiclePlow`, then enables the collider after `regrowColliderEnableDelaySeconds` (0.2 s). The cell fades in (`GrowInAlphaRoutine`) instead of popping.
+
+**Seeds that can't regrow.** A carve seed whose cell stays vetoed wilts after `DustSeedField` `wiltGraceSeconds` (0.6 s) and recovers if the veto lifts. After 3 s it logs `[DUST:SEED]` with the veto reason.
+
+**Orphan heal.** A cell marked Solid with no dust object or no energy units would be an uncarvable invisible wall, so a ship's chip breaks it at once (`[DUST:ORPHAN]`).
 
 **Role regrowth states** (`RoleRegrowState`):
 | Event | Effect |
@@ -116,7 +128,7 @@ Generic filler never regrows once cleared. Notes no longer clear dust on commit 
 `Resources/Config/Dust & Maze/Gameplay/CosmicDustGeneratorConfig.asset` (gameplay):
 | Header | Knobs |
 |---|---|
-| Regrowth | `regrowDelaySeconds` 3, `regrowCellsPerStep` 1, `regrowColliderEnableDelaySeconds` 0.2 |
+| Regrowth | `regrowDelaySeconds` 3, `regrowCellsPerStep` 1, `regrowColliderEnableDelaySeconds` 0.2, `regrowOnlyWhatStarsNeed` on, `foodRegrowSurplus` 2 (these two are C# defaults, not yet written to the asset) |
 | Regrow Veto | `regrowVetoRetryDelaySeconds` 0.5 |
 | Grid & Collision, Spawn | `cellClearanceWorld`, spawn frame budget |
 | Cell Animation Timing | grow / clear / fade timing (`dustTimings`; the carve fade also sets how long a cell stays Clearing) |
@@ -138,18 +150,18 @@ Block swell (`roleBlockParticleSizeMul` 4) is a serialized field on the `CosmicD
 Per role (`MusicalRoleProfile`): colours, carve/drain resistance, bomb radius and crater ratio (`maxEnergyUnits` was removed 2026-12-09; every role cell is 1 unit). The per-role `regrowthDelay` field is stale and unread. Cell-visual knobs (flower, compression, emission, jiggle; 35–50) are still on the `CosmicDust` prefab components.
 
 ## Debug & tools
-- `[DUST:SUPPLY]` (role supply for stars), `STUCK` probe, `[TRAP:PAD] invisible solid dust`.
+- `[DUST:PERSIST]`, `[DUST:SEED]`, `[DUST:ORPHAN]` (above); `[DUST:ROLE]` starvation guard; `[DUST:SUPPLY]` (role supply for stars), `STUCK` probe, `[TRAP:PAD] invisible solid dust`.
 - `MotifEnergyReport` / `MotifTrapDifficultyReport` under `Tools/Astral Planes/` run the maze build offline.
 
 ## Open items
-- F5: repeated clears on an already-empty cell restart its timer, so a nosing ship can hold a cell open indefinitely.
+- F5: repeated clears on an already-empty cell restart its timer, so a nosing ship can hold a cell open indefinitely. A design question: [OPEN_DECISIONS.md](../design/OPEN_DECISIONS.md).
 - F6: `CancelRegrow` leaves the cell in the step queue; re-enqueue spends 2 budget on one cell.
 - F7: clears during suppression are dropped with no record.
 - F9: void growth runs outside the regrow pipeline.
-- The regrow-delay override plumbing is unused (F3), kept until the composition overhaul decides.
+- The regrow-delay override plumbing is unused (F3): every caller passes −1. See [OPEN_DECISIONS.md](../design/OPEN_DECISIONS.md).
 - "May dust grow here?" is asked 5 ways (complexity T2-13, open).
 - Scene/prefab reserialize still pending for stale keys (`regrowthDelay`, `dustTiming`).
 - History: [DUST_LIFECYCLE_AUDIT.md](../audits/DUST_LIFECYCLE_AUDIT.md), [LEGIBILITY_AUDIT.md](../audits/LEGIBILITY_AUDIT.md) A1–A3, [VARIABLE_AUDIT.md](../audits/VARIABLE_AUDIT.md).
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-26 (d06ec808 + working tree).

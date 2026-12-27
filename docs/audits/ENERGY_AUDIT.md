@@ -222,6 +222,8 @@ In multiplayer, payback per harvest doesn't change (each catcher earns what they
 
 ## 7. Role energy: harder dust is richer (2026-12-04; compiled, not playtested)
 
+> **Superseded for note pay by §9 (2026-12-12).** Notes now pay a per-burst budget, not a rate by role hardness; that rate is only the fallback. Current rules: [vehicle-energy.md](../systems/vehicle-energy.md).
+
 **Goal:** make which role you carve, with which ship, a fuel decision. Before this, every role cost under 1 fuel per cell and every note paid a flat +10.
 
 **Rule:** everything scales with the role's `carveResistance01` (h). Players already read h from the dust core's grain, so there's no new UI. The fuel bar's existing gain and drain FX are the tell.

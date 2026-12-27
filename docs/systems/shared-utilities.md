@@ -20,6 +20,7 @@ Small helpers every system should reuse instead of re-writing. Most of them repl
 | `LoopPattern.RemapVelocity` | `Utilities/LoopPattern.cs` | Role velocity remap; loop cache (bin / local step) |
 | `DustGridMath.Dirs4`, `FillDisk`; `HexGrid.Directions` | `Dust/DustGridMath.cs` | Neighbour tables and disks; never declare another direction table |
 | `DustReachability` | `Dust/DustReachability.cs` | Clearance-aware 0-1 BFS (allocation-free after warm-up) |
+| `DustOpenPocket` | `Dust/DustOpenPocket.cs` | How roomy an open pocket is, in ship footprints; the nearest roomy one |
 | `ClaimedFootprint` | `Dust/ClaimedFootprint.cs` | Diffing a moving reservation into `DustClaimManager` |
 | `BoundaryEdge` | `Managers/BoundaryEdge.cs` | Screen-edge geometry and wall-pass / road-pull helpers |
 | `GameplayFrame` | `Utilities/GameplayFrame.cs` | The unzoomed gameplay view rectangle |
@@ -40,4 +41,4 @@ Small helpers every system should reuse instead of re-writing. Most of them repl
 - **Editor menus** go under `Tools/Astral Planes/`.
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-26 (d06ec808 + working tree).

@@ -51,17 +51,18 @@ Each active voice in a motif has an `InstrumentTrack` that holds its MIDI loop, 
 1. **Motif start:** `PhaseTransitionManager.ConfigureTracksForCurrentPhaseAndMotif` → `RebuildTracksForMotif` → for each track and bin, `NoteSetFactory.GenerateForBin` pre-builds the NoteSet (deterministic, seeded by `SessionGenome`). A riff longer than one bar starts the track at the matching multiplier. `GameFlowManager.GenerateNotes` returns the pre-built set.
 2. **Burst:** a resolved discovery node calls `SpawnCollectableBurst(BurstRequest)`. The spawner resolves the target bin (`BinFrontierAllocator`), each note's landing cell (`SpawnCellResolver`), and launches one collectable per note on its step.
 3. **Expansion (Flow B):** target bin ≥ `loopMultiplier` → `TrackExpansionController.TryStageExpand` → gravity void grows → at the next boundary the expand commits (`SetLoopMultiplier`, `ResyncLeaderBinsNow`, ghost padding) and the staged burst spawns.
-4. **Commit:** auto (`OnCollectableCollected`, committed when the note arrives at its step) or manual (`CommitManualReleasedNote`). `AddNoteToLoop` chord-quantizes, replaces-or-adds at the step, lights the marker. Each note pushes the role's `volumeMultiplier` as a channel gain trim.
-5. **Burst clear:** last participant resolves → `OnCollectableBurstCleared(track, burstId, hadNotes)` → `StarPool` clears its gate, `PhaseStar` re-arms. Markers ascend after `ascendLoops`; on expiry `RemovePersistentNoteAtStep` empties the bin (keeps allocation) and the next spawn refills it first.
-6. **Motif end:** `BeginNewMotif` hard reset (or carryover on a seamless handoff).
+4. **Commit:** auto (`OnCollectableCollected`, committed when the note arrives at its step) or manual (`CommitManualReleasedNote`). `AddNoteToLoop` fits the pitch, replaces-or-adds at the step, lights the marker. **Pitch fit:** a riff note keeps its authored pitch, passing tones included, unless it clashes with a note already sounding on another track (minor 2nd, major 7th or tritone); only then does it snap to a chord tone (`AvoidClashAtStep`, `[CLASH]`). Retunes follow the same idea (`KeepPassingToneOrSnap`). Each note pushes the role's `volumeMultiplier` as a channel gain trim.
+5. **Burst clear:** last participant resolves → `OnCollectableBurstCleared(track, burstId, hadNotes)` → `StarPool` clears its gate; the `PhaseStar` sees no notes in flight and re-arms. Markers ascend after `ascendLoops`; on expiry `RemovePersistentNoteAtStep` empties the bin (keeps allocation) and the next spawn refills it first.
+6. **Chords at motif start:** the motif's own progression starts on its first chord. Only a mid-motif swap to the alternate progression rotates it to match what's playing.
+7. **Motif end:** `BeginNewMotif` hard reset (or carryover on a seamless handoff).
 
 ## Data flow
 | Event | Consumers |
 |---|---|
-| `OnCollectableBurstCleared(track, burstId, hadNotes)` | `StarPool`, `PhaseStar` |
-| `OnBinFilled(track, bin)` | `BinRingController` (ring spawn), `CosmicBlockField` (role walls), DrumTrack bin-fill poll |
-| `OnNoteCommitted(track, burstId)` | Bass drop, tutorial gates |
-| `OnTracksRebuilt(tracks)` | Listeners re-subscribing per motif |
+| `OnCollectableBurstCleared(track, burstId, hadNotes)` | `StarPool`, `InstrumentTrackController` (→ `CosmicDustGenerator.NotifyRoleBurstCleared`), `SteamStatsManager` |
+| `OnBinFilled(track, bin)` | `BinRingController` (ring spawn, then tells `CosmicBlockField` to move the wall), DrumTrack bin-fill poll |
+| `OnNoteCommitted(track, burstId)` | Bass drop, note wave (tutorial gates use `TutorialEvents` instead) |
+| `OnTracksRebuilt(tracks)` | `SteamStatsManager` (re-subscribes per motif) |
 
 Calls out: `NoteVisualizer` (markers), `MidiVoice` (playback), `CosmicDustGenerator.GrowVoidDustDiskFromGrid` (void), `HarmonyDirector` (chord lookups).
 
@@ -88,4 +89,4 @@ Precedence: node expiry = `MotifProfile.captureWindow` tier → seconds (`Discov
 - History: [COMPLEXITY_AUDIT.md](../audits/COMPLEXITY_AUDIT.md) D5, T2-5, T3-3, T3-10.
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-26 (d06ec808 + working tree).

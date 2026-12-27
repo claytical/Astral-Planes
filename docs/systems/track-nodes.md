@@ -49,14 +49,14 @@ grid-sweep containment
 3. **Hit:** strength −= `Vehicle.GetForceAsDamage()`. Each hit resets the expiry counter, starts the stun dash, flips the node to Fleeing, and knocks it back by `shipMass × speed × 0.5 × knockbackScale`.
 4. **Resolve:** depleted → `InstrumentTrack.SpawnCollectableBurst`; or expires on the first loop boundary at least W seconds after spawn or the last hit (W = `MotifProfile.captureWindow` tier via `DiscoveryTrackNodeConfig`; `TrackNode.StartExpiryWindow`; `[NODE] expire` verbose log); or escapes through a side gap. `ReleaseHeldDustOnce` on resolve and destroy returns the star-drained cells to regrowth. `OnResolved` → `PhaseStar` / `StarPool` (see [stars.md](stars.md)).
 
-**Expiry pips** (`TrackNodeLifetimePips`): one translucent disc per loop left; the outer disc fades at each boundary; discs re-emanate on a hit; constant world size.
+**Expiry pips** (`TrackNodeLifetimePips`): one translucent disc per loop boundary left before it expires; the outer disc fades at each boundary; discs re-emanate on a hit; constant world size.
 
 ## SuperNode lifecycle
 - **When:** the star's target track is `InstrumentTrack.IsFullyExpanded` (full width, every bin completed this motif) and the motif has `alternateChordProgressionProfile`. A role-striped ring around the star tells the player in advance.
 - **Spawn** (`SpawnSuperNodeCommon`): `difficulty01` from harvests so far; one `SuperNodeTrackNode` chaser per other active track not yet fully expanded, in a ring. No shard tracks → resolves the same frame.
 - **Chasers:** dust-seeking wander that favours dust of its assigned role (raycast scoring via `TrackNode.RunDirectionScan`), flees ships, burst/pause, wall-hugs, random 140–200° stall flip, loop-boundary expiry. On matching dust it carves gray (`CarveCellPreserveGray`, source `SuperNode`, never feeds a star). On ship contact, `Collect()` → `AssignedTrack.InstantFillAllBins(toMaxCapacity: true)`.
 - **Resolve:** each chaser decrements `_pendingChaseCount`; at zero `SuperNode.OnResolved` fires. The star mirrors the fill for the target track and enters the same await-clear tail. `MotifRingGlyphApplicator.SetSuperNodeMode(true)` keeps the ring stack visible while bins fill.
-- **After:** a full sweep clears Stars and dust at the next boundary and ends the motif (`SuperNodeCompletionCoroutine`). A partial catch skips that cleanup: filled rings live as long as harvested ones and the remaining harvest budget stands. Reachable only at `nodesPerStar` ≥ 9 ([STRATEGY_AUDIT.md](../audits/STRATEGY_AUDIT.md)).
+- **After:** a full sweep clears Stars and dust at the next boundary and ends the motif (`SuperNodeCompletionCoroutine`). A partial catch skips that cleanup: filled rings live as long as harvested ones and the remaining harvest budget stands. Reachable only at `nodesPerStar` ≥ 9, which today means Parallax Garden (12), a motif the current Phase Library doesn't include ([STRATEGY_AUDIT.md](../audits/STRATEGY_AUDIT.md)).
 
 **What `TrackNode` deliberately does not share:** the scoring formula (grid dust lookups vs. raycasts), gap finding (discovery only), stall-escape direction, boundary clamping, and when-to-rescan gating. Merging these was the top regression risk when the base was designed.
 
@@ -85,4 +85,4 @@ Auto presets: ClearBoxes evasion 0.7, flee 0.85; CA flee 0.9, evasion 0.85; Ring
 - History: [DISCOVERY_NODE_BEHAVIOR.md](../audits/DISCOVERY_NODE_BEHAVIOR.md) (hits-to-capture tables), [STAR_NODE_MOTION_AUDIT.md](../audits/STAR_NODE_MOTION_AUDIT.md) (feel knobs §3 untouched).
 
 ---
-Last verified against code: 2026-12-08 (code-oddities branch).
+Last verified against code: 2026-12-26 (d06ec808 + working tree).

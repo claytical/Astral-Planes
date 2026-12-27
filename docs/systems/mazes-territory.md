@@ -54,7 +54,7 @@ Builds each motif's maze: the wall pattern, the holes for the star, ships and re
 ## Config & tuning
 | Knob | Where |
 |---|---|
-| Pattern and its params, star/node navigation, vault shape, filler floor | `Resources/Mazes/<Pattern>.asset` (`MazePatternConfig`; 43 assets, 30 unreferenced on purpose as a library) |
+| Pattern and its params, star/node navigation, vault shape, filler floor | `Resources/Mazes/<Pattern>.asset` (`MazePatternConfig`; 46 assets, 17 used by motifs; the rest are kept on purpose as a library) |
 | Which maze a motif uses, filler ratio and placement, per-role geo overrides | `MotifProfile` → Maze, Maze Geography (`mazePattern`, `genericFillRatio01`, `fillerPlacement`, `roleGeoConfigs`) |
 | Budgets and shape | `CosmicDustGeneratorConfig` → Role Territory: `densityShareFloor01` 0.35, `harvestCellsPerNote` 3, `growLargestBudgetFirst`, `ridgeCrossAxisCost`, `ringAngularCost`, `logTerritoryComparison`; `defaultFillerPlacement`, `fillerCoreDepthCells` |
 
@@ -65,12 +65,12 @@ Design guidance: [COMPOSING_FOR_MAZES.md](../design/COMPOSING_FOR_MAZES.md) (wha
 - `MotifTrapDifficultyReport` and `MotifEnergyReport` build the same territories offline.
 
 ## Open items
-- F1: no role has a signature wall shape (proposal: a default `MazeGeoFeature` per role). Needs sign-off.
+- F1: no role has a signature wall shape: [OPEN_DECISIONS.md](../design/OPEN_DECISIONS.md).
 - F9: the wall drifts from the generated territory during play (regrow by neighbour plurality), intended.
 - Long methods: `GrowConnectedTerritories`, `SelectRoleSeedsWithGeo`, `StaggeredGrowthFitDuration`.
 - Maze builders still take 10–17 positional args; a params object + `MazeBuildContext` is proposed. Shared "prepare holes + context" step for maze entry points is open (complexity T2-14).
-- 24 assets keep stale `territoryStrategy` keys until next save.
+- 24 assets keep stale `territoryStrategy` keys until next save, and maze assets keep stale `dustTiming` blocks that no code reads.
 - History: [ROLE_SHAPE_AUDIT.md](../audits/ROLE_SHAPE_AUDIT.md), [MAZE_VAULT_AUDIT.md](../audits/MAZE_VAULT_AUDIT.md).
 
 ---
-Last verified against code: 2026-12-08 (code-oddities branch).
+Last verified against code: 2026-12-26 (d06ec808 + working tree).

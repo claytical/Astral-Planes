@@ -28,10 +28,10 @@ The gain trim is pushed with each note instead of scaling velocity, so velocity 
 ## Config & tuning
 | Knob | Where |
 |---|---|
-| Bus per role, drum bus, effects bus, drum level (default 0.79) | `Resources/Config/Music/Audio/AudioMixConfig.asset` |
+| Bus per role, drum bus, effects bus, drum level (`drumVolume` 1; the C# default is 0.79) | `Resources/Config/Music/Audio/AudioMixConfig.asset` |
 | Per-motif drum level | `MotifAudioProfile.drumVolumeMultiplier` (0–2) |
 | Per-role level, MIDI preset and range | `MusicalRoleProfile` → Audio Mix / Presets / MIDI Range |
-| Pickup tick clips, volume (1.15), pitch jitter (0.066) | `AudioMixConfig` → SFX: Collection (moved from InstrumentTrackControllerConfig 2026-12-09) |
+| Pickup tick clips, volume (1.15), pitch jitter (0.066) | `AudioMixConfig` → SFX: Collection |
 | Player volumes | Options → AUDIO (Master / Music / Effects) |
 
 ## Debug & tools
@@ -39,9 +39,8 @@ The gain trim is pushed with each note instead of scaling velocity, so velocity 
 - **Tools/Astral Planes/Report Unrouted Audio Sources** (`Assets/Editor/AudioRoutingReport.cs`): lists AudioSources that bypass the Music / Effects buses, so the Options sliders would miss them.
 
 ## Open items
-- Pickup SFX live on `InstrumentTrackControllerConfig`, an odd home; moving them to `AudioMixConfig` is proposed (config audit §3).
-- `effectsMixerGroup` is unset on the ring glyph applicators in every scene/prefab, so ring launch/impact one-shots bypass the Effects group.
+- None. A component with no `effectsMixerGroup` of its own falls back to `AudioMixConfig.effectsGroup` (`ResolveEffects`), so ring one-shots now follow the Effects slider.
 - History: [OPTIONS_MENU_DESIGN.md](../audits/OPTIONS_MENU_DESIGN.md) §7.3, [CONFIG_AUDIT.md](../audits/CONFIG_AUDIT.md).
 
 ---
-Last verified against code: 2026-12-08 (6a6e1e2c).
+Last verified against code: 2026-12-26 (d06ec808 + working tree).
